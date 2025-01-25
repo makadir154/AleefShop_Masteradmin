@@ -229,17 +229,22 @@ class Helpers
         return $data;
     }
 
-    public static function getActualProductCoin($item)
+    public static function getActualProductCoin($item, ?User $posUser = null)
     {
-        $proStoreId = self::get_business_data('pro_store_id');
-        $user = auth('api')->user();
+        $proStoreIds = Cache::get('pro_stores_id', []);
 
-        if ((int)$proStoreId !== (int)$item->store_id) return  $item->coin;
+        if (!$posUser) {
+            $user = auth('api')->user();
+        } else {
+            $user = $posUser;
+        }
+
+        if (!in_array((int)$item->store_id, $proStoreIds)) return  $item->coin;
 
         if ($user && !$user->pro_activated_at && $user->affiliate_request_approved_at && $item->affiliate_coin > 0) {
             return  $item->affiliate_coin;
         }
-
+        
         return $item->coin;
     }
 

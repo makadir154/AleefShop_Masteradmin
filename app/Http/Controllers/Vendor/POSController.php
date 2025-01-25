@@ -507,6 +507,10 @@ class POSController extends Controller
 
         $order_details = [];
         $product_data = [];
+        $customer = null;
+        if ($request->user_id) {
+            $customer = User::where('id', $request->user_id)->first();
+        }
 
         $order = new Order();
         $order->id = 100000 + Order::count() + 1;
@@ -561,6 +565,7 @@ class POSController extends Controller
                             'item_campaign_id' => null,
                             'item_details' => json_encode($product),
                             'quantity' => $c['quantity'],
+                            'coin' => $c['quantity'] * Helpers::getActualProductCoin($product, $customer),
                             'price' => $price,
                             'tax_amount' => Helpers::tax_calculate($product, $price),
                             'discount_on_item' => Helpers::product_discount_calculate($product, $price, $product->store)['discount_amount'],
@@ -612,6 +617,7 @@ class POSController extends Controller
                             'item_campaign_id' => null,
                             'item_details' => json_encode($product),
                             'quantity' => $c['quantity'],
+                            'coin' => $c['quantity'] * Helpers::getActualProductCoin($product, $customer),
                             'price' => $price,
                             'tax_amount' => Helpers::tax_calculate($product, $price),
                             'discount_on_item' => Helpers::product_discount_calculate($product, $price, $store)['discount_amount'],

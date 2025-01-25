@@ -237,6 +237,8 @@
                     </div>
                 </div>
 
+                <x-point-earn coin="{{ $product->coin }}" />
+
                 <div class="d-flex justify-content-center mt-2">
                     <button class="btn btn--primary h--45px w-40p add-To-Cart"  type="button">
                         <i class="tio-shopping-cart"></i>

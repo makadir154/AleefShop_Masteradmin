@@ -80,7 +80,7 @@ class CoinService
         };
     }
 
-    public function storeLoyaltyPointWithCheck(): bool
+    public function storeLoyaltyPointWithCheck(): bool | LoyaltyPointTransaction
     {
 
         if ($this->isLoyaltyPointStored()) {

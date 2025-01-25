@@ -29,6 +29,7 @@ use App\Models\PharmacyItemDetails;
 use App\Http\Controllers\Controller;
 use App\Models\EcommerceItemDetails;
 use Brian2694\Toastr\Facades\Toastr;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\File;
 use Rap2hpoutre\FastExcel\FastExcel;
 use Illuminate\Support\Facades\Storage;
@@ -52,7 +53,7 @@ class ItemController extends Controller
         $conditions = CommonCondition::get(['id','name']);
         $brands = Brand::all();
         $module_data = config('module.' . $store->module->module_type);
-        $is_main_pro_store = Helpers::get_business_settings('pro_store_id') == $store->id;
+        $is_main_pro_store = $store->is_affiliate_enable;
 
         return view('vendor-views.product.index', compact('categories', 'module_data', 'conditions', 'brands', 'is_main_pro_store'));
     }
@@ -475,7 +476,7 @@ class ItemController extends Controller
         $conditions = CommonCondition::get(['id','name']);
         $brands = Brand::all();
 
-        $is_main_pro_store = Helpers::get_business_settings('pro_store_id') == $store->id;
+        $is_main_pro_store = $store->is_affiliate_enable;
 
         $affiliateTypes = AffiliateCommissionTypeEnum::getAffiliateCommissionType();
         return view('vendor-views.product.edit', compact('product', 'product_category', 'categories', 'module_data', 'temp_product', 'conditions', 'brands', 'affiliateTypes', 'is_main_pro_store'));

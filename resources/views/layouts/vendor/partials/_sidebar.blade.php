@@ -623,6 +623,70 @@
                     </li>
                     @endif
 
+                       <!-- Supplier-->
+                       <li class="nav-item">
+                        <small class="nav-subtitle" title="{{translate('messages.supplier_section')}}">{{translate('messages.supplier_section')}}</small>
+                        <small class="tio-more-horizontal nav-subtitle-replacer"></small>
+                    </li>
+
+                    <li class="navbar-vertical-aside-has-menu {{Request::is('store-panel/supplier*')?'active':''}}">
+                        <a class="js-navbar-vertical-aside-menu-link nav-link nav-link-toggle" href="javascript:"
+                        title="{{translate('messages.suppliers')}}">
+                            <i class="tio-user nav-icon"></i>
+                            <span
+                                class="navbar-vertical-aside-mini-mode-hidden-elements text-truncate">{{translate('messages.suppliers')}}</span>
+                        </a>
+                        <ul class="js-navbar-vertical-aside-submenu nav nav-sub"  style="display: {{Request::is('store-panel/supplier*')?'block':'none'}}">
+                            <li class="nav-item {{Request::is('store-panel/supplier/add-new')?'active':''}}">
+                                <a class="nav-link " href="{{route('vendor.supplier.add-new')}}" title="{{translate('messages.add_new_Employee')}}">
+                                    <span class="tio-circle nav-indicator-icon"></span>
+                                    <span class="text-truncate">{{translate('messages.add_new')}}</span>
+                                </a>
+                            </li>
+                            <li class="nav-item {{Request::is('store-panel/supplier/list')?'active':''}}">
+                                <a class="nav-link " href="{{route('vendor.supplier.list')}}" title="{{translate('messages.Supplier_list')}}">
+                                    <span class="tio-circle nav-indicator-icon"></span>
+                                    <span class="text-truncate">{{translate('messages.list')}}</span>
+                                </a>
+                            </li>
+
+                        </ul>
+                    </li>
+                    <!-- End Supplier -->
+
+
+
+                       <!-- Purchase -->
+                       <li class="nav-item">
+                        <small class="nav-subtitle" title="{{translate('messages.purchase_section')}}">{{translate('messages.purchase_section')}}</small>
+                        <small class="tio-more-horizontal nav-subtitle-replacer"></small>
+                    </li>
+
+                    <li class="navbar-vertical-aside-has-menu {{Request::is('store-panel/purchase*')?'active':''}}">
+                        <a class="js-navbar-vertical-aside-menu-link nav-link nav-link-toggle" href="javascript:"
+                        title="{{translate('messages.purchases')}}">
+                            <i class="tio-user nav-icon"></i>
+                            <span
+                                class="navbar-vertical-aside-mini-mode-hidden-elements text-truncate">{{translate('messages.purchases')}}</span>
+                        </a>
+                        <ul class="js-navbar-vertical-aside-submenu nav nav-sub"  style="display: {{Request::is('store-panel/purchase*')?'block':'none'}}">
+                            <li class="nav-item {{Request::is('store-panel/purchase/add-new')?'active':''}}">
+                                <a class="nav-link " href="{{route('vendor.purchase.add-new')}}" title="{{translate('messages.add_new_Employee')}}">
+                                    <span class="tio-circle nav-indicator-icon"></span>
+                                    <span class="text-truncate">{{translate('messages.add_new')}}</span>
+                                </a>
+                            </li>
+                            <li class="nav-item {{Request::is('store-panel/purchase/list')?'active':''}}">
+                                <a class="nav-link " href="{{route('vendor.purchase.list')}}" title="{{translate('messages.purchase_list')}}">
+                                    <span class="tio-circle nav-indicator-icon"></span>
+                                    <span class="text-truncate">{{translate('messages.list')}}</span>
+                                </a>
+                            </li>
+
+                        </ul>
+                    </li>
+                    <!-- End Purchase -->
+
                     <!-- Employee-->
                     <li class="nav-item">
                         <small class="nav-subtitle" title="{{translate('messages.employee_section')}}">{{translate('messages.employee_section')}}</small>
@@ -666,6 +730,8 @@
                     </li>
                     @endif
                     <!-- End Employee -->
+
+
 
                          <li class="nav-item px-20 pb-5">
                         <div class="promo-card">

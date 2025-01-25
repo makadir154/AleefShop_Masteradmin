@@ -19,7 +19,13 @@
                     {{\App\CentralLogics\Helpers::format_currency($product['price']-\App\CentralLogics\Helpers::product_discount_calculate($product, $product['price'], $store_data)['discount_amount'])}}
                 </span>
             </div>
+                 
         </div>
+
     </div>
+    <div class="row d-flex justify-content-center align-items-center">
+        <x-point-earn coin="{{ $product['coin'] }}" />
+    </div>
+
 </div>
 <script src="{{asset('public/assets/admin')}}/js/view-pages/common.js"></script>

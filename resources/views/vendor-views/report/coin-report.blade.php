@@ -150,7 +150,7 @@
                             <tr>
                                 <td>{{$key+$transactions->firstItem()}}</td>
                                 <td>
-                                    {{ $item->user->full_name }}
+                                    {{ $item?->user?->full_name }}
                                 </td>
                                 <td>
                                     @if($item->credit > 0)

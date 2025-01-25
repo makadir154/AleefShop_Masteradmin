@@ -9,20 +9,21 @@ use App\Models\BusinessSetting;
 use App\Models\LoyaltyPointTransaction;
 use App\Models\User;
 use Exception;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Mail;
 
 class AccountProService
 {
 
-    private ?int $proStoreId;
+    private array $proStoreIds;
     private $businessSettings;
     public function __construct(public User $user)
     {
-        $this->businessSettings = array_column(BusinessSetting::whereIn('key', ['pro_store_id', 'pro_point', 'loyalty_point_exchange_rate'])->get()->toArray(), 'value', 'key');
+        $this->businessSettings = array_column(BusinessSetting::whereIn('key', ['pro_point', 'loyalty_point_exchange_rate'])->get()->toArray(), 'value', 'key');
 
-        $this->proStoreId = $this->businessSettings['pro_store_id'] ?? null;
+        $this->proStoreIds = Cache::get('pro_stores_id', []);
 
-        if (!$this->proStoreId) {
+        if (!$this->proStoreIds) {
             throw new Exception('Pro Account Need a store');
         }
     }
@@ -38,7 +39,11 @@ class AccountProService
         $loyaltyPointTransactions = LoyaltyPointTransaction::query()
             ->where('user_id', $this->user->id)
             ->where('transaction_type', TransactionTypeEnum::ORDER_PLACE->value)
-            ->whereJsonContains('payload->store_id', $this->proStoreId)
+            ->where(function ($query) {
+                foreach ($this->proStoreIds as $storeId) {
+                    $query->orWhereJsonContains('payload->store_id', $storeId);
+                }
+            })
             ->paginate(request('per_page', 10));
 
         return ProCoinTransactionsResource::collection($loyaltyPointTransactions);
@@ -81,7 +86,7 @@ class AccountProService
             'userId' => $this->user->id,
             'transactionTypeEnum'  => TransactionTypeEnum::PRO_ACCOUNT_CONVERT,
             'payload' => [
-                'store_id' => $this->proStoreId,
+                'store_id' => $this->proStoreIds[0],
             ]
         ]);
 
@@ -100,7 +105,7 @@ class AccountProService
 
     public function addProCoinToUserAccount($storeId, $coin)
     {
-        if ($this->proStoreId !== $storeId) return;
+        if (!in_array($storeId, $this->proStoreIds)) return;
 
         if ($this->user->isProAccount()) return;
 

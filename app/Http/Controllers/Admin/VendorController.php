@@ -135,6 +135,7 @@ class VendorController extends Controller
         $store->vendor_id = $vendor->id;
         $store->zone_id = $request->zone_id;
         $store->tax = $request->tax;
+        $store->is_affiliate_enable = isset($request->is_affiliate_enable) ? true : false;
         $store->delivery_time = $request->minimum_delivery_time .'-'. $request->maximum_delivery_time.' '.$request->delivery_time_type;
         $store->module_id = Config::get('module.current_module_id');
         try {
@@ -281,6 +282,7 @@ class VendorController extends Controller
         $store->longitude = $request->longitude;
         $store->zone_id = $request->zone_id;
         $store->tax = $request->tax;
+        $store->is_affiliate_enable = $request->is_affiliate_enable ? true : false;
         $store->delivery_time = $request->minimum_delivery_time .'-'. $request->maximum_delivery_time.' '.$request->delivery_time_type;
         $store->save();
         $default_lang = str_replace('_', '-', app()->getLocale());

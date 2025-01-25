@@ -105,6 +105,29 @@ Route::group(['namespace' => 'Vendor', 'as' => 'vendor.'], function () {
             Route::get('list-export', 'EmployeeController@list_export')->name('export-employee');
         });
 
+
+
+        Route::group(['prefix' => 'supplier', 'as' => 'supplier.'], function () {
+            Route::get('add-new', 'SupplierController@add_new')->name('add-new');
+            Route::post('add-new', 'SupplierController@store');
+            Route::get('list', 'SupplierController@list')->name('list');
+            Route::get('edit/{id}', 'SupplierController@edit')->name('edit');
+            Route::post('update/{id}', 'SupplierController@update')->name('update');
+            Route::delete('delete/{id}', 'SupplierController@distroy')->name('delete');
+            Route::get('list-export', 'SupplierController@list_export')->name('export-supplier');
+        });
+
+        Route::group(['prefix' => 'purchase', 'as' => 'purchase.'], function () {
+            Route::get('add-new', 'PurchaseController@add_new')->name('add-new');
+            Route::post('add-new', 'PurchaseController@store');
+            Route::get('list', 'PurchaseController@list')->name('list');
+            Route::get('edit/{id}', 'PurchaseController@edit')->name('edit');
+            Route::post('update/{id}', 'PurchaseController@update')->name('update');
+            Route::delete('delete/{id}', 'PurchaseController@distroy')->name('delete');
+            Route::get('list-export', 'PurchaseController@list_export')->name('export-purchase');
+        });
+
+
         Route::group(['prefix' => 'item', 'as' => 'item.', 'middleware' => ['module:item' ,'subscription:item']], function () {
             Route::get('add-new', 'ItemController@index')->name('add-new');
             Route::post('variant-combination', 'ItemController@variant_combination')->name('variant-combination');

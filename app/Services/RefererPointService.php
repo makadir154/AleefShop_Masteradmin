@@ -34,17 +34,20 @@ class RefererPointService
                     break;
                 }
 
-                if (!$referrer->pro_activated_at) {
+                if (!$referrer->pro_activated_at && !$referrer->affiliate_request_approved_at) {
                     continue;
                 }
 
                 $bonusAmount = (int) $bonusLevels->{'level_' . ($level + 1)};
+                $isAccountHit = $referrer->pro_activated_at ? true : false;
                 $coinService = app(CoinService::class, [
                     'userId' => $referrer->id,
                     'transactionTypeEnum'  => TransactionTypeEnum::ACCOUNT_UPGRADE,
                     'payload' => [
                         'user_id' => $user->id,
+                        'message' => 'referrer account upgrade'
                     ],
+                    'isAccountHit' => $isAccountHit
                 ]);
 
                 $coinService->setCoinAmount($bonusAmount)->storeLoyaltyPointWithCheck();
@@ -81,7 +84,7 @@ class RefererPointService
                     break;
                 }
 
-                if (!$referrer->pro_activated_at) {
+                if (!$referrer->pro_activated_at && !$referrer->affiliate_request_approved_at) {
                     continue;
                 }
 

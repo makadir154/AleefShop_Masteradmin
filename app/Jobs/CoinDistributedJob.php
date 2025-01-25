@@ -29,6 +29,10 @@ class CoinDistributedJob
      */
     public function handle(): void
     {
+        if (!$this->order->customer) {
+            logs()->error('No Customer Found this order for Coin Distributed Job');
+            return;
+        }
 
         $orderService = new OrderService($this->order);
         $orderService->distributePointToUser();

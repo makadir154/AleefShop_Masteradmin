@@ -410,7 +410,7 @@
                                             lat: {{ $store_data['latitude'] }},
                                             lng: {{ $store_data['longitude'] }}
                                         };
-                                        const origin2 = "{{ $store_data->address }}";
+                                        const origin2 = `{{ $store_data->address }}`;
                                         const destinationA = address;
                                         const destinationB = {
                                             lat: coordinates['lat'],

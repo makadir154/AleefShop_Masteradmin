@@ -381,6 +381,18 @@
                         </div>
                     </div>
                 </div>
+
+                <div class="col-lg-12">
+                    <div class="col-md-6 col-sm-6">
+                        <div class="form-group mb-0">
+                            <label class="form-check form--check-2 me-3 display-4">
+                                <input type="checkbox"  id="is_affiliate_enable" value='1' class="form-check-input" name="is_affiliate_enable" @checked($store->is_affiliate_enable) >
+                                <span class="form-check-label">{{ translate('affiliate_enable_for_pro') }}</span>
+                            </label>
+                        </div>
+                    </div>
+                </div>
+
                 <div class="col-lg-12">
                     <div class="btn--container justify-content-end">
                         <button type="reset" id="reset_btn" class="btn btn--reset">{{translate('messages.reset')}}</button>

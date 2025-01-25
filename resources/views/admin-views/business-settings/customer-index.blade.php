@@ -262,7 +262,7 @@
                                                 value="{{ $data['pro_point'] ?? 0 }}">
                                         </div>
                                     </div>
-                                    <div class="col-sm-6 col-lg-4">
+                                    {{-- <div class="col-sm-6 col-lg-4">
                                         <div class="form-group mb-0">
                                             <label class="input-label" for="minimum_transfer_point">
                                                 {{ translate('Store For Pro Account') }}
@@ -275,7 +275,7 @@
                                                 @endforeach
                                             </select>
                                         </div>
-                                    </div>
+                                    </div> --}}
                                 </div>
                             </div>
                         </div>

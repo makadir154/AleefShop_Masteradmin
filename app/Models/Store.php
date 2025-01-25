@@ -19,6 +19,7 @@ use Illuminate\Database\Eloquent\Relations\MorphMany;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasManyThrough;
 use App\Traits\ReportFilter;
+use Illuminate\Support\Facades\Cache;
 
 /**
  * Class Store
@@ -130,7 +131,8 @@ class Store extends Model
         'announcement',
         'announcement_message',
         'refer_percent',
-        'refer_by'
+        'refer_by',
+        'is_affiliate_enable'
     ];
 
     /**
@@ -173,6 +175,7 @@ class Store extends Model
         'reviews_comments_count'=>'integer',
         'package_id'=>'integer',
         'distance' => 'float',
+        'is_affiliate_enable' => 'boolean'
     ];
 
     /**
@@ -663,6 +666,21 @@ class Store extends Model
                 $check_daily_subscription_validity_check->value = $current_date;
                 $check_daily_subscription_validity_check->save();
             }
+        });
+
+        static::created(function () {
+
+            Cache::forget('pro_stores_id');
+            Cache::rememberForever('pro_stores_id', function () {
+                return Store::select('id')->where('is_affiliate_enable', 1)->pluck('id')->toArray();
+            });
+        });
+
+        static::updated(function () {
+            Cache::forget('pro_stores_id');
+            Cache::rememberForever('pro_stores_id', function () {
+                return Store::select('id')->where('is_affiliate_enable', 1)->pluck('id')->toArray();
+            });
         });
 
     }
