@@ -548,7 +548,7 @@ class OrderController extends Controller
         }
         $order->order_status = $request->order_status;
         if($request->order_status == 'processing') {
-            $order->processing_time = ($request?->processing_time) ? $request->processing_time : explode('-', $order['store']['delivery_time'])[0];
+            $order->processing_time = ($request?->processing_time) ? $request->processing_time : explode('-', $order['store']['delivery_time'])[1];
         }
         $order[$request->order_status] = now();
         $order->save();

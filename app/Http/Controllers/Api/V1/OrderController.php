@@ -525,6 +525,7 @@ class OrderController extends Controller
         $order->delivery_instruction = $request['delivery_instruction'];
         $order->order_type = $request['order_type'];
         $order->store_id = $request['store_id'];
+        $order->processing_time = explode('-', $store->delivery_time)[1] ?? null;
         $order->delivery_charge = round($delivery_charge, config('round_up_to_digit')) ?? 0;
         $order->original_delivery_charge = round($original_delivery_charge, config('round_up_to_digit'));
         $order->delivery_address = json_encode($address);

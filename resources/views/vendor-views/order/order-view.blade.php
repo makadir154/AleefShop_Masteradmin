@@ -11,7 +11,7 @@
     if (count($order->details) > 0) {
         $campaign_order = isset($order?->details[0]?->item_campaign_id ) ? true : false;
     }
-    $max_processing_time = explode('-', $order['store']['delivery_time'])[0];
+    $max_processing_time = explode('-', $order['store']['delivery_time'])[1];
     ?>
     <div class="content container-fluid">
         <!-- Page Header -->

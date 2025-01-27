@@ -481,7 +481,7 @@ class VendorController extends Controller
 
         $order->order_status = $request['status'];
         if($order->order_status == 'processing') {
-            $order->processing_time = ($request?->processing_time) ? $request->processing_time : explode('-', $order['store']['delivery_time'])[0];
+            $order->processing_time = ($request?->processing_time) ? $request->processing_time : explode('-', $order['store']['delivery_time'])[1];
         }
         $order[$request['status']] = now();
         $order->save();
