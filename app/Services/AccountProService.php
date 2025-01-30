@@ -23,9 +23,6 @@ class AccountProService
 
         $this->proStoreIds = Cache::get('pro_stores_id', []);
 
-        if (!$this->proStoreIds) {
-            throw new Exception('Pro Account Need a store');
-        }
     }
 
     public function getProAccountPoint()
@@ -93,6 +90,7 @@ class AccountProService
         $coinService->setCoinAmount($accountPointNeed)->insertPoint();
 
         app(RefererPointService::class)->distributePointAfterAccountUpgrading($this->user);
+        app(RefererPointService::class)->finalCalculateHoldPointAfterAccountPro($this->user);
 
         try {
             Mail::to($this->user->email)->send(new UpgradeMail($this->user->full_name));

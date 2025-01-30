@@ -528,6 +528,7 @@ class ItemController extends Controller
         }
 
 
+
         $validator = Validator::make($request->all(), [
             'name' => 'array',
             'name.0' => 'required',
@@ -540,7 +541,7 @@ class ItemController extends Controller
             'coin' => 'required|numeric|min:1',
             'affiliate_coin' => 'nullable|numeric|min:0',
             'affiliate_commission_rate' => 'required_if:is_affiliate,1|nullable|numeric|min:0',
-            'affiliate_expires' => 'nullable|date|after:today',
+            'affiliate_expires_at' => 'nullable|date|after:today',
             'affiliate_type' => ['required_if:is_affiliate,1', 'nullable', Rule::enum(AffiliateCommissionTypeEnum::class)],
         ], [
             'name.0.required' => translate('messages.item_default_name_required'),
@@ -549,8 +550,8 @@ class ItemController extends Controller
             'description.*.max' => translate('messages.description_length_warning'),
             'coin.required' => translate('User Purchase Coin Value required for item'),
             'affiliate_commission_rate.required_if' => 'The affiliate commission rate is required when the affiliate program is enabled.',
-            'affiliate_expires.date' => 'The affiliate expiration must be a valid date.',
-            'affiliate_expires.after' => 'The affiliate expiration date must be in the future.',
+            'affiliate_expires_at.date' => 'The affiliate expiration must be a valid date.',
+            'affiliate_expires_at.after' => 'The affiliate expiration date must be in the future.',
         ]);
 
         if ($request['discount_type'] == 'percent') {

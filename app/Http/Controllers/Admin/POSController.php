@@ -704,6 +704,7 @@ class POSController extends Controller
                             'item_details' => json_encode($product),
                             'quantity' => $c['quantity'],
                             'price' => $price,
+                            'coin' => $c['quantity'] * Helpers::getActualProductCoin($product, $customer),
                             'tax_amount' => Helpers::tax_calculate($product, $price),
                             'discount_on_item' => Helpers::product_discount_calculate($product, $price, $product->store)['discount_amount'],
                             'discount_type' => 'discount_on_product',
@@ -755,6 +756,7 @@ class POSController extends Controller
                             'item_details' => json_encode($product),
                             'quantity' => $c['quantity'],
                             'price' => $price,
+                            'coin' => $c['quantity'] * Helpers::getActualProductCoin($product, $customer),
                             'tax_amount' => Helpers::tax_calculate($product, $price),
                             'discount_on_item' => Helpers::product_discount_calculate($product, $price, $store)['discount_amount'],
                             'discount_type' => 'discount_on_product',
@@ -872,6 +874,7 @@ class POSController extends Controller
             }catch (\Exception $ex) {
                 info($ex->getMessage());
             }
+            CoinDistributedJob::dispatch($order)->afterCommit();
             //PlaceOrderMail end
             Toastr::success(translate('messages.order_placed_successfully'));
             if ($store?->is_valid_subscription && $store_sub->max_order != "unlimited" && $store_sub->max_order > 0 ) {

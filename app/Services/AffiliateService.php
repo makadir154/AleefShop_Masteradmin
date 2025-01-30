@@ -114,7 +114,7 @@ class AffiliateService
         return (int)round($points, 0);
     }
 
-    private  function creditedPointToCustomer(int $point, int $customerId, int  $orderId, int $storeId): bool
+    private  function creditedPointToCustomer(int $point, int $customerId, int  $orderId, int $storeId): bool | LoyaltyPointTransaction
     {
         $coinService = app(CoinService::class, [
             'userId' => $customerId,

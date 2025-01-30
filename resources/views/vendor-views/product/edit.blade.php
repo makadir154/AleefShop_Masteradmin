@@ -238,7 +238,7 @@
                                 <div class="col-sm-6 col-lg-4 showAffiliate">
                                     <div class="form-group mb-0">
                                         <label class="input-label" for="exampleFormControlInput1">{{translate('messages.affiliate expires')}}</label>
-                                            <input type="date" value="{{$product->affiliate_expires_at}}" name="affiliate_expires_at" class="form-control"
+                                            <input type="date" value="{{ date('Y-m-d',strtotime($product->affiliate_expires_at))}}" name="affiliate_expires_at" class="form-control"
                                                     placeholder="">
                                     </div>
                                 </div>

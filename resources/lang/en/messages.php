@@ -6118,4 +6118,8 @@ Smartly or Earn. ',
   'purchase List' => 'Purchase List',
   'inactive_purchases' => 'Inactive purchases',
   'active_purchases' => 'Active purchases',
+  'please_select_a_valid_delivery_location_on_the_map' => 'Please select a valid delivery location on the map',
+  'product_view_action' => 'Product view action',
+  'Fresh Meat & Chicken' => 'Fresh Meat & Chicken',
+  'Fresh Fish & SeaFood' => 'Fresh Fish & SeaFood',
 );

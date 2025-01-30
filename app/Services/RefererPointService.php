@@ -136,7 +136,7 @@ class RefererPointService
             foreach ($loyaltyUsers as $loyalty) {
 
                 $user = $loyalty->user;
-                if (!$loyalty || !$user) {
+                if (!$loyalty || !$user || !$user->isProAccount()) {
                     logs()->error('Failed to Update Status for Loyalty/User, can not find data for Affiliate', ['order' => $order]);
                     continue;
                 }
@@ -298,5 +298,44 @@ class RefererPointService
 
 
         return ['admin_commission' => $comission_amount + $order->additional_charge - $admin_subsidy - $admin_coupon_discount_subsidy - $ref_bonus_amount];
+    }
+
+    public function finalCalculateHoldPointAfterAccountPro(User $user)
+    {
+
+        $loyaltyPoints = LoyaltyPointTransaction::query()
+            ->whereIn('transaction_type', [TransactionTypeEnum::PURCHASE_REFER->value, TransactionTypeEnum::ACCOUNT_UPGRADE->value])
+            ->where('user_id', $user->id)
+            ->where('status', 0)
+            ->get();
+
+        try {
+
+            DB::beginTransaction();
+            foreach ($loyaltyPoints as $loyalty) {
+
+                $user = $loyalty->user;
+                if (!$loyalty || !$user || !$user->isProAccount()) {
+                    logs()->error('Failed to Update Status for Pending Loyalty Point, can not find data for Affiliate', ['user' => $user]);
+                    continue;
+                }
+
+                $current_balance = $user->loyalty_point + $loyalty->credit;
+                $loyalty->status = 1;
+                $loyalty->balance = $current_balance;
+                $loyalty->save();
+
+                $user->loyalty_point = $current_balance;
+                $user->save();
+            }
+
+            DB::commit();
+            return true;
+        } catch (Exception $ex) {
+            DB::rollBack();
+            logs()->error('Failed to credited Purchase Refer Coin to Customer', [$ex]);
+
+            return;
+        }
     }
 }

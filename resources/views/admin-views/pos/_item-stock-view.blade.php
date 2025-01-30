@@ -250,6 +250,7 @@
                         </div>
                     </div>
                 </div>
+                <x-point-earn coin="{{ $product->coin }}" />
 
                 @endif
                 @if (isset($stock) && $stock > 0 || !isset($stock) )
@@ -267,6 +268,7 @@
                     </button>
                 </div>
                 @else
+
                 <div class="d-flex justify-content-center mt-2">
                     <button class="btn btn-secondary" type="button" class="h--45px">
                         <i class="tio-shopping-cart"></i>
