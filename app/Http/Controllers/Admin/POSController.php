@@ -874,7 +874,6 @@ class POSController extends Controller
             }catch (\Exception $ex) {
                 info($ex->getMessage());
             }
-            CoinDistributedJob::dispatch($order)->afterCommit();
             //PlaceOrderMail end
             Toastr::success(translate('messages.order_placed_successfully'));
             if ($store?->is_valid_subscription && $store_sub->max_order != "unlimited" && $store_sub->max_order > 0 ) {

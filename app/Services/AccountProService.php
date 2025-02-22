@@ -120,7 +120,7 @@ class AccountProService
         $accountPointNeed =    $this->getProAccountPoint();
         $pointRemaining = $this->user->pro_account_coin - $accountPointNeed;
 
-        $message = 'No Worries , You need extra ' . abs($pointRemaining) . ' point to earn from Aleef Mart become a pro';
+        $message = 'No Worry , You can earn an additional ' . abs($pointRemaining) . ' points by  shopping at Aleef Mart at your convenience, to enjoy unlimited Pro opportunities';
 
         if ($pointRemaining >= 0)
             $message = "Hurray, Please Hit Upgrade Button and Enjoy Service";
