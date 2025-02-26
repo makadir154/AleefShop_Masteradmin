@@ -2,15 +2,16 @@
 
 namespace App\Services;
 
+use Exception;
+use App\Models\User;
+use App\Models\Store;
+use App\Models\BusinessSetting;
+use App\Mail\Affiliate\UpgradeMail;
+use Illuminate\Support\Facades\Mail;
+use Illuminate\Support\Facades\Cache;
+use App\Models\LoyaltyPointTransaction;
 use App\Enums\Customer\Coin\TransactionTypeEnum;
 use App\Http\Resources\ProCoinTransactionsResource;
-use App\Mail\Affiliate\UpgradeMail;
-use App\Models\BusinessSetting;
-use App\Models\LoyaltyPointTransaction;
-use App\Models\User;
-use Exception;
-use Illuminate\Support\Facades\Cache;
-use Illuminate\Support\Facades\Mail;
 
 class AccountProService
 {
@@ -59,6 +60,13 @@ class AccountProService
         if ($exchangeRate == 0) $exchangeRate = 1;
 
         return (abs($pointRemaining) / $exchangeRate);
+    }
+
+    public function revertProAccountIfAnyError()
+    {
+        $this->user->pro_activated_at = null;
+        $this->user->update();
+        logs()->info('Upgrade Account Reverted for this user', [$this->user]);
     }
 
     public function convertToProAccount(bool $byWallet = false)

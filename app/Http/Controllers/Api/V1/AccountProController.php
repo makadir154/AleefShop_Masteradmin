@@ -39,7 +39,8 @@ class AccountProController extends Controller
         } catch (Exception $ex) {
             logs()->error('Failed to upgrade account', [$ex]);
 
-            return response()->json(['message' => 'something went wrong on server']);
+            $this->proService->revertProAccountIfAnyError();
+            return response()->json(['message' => 'something went wrong on server'], 500);
         }
     }
 

@@ -668,21 +668,6 @@ class Store extends Model
             }
         });
 
-        static::created(function () {
-
-            Cache::forget('pro_stores_id');
-            Cache::rememberForever('pro_stores_id', function () {
-                return Store::select('id')->where('is_affiliate_enable', 1)->pluck('id')->toArray();
-            });
-        });
-
-        static::updated(function () {
-            Cache::forget('pro_stores_id');
-            Cache::rememberForever('pro_stores_id', function () {
-                return Store::select('id')->where('is_affiliate_enable', 1)->pluck('id')->toArray();
-            });
-        });
-
     }
 
     /**
@@ -740,8 +725,19 @@ class Store extends Model
         static::created(function ($store) {
             $store->slug = $store->generateSlug($store->name);
             $store->save();
+
+            Cache::forget('pro_stores_id');
+            Cache::rememberForever('pro_stores_id', function () {
+                return Store::select('id')->where('is_affiliate_enable', 1)->pluck('id')->toArray();
+            });
         });
         static::saved(function ($model) {
+
+            Cache::forget('pro_stores_id');
+            Cache::rememberForever('pro_stores_id', function () {
+                return Store::select('id')->where('is_affiliate_enable', 1)->pluck('id')->toArray();
+            });
+            
             if($model->isDirty('logo')){
                 $value = Helpers::getDisk();
 
