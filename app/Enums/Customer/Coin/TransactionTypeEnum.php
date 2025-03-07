@@ -2,8 +2,8 @@
 
 namespace App\Enums\Customer\Coin;
 enum TransactionTypeEnum : string {
-    
-    case ORDER_PLACE = 'order_place';
+
+    case ORDER_PLACE = 'shopping_rewards';
     case POINT_TO_WALLET = 'point_to_wallet';
     case SIGNUP_ACTION = 'signup_action';
     case RATING_ACTION = 'rating_action';
@@ -15,7 +15,7 @@ enum TransactionTypeEnum : string {
     case CASHBACK_REWARD = 'cashback_reward';
     case PURCHASE_REFER = 'purchase_refer';
     case STORE_REFER_EARN = 'store_refer_earn';
-    case ACCOUNT_UPGRADE = 'account_upgrade';
+    case ACCOUNT_UPGRADE = 'pro_bonuses';
     case PRODUCT_AFFILIATE = 'product_affiliate';
     case PRO_ACCOUNT_CONVERT = 'pro_account_convert';
     case DEPOSIT_COIN = 'deposit_coin';
