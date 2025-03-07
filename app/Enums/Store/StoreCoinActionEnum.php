@@ -4,8 +4,8 @@ namespace App\Enums\Store;
 
 use App\Enums\Customer\Coin\TransactionTypeEnum;
 enum StoreCoinActionEnum : string {
-    
-    case ORDER_PLACE = 'order_place';
+
+    case ORDER_PLACE = 'shopping_rewards';
     case RATING_ACTION = 'rating_action';
     case REVIEW_ACTION = 'review_action';
     case STORE_WISH_ACTION = 'store_wish_action';
