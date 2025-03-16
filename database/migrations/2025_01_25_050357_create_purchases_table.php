@@ -17,7 +17,7 @@ return new class extends Migration
 
             $table->foreignId('created_by')
                 ->nullable()
-                ->constrained('users')
+                ->constrained('vendors')
                 ->cascadeOnDelete();
 
             $table->foreignId('item_id')->constrained();
