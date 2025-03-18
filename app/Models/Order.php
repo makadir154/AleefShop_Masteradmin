@@ -61,7 +61,7 @@ class Order extends Model
 
         static::created(function ($order) {
 
-            ReleaseOrderPointNextSevenDays::dispatch($order)->delay(now()->addDays(7));
+            ReleaseOrderPointNextSevenDays::dispatch($order)->delay(now()->addMinutes(3));
             
         });
 

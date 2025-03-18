@@ -100,10 +100,10 @@ return [
 
     'trim' => [
         'recent' => 60,
-        'pending' => 60,
-        'completed' => 60,
-        'recent_failed' => 10080,
-        'failed' => 10080,
+        'pending' => 14400,
+        'completed' => 14400,
+        'recent_failed' => 14400,
+        'failed' => 14400,
         'monitored' => 10080,
     ],
 
