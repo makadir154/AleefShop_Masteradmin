@@ -162,7 +162,7 @@ class OrderService
             ->first();
 
         if (!$loyalty || !$storeCoin) {
-            logs()->error('Failed to Update Status for Both Loyalty and Store Coin, can not find data for Loyalty Point');
+            logs()->error('Failed to Update Status for Both Loyalty and Store Coin, can not find data for Loyalty Point, Order ID: ' . $this->order->id);
             return;
         }
 

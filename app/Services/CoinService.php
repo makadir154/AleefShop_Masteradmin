@@ -144,16 +144,17 @@ class CoinService
     public function dailyEarnLoyaltyPoint(int $userId)
     {
         return DB::table('loyalty_point_transactions')
-                ->where('user_id', $userId)
-                ->whereDate('created_at', Carbon::today())
-                ->sum('credit');
+            ->where('user_id', $userId)
+            ->whereIn('transaction_type', [TransactionTypeEnum::websiteAction()])
+            ->whereDate('created_at', Carbon::today())
+            ->sum('credit');
     }
 
     public function isUserExceedDailyPoint() : bool
     {
         // daily limit check only for website action , otherwise it returns true
 
-        if (!in_array($this->transactionTypeEnum->value, TransactionTypeEnum::websiteAction())) return false;
+        if (!in_array($this->transactionTypeEnum->value, TransactionTypeEnum::websiteAction())) return true;
 
         $dailyLimit = (int) $this->businessSettings['daily_coin_limit'] ?? 0;
         if ($dailyLimit == 0) return false;
