@@ -23,10 +23,6 @@ class LoyaltyPointController extends Controller
             return response()->json(['errors' => Helpers::error_processor($validator)], 403);
         }
 
-        if (!$request->user()->isProAccount()) {
-            return response()->json(['errors' => [['code' => 'point', 'message' => trans('messages.need_pro_account')]]], 403);
-        }
-
         if ($request->user()->loyalty_point <= 0 || $request->point < (int)BusinessSetting::where('key', 'loyalty_point_minimum_point')->first()->value || $request->point > $request->user()->loyalty_point - $request->user()->pro_account_coin) {
             return response()->json(['errors' => [ ['code' => 'point', 'message' => trans('messages.insufficient_point')]]], 403);
         }
