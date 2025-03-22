@@ -154,7 +154,7 @@ class CoinService
     {
         // daily limit check only for website action , otherwise it returns true
 
-        if (!in_array($this->transactionTypeEnum->value, TransactionTypeEnum::websiteAction())) return true;
+        if (!in_array($this->transactionTypeEnum->value, TransactionTypeEnum::websiteAction())) return false;
 
         $dailyLimit = (int) $this->businessSettings['daily_coin_limit'] ?? 0;
         if ($dailyLimit == 0) return false;

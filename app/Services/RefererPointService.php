@@ -120,7 +120,7 @@ class RefererPointService
     public function finalCalculationPurchaseReferPointAfterDelivered(Order $order)
     {
         if ($order->order_status !== 'delivered' || $order->payment_status !== 'paid') {
-            logs()->error("Job Failed to Point Distribute After Purchase ,  Order Status {$order->order_status} and payment : {$order->payment_status}");
+            logs()->error("Job(Purchase Refer Point) Failed to Point Distribute After Purchase ,  Order Status {$order->order_status} and payment : {$order->payment_status}");
             return false;
         }
 
@@ -137,7 +137,7 @@ class RefererPointService
 
                 $user = $loyalty->user;
                 if (!$loyalty || !$user || !$user->isProAccount()) {
-                    logs()->error('Failed to Update Status for Loyalty/User, can not find data for Affiliate', ['order' => $order]);
+                    logs()->error('Failed to Update Status for Loyalty/User, can not find data for Purchase Refer Point', ['order' => $order]);
                     continue;
                 }
 
