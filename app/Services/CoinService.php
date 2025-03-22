@@ -145,7 +145,7 @@ class CoinService
     {
         return DB::table('loyalty_point_transactions')
             ->where('user_id', $userId)
-            ->whereIn('transaction_type', [TransactionTypeEnum::websiteAction()])
+            ->whereIn('transaction_type', TransactionTypeEnum::websiteAction())
             ->whereDate('created_at', Carbon::today())
             ->sum('credit');
     }
