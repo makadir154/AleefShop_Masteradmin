@@ -1,7 +1,0 @@
-@forelse($orders as $order)
-<div class="r-card p-4">
-    <div class="flex justify-between gap-3"><div><div class="text-xl font-black">{{ $order->order_no }}</div><div class="r-sub">{{ strtoupper(str_replace('_',' ', $order->order_type)) }} • {{ $order->table->name ?? 'No table' }} • Waiter: {{ trim(($order->waiter->first_name ?? '').' '.($order->waiter->last_name ?? '')) ?: '-' }}</div></div><span class="badge {{ $order->kitchen_status === 'ready' ? 'b-green' : ($order->kitchen_status === 'preparing' ? 'b-blue' : 'b-warn') }}">{{ strtoupper($order->kitchen_status) }}</span></div>
-    <div class="mt-3 space-y-2">@foreach($order->items as $it)<div class="border rounded-xl p-3 bg-slate-50"><b>{{ number_format((float)$it->qty,2) }} × {{ $it->product_name }}</b><div class="r-sub">{{ $it->size }} @if($it->note) • {{ $it->note }} @endif</div></div>@endforeach</div>
-    <div class="grid grid-cols-3 gap-2 mt-3"><button class="r-btn" data-kitchen-status="{{ $order->id }}" data-status="preparing">Preparing</button><button class="r-btn r-btn-p" data-kitchen-status="{{ $order->id }}" data-status="ready">Ready</button><button class="r-btn" data-kitchen-status="{{ $order->id }}" data-status="served">Served</button></div>
-</div>
-@empty<div class="text-center text-gray-500 py-10">No kitchen orders.</div>@endforelse
