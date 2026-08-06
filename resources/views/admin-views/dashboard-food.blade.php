@@ -1,4 +1,4 @@
-@extends('layouts.admin.app')
+﻿@extends('layouts.admin.app')
 
 @section('title',\App\Models\BusinessSetting::where(['key'=>'business_name'])->first()->value??translate('messages.dashboard'))
 
@@ -9,13 +9,16 @@
 @section('content')
     <div class="content container-fluid">
         @if(auth('admin')->user()->role_id == 1)
-        @php($mod = \App\Models\Module::find(Config::get('module.current_module_id')))
+        @php
+            $mod = \App\Models\Module::find(Config::get('module.current_module_id'));
+        @endphp
         <!-- Page Header -->
         <div class="page-header">
             <div class="row align-items-center py-2">
+                @if($mod)
                 <div class="col-sm mb-2 mb-sm-0">
                     <div class="d-flex align-items-center">
-                        <img class="onerror-image" data-onerror-image="{{asset('/public/assets/admin/img/grocery.svg')}}" src="{{$mod->icon_full_url }}"
+                        <img class="onerror-image" data-onerror-image="{{public_asset('assets/admin/img/grocery.svg')}}" src="{{$mod->icon_full_url }}"
                         width="38" alt="img">
                         <div class="w-0 flex-grow pl-2">
                             <h1 class="page-header-title mb-0">{{translate($mod->module_name)}} {{translate('messages.Dashboard')}}.</h1>
@@ -23,11 +26,17 @@
                         </div>
                     </div>
                 </div>
+                @else
+                <div class="col-sm mb-2 mb-sm-0">
+                    <h1 class="page-header-title mb-0">{{translate('messages.Dashboard')}}</h1>
+                    <p class="page-header-text m-0">{{translate('messages.Please select a valid module')}}</p>
+                </div>
+                @endif
 
                 <div class="col-sm-auto min--280">
                     <select name="zone_id" class="form-control js-select2-custom fetch_data_zone_wise">
                         <option value="all">{{ translate('messages.All_Zones') }}</option>
-                        @foreach(\App\Models\Zone::orderBy('name')->get() as $zone)
+                        @foreach(\App\Models\Zone::byCountry(session('selected_country'))->orderBy('name')->get() as $zone)
                             <option
                                 value="{{$zone['id']}}" {{$params['zone_id'] == $zone['id']?'selected':''}}>
                                 {{$zone['name']}}
@@ -35,9 +44,98 @@
                         @endforeach
                     </select>
                 </div>
+                
+                <!-- Country selector temporarily disabled for troubleshooting -->
+                <!--
+                <div class="col-sm-auto min--280">
+                    <select name="country_code" class="form-control js-select2-custom fetch_data_country_wise">
+                        <option value="all">{{ translate('All Countries') }}</option>
+                        @php
+                            try {
+                                $countries = \App\Models\Country::where('is_active', true)->orderBy('name')->get();
+                            } catch (\Exception $e) {
+                                $countries = collect();
+                            }
+                        @endphp
+                        @foreach($countries as $country)
+                            <option
+                                value="{{$country['iso2']}}" {{($params['country_code'] ?? 'all') == $country['iso2']?'selected':''}}>
+                                {{$country['name']}} ({{$country['currency_code'] ?? 'N/A'}})
+                            </option>
+                        @endforeach
+                    </select>
+                </div>
+                -->
             </div>
         </div>
         <!-- End Page Header -->
+        
+        <!-- Currency Information Bar -->
+        <div class="card mb-3 currency-info-bar">
+            <div class="card-body py-2">
+                <div class="row align-items-center">
+                    <div class="col-md-6">
+                        <div class="d-flex align-items-center">
+                            @php
+                                $selectedCountryCode = session('selected_country', 'AE');
+                                $selectedCurrency = session('selected_currency', 'AED');
+                                $selectedCountry = \App\Models\Country::where('iso2', $selectedCountryCode)->first();
+                                $currency = \App\Models\Currency::where('currency_code', $selectedCurrency)->first();
+                                
+                                if (!$selectedCountry) {
+                                    $selectedCountry = \App\Models\Country::where('is_default', true)->first();
+                                    if (!$selectedCountry) {
+                                        $selectedCountry = \App\Models\Country::where('iso2', 'AE')->first();
+                                    }
+                                }
+                                
+                                if (!$currency && $selectedCountry) {
+                                    $currency = \App\Models\Currency::where('currency_code', $selectedCountry->currency_code)->first();
+                                }
+                            @endphp
+                            
+                            <div class="mr-3">
+                                <img src="{{ $selectedCountry ? $selectedCountry->flag_url : 'https://flagcdn.com/w20/ae.png' }}" 
+                                     alt="Flag" style="width: 30px; height: 22px;" class="rounded">
+                            </div>
+                            <div>
+                                <h6 class="mb-0 text-primary">
+                                    {{ translate('Selected Country') }}: {{ $selectedCountry ? $selectedCountry->name : 'UAE' }}
+                                </h6>
+                                <small class="text-muted">
+                                    {{ translate('All amounts displayed in') }} 
+                                    <strong>{{ $currency ? $currency->currency_code : 'AED' }}</strong>
+                                    ({{ $currency ? $currency->currency_symbol : 'د.إ' }})
+                                </small>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="col-md-6 text-md-right">
+                        <div class="d-flex align-items-center justify-content-md-end">
+                            <div class="mr-3">
+                                <div class="text-primary font-weight-bold">
+                                    {{ $currency ? $currency->currency_code : 'AED' }}
+                                </div>
+                                <small class="text-muted">{{ translate('messages.currency') }} {{ translate('messages.code') }}</small>
+                            </div>
+                            <div class="mr-3">
+                                <div class="text-success font-weight-bold">
+                                    {{ $currency ? $currency->currency_symbol : 'د.إ' }}
+                                </div>
+                                <small class="text-muted">{{ translate('messages.symbol') }}</small>
+                            </div>
+                            <div>
+                                <div class="text-info font-weight-bold">
+                                    {{ $currency ? number_format($currency->exchange_rate, 4) : '1.0000' }}
+                                </div>
+                                <small class="text-muted">{{ translate('messages.exchange') }} {{ translate('messages.rate') }}</small>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+        
         <!-- Stats -->
         <div class="card mb-3">
             <div class="card-body pt-0">
@@ -62,7 +160,7 @@
                 <div class="row g-2" id="order_stats">
                     <div class="col-sm-6 col-lg-3">
                         <div class="__dashboard-card-2">
-                            <img src="{{asset('/public/assets/admin/img/dashboard/food/items.svg')}}" alt="dashboard/grocery">
+                            <img src="{{public_asset('assets/admin/img/dashboard/food/items.svg')}}" alt="dashboard/grocery">
                             <h6 class="name">{{ translate('messages.foods') }}</h6>
                             <h3 class="count">{{ $data['total_items'] }}</h3>
                             <div class="subtxt">{{ $data['new_items'] }} {{ translate('newly added') }}</div>
@@ -70,7 +168,7 @@
                     </div>
                     <div class="col-sm-6 col-lg-3">
                         <div class="__dashboard-card-2">
-                            <img src="{{asset('/public/assets/admin/img/dashboard/food/orders.svg')}}" alt="dashboard/grocery">
+                            <img src="{{public_asset('assets/admin/img/dashboard/food/orders.svg')}}" alt="dashboard/grocery">
                             <h6 class="name">{{ translate('messages.orders') }}</h6>
                             <h3 class="count">{{ $data['total_orders'] }}</h3>
                             <div class="subtxt">{{ $data['new_orders'] }} {{ translate('newly added') }}</div>
@@ -78,7 +176,7 @@
                     </div>
                     <div class="col-sm-6 col-lg-3">
                         <div class="__dashboard-card-2">
-                            <img src="{{asset('/public/assets/admin/img/dashboard/food/stores.svg')}}" alt="dashboard/grocery">
+                            <img src="{{public_asset('assets/admin/img/dashboard/food/stores.svg')}}" alt="dashboard/grocery">
                             <h6 class="name">{{ translate('messages.restaurants') }}</h6>
                             <h3 class="count">{{ $data['total_stores'] }}</h3>
                             <div class="subtxt">{{ $data['new_stores'] }} {{ translate('newly added') }}</div>
@@ -86,7 +184,7 @@
                     </div>
                     <div class="col-sm-6 col-lg-3">
                         <div class="__dashboard-card-2">
-                            <img src="{{asset('/public/assets/admin/img/dashboard/food/customers.svg')}}" alt="dashboard/grocery">
+                            <img src="{{public_asset('assets/admin/img/dashboard/food/customers.svg')}}" alt="dashboard/grocery">
                             <h6 class="name">{{ translate('messages.customers') }}</h6>
                             <h3 class="count">{{ $data['total_customers'] }}</h3>
                             <div class="subtxt">{{ $data['new_customers'] }} {{ translate('newly added') }}</div>
@@ -98,7 +196,7 @@
                                 <a class="order--card h-100" href="{{route('admin.order.list',['searching_for_deliverymen'])}}">
                                     <div class="d-flex justify-content-between align-items-center">
                                         <h6 class="card-subtitle d-flex justify-content-between m-0 align-items-center">
-                                            <img src="{{asset('/public/assets/admin/img/dashboard/grocery/unassigned.svg')}}" alt="dashboard" class="oder--card-icon">
+                                            <img src="{{public_asset('assets/admin/img/dashboard/grocery/unassigned.svg')}}" alt="dashboard" class="oder--card-icon">
                                             <span>{{translate('messages.unassigned_orders')}}</span>
                                         </h6>
                                         <span class="card-title text-3F8CE8">
@@ -112,7 +210,7 @@
                                 <a class="order--card h-100" href="{{route('admin.order.list',['accepted'])}}">
                                     <div class="d-flex justify-content-between align-items-center">
                                         <h6 class="card-subtitle d-flex justify-content-between m-0 align-items-center">
-                                            <img src="{{asset('/public/assets/admin/img/dashboard/grocery/accepted.svg')}}" alt="dashboard" class="oder--card-icon">
+                                            <img src="{{public_asset('assets/admin/img/dashboard/grocery/accepted.svg')}}" alt="dashboard" class="oder--card-icon">
                                             <span>{{translate('Accepted by Delivery Man')}}</span>
                                         </h6>
                                         <span class="card-title text-success">
@@ -125,7 +223,7 @@
                                 <a class="order--card h-100" href="{{route('admin.order.list',['processing'])}}">
                                     <div class="d-flex justify-content-between align-items-center">
                                         <h6 class="card-subtitle d-flex justify-content-between m-0 align-items-center">
-                                            <img src="{{asset('/public/assets/admin/img/dashboard/grocery/packaging.svg')}}" alt="dashboard" class="oder--card-icon">
+                                            <img src="{{public_asset('assets/admin/img/dashboard/grocery/packaging.svg')}}" alt="dashboard" class="oder--card-icon">
                                             <span>{{translate('Cooking')}}</span>
                                         </h6>
                                         <span class="card-title text-FFA800">
@@ -139,7 +237,7 @@
                                 <a class="order--card h-100" href="{{route('admin.order.list',['item_on_the_way'])}}">
                                     <div class="d-flex justify-content-between align-items-center">
                                         <h6 class="card-subtitle d-flex justify-content-between m-0 align-items-center">
-                                            <img src="{{asset('/public/assets/admin/img/dashboard/grocery/out-for.svg')}}" alt="dashboard" class="oder--card-icon">
+                                            <img src="{{public_asset('assets/admin/img/dashboard/grocery/out-for.svg')}}" alt="dashboard" class="oder--card-icon">
                                             <span>{{translate('Out for Delivery')}}</span>
                                         </h6>
                                         <span class="card-title text-success">
@@ -153,7 +251,7 @@
                                 <a class="order--card h-100" href="{{route('admin.order.list',['delivered'])}}">
                                     <div class="d-flex justify-content-between align-items-center">
                                         <h6 class="card-subtitle d-flex justify-content-between m-0 align-items-center">
-                                            <img src="{{asset('/public/assets/admin/img/dashboard/grocery/delivered.svg')}}" alt="dashboard" class="oder--card-icon">
+                                            <img src="{{public_asset('assets/admin/img/dashboard/grocery/delivered.svg')}}" alt="dashboard" class="oder--card-icon">
                                             <span>{{translate('messages.delivered')}}</span>
                                         </h6>
                                         <span class="card-title text-success">
@@ -167,7 +265,7 @@
                                 <a class="order--card h-100" href="{{route('admin.order.list',['canceled'])}}">
                                     <div class="d-flex justify-content-between align-items-center">
                                         <h6 class="card-subtitle d-flex justify-content-between m-0 align-items-center">
-                                            <img src="{{asset('/public/assets/admin/img/order-status/canceled.svg')}}" alt="dashboard" class="oder--card-icon">
+                                            <img src="{{public_asset('assets/admin/img/order-status/canceled.svg')}}" alt="dashboard" class="oder--card-icon">
                                             <span>{{translate('messages.canceled')}}</span>
                                         </h6>
                                         <span class="card-title text-danger">
@@ -181,7 +279,7 @@
                                 <a class="order--card h-100" href="{{route('admin.order.list',['refunded'])}}">
                                     <div class="d-flex justify-content-between align-items-center">
                                         <h6 class="card-subtitle d-flex justify-content-between m-0 align-items-center">
-                                            <img src="{{asset('/public/assets/admin/img/order-status/refunded.svg')}}" alt="dashboard" class="oder--card-icon">
+                                            <img src="{{public_asset('assets/admin/img/order-status/refunded.svg')}}" alt="dashboard" class="oder--card-icon">
                                             <span>{{translate('messages.refunded')}}</span>
                                         </h6>
                                         <span class="card-title text-danger">
@@ -195,7 +293,7 @@
                                 <a class="order--card h-100" href="{{route('admin.order.list',['failed'])}}">
                                     <div class="d-flex justify-content-between align-items-center">
                                         <h6 class="card-subtitle d-flex justify-content-between m-0 align-items-center">
-                                            <img src="{{asset('/public/assets/admin/img/order-status/payment-failed.svg')}}" alt="dashboard" class="oder--card-icon">
+                                            <img src="{{public_asset('assets/admin/img/order-status/payment-failed.svg')}}" alt="dashboard" class="oder--card-icon">
                                             <span>{{translate('messages.payment_failed')}}</span>
                                         </h6>
                                         <span class="card-title text-danger">
@@ -386,12 +484,12 @@
 @endsection
 
 @push('script')
-    <script src="{{asset('public/assets/admin')}}/vendor/chart.js/dist/Chart.min.js"></script>
-    <script src="{{asset('public/assets/admin')}}/vendor/chart.js.extensions/chartjs-extensions.js"></script>
-    <script src="{{asset('public/assets/admin')}}/vendor/chartjs-plugin-datalabels/dist/chartjs-plugin-datalabels.min.js"></script>
+    <script src="{{public_asset('assets/admin')}}/vendor/chart.js/dist/Chart.min.js"></script>
+    <script src="{{public_asset('assets/admin')}}/vendor/chart.js.extensions/chartjs-extensions.js"></script>
+    <script src="{{public_asset('assets/admin')}}/vendor/chartjs-plugin-datalabels/dist/chartjs-plugin-datalabels.min.js"></script>
 
     <!-- Apex Charts -->
-    <script src="{{asset('/public/assets/admin/js/apex-charts/apexcharts.js')}}"></script>
+    <script src="{{public_asset('assets/admin/js/apex-charts/apexcharts.js')}}"></script>
     <!-- Apex Charts -->
 
 @endpush
@@ -529,6 +627,14 @@
             fetch_data_zone_wise(zone_id);
         })
 
+        // Country filtering temporarily disabled
+        /*
+        $('.fetch_data_country_wise').on('change', function (){
+            let country_code = $(this).val();
+            fetch_data_country_wise(country_code);
+        })
+        */
+
         function fetch_data_zone_wise(zone_id) {
             $.ajaxSetup({
                 headers: {
@@ -560,6 +666,41 @@
                 }
             });
         }
+
+        // Country filtering function temporarily disabled
+        /*
+        function fetch_data_country_wise(country_code) {
+            $.ajaxSetup({
+                headers: {
+                    'X-CSRF-TOKEN': $('meta[name="csrf-token"]').attr('content')
+                }
+            });
+            $.post({
+                url: '{{route('admin.dashboard-stats.country')}}',
+                data: {
+                    country_code: country_code
+                },
+                beforeSend: function () {
+                    $('#loading').show()
+                },
+                success: function (data) {
+                    insert_param('country_code', country_code);
+                    $('#order_stats').html(data.order_stats);
+                    $('#user-overview-boarde').html(data.user_overview);
+                    $('#monthly-earning-graph').html(data.monthly_graph);
+                    $('#popular-restaurants-view').html(data.popular_restaurants);
+                    $('#top-deliveryman-view').html(data.top_deliveryman);
+                    $('#top-rated-foods-view').html(data.top_rated_foods);
+                    $('#top-restaurants-view').html(data.top_restaurants);
+                    $('#top-selling-foods-view').html(data.top_selling_foods);
+                    $('#stat_zone').html(data.stat_zone);
+                },
+                complete: function () {
+                    $('#loading').hide()
+                }
+            });
+        }
+        */
         $('.user_overview_stats_update').on('change', function (){
             let type = $(this).val();
             user_overview_stats_update(type);

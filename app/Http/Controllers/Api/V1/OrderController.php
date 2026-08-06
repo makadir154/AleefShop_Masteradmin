@@ -40,6 +40,7 @@ use App\Models\ParcelDeliveryInstruction;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\Rules\Password;
 use MatanYadaev\EloquentSpatial\Objects\Point;
+use App\Models\Currency; // Added missing import
 
 class OrderController extends Controller
 {
@@ -110,10 +111,40 @@ class OrderController extends Controller
             'contact_person_number' => $request->user ? 'nullable' : 'required',
             'contact_person_email' => $request->user ? 'nullable' : 'required',
             'password' => $request->create_new_user ? ['required', Password::min(8)] : 'nullable',
+            'currency_code' => 'nullable|string|size:3|exists:currencies,currency_code',
         ]);
 
         if ($validator->fails()) {
             return response()->json(['errors' => Helpers::error_processor($validator)], 403);
+        }
+
+        // Handle currency selection
+        $userId = $request->user()?->id;
+        $guestId = $request->guest_id;
+        $selectedCurrency = $request->currency_code;
+
+        // Get user's preferred currency or default
+        if (!$selectedCurrency) {
+            $userCurrency = \App\Services\CurrencyService::getUserCurrency($userId, $guestId);
+            $selectedCurrency = $userCurrency ? $userCurrency->currency_code : Helpers::currency_code();
+        }
+
+        // Validate currency is active
+        $currency = Currency::where('currency_code', $selectedCurrency)->active()->first();
+        if (!$currency) {
+            return response()->json([
+                'errors' => [['code' => 'currency_code', 'message' => 'Selected currency is not active']]
+            ], 403);
+        }
+
+        // Validate payment method supports the currency
+        if ($request->payment_method === 'digital_payment') {
+            $isSupported = \App\Services\CurrencyService::validateCurrencyForPayment($selectedCurrency, 'digital_payment');
+            if (!$isSupported) {
+                return response()->json([
+                    'errors' => [['code' => 'currency_payment', 'message' => 'Selected currency is not supported by digital payment methods']]
+                ], 403);
+            }
         }
 
         if($request->create_new_user){
@@ -515,6 +546,11 @@ class OrderController extends Controller
 
         $order->user_id = $request->user ? $request->user->id : $request['guest_id'];
         $order->order_amount = $request['order_amount'];
+        $order->currency_code = $selectedCurrency;
+        $order->exchange_rate = $currency->exchange_rate;
+        $order->original_order_amount = $selectedCurrency !== Helpers::currency_code() 
+            ? \App\Services\CurrencyService::convert($request['order_amount'], $selectedCurrency, Helpers::currency_code())
+            : $request['order_amount'];
         $order->payment_status = ($request->partial_payment ? 'partially_paid' : ($request['payment_method'] == 'wallet' ? 'paid' : 'unpaid'));
         $order->order_status = $order_status;
         $order->coupon_code = $request['coupon_code'];
@@ -661,7 +697,7 @@ class OrderController extends Controller
                             $product_price += $price * $or_d['quantity'];
                             $store_discount_amount += $or_d['discount_on_item'] * $or_d['quantity'];
                         } else {
-                            if (count(json_decode($product['variations'], true)) > 0) {
+                            if (count((json_decode($product['variations'], true)) ?? []) > 0) {
                                 $variant_data = Helpers::variation_price($product, json_encode($c['variation']));
                                 $price = $variant_data['price'];
                                 $stock = $variant_data['stock'];
@@ -746,7 +782,7 @@ class OrderController extends Controller
                             ], 406);
                         }
                         if ($product->module->module_type == 'food' && $product->food_variations) {
-                            // if (count(json_decode($product['variations'], true)) > 0) {
+                            // if (count((json_decode($product['variations'], true)) ?? []) > 0) {
                             //     $price = Helpers::variation_price($product, json_encode($c['variation']));
                             // } else {
                             $product_variations = json_decode($product->food_variations, true);
@@ -790,7 +826,7 @@ class OrderController extends Controller
                             $order_details[] = $or_d;
                         } else {
 
-                            if (count(json_decode($product['variations'], true)) > 0 && count($c['variation'])>0) {
+                            if (count((json_decode($product['variations'], true)) ?? []) > 0 && count($c['variation'])>0) {
                                 $variant_data = Helpers::variation_price($product, json_encode($c['variation']));
                                 $price = $variant_data['price'];
                                 $stock = $variant_data['stock'];

@@ -1,4 +1,6 @@
 @foreach ($stores as $k => $store)
+@php($currencyCode = $currencyCode ?? null)
+@php($formatCurrency = fn($value) => \App\CentralLogics\Helpers::format_currency($value, $currencyCode))
 @php($delivered = $store->orders->where('order_status', 'delivered')->count())
 @php($canceled = $store->orders->where('order_status', 'canceled')->count())
 @php($refunded = $store->orders->where('order_status', 'refunded')->count())
@@ -15,7 +17,7 @@
         {{ $delivered }}
     </td>
     <td class="text-center">
-        {{\App\CentralLogics\Helpers::number_format_short($store->orders->where('order_status','delivered')->sum('order_amount'))}}
+        {{ $formatCurrency($store->orders->where('order_status','delivered')->sum('order_amount')) }}
     </td>
     <td class="text-center">
         {{ ($store->orders->count() > 0 && $delivered > 0)? number_format((100*$delivered)/$store->orders->count(), config('round_up_to_digit')): 0 }}%

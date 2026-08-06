@@ -17,13 +17,13 @@ return new class extends Migration
             $table->foreignId('package_id');
             $table->foreignId('store_id');
             $table->foreignId('store_subscription_id')->nullable();
-            $table->double('price', 24, 3)->default(0);
-            $table->double('previous_due', 24, 3)->default(0);
+            $table->decimal('price', 24, 3)->default(0);
+            $table->decimal('previous_due', 24, 3)->default(0);
             $table->integer('validity')->default(0);
             $table->string('payment_method', 191);
             $table->string('payment_status', 191);
             $table->string('reference', 191)->nullable();
-            $table->double('paid_amount',24, 2);
+            $table->decimal('paid_amount', 24, 2);
             $table->integer('discount')->default(0);
             $table->json('package_details');
             $table->string('created_by', 50);

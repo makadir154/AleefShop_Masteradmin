@@ -89,7 +89,7 @@ class Coupon extends Model
      */
     public function getTitleAttribute($value): mixed
     {
-        if (count($this->translations) > 0) {
+        if (count(($this->translations) ?? []) > 0) {
             foreach ($this->translations as $translation) {
                 // dd($translation['key']);
                 if ($translation['key'] == 'title') {

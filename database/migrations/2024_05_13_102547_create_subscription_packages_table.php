@@ -14,7 +14,7 @@ return new class extends Migration
         Schema::create('subscription_packages', function (Blueprint $table) {
             $table->id();
             $table->string('package_name',191);
-            $table->double('price', 24, 3);
+            $table->decimal('price', 24, 3);
             $table->integer('validity');
             $table->string('max_order')->default('unlimited');
             $table->string('max_product')->default('unlimited');

@@ -1,4 +1,4 @@
-<html>
+﻿<html>
 <head>
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>{{translate('order_transaction_statement')}}</title>
@@ -221,7 +221,7 @@
                 </h4>
             </th>
             <th class="content-position-y text-right">
-                <img height="50" src="{{asset("/storage/app/public/business/$company_web_logo")}}" alt="">
+                <img height="50" src="{{public_asset("/storage/app/public/business/$company_web_logo")}}" alt="">
             </th>
         </tr>
     </table>

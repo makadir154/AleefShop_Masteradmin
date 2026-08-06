@@ -47,6 +47,10 @@ class Zone extends Model
     protected $fillable = [
         'name',
         'display_name',
+        'country',
+        'state',
+        'city',
+        'currency_id',
         'coordinates',
         'status',
         'store_wise_topic',
@@ -76,7 +80,7 @@ class Zone extends Model
     }
 
     public function getNameAttribute($value){
-        if (count($this->translations) > 0) {
+        if (count(($this->translations) ?? []) > 0) {
             foreach ($this->translations as $translation) {
                 if ($translation['key'] == 'name') {
                     return $translation['value'];
@@ -88,7 +92,7 @@ class Zone extends Model
     }
 
     public function getDisplayNameAttribute($value){
-        if (count($this->translations) > 0) {
+        if (count(($this->translations) ?? []) > 0) {
             foreach ($this->translations as $translation) {
                 if ($translation['key'] == 'display_name') {
                     return $translation['value'];
@@ -127,6 +131,61 @@ class Zone extends Model
 
     public function scopeContains($query,$abc){
         return $query->whereRaw("ST_Distance_Sphere(coordinates, POINT({$abc}))");
+    }
+
+    /**
+     * Scope to filter zones by country
+     */
+    public function scopeByCountry($query, $countryCode = null)
+    {
+        if (!$countryCode || $countryCode === 'all') {
+            return $query;
+        }
+        
+        // Join with countries table to filter by iso2 code
+        return $query->whereHas('countryRelation', function($q) use ($countryCode) {
+            $q->where('iso2', $countryCode);
+        });
+    }
+
+    /**
+     * Get zones for selected country from session
+     */
+    public static function getBySelectedCountry()
+    {
+        $selectedCountry = session('selected_country', null);
+        
+        if ($selectedCountry && $selectedCountry !== 'all') {
+            return static::whereHas('countryRelation', function($q) use ($selectedCountry) {
+                $q->where('iso2', $selectedCountry);
+            })->where('status', 1)->get();
+        }
+        
+        return static::where('status', 1)->get();
+    }
+
+    /**
+     * Relationship to Country
+     */
+    public function countryRelation()
+    {
+        return $this->belongsTo(\App\Models\Country::class, 'country', 'id');
+    }
+
+    /**
+     * Relationship to State
+     */
+    public function state()
+    {
+        return $this->belongsTo(\App\Models\State::class, 'state', 'id');
+    }
+
+    /**
+     * Relationship to City
+     */
+    public function city()
+    {
+        return $this->belongsTo(\App\Models\City::class, 'city', 'id');
     }
 
     protected static function booted(): void

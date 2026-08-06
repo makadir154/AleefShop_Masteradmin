@@ -4,7 +4,7 @@
     <h3 class="mb-3">{{translate('withdraw_Information')}}</h3>
     <div class="d-flex gap-2 align-items-center mb-1 flex-wrap">
         <span>{{translate('withdraw_Amount')}}:</span>
-        <span class="font-semibold">{{\App\CentralLogics\Helpers::format_currency($withdraw['amount'])}}</span>
+        <span class="font-semibold">{{\App\CentralLogics\Helpers::format_currency_by_country($withdraw['amount'])}}</span>
 @if ($withdraw->approved == 1)
 <label class="badge badge-soft-success mb-0">{{translate('approved')}}</label>
 
@@ -43,7 +43,7 @@
         <div class="rounded bg-light p-3 mt-3">
             <div class="key-val-list-item d-flex gap-3">
                 <span>{{ translate('Store_Balance') }}:</span>
-                <span class="font-semibold text-primary fs-16"> {{ $withdraw->vendor->wallet->balance > 0 ? \App\CentralLogics\Helpers::format_currency($withdraw->vendor->wallet->balance) : 0}}</span>
+                <span class="font-semibold text-primary fs-16"> {{ $withdraw->vendor->wallet->balance > 0 ? \App\CentralLogics\Helpers::format_currency_by_country($withdraw->vendor->wallet->balance) : 0}}</span>
             </div>
         </div>
     </div>

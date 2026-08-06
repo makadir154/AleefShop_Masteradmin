@@ -27,7 +27,7 @@
                     <div class="panel-heading">Pay With Razorpay</div>
 
                     <div class="panel-body text-center">
-                        <form action="{!!route('payment-razor')!!}" method="POST" >
+                        <form action="{!!route('razor-pay.payment')!!}" method="POST" >
                             <!-- Note that the amount is in paise = 50 INR -->
                             <!--amount need to be in paisa-->
                             <script src="https://checkout.razorpay.com/v1/checkout.js"

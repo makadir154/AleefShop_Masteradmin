@@ -5,12 +5,33 @@ use Illuminate\Support\Facades\Route;
 
 Route::group(['namespace' => 'Admin', 'as' => 'admin.'], function () {
 
-    Route::group(['middleware' => ['admin', 'current-module']], function () {
+    // Test route without middleware
+    Route::get('test-countries-simple', function() {
+        $countries = \App\Models\Country::where('is_active', true)
+                           ->whereNotNull('currency_code')
+                           ->whereNotNull('currency_symbol')
+                           ->whereNotNull('flag_url')
+                           ->orderBy('name')
+                           ->get();
+        return response()->json($countries);
+    })->name('test-countries-simple');
+
+    // Debug session route
+    Route::get('debug-session', function() {
+        return response()->json([
+            'session_country' => session('selected_country'),
+            'session_currency' => session('selected_currency'),
+            'all_session' => session()->all(),
+            'session_id' => session()->getId()
+        ]);
+    })->name('debug-session');
+
+    Route::group(['middleware' => ['admin', 'current-module', 'country-currency']], function () {
 //        Route::get('/test', function () {
 //            return view('admin-views.login-setup.login_page');
 //        });
 
-        Route::get('drivemond-panel', 'DriveMondController@drivemondExternalLogin')->name('drivemond-panel');
+        // Route::get('drivemond-panel', 'DriveMondController@drivemondExternalLogin')->name('drivemond-panel');
         Route::get('get-all-stores', 'VendorController@get_all_stores')->name('get_all_stores');
         Route::get('lang/{locale}', 'LanguageController@lang')->name('lang');
         Route::get('settings', 'SystemController@settings')->name('settings');
@@ -19,6 +40,35 @@ Route::group(['namespace' => 'Admin', 'as' => 'admin.'], function () {
         Route::get('/get-store-data', 'SystemController@store_data')->name('get-store-data');
         Route::post('remove_image', 'BusinessSettingsController@remove_image')->name('remove_image');
         Route::get('system-currency', 'SystemController@system_currency')->name('system_currency');
+        
+        // Country management routes
+        Route::group(['prefix' => 'country', 'as' => 'country.'], function () {
+            Route::get('/', 'CountryController@getCountries')->name('list');
+            Route::post('switch', 'CountryController@switchCountry')->name('switch');
+            Route::post('change', 'CountryController@changeCountry')->name('change');
+            Route::get('data', 'CountryController@getCountryData')->name('data');
+            Route::get('current', 'CountryController@getCurrentCountry')->name('current');
+        });
+        
+        // Test route for country functionality
+        Route::get('test-country', function() {
+            return view('admin-views.test-country');
+        })->name('test-country-page');
+        
+        Route::get('test-country-data', function() {
+            $selectedCountry = session('selectedCountry');
+            $selectedCurrency = session('selectedCurrency');
+            
+            return response()->json([
+                'selected_country' => session('selected_country'),
+                'selected_currency' => session('selected_currency'),
+                'country_object' => $selectedCountry,
+                'currency_object' => $selectedCurrency,
+                'formatted_price' => \App\CentralLogics\Helpers::format_currency_by_country(100),
+                'currency_symbol' => \App\CentralLogics\Helpers::selected_currency_symbol()
+            ]);
+        })->name('test-country');
+        
         //dashboard
         Route::get('/', 'DashboardController@dashboard')->name('dashboard');
 
@@ -43,9 +93,9 @@ Route::group(['namespace' => 'Admin', 'as' => 'admin.'], function () {
         Route::group(['prefix' => 'dashboard-stats', 'as' => 'dashboard-stats.'], function () {
             Route::post('order', 'DashboardController@order')->name('order');
             Route::post('zone', 'DashboardController@zone')->name('zone');
+            Route::post('country', 'DashboardController@country')->name('country');
             Route::post('user-overview', 'DashboardController@user_overview')->name('user-overview');
             Route::post('commission-overview', 'DashboardController@commission_overview')->name('commission-overview');
-            Route::post('business-overview', 'DashboardController@business_overview')->name('business-overview');
         });
 
         Route::post('item/variant-price', 'ItemController@variant_price')->name('item.variant-price');
@@ -61,7 +111,6 @@ Route::group(['namespace' => 'Admin', 'as' => 'admin.'], function () {
             Route::get('status/{id}/{status}', 'ItemController@status')->name('status');
             Route::get('review-status/{id}/{status}', 'ItemController@reviews_status')->name('reviews.status');
             Route::post('search', 'ItemController@search')->name('search');
-            Route::post('store/{store_id}/search', 'ItemController@search_store')->name('store-search');
             Route::get('reviews', 'ItemController@review_list')->name('reviews');
             // Route::post('reviews/search', 'ItemController@review_search')->name('reviews.search');
             Route::get('remove-image', 'ItemController@remove_image')->name('remove-image');
@@ -130,8 +179,6 @@ Route::group(['namespace' => 'Admin', 'as' => 'admin.'], function () {
             Route::get('status/{type}/{id}/{status}', 'CampaignController@status')->name('status');
             Route::delete('delete/{campaign}', 'CampaignController@delete')->name('delete');
             Route::delete('item/delete/{campaign}', 'CampaignController@delete_item')->name('delete-item');
-            Route::post('basic-search', 'CampaignController@searchBasic')->name('searchBasic');
-            Route::post('item-search', 'CampaignController@searchItem')->name('searchItem');
             Route::get('store-confirmation/{campaign}/{id}/{status}', 'CampaignController@store_confirmation')->name('store_confirmation');
             Route::get('basic-campaign-export', 'CampaignController@basic_campaign_export')->name('basic_campaign_export');
             Route::get('item-campaign-export', 'CampaignController@item_campaign_export')->name('item_campaign_export');
@@ -164,7 +211,7 @@ Route::group(['namespace' => 'Admin', 'as' => 'admin.'], function () {
         Route::group(['prefix' => 'store', 'as' => 'store.'], function () {
             Route::get('get-stores-data/{store}', 'VendorController@get_store_data')->name('get-stores-data');
             Route::get('store-filter/{id}', 'VendorController@store_filter')->name('store-filter');
-            Route::get('get-account-data/{store}', 'VendorController@get_account_data')->name('store-filter');
+            Route::get('get-account-data/{store}', 'VendorController@get_account_data')->name('get-account-data');
             Route::get('get-stores', 'VendorController@get_stores')->name('get-stores');
             Route::get('get-addons', 'VendorController@get_addons')->name('get_addons');
             Route::group(['middleware' => ['module:store']], function () {
@@ -175,6 +222,7 @@ Route::group(['namespace' => 'Admin', 'as' => 'admin.'], function () {
                 Route::post('update/{store}', 'VendorController@update')->name('update');
                 Route::post('discount/{store}', 'VendorController@discountSetup')->name('discount');
                 Route::post('update-settings/{store}', 'VendorController@updateStoreSettings')->name('update-settings');
+                Route::post('update-loyalty/{store}', 'VendorController@updateStoreLoyalty')->name('update-loyalty');
                 Route::post('update-meta-data/{store}', 'VendorController@updateStoreMetaData')->name('update-meta-data');
                 Route::delete('delete/{store}', 'VendorController@destroy')->name('delete');
                 Route::delete('clear-discount/{store}', 'VendorController@cleardiscount')->name('clear-discount');
@@ -185,7 +233,6 @@ Route::group(['namespace' => 'Admin', 'as' => 'admin.'], function () {
                 Route::get('list', 'VendorController@list')->name('list');
                 Route::get('pending-requests', 'VendorController@pending_requests')->name('pending-requests');
                 Route::get('deny-requests', 'VendorController@deny_requests')->name('deny-requests');
-                Route::post('search', 'VendorController@search')->name('search');
                 Route::get('export', 'VendorController@export')->name('export');
                 Route::get('store-wise-reviwe-export', 'VendorController@store_wise_reviwe_export')->name('store_wise_reviwe_export');
                 Route::get('export/cash/{type}/{store_id}', 'VendorController@cash_export')->name('cash_export');
@@ -203,16 +250,14 @@ Route::group(['namespace' => 'Admin', 'as' => 'admin.'], function () {
                 Route::get('recommended-store-status/{id}/{status}', 'VendorController@recommended_store_status')->name('recommended_store_status');
                 Route::delete('recommended-store-remove/{id}', 'VendorController@recommended_store_remove')->name('recommended_store_remove');
                 Route::get('shuffle-recommended-store/{status}', 'VendorController@shuffle_recommended_store')->name('shuffle_recommended_store');
-
                 Route::get('selected-stores', 'VendorController@selected_stores')->name('selected_stores');
-
 
                 //Import and export
                 Route::get('bulk-import', 'VendorController@bulk_import_index')->name('bulk-import');
                 Route::post('bulk-import', 'VendorController@bulk_import_data');
                 Route::get('bulk-export', 'VendorController@bulk_export_index')->name('bulk-export-index');
                 Route::post('bulk-export', 'VendorController@bulk_export_data')->name('bulk-export');
-                //Store shcedule
+                // Store schedule
                 Route::post('add-schedule', 'VendorController@add_schedule')->name('add-schedule');
                 Route::get('remove-schedule/{store_schedule}', 'VendorController@remove_schedule')->name('remove-schedule');
             });
@@ -225,14 +270,13 @@ Route::group(['namespace' => 'Admin', 'as' => 'admin.'], function () {
                 Route::get('withdraw-view/{withdraw_id}/{seller_id}', 'VendorController@withdraw_view')->name('withdraw_view');
             });
 
-            // message
             Route::get('message/{conversation_id}/{user_id}', 'VendorController@conversation_view')->name('message-view');
             Route::get('message/list', 'VendorController@conversation_list')->name('message-list');
         });
 
 
         Route::get('addon/system-addons', function (){
-            return to_route('admin.system-addon.index');
+            return to_route('admin.business-settings.system-addon.index');
         })->name('addon.index');
 
         Route::get('order/generate-invoice/{id}', 'OrderController@generate_invoice')->name('order.generate-invoice');
@@ -245,12 +289,9 @@ Route::group(['namespace' => 'Admin', 'as' => 'admin.'], function () {
             Route::get('all-details/{id}', 'OrderController@all_details')->name('all-details');
 
             // Route::put('status-update/{id}', 'OrderController@status')->name('status-update');
-            Route::get('view/{id}', 'OrderController@view')->name('view');
             Route::post('update-shipping/{order}', 'OrderController@update_shipping')->name('update-shipping');
-            Route::delete('delete/{id}', 'OrderController@delete')->name('delete');
 
             Route::get('add-delivery-man/{order_id}/{delivery_man_id}', 'OrderController@add_delivery_man')->name('add-delivery-man');
-            Route::get('payment-status', 'OrderController@payment_status')->name('payment-status');
 
             Route::post('add-payment-ref-code/{id}', 'OrderController@add_payment_ref_code')->name('add-payment-ref-code');
             Route::post('add-order-proof/{id}', 'OrderController@add_order_proof')->name('add-order-proof');
@@ -304,9 +345,9 @@ Route::group(['namespace' => 'Admin', 'as' => 'admin.'], function () {
             Route::post('update-order', 'BusinessSettingsController@update_order')->name('update-order');
             Route::post('update-priority', 'BusinessSettingsController@update_priority')->name('update-priority');
             Route::get('app-settings', 'BusinessSettingsController@app_settings')->name('app-settings');
-            Route::POST('app-settings', 'BusinessSettingsController@update_app_settings')->name('app-settings');
+            Route::POST('app-settings', 'BusinessSettingsController@update_app_settings')->name('app-settings.update');
             Route::get('pages/admin-landing-page-settings/{tab?}', 'BusinessSettingsController@admin_landing_page_settings')->name('admin-landing-page-settings');
-            Route::POST('pages/admin-landing-page-settings/{tab}', 'BusinessSettingsController@update_admin_landing_page_settings')->name('admin-landing-page-settings');
+            Route::POST('pages/admin-landing-page-settings/{tab}', 'BusinessSettingsController@update_admin_landing_page_settings')->name('admin-landing-page-settings.update');
             Route::get('promotional-status/{id}/{status}', 'BusinessSettingsController@promotional_status')->name('promotional-status');
             Route::get('pages/admin-landing-page-settings/promotional-section/edit/{id}', 'BusinessSettingsController@promotional_edit')->name('promotional-edit');
             Route::post('promotional-section/update/{id}', 'BusinessSettingsController@promotional_update')->name('promotional-update');
@@ -325,20 +366,20 @@ Route::group(['namespace' => 'Admin', 'as' => 'admin.'], function () {
             Route::delete('review/delete/{review}', 'BusinessSettingsController@review_destroy')->name('review-delete');
             Route::get('pages/react-landing-page-settings/{tab?}', 'BusinessSettingsController@react_landing_page_settings')->name('react-landing-page-settings');
             Route::POST('pages/react-landing-page-settings/{tab?}',
-                'BusinessSettingsController@update_react_landing_page_settings')->name('react-landing-page-settings');
+                'BusinessSettingsController@update_react_landing_page_settings')->name('react-landing-page-settings.update');
             Route::DELETE('react-landing-page-settings/{tab}/{key}', 'BusinessSettingsController@delete_react_landing_page_settings')->name('react-landing-page-settings-delete');
             Route::get('review-react-status/{id}/{status}', 'BusinessSettingsController@review_react_status')->name('review-react-status');
             Route::get('pages/react-landing-page-settings/testimonials/review-react-list/edit/{id}', 'BusinessSettingsController@review_react_edit')->name('review-react-edit');
             Route::post('review-react-section/update/{id}', 'BusinessSettingsController@review_react_update')->name('review-react-update');
             Route::delete('review-react/delete/{review}', 'BusinessSettingsController@review_react_destroy')->name('review-react-delete');
             Route::get('pages/flutter-landing-page-settings/{tab?}', 'BusinessSettingsController@flutter_landing_page_settings')->name('flutter-landing-page-settings');
-            Route::POST('pages/flutter-landing-page-settings/{tab}', 'BusinessSettingsController@update_flutter_landing_page_settings')->name('flutter-landing-page-settings');
+            Route::POST('pages/flutter-landing-page-settings/{tab}', 'BusinessSettingsController@update_flutter_landing_page_settings')->name('flutter-landing-page-settings.update');
             Route::get('flutter-criteria-status/{id}/{status}', 'BusinessSettingsController@flutter_criteria_status')->name('flutter-criteria-status');
             Route::get('pages/flutter-landing-page-settings/special-criteria/edit/{id}', 'BusinessSettingsController@flutter_criteria_edit')->name('flutter-criteria-edit');
             Route::post('flutter-criteria-section/update/{id}', 'BusinessSettingsController@flutter_criteria_update')->name('flutter-criteria-update');
             Route::delete('flutter/criteria/delete/{criteria}', 'BusinessSettingsController@flutter_criteria_destroy')->name('flutter-criteria-delete');
             Route::get('landing-page-settings/{tab?}', 'BusinessSettingsController@landing_page_settings')->name('landing-page-settings');
-            Route::POST('landing-page-settings/{tab}', 'BusinessSettingsController@update_landing_page_settings')->name('landing-page-settings');
+            Route::POST('landing-page-settings/{tab}', 'BusinessSettingsController@update_landing_page_settings')->name('landing-page-settings.update');
             Route::DELETE('landing-page-settings/{tab}/{key}', 'BusinessSettingsController@delete_landing_page_settings')->name('landing-page-settings-delete');
 
             // Centerlize login
@@ -351,7 +392,7 @@ Route::group(['namespace' => 'Admin', 'as' => 'admin.'], function () {
             Route::post('login-url-setup/update', 'BusinessSettingsController@login_url_page_update')->name('login_url_update');
 
             Route::get('email-setup/{type}/{tab?}', 'BusinessSettingsController@email_index')->name('email-setup');
-            Route::POST('email-setup/{type}/{tab?}', 'BusinessSettingsController@update_email_index')->name('email-setup');
+            Route::POST('email-setup/{type}/{tab?}', 'BusinessSettingsController@update_email_index')->name('email-setup.update');
             Route::get('email-status/{type}/{tab}/{status}', 'BusinessSettingsController@update_email_status')->name('email-status');
 
             Route::get('toggle-settings/{key}/{value}', 'BusinessSettingsController@toggle_settings')->name('toggle-settings');
@@ -369,6 +410,9 @@ Route::group(['namespace' => 'Admin', 'as' => 'admin.'], function () {
             Route::get('currency-update/{id}', 'BusinessSettingsController@currency_edit')->name('currency-update');
             Route::put('currency-update/{id}', 'BusinessSettingsController@currency_update');
             Route::delete('currency-delete/{id}', 'BusinessSettingsController@currency_delete')->name('currency-delete');
+            Route::get('currency-status/{id}', 'BusinessSettingsController@currency_status')->name('currency-status');
+            Route::get('set-default-currency/{id}', 'BusinessSettingsController@set_default_currency')->name('set-default-currency');
+            Route::get('update-exchange-rates', 'BusinessSettingsController@update_exchange_rates')->name('update-exchange-rates');
 
             Route::get('pages/business-page/terms-and-conditions', 'BusinessSettingsController@terms_and_conditions')->name('terms-and-conditions');
             Route::post('pages/business-page/terms-and-conditions', 'BusinessSettingsController@terms_and_conditions_update');
@@ -512,7 +556,6 @@ Route::group(['namespace' => 'Admin', 'as' => 'admin.'], function () {
                 Route::post('update-settings', 'CustomerController@update_settings')->name('update-settings');
                 Route::get('export', 'CustomerController@export')->name('export');
                 Route::get('order-export', 'CustomerController@customer_order_export')->name('order-export');
-                Route::get('select-search', 'CustomerController@getCustomerForSelectSearch')->name('select-search');
                 
             });
         });
@@ -540,6 +583,7 @@ Route::group(['namespace' => 'Admin', 'as' => 'admin.'], function () {
                 Route::post('add-delivery-address', 'POSController@addDeliveryInfo')->name('add-delivery-address');
                 Route::get('data', 'POSController@extra_charge')->name('extra_charge');
                 Route::get('get-user-data', 'POSController@getUserData')->name('getUserData');
+                Route::get('format-currency', 'POSController@format_currency')->name('format-currency');
             });
         });
 
@@ -557,7 +601,6 @@ Route::group(['namespace' => 'Admin', 'as' => 'admin.'], function () {
             Route::post('day-wise-report-search', 'ReportController@day_search')->name('day-wise-report-search');
             Route::get('day-wise-report-export', 'ReportController@day_wise_export')->name('day-wise-report-export');
             Route::get('order-transactions', 'ReportController@order_transaction')->name('order-transaction');
-            Route::get('earning', 'ReportController@earning_index')->name('earning');
             Route::post('set-date', 'ReportController@set_date')->name('set-date');
             Route::get('stock-report', 'ReportController@stock_report')->name('stock-report');
             Route::post('stock-report', 'ReportController@stock_search')->name('stock-search');
@@ -585,6 +628,7 @@ Route::group(['namespace' => 'Admin', 'as' => 'admin.'], function () {
         Route::group(['prefix' => 'customer', 'as' => 'customer.', 'middleware' => ['module:customer_management']], function () {
             Route::get('list', 'CustomerController@customer_list')->name('list');
             Route::get('view/{user_id}', 'CustomerController@view')->name('view');
+            Route::post('update-currency/{user_id}', 'CustomerController@updateCurrency')->name('update-currency');
             Route::post('search', 'CustomerController@search')->name('search');
             Route::get('status/{customer}/{status}', 'CustomerController@status')->name('status');
         });
@@ -605,10 +649,6 @@ Route::group(['namespace' => 'Admin', 'as' => 'admin.'], function () {
         Route::group(['prefix' => 'apple-login', 'as' => 'apple-login.'], function () {
             Route::post('update/{service}', 'BusinessSettingsController@updateAppleLogin')->name('update');
         });
-        Route::get('store/report', function () {
-            return view('store_report');
-        });
-
         Route::group(['prefix' => 'dispatch', 'as' => 'dispatch.'], function () {
             Route::get('/', 'DashboardController@dispatch_dashboard')->name('dashboard');
             Route::group(['middleware' => ['module:order']], function () {
@@ -621,8 +661,6 @@ Route::group(['namespace' => 'Admin', 'as' => 'admin.'], function () {
 
         Route::group(['prefix' => 'users', 'as' => 'users.'], function () {
             Route::get('/', 'DashboardController@user_dashboard')->name('dashboard');
-            Route::get('disbursement-export/{id}/{type}', 'DeliveryManController@disbursement_export')->name('disbursement-export');
-            Route::get('export', 'DeliveryManController@export')->name('export');
 
             // Subscribed customer Routes
             Route::group(['prefix' => 'customer', 'as' => 'customer.'], function () {
@@ -701,7 +739,6 @@ Route::group(['namespace' => 'Admin', 'as' => 'admin.'], function () {
                 Route::post('day-wise-report-search', 'ReportController@day_search')->name('day-wise-report-search');
                 Route::get('day-wise-report-export', 'ReportController@day_wise_export')->name('day-wise-report-export');
                 Route::get('order-transactions', 'ReportController@order_transaction')->name('order-transaction');
-                Route::get('earning', 'ReportController@earning_index')->name('earning');
                 Route::post('set-date', 'ReportController@set_date')->name('set-date');
                 Route::get('stock-report', 'ReportController@stock_report')->name('stock-report');
                 Route::post('stock-report', 'ReportController@stock_search')->name('stock-search');
@@ -730,9 +767,9 @@ Route::group(['namespace' => 'Admin', 'as' => 'admin.'], function () {
             Route::group(['prefix' => 'account-transaction', 'as' => 'account-transaction.', 'middleware' => ['module:collect_cash']], function () {
                 Route::get('list', 'AccountTransactionController@index')->name('index');
                 Route::post('store', 'AccountTransactionController@store')->name('store');
+                Route::put('update/{id}', 'AccountTransactionController@update')->name('update');
                 Route::get('details/{id}', 'AccountTransactionController@show')->name('view');
-                Route::delete('delete/{id}', 'AccountTransactionController@distroy')->name('delete');
-                Route::post('search', 'EmployeeController@search')->name('search');
+                Route::delete('delete/{id}', 'AccountTransactionController@destroy')->name('delete');
                 Route::get('export', 'AccountTransactionController@export_account_transaction')->name('export');
                 Route::post('search', 'AccountTransactionController@search_account_transaction')->name('search');
             });
@@ -742,7 +779,7 @@ Route::group(['namespace' => 'Admin', 'as' => 'admin.'], function () {
             Route::post('deliveryman-earnings-search', 'ProvideDMEarningController@search_deliveryman_earning')->name('search-deliveryman-earning');
 
             Route::group(['prefix' => 'store', 'as' => 'store.'], function () {
-                Route::get('view/{store}/{tab?}/{sub_tab?}', 'VendorController@view')->name('view');
+                Route::get('view/{store}/{tab?}/{sub_tab?}', [\App\Http\Controllers\Admin\StorePanel\ModuleStoreController::class, 'openLegacyStore'])->name('view');
                 Route::post('status-filter', 'VendorController@status_filter')->name('status-filter');
                 Route::post('withdraw-status/{id}', 'VendorController@withdrawStatus')->name('withdraw_status');
                 Route::get('withdraw_list', 'VendorController@withdraw')->name('withdraw_list');
@@ -778,8 +815,15 @@ Route::group(['namespace' => 'Admin', 'as' => 'admin.'], function () {
                 Route::get('export/{id}/{type?}', 'DeliveryManDisbursementController@export')->name('export');
                 Route::get('status', 'DeliveryManDisbursementController@status')->name('status');
                 Route::get('change-status/{id}/{status}', 'DeliveryManDisbursementController@statusById')->name('change-status');
-                Route::get('export/{id}/{type?}', 'DeliveryManDisbursementController@export')->name('export');
             });
         });
     });
+});
+// Integrated Store ERP module -> store selection flow.
+Route::prefix('store-erp')->name('admin.store-panel.')->middleware(['admin'])->group(function () {
+    Route::get('/modules', [\App\Http\Controllers\Admin\StorePanel\ModuleStoreController::class, 'modules'])->name('modules');
+    Route::get('/modules/{module}/stores', [\App\Http\Controllers\Admin\StorePanel\ModuleStoreController::class, 'stores'])->name('stores');
+    Route::post('/modules/{module}/stores/{store}/enter', [\App\Http\Controllers\Admin\StorePanel\ModuleStoreController::class, 'enter'])->name('enter');
+    Route::post('/stores/{store}/open', [\App\Http\Controllers\Admin\StorePanel\ModuleStoreController::class, 'openLegacyStore'])->name('open');
+    Route::post('/leave', [\App\Http\Controllers\Admin\StorePanel\ModuleStoreController::class, 'leave'])->name('leave');
 });

@@ -51,154 +51,252 @@ use App\Exports\StoreWithdrawTransactionExport;
 use App\Exports\StoreWiseWithdrawTransactionExport;
 use App\Mail\Store\StoreBuyCoinMail;
 use App\Services\StoreCoinService;
+use App\Services\StoreDefaultSetupService;
+use App\Http\Requests\Admin\StoreAddRequest;
 
 class VendorController extends Controller
 {
     public function index()
     {
-        return view('admin-views.vendor.index');
+        $languageSetting = BusinessSetting::where('key', 'language')->value('value');
+        $languages = json_decode((string) $languageSetting, true);
+        $languages = is_array($languages)
+            ? array_values(array_unique(array_filter($languages, static fn ($lang) => is_string($lang) && $lang !== 'default')))
+            : [];
+
+        $zonesQuery = Zone::query()
+            ->byCountry(session('selected_country'))
+            ->active()
+            ->orderBy('name');
+
+        if (auth('admin')->user()?->zone_id) {
+            $zonesQuery->whereKey(auth('admin')->user()->zone_id);
+        }
+
+        $zones = $zonesQuery->get(['id', 'name', 'display_name']);
+        $currentModule = Module::query()->find(Config::get('module.current_module_id'));
+
+        $defaultLocationValue = BusinessSetting::where('key', 'default_location')->value('value');
+        $defaultLocation = json_decode((string) $defaultLocationValue, true);
+        $defaultLocation = is_array($defaultLocation) ? $defaultLocation : [];
+        $defaultLocation = [
+            'lat' => (float) ($defaultLocation['lat'] ?? 23.757989),
+            'lng' => (float) ($defaultLocation['lng'] ?? 90.360587),
+        ];
+
+        $mapApiKey = (string) (BusinessSetting::where('key', 'map_api_key')->value('value') ?? '');
+
+        return view('admin-views.vendor.index', compact(
+            'languages',
+            'zones',
+            'currentModule',
+            'defaultLocation',
+            'mapApiKey'
+        ));
     }
 
-    public function store(Request $request)
+    public function store(StoreAddRequest $request)
     {
-        $validator = Validator::make($request->all(), [
-            'f_name' => 'required|max:100',
-            'l_name' => 'nullable|max:100',
-            'name.0' => 'required',
-            'name.*' => 'max:191',
-            'address' => 'required|max:1000',
-            'latitude' => 'required',
-            'longitude' => 'required',
-            'email' => 'required|unique:vendors',
-            'phone' => 'required|regex:/^([0-9\s\-\+\(\)]*)$/|min:10|max:20|unique:vendors',
-            'minimum_delivery_time' => 'required',
-            'maximum_delivery_time' => 'required',
-            'delivery_time_type'=>'required',
-            'password' => ['required', Password::min(8)->mixedCase()->letters()->numbers()->symbols()->uncompromised(),
-                function ($attribute, $value, $fail) {
-                    if (strpos($value, ' ') !== false) {
-                        $fail('The :attribute cannot contain white spaces.');
-                    }
-                },],
-            'zone_id' => 'required',
-            // 'module_id' => 'required',
-            'logo' => 'required',
-            'tax' => 'required'
-        ], [
-            'f_name.required' => translate('messages.first_name_is_required'),
-            'name.0.required'=>translate('default_name_is_required'),
-        ]);
+        $validated = $request->validated();
+        $module = Module::query()->find(Config::get('module.current_module_id'));
 
-        if($request->zone_id)
-        {
-            $zone = Zone::query()
-            ->whereContains('coordinates', new Point($request->latitude, $request->longitude, POINT_SRID))
-            ->where('id',$request->zone_id)
-            ->first();
-            if(!$zone){
-                $validator->getMessageBag()->add('latitude', translate('messages.coordinates_out_of_zone'));
-                return back()->withErrors($validator)
-                        ->withInput();
-            }
-        }
-        if ($request->delivery_time_type == 'min') {
-            $minimum_delivery_time = (int) $request->input('minimum_delivery_time');
-            if ($minimum_delivery_time < 10) {
-                $validator->getMessageBag()->add('minimum_delivery_time', translate('messages.minimum_delivery_time_should_be_more_than_10_min'));
-                return back()->withErrors($validator)
-                        ->withInput();
-            }
-        }
-        if ($validator->fails()) {
-            return back()
-            ->withErrors($validator)
-            ->withInput();
+        if (!$module) {
+            Toastr::error(translate('Please select a valid module before adding a store.'));
+            return back()->withInput();
         }
 
-        $vendor = new Vendor();
-        $vendor->f_name = $request->f_name;
-        $vendor->l_name = $request->l_name;
-        $vendor->email = $request->email;
-        $vendor->phone = $request->phone;
-        $vendor->password = bcrypt($request->password);
-        $vendor->save();
+        $zone = Zone::query()->with('countryRelation')->findOrFail((int) $validated['zone_id']);
+        $createDefaultWarehouse = $request->boolean('create_default_warehouse');
+        $createDefaultCashAccount = $request->boolean('create_default_cash_account');
+        $defaultSetupService = app(StoreDefaultSetupService::class);
 
-        $store = new Store;
-        $store->name = $request->name[array_search('default', $request->lang)];
-        $store->phone = $request->phone;
-        $store->email = $request->email;
-        $store->logo = Helpers::upload('store/', 'png', $request->file('logo'));
-        $store->cover_photo = Helpers::upload('store/cover/', 'png', $request->file('cover_photo'));
-        $store->address = $request->address[array_search('default', $request->lang)];
-        $store->latitude = $request->latitude;
-        $store->longitude = $request->longitude;
-        $store->vendor_id = $vendor->id;
-        $store->zone_id = $request->zone_id;
-        $store->tax = $request->tax;
-        $store->is_affiliate_enable = isset($request->is_affiliate_enable) ? true : false;
-        $store->delivery_time = $request->minimum_delivery_time .'-'. $request->maximum_delivery_time.' '.$request->delivery_time_type;
-        $store->module_id = Config::get('module.current_module_id');
         try {
-            $store->save();
-            $store->module->increment('stores_count');
-            if(config('module.'.$store->module->module_type)['always_open'])
-            {
-                StoreLogic::insert_schedule($store->id);
-            }
-            $default_lang = str_replace('_', '-', app()->getLocale());
-            $data = [];
-            foreach ($request->lang as $index => $key) {
-                if($default_lang == $key && !($request->name[$index])){
-                    if ($key != 'default') {
-                        array_push($data, array(
-                            'translationable_type' => 'App\Models\Store',
-                            'translationable_id' => $store->id,
-                            'locale' => $key,
-                            'key' => 'name',
-                            'value' => $store->name,
-                        ));
-                    }
-                }else{
-                    if ($request->name[$index] && $key != 'default') {
-                        array_push($data, array(
-                            'translationable_type' => 'App\Models\Store',
-                            'translationable_id' => $store->id,
-                            'locale' => $key,
-                            'key' => 'name',
-                            'value' => $request->name[$index],
-                        ));
-                    }
-                }
-                if($default_lang == $key && !($request->address[$index])){
-                    if ($key != 'default') {
-                        array_push($data, array(
-                            'translationable_type' => 'App\Models\Store',
-                            'translationable_id' => $store->id,
-                            'locale' => $key,
-                            'key' => 'address',
-                            'value' => $store->address,
-                        ));
-                    }
-                }else{
-                    if ($request->address[$index] && $key != 'default') {
-                        array_push($data, array(
-                            'translationable_type' => 'App\Models\Store',
-                            'translationable_id' => $store->id,
-                            'locale' => $key,
-                            'key' => 'address',
-                            'value' => $request->address[$index],
-                        ));
-                    }
-                }
-            }
-            Translation::insert($data);
-            // $store->zones()->attach($request->zone_ids);
-            //code...
-        } catch (\Exception $ex) {
-            info($ex->getMessage());
+            $defaultSetupService->assertAvailable($createDefaultWarehouse, $createDefaultCashAccount);
+        } catch (\RuntimeException $exception) {
+            Toastr::error(translate($exception->getMessage()));
+            return back()->withInput();
         }
+
+        $defaultIndex = array_search('default', $validated['lang'], true);
+        $defaultIndex = $defaultIndex === false ? 0 : $defaultIndex;
+
+        $storeName = trim((string) ($validated['name'][$defaultIndex] ?? $validated['name'][0] ?? ''));
+        $storeAddress = trim((string) ($validated['address'][$defaultIndex] ?? $validated['address'][0] ?? ''));
+
+        $logoName = null;
+        $coverName = 'def.png';
+
+        try {
+            $logoName = $this->uploadStoreAsset($request->file('logo'), 'store/');
+
+            if ($request->hasFile('cover_photo')) {
+                $coverName = $this->uploadStoreAsset($request->file('cover_photo'), 'store/cover/');
+            }
+
+            $store = DB::transaction(function () use (
+                $validated,
+                $request,
+                $module,
+                $zone,
+                $storeName,
+                $storeAddress,
+                $logoName,
+                $coverName,
+                $createDefaultWarehouse,
+                $createDefaultCashAccount,
+                $defaultSetupService
+            ) {
+                $vendor = new Vendor();
+                $vendor->f_name = $validated['f_name'];
+                $vendor->l_name = $validated['l_name'] ?: null;
+                $vendor->email = $validated['email'];
+                $vendor->phone = $validated['phone'];
+                $vendor->password = bcrypt($validated['password']);
+                $vendor->status = 1;
+                $vendor->saveOrFail();
+
+                $countryCode = $zone->countryRelation?->iso2;
+                if (!$countryCode && session('selected_country') && session('selected_country') !== 'all') {
+                    $countryCode = session('selected_country');
+                }
+                if (!$countryCode) {
+                    $countryCode = \App\Models\Country::query()->where('is_default', true)->value('iso2') ?: 'AE';
+                }
+
+                $store = new Store();
+                $store->name = $storeName;
+                $store->phone = $validated['phone'];
+                $store->email = $validated['email'];
+                $store->logo = $logoName;
+                $store->cover_photo = $coverName;
+                $store->address = $storeAddress;
+                $store->latitude = (string) $validated['latitude'];
+                $store->longitude = (string) $validated['longitude'];
+                $store->vendor_id = $vendor->id;
+                $store->zone_id = (int) $validated['zone_id'];
+                $store->tax = (float) $validated['tax'];
+                $store->is_affiliate_enable = $request->boolean('is_affiliate_enable');
+                $store->delivery_time = sprintf(
+                    '%d-%d %s',
+                    (int) $validated['minimum_delivery_time'],
+                    (int) $validated['maximum_delivery_time'],
+                    $validated['delivery_time_type']
+                );
+                $store->module_id = $module->id;
+                $store->country_code = strtoupper((string) $countryCode);
+                $store->status = 1;
+                $store->active = 1;
+                $store->saveOrFail();
+
+                $module->increment('stores_count');
+
+                if ((bool) data_get(config('module.' . $module->module_type, []), 'always_open', false)) {
+                    StoreLogic::insert_schedule($store->id);
+                }
+
+                $translations = [];
+                $defaultLanguage = str_replace('_', '-', app()->getLocale());
+
+                foreach ($validated['lang'] as $index => $language) {
+                    if ($language === 'default') {
+                        continue;
+                    }
+
+                    $translatedName = trim((string) ($validated['name'][$index] ?? ''));
+                    $translatedAddress = trim((string) ($validated['address'][$index] ?? ''));
+
+                    if ($translatedName === '' && $defaultLanguage === $language) {
+                        $translatedName = $storeName;
+                    }
+                    if ($translatedAddress === '' && $defaultLanguage === $language) {
+                        $translatedAddress = $storeAddress;
+                    }
+
+                    if ($translatedName !== '') {
+                        $translations[] = [
+                            'translationable_type' => Store::class,
+                            'translationable_id' => $store->id,
+                            'locale' => $language,
+                            'key' => 'name',
+                            'value' => $translatedName,
+                            'created_at' => now(),
+                            'updated_at' => now(),
+                        ];
+                    }
+
+                    if ($translatedAddress !== '') {
+                        $translations[] = [
+                            'translationable_type' => Store::class,
+                            'translationable_id' => $store->id,
+                            'locale' => $language,
+                            'key' => 'address',
+                            'value' => $translatedAddress,
+                            'created_at' => now(),
+                            'updated_at' => now(),
+                        ];
+                    }
+                }
+
+                if ($translations !== []) {
+                    Translation::insert($translations);
+                }
+
+                $defaultSetupService->provision(
+                    $store,
+                    $vendor,
+                    $createDefaultWarehouse,
+                    $createDefaultCashAccount
+                );
+
+                return $store;
+            }, 3);
+        } catch (\Throwable $exception) {
+            if ($logoName) {
+                Helpers::check_and_delete('store/', $logoName);
+            }
+            if ($coverName && $coverName !== 'def.png') {
+                Helpers::check_and_delete('store/cover/', $coverName);
+            }
+
+            report($exception);
+            Toastr::error(translate('Store could not be saved. Please review the information and try again.'));
+
+            return back()->withInput();
+        }
+
         Toastr::success(translate('messages.store_added_successfully'));
-        return redirect('admin/store/list');
+
+        return redirect()->route('admin.store.view', ['store' => $store->id]);
+    }
+
+    private function uploadStoreAsset($file, string $directory): string
+    {
+        if (!$file || !$file->isValid()) {
+            throw new \RuntimeException('The uploaded store image is invalid.');
+        }
+
+        $extension = strtolower((string) $file->getClientOriginalExtension());
+        $extension = $extension === 'jpeg' ? 'jpg' : $extension;
+        $allowedExtensions = ['jpg', 'png', 'webp'];
+
+        if (!in_array($extension, $allowedExtensions, true)) {
+            throw new \RuntimeException('Unsupported store image format.');
+        }
+
+        $fileName = now()->format('Y-m-d') . '-' . Str::uuid() . '.' . $extension;
+        $disk = Storage::disk(Helpers::getDisk());
+
+        if (!$disk->exists($directory)) {
+            $disk->makeDirectory($directory);
+        }
+
+        $stored = $disk->putFileAs($directory, $file, $fileName);
+
+        if (!$stored) {
+            throw new \RuntimeException('Store image upload failed.');
+        }
+
+        return $fileName;
     }
 
     public function edit($id)
@@ -281,6 +379,22 @@ class VendorController extends Controller
         $store->latitude = $request->latitude;
         $store->longitude = $request->longitude;
         $store->zone_id = $request->zone_id;
+        
+        // Update country_code with fallback logic
+        if ($request->has('country_code') && $request->country_code) {
+            $store->country_code = $request->country_code;
+        } elseif (!$store->country_code) {
+            // If country_code is not set, try to get from session
+            if (session('selected_country') && session('selected_country') !== 'all') {
+                $store->country_code = session('selected_country');
+            } else {
+                // Fallback to default country
+                $defaultCountry = \App\Models\Country::where('is_default', true)->first();
+                $store->country_code = $defaultCountry ? $defaultCountry->iso2 : 'AE';
+            }
+        }
+        
+        $store->currency_code = $request->currency_code;
         $store->tax = $request->tax;
         $store->is_affiliate_enable = $request->is_affiliate_enable ? true : false;
         $store->delivery_time = $request->minimum_delivery_time .'-'. $request->maximum_delivery_time.' '.$request->delivery_time_type;
@@ -419,7 +533,17 @@ class VendorController extends Controller
         }
         if($tab == 'settings')
         {
-            return view('admin-views.vendor.view.settings', compact('store'));
+            $storeConfig = StoreConfig::firstOrCreate(
+                ['store_id' => $store->id],
+                [
+                    'allow_negative_point_balance' => true,
+                    'default_point_applicable' => false,
+                    'point_per_currency' => 1,
+                    'courier_point_applicable' => false,
+                    'courier_point_per_currency' => 1,
+                ]
+            );
+            return view('admin-views.vendor.view.settings', compact('store', 'storeConfig'));
         }
         else if($tab == 'order')
         {
@@ -591,8 +715,12 @@ class VendorController extends Controller
         $zone_id = $request->query('zone_id', 'all');
         $type = $request->query('type', 'all');
         $module_id = $request->query('module_id', 'all');
-        $stores = Store::with('vendor','module')->whereHas('vendor', function($query){
+        $stores = Store::with(['vendor', 'module', 'zone'])->whereHas('vendor', function($query){
             return $query->where('status', 1);
+        })
+        // Apply country filter
+        ->when(\App\Services\CountryFilterService::isFilterActive(), function($query){
+            return \App\Services\CountryFilterService::filterStores($query);
         })
         ->when(is_numeric($zone_id), function($query)use($zone_id){
                 return $query->where('zone_id', $zone_id);
@@ -621,7 +749,7 @@ class VendorController extends Controller
             })->orderByRaw("FIELD(name, ?) DESC", [$request->search]);
         })
         ->module(Config::get('module.current_module_id'))
-        ->with('vendor','module')->type($type)->latest()->paginate(config('default_pagination'));
+        ->with(['vendor', 'module', 'zone'])->type($type)->latest()->paginate(config('default_pagination'));
         $zone = is_numeric($zone_id)?Zone::findOrFail($zone_id):null;
         return view('admin-views.vendor.list', compact('stores', 'zone','type'));
     }
@@ -768,13 +896,15 @@ class VendorController extends Controller
 
     public function get_stores(Request $request){
         $zone_ids = isset($request->zone_ids)?(count($request->zone_ids)>0?$request->zone_ids:[]):0;
+        $countryCode = $request->country_code ?? session('selected_country', 'all');
+        $searchQuery = $request->q ?? '';
+        
         $data = Store::
-        // withOutGlobalScopes()
-        // ->
-        // join('zones', 'zones.id', '=', 'stores.zone_id')
-        // ->
         when($zone_ids, function($query) use($zone_ids){
-            $query->whereIn('stores.zone_id', [$zone_ids]);
+            $query->whereIn('zone_id', $zone_ids);
+        })
+        ->when($countryCode && $countryCode !== 'all', function($query) use($countryCode){
+            $query->where('country_code', $countryCode);
         })
         ->when($request->module_id, function($query)use($request){
             $query->where('module_id', $request->module_id);
@@ -784,7 +914,7 @@ class VendorController extends Controller
                 $q->where('module_type', $request->module_type);
             });
         })
-        ->where('stores.name', 'like', '%'.$request->q.'%')
+        ->where('name', 'like', '%'.$searchQuery.'%')
         ->limit(8)->get()
         ->map(function ($store) {
             return [
@@ -922,6 +1052,35 @@ class VendorController extends Controller
         ]
         );
         return response()->json(['message'=>$message], 200);
+    }
+
+    public function updateStoreLoyalty(Request $request, Store $store)
+    {
+        $validated = $request->validate([
+            'allow_negative_point_balance' => ['nullable', 'boolean'],
+            'default_point_applicable' => ['nullable', 'boolean'],
+            'point_per_currency' => ['required', 'numeric', 'min:0'],
+            'courier_point_applicable' => ['nullable', 'boolean'],
+            'courier_point_per_currency' => ['required', 'numeric', 'min:0'],
+        ]);
+
+        StoreConfig::updateOrCreate(
+            ['store_id' => $store->id],
+            [
+                'allow_negative_point_balance' => $request->boolean('allow_negative_point_balance'),
+                'default_point_applicable' => $request->boolean('default_point_applicable'),
+                'point_per_currency' => $validated['point_per_currency'],
+                'courier_point_applicable' => $request->boolean('courier_point_applicable'),
+                'courier_point_per_currency' => $validated['courier_point_per_currency'],
+            ]
+        );
+
+        if (class_exists(\App\StorePanel\Services\LoyaltyPointService::class)) {
+            \App\StorePanel\Services\LoyaltyPointService::clearConfigCache();
+        }
+
+        Toastr::success(translate('messages.store_settings_updated'));
+        return back();
     }
 
     public function updateStoreSettings(Store $store, Request $request)
@@ -1203,7 +1362,7 @@ class VendorController extends Controller
         $wallet = StoreWallet::where('vendor_id', $withdraw->vendor_id)->first();
         if ((string) $wallet->total_earning <  (string) ($wallet->total_withdrawn + $wallet->pending_withdraw) ) {
             Toastr::error(translate('messages.Blalnce_mismatched_total_earning_is_too_low'));
-            return redirect()->route('admin.restaurant.withdraw_list');
+            return redirect()->route('admin.transactions.store.withdraw_list');
         }
 
 
@@ -1292,7 +1451,7 @@ class VendorController extends Controller
         $res = '';
         foreach ($cat as $row) {
             $res .= '<option value="' . $row->id.'"';
-            if(count($request->data))
+            if(count($request->data ?? []))
             {
                 $res .= in_array($row->id, $request->data)?'selected':'';
             }

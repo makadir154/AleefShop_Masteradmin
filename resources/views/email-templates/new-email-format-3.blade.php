@@ -1,4 +1,4 @@
-<!DOCTYPE html>
+﻿<!DOCTYPE html>
 <?php
     $lang = \App\CentralLogics\Helpers::system_default_language();
     $site_direction = \App\CentralLogics\Helpers::system_default_direction();
@@ -222,7 +222,7 @@ width: 24px;
                                 <td class="p-10">
                                     <span class="d-block text-center">
                                         <img class="mb-2 mail-img-2"
-                                        src="{{ $data['logo_full_url'] ?? asset('/public/assets/admin/img/blank1.png') }}"
+                                        src="{{ $data['logo_full_url'] ?? public_asset('assets/admin/img/blank1.png') }}"
 
                                         alt="">
                                         <h3 class="mb-3 mt-0">{{ translate('Order_Info') }}</h3>
@@ -295,7 +295,7 @@ width: 24px;
                                                                     {{ Str::limit($item_details['name'], 40, '...') }}
                                                                 </span>
                                                                 <br>
-                                                                @if (count(json_decode($details['variation'], true)) > 0)
+                                                                @if (count((json_decode($details['variation'], true)) ?? []) > 0)
                                                                 <span style="font-size: 12px;">
                                                                     {{ translate('messages.variation') }} :
                                                                     @foreach(json_decode($details['variation'],true) as  $variation)
@@ -479,7 +479,7 @@ width: 24px;
                         @if (isset($social_media))
                             @foreach ($social_media as $social)
                                 <a href="{{ $social->link }}" target=”_blank” id="{{ $social->name  }}-check" style="margin: 0 5px;text-decoration:none;{{ (isset($data[$social->name]) && $data[$social->name] == 1)?'':'display:none;' }}">
-                                    <img src="{{asset('/public/assets/admin/img/img/')}}/{{ $social->name }}.png" alt="">
+                                    <img src="{{public_asset('assets/admin/img/img/')}}/{{ $social->name }}.png" alt="">
                                 </a>
                             @endforeach
                         @endif

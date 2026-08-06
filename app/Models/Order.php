@@ -47,6 +47,8 @@ class Order extends Model
         'cutlery' => 'boolean',
         'is_guest' => 'boolean',
         'ref_bonus_amount' => 'float',
+        'exchange_rate' => 'decimal:6',
+        'original_order_amount' => 'float',
     ];
 
     protected $appends = ['module_type','order_attachment_full_url','order_proof_full_url'];
@@ -192,6 +194,36 @@ class Order extends Model
     public function transaction()
     {
         return $this->hasOne(OrderTransaction::class);
+    }
+
+    public function currency()
+    {
+        return $this->belongsTo(Currency::class, 'currency_code', 'currency_code');
+    }
+
+    /**
+     * Get formatted order amount with currency
+     */
+    public function getFormattedAmountAttribute()
+    {
+        $currency = $this->currency;
+        if (!$currency) {
+            return Helpers::format_currency($this->order_amount);
+        }
+        
+        return $currency->formatAmount($this->order_amount, config('currency_symbol_position', 'left'));
+    }
+
+    /**
+     * Get order amount in specific currency
+     */
+    public function getAmountInCurrency($targetCurrency)
+    {
+        if ($this->currency_code === $targetCurrency) {
+            return $this->order_amount;
+        }
+
+        return Currency::convert($this->order_amount, $this->currency_code, $targetCurrency);
     }
 
     public function parcel_category()

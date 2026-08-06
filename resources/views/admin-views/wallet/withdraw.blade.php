@@ -1,4 +1,4 @@
-@extends('layouts.admin.app')
+﻿@extends('layouts.admin.app')
 
 @section('title',translate('Withdraw Request'))
 
@@ -12,7 +12,7 @@
         <div class="page-header">
             <h1 class="page-header-title mr-3 mb-md-0">
                 <span class="page-header-icon">
-                    <img src="{{asset('public/assets/admin/img/icons/wallet.png')}}" class="w--26" alt="">
+                    <img src="{{public_asset('assets/admin/img/icons/wallet.png')}}" class="w--26" alt="">
                 </span>
                 <span>
                     {{ translate('messages.store_withdraw_transaction')}}
@@ -78,13 +78,13 @@
                             <span class="dropdown-header">{{ translate('messages.download_options') }}</span>
                             <a id="export-excel" class="dropdown-item" href="{{route('admin.transactions.store.withdraw_export', ['type'=>'excel',request()->getQueryString()])}}">
                                 <img class="avatar avatar-xss avatar-4by3 mr-2"
-                                    src="{{ asset('public/assets/admin') }}/svg/components/excel.svg"
+                                    src="{{ public_asset('assets/admin') }}/svg/components/excel.svg"
                                     alt="Image Description">
                                 {{ translate('messages.excel') }}
                             </a>
                             <a id="export-csv" class="dropdown-item" href="{{route('admin.transactions.store.withdraw_export', ['type'=>'csv',request()->getQueryString()])}}">
                                 <img class="avatar avatar-xss avatar-4by3 mr-2"
-                                    src="{{ asset('public/assets/admin') }}/svg/components/placeholder-csv-format.svg"
+                                    src="{{ public_asset('assets/admin') }}/svg/components/placeholder-csv-format.svg"
                                     alt="Image Description">
                                 .{{ translate('messages.csv') }}
                             </a>
@@ -113,7 +113,7 @@
                         @foreach($withdraw_req as $k=>$wr)
                             <tr>
                                 <td scope="row">{{$k+$withdraw_req->firstItem()}}</td>
-                                <td>{{\App\CentralLogics\Helpers::format_currency($wr['amount'])}}</td>
+                                <td>{{\App\CentralLogics\Helpers::format_currency_by_country($wr['amount'])}}</td>
                                 <td>
                                     @if($wr->vendor)
                                     <a class="deco-none" title="{{ $wr->vendor->stores[0]->name }}"
@@ -157,7 +157,7 @@
             </div>
             @if(count($withdraw_req) === 0)
             <div class="empty--data">
-                <img src="{{asset('/public/assets/admin/svg/illustrations/sorry.svg')}}" alt="public">
+                <img src="{{public_asset('assets/admin/svg/illustrations/sorry.svg')}}" alt="public">
                 <h5>
                     {{translate('no_data_found')}}
                 </h5>

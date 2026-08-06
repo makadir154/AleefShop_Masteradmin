@@ -41,7 +41,7 @@ class UserInfo extends Model
 //            $storages = $this->delivery_man?->storage;
 //        }
 //
-//        if (count($storages) > 0) {
+//        if (count(($storages) ?? []) > 0) {
 //            foreach ($storages as $storage) {
 //                if ($storage['key'] == 'image') {
 //                    return Helpers::get_full_url($path,$value,$storage['value']);

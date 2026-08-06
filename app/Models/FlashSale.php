@@ -26,7 +26,7 @@ class FlashSale extends Model
     }
 
     public function getTitleAttribute($value){
-        if (count($this->translations) > 0) {
+        if (count(($this->translations) ?? []) > 0) {
             foreach ($this->translations as $translation) {
                 if ($translation['key'] == 'title') {
                     return $translation['value'];

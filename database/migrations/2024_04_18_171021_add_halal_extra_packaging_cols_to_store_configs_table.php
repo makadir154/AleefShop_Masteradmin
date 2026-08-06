@@ -14,7 +14,7 @@ return new class extends Migration
         Schema::table( Schema::hasTable('store_configs')?  'store_configs' : 'storeConfigs', function (Blueprint $table) {
             $table->boolean('halal_tag_status')->default(0);
             $table->boolean('extra_packaging_status')->default(0);
-            $table->double('extra_packaging_amount', 23, 3)->default(0);
+            $table->decimal('extra_packaging_amount', 23, 3)->default(0);
         });
     }
 

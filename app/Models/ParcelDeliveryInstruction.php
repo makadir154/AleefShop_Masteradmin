@@ -16,7 +16,7 @@ class ParcelDeliveryInstruction extends Model
     ];
 
     public function getInstructionAttribute($value){
-        if (count($this->translations) > 0) {
+        if (count(($this->translations) ?? []) > 0) {
             foreach ($this->translations as $translation) {
                 if ($translation['key'] == 'instruction') {
                     return $translation['value'];

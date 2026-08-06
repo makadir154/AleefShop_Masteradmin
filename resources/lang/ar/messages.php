@@ -4990,4 +4990,11 @@
   'Enter_a_reason' => 'Enter a reason',
   'Call_Us' => 'Call Us',
   'Send_Message' => 'Send Message',
+  'buy_point' => 'Buy point',
+  'affiliate_list' => 'Affiliate list',
+  'total_Items' => 'Total Items',
+  'Low_Stock_List' => 'Low Stock List',
+  'Brands' => 'Brands',
+  'total_reward_point' => 'Total reward point',
+  'reward_point' => 'Reward point',
 );

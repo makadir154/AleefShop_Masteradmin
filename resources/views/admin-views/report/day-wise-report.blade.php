@@ -1,4 +1,4 @@
-@extends('layouts.admin.app')
+﻿@extends('layouts.admin.app')
 
 @section('title', translate('messages.transaction_report'))
 
@@ -6,19 +6,50 @@
 @endpush
 
 @section('content')
+    @php
+        $currencyCode = $currencyCode ?? null;
+        $selectedCurrency = session('selected_currency', 'AED');
+        $selectedCountry = session('selected_country', 'all');
+        
+        // Create a conversion-aware formatter
+        $formatCurrency = function($value, $originalCurrency = null) use ($selectedCurrency) {
+            // If no original currency provided, use the selected currency
+            $fromCurrency = $originalCurrency ?: $selectedCurrency;
+            
+            // If currencies are the same, no conversion needed
+            if ($fromCurrency === $selectedCurrency) {
+                return \App\CentralLogics\Helpers::format_currency($value, $selectedCurrency);
+            }
+            
+            // Convert the amount
+            try {
+                $conversionService = app(\App\Services\CurrencyConversionService::class);
+                $convertedAmount = $conversionService->convert($value, $fromCurrency, $selectedCurrency);
+                return \App\CentralLogics\Helpers::format_currency($convertedAmount, $selectedCurrency);
+            } catch (\Exception $e) {
+                // If conversion fails, just format with selected currency
+                return \App\CentralLogics\Helpers::format_currency($value, $selectedCurrency);
+            }
+        };
+    @endphp
     <div class="content container-fluid">
         <!-- Page Header -->
         <div class="page-header">
             <h1 class="page-header-title">
                 <span class="page-header-icon">
-                    <img src="{{ asset('public/assets/admin/img/report.png') }}" class="w--22" alt="">
+                    <img src="{{ public_asset('assets/admin/img/report.png') }}" class="w--22" alt="">
                 </span>
                 <span>
                     {{ translate('messages.transection_report') }}
                     @if (isset($filter) && $filter != 'all_time')
                     <span class="mb-0 h6 badge badge-soft-success ml-2"
                         id="itemCount">( {{ session('from_date') }} - {{ session('to_date') }} )</span>
-                        @endif
+                    @endif
+                    @if ($selectedCountry !== 'all')
+                        <span class="mb-0 h6 badge badge-soft-info ml-2">
+                            {{ translate('Viewing in') }}: {{ $selectedCurrency }}
+                        </span>
+                    @endif
                 </span>
             </h1>
         </div>
@@ -43,9 +74,19 @@
                             </select>
                         </div>
                         <div class="col-sm-6 col-md-3">
+                            @php
+                                $selectedCountryCode = session('selected_country', 'all');
+                                $zonesQuery = \App\Models\Zone::query();
+                                if ($selectedCountryCode !== 'all') {
+                                    $zonesQuery->whereHas('stores', function ($query) use ($selectedCountryCode) {
+                                        $query->where('country_code', $selectedCountryCode);
+                                    });
+                                }
+                                $zones = $zonesQuery->orderBy('name')->get();
+                            @endphp
                             <select name="zone_id" class="form-control js-select2-custom set-filter" data-url="{{ url()->full() }}" data-filter="zone_id" id="zone">
                                 <option value="all">{{ translate('messages.All_Zones') }}</option>
-                                @foreach (\App\Models\Zone::orderBy('name')->get() as $z)
+                                @foreach ($zones as $z)
                                     <option value="{{ $z['id'] }}"
                                         {{ isset($zone) && $zone->id == $z['id'] ? 'selected' : '' }}>
                                         {{ $z['name'] }}
@@ -209,14 +250,14 @@
                                     ->sum('order_amount');
                             @endphp
                             <a class="__card-3 h-100" href="#">
-                                <img src="{{ asset('/public/assets/admin/img/report/new/trx1.png') }}" class="icon"
+                                <img src="{{ public_asset('assets/admin/img/report/new/trx1.png') }}" class="icon"
                                     alt="report/new">
-                                <h3 class="title text-008958">{{ \App\CentralLogics\Helpers::number_format_short($delivered) }}
+                                <h3 class="title text-008958">{{ $formatCurrency($delivered) }}
                                 </h3>
                                 <h6 class="subtitle">{{ translate('Completed Transaction') }}</h6>
                                 <div class="info-icon" data-toggle="tooltip" data-placement="top"
                                     data-original-title="{{ translate('When the order is successfully delivered full order amount goes to this section.') }}">
-                                    <img src="{{ asset('/public/assets/admin/img/report/new/info1.png') }}"
+                                    <img src="{{ public_asset('assets/admin/img/report/new/info1.png') }}"
                                         alt="report/new">
                                 </div>
                             </a>
@@ -270,14 +311,14 @@
                                     ->sum(DB::raw('order_amount - delivery_charge - dm_tips'));
                             @endphp
                             <a class="__card-3 h-100" href="#">
-                                <img src="{{ asset('/public/assets/admin/img/report/new/trx3.png') }}" class="icon"
+                                <img src="{{ public_asset('assets/admin/img/report/new/trx3.png') }}" class="icon"
                                     alt="report/new">
-                                <h3 class="title text-FF5A54">{{ \App\CentralLogics\Helpers::number_format_short($canceled) }}
+                                <h3 class="title text-FF5A54">{{ $formatCurrency($canceled) }}
                                 </h3>
                                 <h6 class="subtitle">{{ translate('Refunded Transaction') }}</h6>
                                 <div class="info-icon" data-toggle="tooltip" data-placement="top"
                                     data-original-title="{{ translate('If the order is successfully refunded, the full order amount goes to this section without the delivery fee and delivery tips.') }}">
-                                    <img src="{{ asset('/public/assets/admin/img/report/new/info3.png') }}"
+                                    <img src="{{ public_asset('assets/admin/img/report/new/info3.png') }}"
                                         alt="report/new">
                                 </div>
                             </a>
@@ -290,51 +331,51 @@
                             <div class="__card-vertical">
                                 <div class="__card-vertical-img">
                                     <img class="img"
-                                        src="{{ asset('/public/assets/admin/img/report/new/admin-earning.png') }}"
+                                        src="{{ public_asset('assets/admin/img/report/new/admin-earning.png') }}"
                                         alt="">
                                     <h4 class="name">{{ translate('Admin Earning') }}</h4>
                                     <div class="info-icon" data-toggle="tooltip" data-placement="right"
                                         data-original-title="{{ translate('Deducting the admin discount from the admin earning amount and goes to this section.') }}">
-                                        <img src="{{ asset('/public/assets/admin/img/report/new/info1.png') }}"
+                                        <img src="{{ public_asset('assets/admin/img/report/new/info1.png') }}"
                                             alt="report/new">
                                     </div>
                                 </div>
                                 <h4 class="earning text-0661CB">
-                                    {{ \App\CentralLogics\Helpers::number_format_short($admin_earned) }}</h4>
+                                    {{ $formatCurrency($admin_earned) }}</h4>
                             </div>
                         </div>
                         <div class="col-md-12">
                             <div class="__card-vertical">
                                 <div class="__card-vertical-img">
                                     <img class="img"
-                                        src="{{ asset('/public/assets/admin/img/report/new/store-earning.png') }}"
+                                        src="{{ public_asset('assets/admin/img/report/new/store-earning.png') }}"
                                         alt="">
                                     <h4 class="name">{{ translate('Store Earning') }}</h4>
                                     <div class="info-icon" data-toggle="tooltip" data-placement="right"
                                         data-original-title="{{ translate('Adding_store_earning_amount_with_vat/tax_amount') }}">
-                                        <img src="{{ asset('/public/assets/admin/img/report/new/info2.png') }}"
+                                        <img src="{{ public_asset('assets/admin/img/report/new/info2.png') }}"
                                             alt="report/new">
                                     </div>
                                 </div>
                                 <h4 class="earning text-00AA6D">
-                                    {{\App\CentralLogics\Helpers::number_format_short($store_earned) }}</h4>
+                                    {{ $formatCurrency($store_earned) }}</h4>
                             </div>
                         </div>
                         <div class="col-md-12">
                             <div class="__card-vertical">
                                 <div class="__card-vertical-img">
                                     <img class="img"
-                                        src="{{ asset('/public/assets/admin/img/report/new/deliveryman-earning.png') }}"
+                                        src="{{ public_asset('assets/admin/img/report/new/deliveryman-earning.png') }}"
                                         alt="">
                                     <h4 class="name">{{ translate('Deliveryman Earning') }}</h4>
                                     <div class="info-icon" data-toggle="tooltip" data-placement="right"
                                         data-original-title="{{ translate('Deducting the admin commission on the delivery fee, the delivery fee & tips amount goes to earning section.') }}">
-                                        <img src="{{ asset('/public/assets/admin/img/report/new/info3.png') }}"
+                                        <img src="{{ public_asset('assets/admin/img/report/new/info3.png') }}"
                                             alt="report/new">
                                     </div>
                                 </div>
                                 <h4 class="earning text-FF7500">
-                                    {{ \App\CentralLogics\Helpers::number_format_short($deliveryman_earned) }}</h4>
+                                    {{ $formatCurrency($deliveryman_earned) }}</h4>
                             </div>
                         </div>
                     </div>
@@ -379,14 +420,14 @@
                             <a id="export-excel" class="dropdown-item"
                                 href="{{ route('admin.transactions.report.day-wise-report-export', ['type' => 'excel', request()->getQueryString()]) }}">
                                 <img class="avatar avatar-xss avatar-4by3 mr-2"
-                                    src="{{ asset('public/assets/admin/svg/components/excel.svg') }}"
+                                    src="{{ public_asset('assets/admin/svg/components/excel.svg') }}"
                                     alt="Image Description">
                                 {{ translate('messages.excel') }}
                             </a>
                             <a id="export-csv" class="dropdown-item"
                                 href="{{ route('admin.transactions.report.day-wise-report-export', ['type' => 'csv', request()->getQueryString()]) }}">
                                 <img class="avatar avatar-xss avatar-4by3 mr-2"
-                                    src="{{ asset('public/assets/admin/svg/components/placeholder-csv-format.svg') }}"
+                                    src="{{ public_asset('assets/admin/svg/components/placeholder-csv-format.svg') }}"
                                     alt="Image Description">
                                 .{{ translate('messages.csv') }}
                             </a>
@@ -432,6 +473,15 @@
                         </thead>
                         <tbody id="set-rows">
                             @foreach ($order_transactions as $k => $ot)
+                                @php
+                                    // Get the original currency from the order's store
+                                    $originalCurrency = $ot->order?->store?->currency_code ?? $currencyCode ?? $selectedCurrency;
+                                    
+                                    // Create a formatter for this specific order
+                                    $formatOrderCurrency = function($value) use ($formatCurrency, $originalCurrency) {
+                                        return $formatCurrency($value, $originalCurrency);
+                                    };
+                                @endphp
                                 <tr scope="row">
                                     <td>{{ $k + $order_transactions->firstItem() }}</td>
                                     @if ($ot->order?->order_type == 'parcel')
@@ -461,40 +511,40 @@
                                         @endif
                                     </td>
                                     {{-- total_item_amount --}}
-                                    <td class="white-space-nowrap">{{ \App\CentralLogics\Helpers::format_currency($ot->order['order_amount'] - $ot->additional_charge - $ot->order['dm_tips']-$ot->order['delivery_charge']  - $ot['tax'] - $ot->order['extra_packaging_amount'] + $ot->order['coupon_discount_amount'] + $ot->order['store_discount_amount'] + $ot->order['ref_bonus_amount']  +$ot->order['flash_admin_discount_amount'] +$ot->order['flash_store_discount_amount']) }}</td>
+                                    <td class="white-space-nowrap">{{ $formatOrderCurrency($ot->order['order_amount'] - $ot->additional_charge - $ot->order['dm_tips']-$ot->order['delivery_charge']  - $ot['tax'] - $ot->order['extra_packaging_amount'] + $ot->order['coupon_discount_amount'] + $ot->order['store_discount_amount'] + $ot->order['ref_bonus_amount']  +$ot->order['flash_admin_discount_amount'] +$ot->order['flash_store_discount_amount']) }}</td>
 
                                     {{-- item_discount --}}
-                                    <td class="white-space-nowrap">{{ \App\CentralLogics\Helpers::format_currency($ot->order->details()->sum(DB::raw('discount_on_item * quantity')) + $ot->order['flash_admin_discount_amount'] +$ot->order['flash_store_discount_amount']) }}</td>
+                                    <td class="white-space-nowrap">{{ $formatOrderCurrency($ot->order->details()->sum(DB::raw('discount_on_item * quantity')) + $ot->order['flash_admin_discount_amount'] +$ot->order['flash_store_discount_amount']) }}</td>
 
                                     {{-- coupon_discount --}}
-                                    <td class="white-space-nowrap">{{ \App\CentralLogics\Helpers::format_currency($ot->order['coupon_discount_amount']) }}</td>
+                                    <td class="white-space-nowrap">{{ $formatOrderCurrency($ot->order['coupon_discount_amount']) }}</td>
                                     {{-- referral_discount --}}
-                                    <td class="white-space-nowrap">{{ \App\CentralLogics\Helpers::format_currency($ot->order['ref_bonus_amount']) }}</td>
+                                    <td class="white-space-nowrap">{{ $formatOrderCurrency($ot->order['ref_bonus_amount']) }}</td>
                                     {{-- discounted_amount --}}
-                                    <td class="white-space-nowrap">  {{ \App\CentralLogics\Helpers::format_currency($ot->order['coupon_discount_amount'] + $ot->order['store_discount_amount']+$ot->order['flash_store_discount_amount']+$ot->order['flash_admin_discount_amount'] +$ot->order['ref_bonus_amount']) }}</td>
+                                    <td class="white-space-nowrap">  {{ $formatOrderCurrency($ot->order['coupon_discount_amount'] + $ot->order['store_discount_amount']+$ot->order['flash_store_discount_amount']+$ot->order['flash_admin_discount_amount'] +$ot->order['ref_bonus_amount']) }}</td>
 
-                                    <td class="white-space-nowrap">{{ \App\CentralLogics\Helpers::format_currency($ot->tax) }}</td>
-                                    <td class="white-space-nowrap">{{ \App\CentralLogics\Helpers::format_currency($ot->delivery_charge) }}</td>
-                                    <td class="white-space-nowrap">{{ \App\CentralLogics\Helpers::format_currency($ot->order_amount) }}</td>
+                                    <td class="white-space-nowrap">{{ $formatOrderCurrency($ot->tax) }}</td>
+                                    <td class="white-space-nowrap">{{ $formatOrderCurrency($ot->delivery_charge) }}</td>
+                                    <td class="white-space-nowrap">{{ $formatOrderCurrency($ot->order_amount) }}</td>
 
                                     {{-- admin_discount --}}
-                                    <td class="white-space-nowrap">{{ \App\CentralLogics\Helpers::format_currency($ot->admin_expense) }}</td>
+                                    <td class="white-space-nowrap">{{ $formatOrderCurrency($ot->admin_expense) }}</td>
 
                                     {{-- store_discount --}}
-                                    <td class="white-space-nowrap">{{ \App\CentralLogics\Helpers::format_currency($ot->discount_amount_by_store+$ot->order['flash_store_discount_amount']) }}</td>
+                                    <td class="white-space-nowrap">{{ $formatOrderCurrency($ot->discount_amount_by_store+$ot->order['flash_store_discount_amount']) }}</td>
 
                                     {{-- admin_commission --}}
-                                    <td class="white-space-nowrap">{{ \App\CentralLogics\Helpers::format_currency(($ot->admin_commission + $ot->admin_expense) - $ot->delivery_fee_comission -$ot->additional_charge - $ot->order['flash_admin_discount_amount'] ) }}</td>
+                                    <td class="white-space-nowrap">{{ $formatOrderCurrency(($ot->admin_commission + $ot->admin_expense) - $ot->delivery_fee_comission -$ot->additional_charge - $ot->order['flash_admin_discount_amount'] ) }}</td>
 
 
-                                    <td class="white-space-nowrap">{{ \App\CentralLogics\Helpers::format_currency(($ot->additional_charge)) }}</td>
-                                    <td class="white-space-nowrap">{{ \App\CentralLogics\Helpers::format_currency(($ot->extra_packaging_amount)) }}</td>
-                                    <td class="white-space-nowrap">{{ \App\CentralLogics\Helpers::format_currency($ot->delivery_fee_comission) }}</td>
+                                    <td class="white-space-nowrap">{{ $formatOrderCurrency(($ot->additional_charge)) }}</td>
+                                    <td class="white-space-nowrap">{{ $formatOrderCurrency(($ot->extra_packaging_amount)) }}</td>
+                                    <td class="white-space-nowrap">{{ $formatOrderCurrency($ot->delivery_fee_comission) }}</td>
                                     {{-- admin_net_income --}}
-                                    <td class="white-space-nowrap">{{ \App\CentralLogics\Helpers::format_currency(($ot->admin_commission - $ot->order['flash_admin_discount_amount'])) }}</td>
+                                    <td class="white-space-nowrap">{{ $formatOrderCurrency(($ot->admin_commission - $ot->order['flash_admin_discount_amount'])) }}</td>
 
                                     {{-- store_net_income --}}
-                                    <td class="white-space-nowrap">{{ \App\CentralLogics\Helpers::format_currency($ot->store_amount - $ot->tax) }}</td>
+                                    <td class="white-space-nowrap">{{ $formatOrderCurrency($ot->store_amount - $ot->tax) }}</td>
                                     @if ($ot->received_by == 'admin')
                                         <td class="text-capitalize white-space-nowrap">{{ translate('messages.admin') }}</td>
                                     @elseif ($ot->received_by == 'deliveryman')
@@ -556,7 +606,7 @@
             </div>
             @if (count($order_transactions) === 0)
                 <div class="empty--data">
-                    <img src="{{ asset('/public/assets/admin/svg/illustrations/sorry.svg') }}" alt="public">
+                    <img src="{{ public_asset('assets/admin/svg/illustrations/sorry.svg') }}" alt="public">
                     <h5>
                         {{ translate('no_data_found') }}
                     </h5>
@@ -571,11 +621,11 @@
 @endpush
 
 @push('script_2')
-    <script src="{{ asset('public/assets/admin') }}/vendor/chart.js/dist/Chart.min.js"></script>
-    <script src="{{ asset('public/assets/admin') }}/vendor/chartjs-chart-matrix/dist/chartjs-chart-matrix.min.js">
+    <script src="{{ public_asset('assets/admin') }}/vendor/chart.js/dist/Chart.min.js"></script>
+    <script src="{{ public_asset('assets/admin') }}/vendor/chartjs-chart-matrix/dist/chartjs-chart-matrix.min.js">
     </script>
-    <script src="{{ asset('public/assets/admin') }}/js/hs.chartjs-matrix.js"></script>
-    <script src="{{ asset('public/assets/admin') }}/js/view-pages/admin-reports.js"></script>
+    <script src="{{ public_asset('assets/admin') }}/js/hs.chartjs-matrix.js"></script>
+    <script src="{{ public_asset('assets/admin') }}/js/view-pages/admin-reports.js"></script>
 
     <script>
         "use strict";

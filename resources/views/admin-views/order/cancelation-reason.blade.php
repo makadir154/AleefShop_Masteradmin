@@ -1,4 +1,4 @@
-@extends('layouts.admin.app')
+﻿@extends('layouts.admin.app')
 
 @section('title', translate('messages.order_cancellation_reasons'))
 
@@ -11,7 +11,7 @@
         <div class="page-header">
             <h1 class="page-header-title text-capitalize">
                 <div class="card-header-icon d-inline-flex mr-2 img">
-                    <img src="{{ asset('/public/assets/admin/img/email.png') }}" alt="public">
+                    <img src="{{ public_asset('assets/admin/img/email.png') }}" alt="public">
                 </div>
                 <span>
                     {{ translate('messages.order_cancellation_reasons') }}

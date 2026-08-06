@@ -1,4 +1,4 @@
-@extends('layouts.admin.app')
+﻿@extends('layouts.admin.app')
 
 @section('title',translate('Store Report'))
 
@@ -7,13 +7,18 @@
 @endpush
 
 @section('content')
+@php
+    $currencyCode = $currencyCode ?? null;
+    $currencySymbol = $currencySymbol ?? \App\CentralLogics\Helpers::currency_symbol();
+    $formatCurrency = fn($value) => \App\CentralLogics\Helpers::format_currency($value, $currencyCode);
+@endphp
 
 <div class="content container-fluid">
 
     <!-- Page Header -->
     <div class="page-header report-page-header">
         <div class="d-flex">
-            <img src="{{asset('public/assets/admin/img/store-report.svg')}}" class="page-header-icon" alt="">
+            <img src="{{public_asset('assets/admin/img/store-report.svg')}}" class="page-header-icon" alt="">
             <div class="w-0 flex-grow-1 pl-3">
                 <h1 class="page-header-title m-0">
                     {{translate('Store Report')}}
@@ -68,14 +73,14 @@
     <div class="store-report-content">
         <div class="left-content">
             <div class="left-content-card">
-                <img src="{{asset('/public/assets/admin/img/report/store.svg')}}" alt="">
+                <img src="{{public_asset('assets/admin/img/report/store.svg')}}" alt="">
                 <div class="info">
                     <h4 class="subtitle">{{ $new_stores }}</h4>
                     <h6 class="subtext">{{ translate('messages.Registered Stores') }}</h6>
                 </div>
             </div>
             <div class="left-content-card">
-                <img src="{{asset('/public/assets/admin/img/report/cart.svg')}}" alt="">
+                <img src="{{public_asset('assets/admin/img/report/cart.svg')}}" alt="">
                 <div class="info">
                     <h4 class="subtitle">{{ $orders->count() }}</h4>
                     <h6 class="subtext">{{ translate('messages.Total Orders') }}</h6>
@@ -100,7 +105,7 @@
                 </div>
             </div>
             <div class="left-content-card">
-                <img src="{{asset('/public/assets/admin/img/report/product.svg')}}" alt="">
+                <img src="{{public_asset('assets/admin/img/report/product.svg')}}" alt="">
                 <div class="info">
                     <h4 class="subtitle">{{ $items->count() }}</h4>
                     <h6 class="subtext">{{ translate('New Items') }}</h6>
@@ -111,7 +116,7 @@
             <div class="center-chart-header">
                 <h4 class="title">{{ translate('Total Orders') }}</h4>
                 <h5 class="subtitle">{{ translate('Average Order Value :') }}
-                    {{ $total_delivered > 0 ? \App\CentralLogics\Helpers::number_format_short($total_order_amount/ $total_delivered) : 0 }}
+                    {{ $total_delivered > 0 ? $formatCurrency($total_order_amount / $total_delivered) : $formatCurrency(0) }}
                     <span class="input-label-secondary text--title" data-toggle="tooltip"
                     data-placement="right"
                     data-original-title="{{ translate('Average Value of completed orders.') }}">
@@ -145,7 +150,7 @@
                     "fontColor": "#97a4af",
                     "fontFamily": "Open Sans, sans-serif",
                     "padding": 5,
-                    "postfix": " {{ \App\CentralLogics\Helpers::currency_symbol() }}"
+                    "postfix": " {{ $currencySymbol }}"
                   }
                 }],
                 "xAxes": [{
@@ -191,7 +196,7 @@
                         <div id="dognut-pie"></div>
                         <!-- Total Orders -->
                         <div class="total--orders">
-                            <h3>{{ \App\CentralLogics\Helpers::number_format_short($total_order_amount) }}
+                            <h3>{{ $formatCurrency($total_order_amount) }}
                             </h3>
                             {{-- <span>{{ translate('messages.orders') }}</span> --}}
                         </div>
@@ -200,15 +205,15 @@
                     <div class="apex-legends">
                         <div class="before-bg-107980">
                             <span>{{ translate('Cash Payments') }}
-                                ({{ count($order_payment_methods)>0?\App\CentralLogics\Helpers::number_format_short(isset($order_payment_methods[0])?$order_payment_methods[0]->total_order_amount:0):0 }})</span>
+                                ({{ count($order_payment_methods)>0?$formatCurrency(isset($order_payment_methods[0])?$order_payment_methods[0]->total_order_amount:0):$formatCurrency(0) }})</span>
                         </div>
                         <div class="before-bg-56B98F">
                             <span>{{ translate('Digital Payments') }} (
-                                {{ count($order_payment_methods)>0?\App\CentralLogics\Helpers::number_format_short(isset($order_payment_methods[1])?$order_payment_methods[1]->total_order_amount:0):0 }})</span>
+                                {{ count($order_payment_methods)>0?$formatCurrency(isset($order_payment_methods[1])?$order_payment_methods[1]->total_order_amount:0):$formatCurrency(0) }})</span>
                         </div>
                         <div class="before-bg-E5F5F1">
                             <span>{{ translate('messages.Wallet') }}
-                                ({{ count($order_payment_methods)>0?\App\CentralLogics\Helpers::number_format_short(isset($order_payment_methods[2])?$order_payment_methods[2]->total_order_amount:0):0 }})</span>
+                                ({{ count($order_payment_methods)>0?$formatCurrency(isset($order_payment_methods[2])?$order_payment_methods[2]->total_order_amount:0):$formatCurrency(0) }})</span>
                         </div>
                     </div>
                 </div>
@@ -247,13 +252,13 @@
                         <span class="dropdown-header">{{ translate('messages.download_options') }}</span>
                         <a id="export-excel" class="dropdown-item" href="{{route('admin.transactions.report.store-summary-report-export', ['type'=>'excel',request()->getQueryString()])}}">
                             <img class="avatar avatar-xss avatar-4by3 mr-2"
-                                src="{{ asset('public/assets/admin') }}/svg/components/excel.svg"
+                                src="{{ public_asset('assets/admin') }}/svg/components/excel.svg"
                                 alt="Image Description">
                             {{ translate('messages.excel') }}
                         </a>
                         <a id="export-csv" class="dropdown-item" href="{{route('admin.transactions.report.store-summary-report-export', ['type'=>'csv',request()->getQueryString()])}}">
                             <img class="avatar avatar-xss avatar-4by3 mr-2"
-                                src="{{ asset('public/assets/admin') }}/svg/components/placeholder-csv-format.svg"
+                                src="{{ public_asset('assets/admin') }}/svg/components/placeholder-csv-format.svg"
                                 alt="Image Description">
                             .{{ translate('messages.csv') }}
                         </a>
@@ -297,7 +302,7 @@
                                 {{ $delivered }}
                             </td>
                             <td class="text-center white-space-nowrap">
-                                {{\App\CentralLogics\Helpers::number_format_short($store->orders->where('order_status','delivered')->sum('order_amount'))}}
+                                {{ $formatCurrency($store->orders->where('order_status','delivered')->sum('order_amount')) }}
                             </td>
                             <td class="text-center white-space-nowrap">
                                 {{ ($store->orders->count() > 0 && $delivered > 0)? number_format((100*$delivered)/$store->orders->count(), config('round_up_to_digit')): 0 }}%
@@ -333,7 +338,7 @@
         @endif
         @if(count($stores) === 0)
         <div class="empty--data">
-            <img src="{{asset('/public/assets/admin/svg/illustrations/sorry.svg')}}" alt="public">
+            <img src="{{public_asset('assets/admin/svg/illustrations/sorry.svg')}}" alt="public">
             <h5>
                 {{translate('no_data_found')}}
             </h5>
@@ -352,13 +357,13 @@
 
 
 @push('script_2')
-    <script src="{{asset('public/assets/admin')}}/vendor/chart.js/dist/Chart.min.js"></script>
-    <script src="{{asset('public/assets/admin')}}/vendor/chart.js.extensions/chartjs-extensions.js"></script>
-    <script src="{{asset('public/assets/admin')}}/vendor/chartjs-plugin-datalabels/dist/chartjs-plugin-datalabels.min.js"></script>
+    <script src="{{public_asset('assets/admin')}}/vendor/chart.js/dist/Chart.min.js"></script>
+    <script src="{{public_asset('assets/admin')}}/vendor/chart.js.extensions/chartjs-extensions.js"></script>
+    <script src="{{public_asset('assets/admin')}}/vendor/chartjs-plugin-datalabels/dist/chartjs-plugin-datalabels.min.js"></script>
 
 
     <!-- Apex Charts -->
-    <script src="{{asset('/public/assets/admin/js/apex-charts/apexcharts.js')}}"></script>
+    <script src="{{public_asset('assets/admin/js/apex-charts/apexcharts.js')}}"></script>
     <!-- Apex Charts -->
 
     <!-- Dognut Pie Chart -->

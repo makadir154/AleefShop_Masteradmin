@@ -683,7 +683,7 @@ class Helpers
                 //         'value' => $item->name
                 //     ];
                 // }
-                // if (count($item->translations) > 0) {
+                // if (count(($item->translations) ?? []) > 0) {
                 //     foreach ($item['translations'] as $translation) {
                 //         if ($translation['locale'] == $local && $translation['key'] == 'name') {
                 //             $item['name'] = $translation['value'];
@@ -709,7 +709,7 @@ class Helpers
             //     ];
             // }
 
-            // if (count($data->translations) > 0) {
+            // if (count(($data->translations) ?? []) > 0) {
             //     foreach ($data['translations'] as $translation) {
             //         if ($translation['locale'] == $local && $translation['key'] == 'name') {
             //             $data['name'] = $translation['value'];
@@ -729,7 +729,7 @@ class Helpers
         $storage = [];
         if ($multi_data == true) {
             foreach ($data as $item) {
-                if (count($item->translations) > 0) {
+                if (count(($item->translations) ?? []) > 0) {
                     $item->name = $item->translations[0]['value'];
                 }
 
@@ -741,7 +741,7 @@ class Helpers
             }
             $data = $storage;
         } else if (isset($data)) {
-            if (count($data->translations) > 0) {
+            if (count(($data->translations) ?? []) > 0) {
                 $data->name = $data->translations[0]['value'];
             }
 
@@ -1030,7 +1030,7 @@ class Helpers
         $storage = [];
         foreach ($data as $item) {
             $storage_type = 'public';
-            if ($item->storage && count($item->storage) > 0) {
+            if ($item->storage && count(($item->storage) ?? []) > 0) {
                 foreach ($item->storage as $value) {
                     if ($value['key'] == 'image') {
                         $storage_type = $value['value'];
@@ -1123,6 +1123,167 @@ class Helpers
         return $config;
     }
 
+    /**
+     * Format currency based on store location WITH CONVERSION
+     * If viewing from different country, shows converted amount
+     * Example: Store in UAE (AED) viewed from Bangladesh shows: "9,435 BDT (≈ 111 AED)"
+     */
+    public static function format_currency_by_store($value, $store = null, $currencyCode = null, $symbolPosition = null)
+    {
+        // Determine store's original currency
+        $storeCurrency = null;
+        
+        // Priority: explicit currencyCode > store->currency_code > store->country_code
+        if ($currencyCode) {
+            $storeCurrency = $currencyCode;
+        } elseif ($store && $store->currency_code) {
+            $storeCurrency = $store->currency_code;
+        } elseif ($store && $store->country_code) {
+            $storeCurrency = self::getCurrencyByCountryCode($store->country_code);
+        }
+        
+        // If no store currency found, use default formatting
+        if (!$storeCurrency) {
+            return self::format_currency($value, $currencyCode, $symbolPosition);
+        }
+        
+        // Use currency conversion service to display with conversion
+        return \App\Services\CurrencyConversionService::displayAmount($value, $storeCurrency, true);
+    }
+    
+    /**
+     * Format item price with proper currency conversion
+     * Uses the item's stored currency_code for accurate conversion
+     * 
+     * @param \App\Models\Item $item The item object
+     * @param float|null $price Optional price override (defaults to item->price)
+     * @param bool $showBoth Show both converted and original
+     * @return string Formatted amount with conversion
+     */
+    public static function format_item_price($item, $price = null, $showBoth = true)
+    {
+        $amount = $price ?? $item->price;
+        $itemCurrency = $item->currency_code ?? $item->store->currency_code ?? 'AED';
+        
+        return \App\Services\CurrencyConversionService::displayAmount($amount, $itemCurrency, $showBoth);
+    }
+    
+    /**
+     * Format currency with conversion (simple version)
+     * Converts from original currency to selected country's currency
+     * 
+     * @param float $value Amount to format
+     * @param string $originalCurrency Original currency code (e.g., 'AED')
+     * @param bool $showBoth Show both converted and original
+     * @return string Formatted amount with conversion
+     */
+    public static function format_currency_with_conversion($value, $originalCurrency, $showBoth = true)
+    {
+        return \App\Services\CurrencyConversionService::displayAmount($value, $originalCurrency, $showBoth);
+    }
+
+    /**
+     * Get currency code by country code
+     */
+    public static function getCurrencyByCountryCode($countryCode)
+    {
+        $countryToCurrency = [
+            'US' => 'USD', 'USA' => 'USD',
+            'BD' => 'BDT', 'BGD' => 'BDT',
+            'AE' => 'AED', 'ARE' => 'AED',
+            'SA' => 'SAR', 'SAU' => 'SAR',
+            'GB' => 'GBP', 'GBR' => 'GBP',
+            'DE' => 'EUR', 'DEU' => 'EUR',
+            'FR' => 'EUR', 'FRA' => 'EUR',
+            'IT' => 'EUR', 'ITA' => 'EUR',
+            'ES' => 'EUR', 'ESP' => 'EUR',
+            'NL' => 'EUR', 'NLD' => 'EUR',
+            'JP' => 'JPY', 'JPN' => 'JPY',
+            'CA' => 'CAD', 'CAN' => 'CAD',
+            'AU' => 'AUD', 'AUS' => 'AUD',
+            'CH' => 'CHF', 'CHE' => 'CHF',
+            'CN' => 'CNY', 'CHN' => 'CNY',
+            'IN' => 'INR', 'IND' => 'INR',
+            'BR' => 'BRL', 'BRA' => 'BRL',
+            'MX' => 'MXN', 'MEX' => 'MXN',
+            'KR' => 'KRW', 'KOR' => 'KRW',
+            'SG' => 'SGD', 'SGP' => 'SGD',
+            'HK' => 'HKD', 'HKG' => 'HKD',
+            'NO' => 'NOK', 'NOR' => 'NOK',
+            'SE' => 'SEK', 'SWE' => 'SEK',
+            'DK' => 'DKK', 'DNK' => 'DKK',
+            'PL' => 'PLN', 'POL' => 'PLN',
+            'CZ' => 'CZK', 'CZE' => 'CZK',
+            'HU' => 'HUF', 'HUN' => 'HUF',
+            'RO' => 'RON', 'ROU' => 'RON',
+            'BG' => 'BGN', 'BGR' => 'BGN',
+            'HR' => 'EUR', 'HRV' => 'EUR',
+            'RU' => 'RUB', 'RUS' => 'RUB',
+            'TR' => 'TRY', 'TUR' => 'TRY',
+            'ZA' => 'ZAR', 'ZAF' => 'ZAR',
+            'EG' => 'EGP', 'EGY' => 'EGP',
+            'IL' => 'ILS', 'ISR' => 'ILS',
+            'TH' => 'THB', 'THA' => 'THB',
+            'MY' => 'MYR', 'MYS' => 'MYR',
+            'ID' => 'IDR', 'IDN' => 'IDR',
+            'PH' => 'PHP', 'PHL' => 'PHP',
+            'VN' => 'VND', 'VNM' => 'VND',
+            'PK' => 'PKR', 'PAK' => 'PKR',
+            'LK' => 'LKR', 'LKA' => 'LKR',
+            'NZ' => 'NZD', 'NZL' => 'NZD',
+            'AR' => 'ARS', 'ARG' => 'ARS',
+            'CL' => 'CLP', 'CHL' => 'CLP',
+            'CO' => 'COP', 'COL' => 'COP',
+            'PE' => 'PEN', 'PER' => 'PEN',
+            'UY' => 'UYU', 'URY' => 'UYU',
+            'NG' => 'NGN', 'NGA' => 'NGN',
+            'KE' => 'KES', 'KEN' => 'KES',
+            'GH' => 'GHS', 'GHA' => 'GHS',
+            'MA' => 'MAD', 'MAR' => 'MAD',
+            'TN' => 'TND', 'TUN' => 'TND',
+            // Arabic countries
+            'QA' => 'QAR', 'QAT' => 'QAR',
+            'KW' => 'KWD', 'KWT' => 'KWD',
+            'BH' => 'BHD', 'BHR' => 'BHD',
+            'OM' => 'OMR', 'OMN' => 'OMR',
+            'JO' => 'JOD', 'JOR' => 'JOD',
+            'LB' => 'LBP', 'LBN' => 'LBP',
+            'SY' => 'SYP', 'SYR' => 'SYP',
+            'IQ' => 'IQD', 'IRQ' => 'IQD',
+            'YE' => 'YER', 'YEM' => 'YER',
+            'LY' => 'LYD', 'LBY' => 'LYD',
+            'DZ' => 'DZD', 'DZA' => 'DZD',
+            'SD' => 'SDG', 'SDN' => 'SDG',
+        ];
+
+        return $countryToCurrency[strtoupper($countryCode)] ?? null;
+    }
+
+    /**
+     * Convert Western numerals to Arabic-Indic numerals
+     */
+    public static function convertToArabicNumerals($number)
+    {
+        $westernNumerals = ['0', '1', '2', '3', '4', '5', '6', '7', '8', '9'];
+        $arabicNumerals = ['٠', '١', '٢', '٣', '٤', '٥', '٦', '٧', '٨', '٩'];
+        
+        return str_replace($westernNumerals, $arabicNumerals, $number);
+    }
+
+    /**
+     * Format numbers with English numerals regardless of locale
+     */
+    public static function format_number($value, $decimals = 0, $decimalSeparator = '.', $thousandsSeparator = ',')
+    {
+        // Force English locale for number formatting to avoid Arabic numerals
+        $currentLocale = app()->getLocale();
+        app()->setLocale('en');
+        $formattedNumber = number_format($value, $decimals, $decimalSeparator, $thousandsSeparator);
+        app()->setLocale($currentLocale);
+        
+        return $formattedNumber;
+    }
+
     public static function currency_code()
     {
         if (!config('currency') ){
@@ -1137,10 +1298,122 @@ class Helpers
     }
 
 
+    /**
+     * Get currency symbol based on store location
+     */
+    public static function currency_symbol_by_store($store = null)
+    {
+        // If store is provided and has a currency preference, use it
+        if ($store && $store->currency_code) {
+            $currency = Currency::where('currency_code', $store->currency_code)->first();
+            if ($currency) {
+                $currentLocale = app()->getLocale();
+                if ($currentLocale === 'en' && $currency->currency_symbol && preg_match('/[\x{0600}-\x{06FF}]/u', $currency->currency_symbol)) {
+                    // If interface is English but currency has Arabic symbols, use currency code instead
+                    return $store->currency_code;
+                }
+                return $currency->currency_symbol;
+            }
+        }
+        
+        // If store is provided and has country code, determine currency from country
+        if ($store && $store->country_code) {
+            $storeCurrency = self::getCurrencyByCountryCode($store->country_code);
+            if ($storeCurrency) {
+                $currency = Currency::where('currency_code', $storeCurrency)->first();
+                if ($currency) {
+                    $currentLocale = app()->getLocale();
+                    if ($currentLocale === 'en' && $currency->currency_symbol && preg_match('/[\x{0600}-\x{06FF}]/u', $currency->currency_symbol)) {
+                        return $storeCurrency;
+                    }
+                    return $currency->currency_symbol;
+                }
+            }
+        }
+        
+        // Fallback to default currency symbol
+        return self::currency_symbol();
+    }
+
+    /**
+     * Format currency based on selected country from session
+     */
+    public static function format_currency_by_country($value, $symbolPosition = 'left')
+    {
+        $selectedCurrency = session('selected_currency', 'AED');
+        $defaultCurrency = self::currency_code(); // Get system default currency
+        
+        // Convert amount if currencies are different
+        if ($selectedCurrency && $selectedCurrency !== $defaultCurrency) {
+            $value = self::convert_currency_amount($value, $defaultCurrency, $selectedCurrency);
+        }
+        
+        $currency = Currency::where('currency_code', $selectedCurrency)->first();
+        
+        if (!$currency) {
+            // Fallback to default currency
+            $currency = Currency::where('is_default', true)->first();
+            if (!$currency) {
+                // Final fallback to AED
+                $currency = Currency::where('currency_code', 'AED')->first();
+            }
+        }
+        
+        if ($currency) {
+            return $currency->formatAmount($value, $symbolPosition);
+        }
+        
+        // Ultimate fallback
+        return number_format($value, 2) . ' AED';
+    }
+
+    /**
+     * Get selected country currency symbol
+     */
+    public static function selected_currency_symbol()
+    {
+        $selectedCurrency = session('selected_currency', 'AED');
+        $currency = Currency::where('currency_code', $selectedCurrency)->first();
+        
+        if ($currency) {
+            $currentLocale = app()->getLocale();
+            if ($currentLocale === 'en' && $currency->currency_symbol && preg_match('/[\x{0600}-\x{06FF}]/u', $currency->currency_symbol)) {
+                return $selectedCurrency;
+            }
+            return $currency->currency_symbol;
+        }
+        
+        return 'د.إ'; // Default to AED symbol
+    }
+
     public static function currency_symbol()
     {
+        // Check if there's a selected currency in session (from country selector)
+        $selectedCurrency = session('selected_currency');
+        if ($selectedCurrency) {
+            $currency = Currency::where('currency_code', $selectedCurrency)->first();
+            if ($currency) {
+                $currentLocale = app()->getLocale();
+                if ($currentLocale === 'en' && $currency->currency_symbol && preg_match('/[\x{0600}-\x{06FF}]/u', $currency->currency_symbol)) {
+                    // If interface is English but currency has Arabic symbols, use currency code instead
+                    return $selectedCurrency;
+                }
+                return $currency->currency_symbol;
+            }
+        }
+
+        // Only use config cache if no session currency is set
         if (!config('currency_symbol') ){
             $currency_symbol = Currency::where(['currency_code' => Helpers::currency_code()])->first()?->currency_symbol;
+            
+            // Handle currency symbol based on interface language
+            $currentLocale = app()->getLocale();
+            if ($currentLocale === 'en' && $currency_symbol && preg_match('/[\x{0600}-\x{06FF}]/u', $currency_symbol)) {
+                // If interface is English but currency has Arabic symbols, use currency code instead
+                $currency_symbol = Helpers::currency_code(); // Use currency code like "AED" instead of "د.إ.‏"
+            }
+            // For Arabic interface, keep original currency symbols (including Arabic ones)
+            
             Config::set('currency_symbol', $currency_symbol );
         }
         else{
@@ -1151,8 +1424,40 @@ class Helpers
 
 
 
-    public static function format_currency($value)
+    public static function format_currency($value, $currencyCode = null, $symbolPosition = null)
     {
+        // Check if a specific currency code is provided
+        if ($currencyCode) {
+            $currency = Currency::where('currency_code', $currencyCode)->first();
+            if ($currency) {
+                $position = $symbolPosition ?? self::get_business_settings('currency_symbol_position') ?? 'left';
+                return $currency->formatAmount($value, $position);
+            }
+        }
+
+        // Check if there's a selected currency in session (from country selector)
+        // This will convert the amount from default currency to selected currency
+        $selectedCurrency = session('selected_currency');
+        $defaultCurrency = self::currency_code(); // Get system default currency
+        
+        if ($selectedCurrency && $selectedCurrency !== $defaultCurrency) {
+            // Convert the amount from default currency to selected currency
+            $convertedValue = self::convert_currency_amount($value, $defaultCurrency, $selectedCurrency);
+            
+            $currency = Currency::where('currency_code', $selectedCurrency)->first();
+            if ($currency) {
+                $position = $symbolPosition ?? self::get_business_settings('currency_symbol_position') ?? 'left';
+                return $currency->formatAmount($convertedValue, $position);
+            }
+        } elseif ($selectedCurrency) {
+            // Same currency, no conversion needed
+            $currency = Currency::where('currency_code', $selectedCurrency)->first();
+            if ($currency) {
+                $position = $symbolPosition ?? self::get_business_settings('currency_symbol_position') ?? 'left';
+                return $currency->formatAmount($value, $position);
+            }
+        }
+
         if (!config('currency_symbol_position') ){
             $currency_symbol_position = BusinessSetting::where(['key' => 'currency_symbol_position'])->first()?->value;
             Config::set('currency_symbol_position', $currency_symbol_position );
@@ -1161,7 +1466,87 @@ class Helpers
             $currency_symbol_position =config('currency_symbol_position');
         }
 
-        return $currency_symbol_position == 'right' ? number_format($value, config('round_up_to_digit')) . ' ' . self::currency_symbol() : self::currency_symbol() . ' ' . number_format($value, config('round_up_to_digit'));
+        // Format numbers based on current locale
+        $currentLocale = app()->getLocale();
+        if ($currentLocale === 'ar') {
+            // For Arabic, use Arabic-Indic numerals and keep original formatting
+            $formattedNumber = self::convertToArabicNumerals(number_format($value, config('round_up_to_digit')));
+        } else {
+            // For English and other languages, force English numerals
+            app()->setLocale('en');
+            $formattedNumber = number_format($value, config('round_up_to_digit'));
+            app()->setLocale($currentLocale);
+        }
+
+        return $currency_symbol_position == 'right' ? $formattedNumber . ' ' . self::currency_symbol() : self::currency_symbol() . ' ' . $formattedNumber;
+    }
+
+    /**
+     * Convert currency amount from one currency to another
+     */
+    public static function convert_currency_amount($amount, $fromCurrency, $toCurrency)
+    {
+        if ($fromCurrency === $toCurrency) {
+            return $amount;
+        }
+
+        $fromCurrencyData = Currency::where('currency_code', $fromCurrency)->first();
+        $toCurrencyData = Currency::where('currency_code', $toCurrency)->first();
+
+        if (!$fromCurrencyData || !$toCurrencyData) {
+            return $amount; // Return original if currencies not found
+        }
+
+        // Convert to base currency (assuming exchange_rate is relative to a base currency)
+        // If from currency rate is 85 (85 BDT = 1 base), then 1 BDT = 1/85 base
+        // If to currency rate is 3.67 (3.67 AED = 1 base), then 1 base = 3.67 AED
+        
+        // Convert amount to base currency first
+        $amountInBase = $amount / $fromCurrencyData->exchange_rate;
+        
+        // Then convert from base to target currency
+        $convertedAmount = $amountInBase * $toCurrencyData->exchange_rate;
+
+        return $convertedAmount;
+    }
+    /**
+     * Get all active currencies
+     */
+    public static function get_active_currencies()
+    {
+        return Currency::active()->orderBy('currency_code')->get();
+    }
+
+    /**
+     * Convert currency amount
+     */
+    public static function convert_currency($amount, $fromCurrency, $toCurrency)
+    {
+        return \App\Services\CurrencyService::convert($amount, $fromCurrency, $toCurrency);
+    }
+
+    /**
+     * Get user's preferred currency
+     */
+    public static function get_user_currency($userId = null, $guestId = null)
+    {
+        return \App\Services\CurrencyService::getUserCurrency($userId, $guestId);
+    }
+
+    /**
+     * Format amount with specific currency
+     */
+    public static function format_currency_with_code($amount, $currencyCode, $symbolPosition = null)
+    {
+        return \App\Services\CurrencyService::formatAmount($amount, $currencyCode, $symbolPosition);
+    }
+
+    /**
+     * Get currency symbol by code
+     */
+    public static function get_currency_symbol($currencyCode)
+    {
+        return \App\Services\CurrencyService::getCurrencySymbol($currencyCode);
     }
 
     public static function sendNotificationToHttp(array|null $data)
@@ -1619,7 +2004,7 @@ class Helpers
             if ($data['status'] == 0) {
                 return 0;
             }
-            return count($data->translations) > 0 ? $data->translations[0]->value : $data['message'];
+            return count(($data->translations) ?? []) > 0 ? $data->translations[0]->value : $data['message'];
         }else{
             return false;
         }
@@ -1712,7 +2097,7 @@ class Helpers
                     ];
                     if($order->store && $order->store->vendor && $push_notification_status){
                         self::send_push_notif_to_device($order->store->vendor->firebase_token, $data);
-                        $web_push_link = url('/').'/store-panel/order/list/all';
+                        $web_push_link = url('/').'/store-erp';
                         self::send_push_notif_to_topic($data, "store_panel_{$order->store_id}_message", 'new_order', $web_push_link);
                         DB::table('user_notifications')->insert([
                             'data' => json_encode($data),
@@ -1779,7 +2164,7 @@ class Helpers
                 ];
                 if($order->store && $order->store->vendor && $push_notification_status){
                     self::send_push_notif_to_device($order->store->vendor->firebase_token, $data);
-                    $web_push_link = url('/').'/store-panel/order/list/all';
+                    $web_push_link = url('/').'/store-erp';
                     self::send_push_notif_to_topic($data, "store_panel_{$order->store_id}_message", 'new_order', $web_push_link);
                     // self::send_push_notif_to_topic($data, 'admin_message', 'order_request');
                     DB::table('user_notifications')->insert([
@@ -1801,7 +2186,7 @@ class Helpers
                 ];
                 if($order->store && $order->store->vendor && $push_notification_status){
                     self::send_push_notif_to_device($order->store->vendor->firebase_token, $data);
-                    $web_push_link = url('/').'/store-panel/order/list/all';
+                    $web_push_link = url('/').'/store-erp';
                     self::send_push_notif_to_topic($data, "store_panel_{$order->store_id}_message", 'new_order', $web_push_link);
                     DB::table('user_notifications')->insert([
                         'data' => json_encode($data),
@@ -1836,7 +2221,7 @@ class Helpers
                     ];
                     if($order->store && $order->store->vendor && $push_notification_status){
                         self::send_push_notif_to_device($order->store->vendor->firebase_token, $data);
-                        $web_push_link = url('/').'/store-panel/order/list/all';
+                        $web_push_link = url('/').'/store-erp';
                         self::send_push_notif_to_topic($data, "store_panel_{$order->store_id}_message", 'new_order', $web_push_link);
                         DB::table('user_notifications')->insert([
                             'data' => json_encode($data),
@@ -2374,7 +2759,7 @@ class Helpers
             $lang = App::getLocale();
         } elseif ( request()->is('admin*') && auth('admin')?->check() && session()->has('local')) {
             $lang = session('local');
-        }elseif (request()->is('store-panel/*') && (auth('vendor_employee')?->check() || auth('vendor')?->check()) && session()->has('vendor_local')) {
+        }elseif (request()->is('store-erp/*') && (auth('vendor_employee')?->check() || auth('vendor')?->check()) && session()->has('vendor_local')) {
             $lang = session('vendor_local');
         }
         elseif (session()->has('landing_local')) {
@@ -2491,8 +2876,76 @@ class Helpers
         }
         $currency_symbol_position = session()->get('currency_symbol_position');
 
-        return $currency_symbol_position == 'right' ? number_format($n, config('round_up_to_digit')).$suffix . ' ' . self::currency_symbol() : self::currency_symbol() . ' ' . number_format($n, config('round_up_to_digit')).$suffix;
+        // Format numbers based on current locale
+        $currentLocale = app()->getLocale();
+        if ($currentLocale === 'ar') {
+            // For Arabic, use Arabic-Indic numerals
+            $formattedNumber = self::convertToArabicNumerals(number_format($n, config('round_up_to_digit')));
+        } else {
+            // For English and other languages, force English numerals
+            app()->setLocale('en');
+            $formattedNumber = number_format($n, config('round_up_to_digit'));
+            app()->setLocale($currentLocale);
+        }
+
+        return $currency_symbol_position == 'right' ? $formattedNumber.$suffix . ' ' . self::currency_symbol() : self::currency_symbol() . ' ' . $formattedNumber.$suffix;
     }
+
+    public static function number_format_short_by_country( $n ) {
+        if ($n < 900) {
+            // 0 - 900
+            $n = $n;
+            $suffix = '';
+        } else if ($n < 900000) {
+            // 0.9k-850k
+            $n = $n / 1000;
+            $suffix = 'K';
+        } else if ($n < 900000000) {
+            // 0.9m-850m
+            $n = $n / 1000000;
+            $suffix = 'M';
+        } else if ($n < 900000000000) {
+            // 0.9b-850b
+            $n = $n / 1000000000;
+            $suffix = 'B';
+        } else {
+            // 0.9t+
+            $n = $n / 1000000000000;
+            $suffix = 'T';
+        }
+
+        $selectedCurrency = session('selected_currency', 'AED');
+        $currency = Currency::where('currency_code', $selectedCurrency)->first();
+        
+        if (!$currency) {
+            return self::number_format_short($n);
+        }
+
+        $currency_symbol_position = self::get_business_settings('currency_symbol_position') ?? 'left';
+
+        // Format numbers based on current locale
+        $currentLocale = app()->getLocale();
+        if ($currentLocale === 'ar') {
+            // For Arabic, use Arabic-Indic numerals
+            $formattedNumber = self::convertToArabicNumerals(number_format($n, config('round_up_to_digit')));
+        } else {
+            // For English and other languages, force English numerals
+            app()->setLocale('en');
+            $formattedNumber = number_format($n, config('round_up_to_digit'));
+            app()->setLocale($currentLocale);
+        }
+
+        $symbol = $currency->currency_symbol;
+        
+        // Handle currency symbol based on interface language
+        if ($currentLocale === 'en' && $symbol && preg_match('/[\x{0600}-\x{06FF}]/u', $symbol)) {
+            // If interface is English but currency has Arabic symbols, use currency code instead
+            $symbol = $selectedCurrency;
+        }
+
+        return $currency_symbol_position == 'right' ? $formattedNumber.$suffix . ' ' . $symbol : $symbol . ' ' . $formattedNumber.$suffix;
+    }
+
     // public static function export_attributes($collection){
     //     $data = [];
     //     foreach($collection as $key=>$item){
@@ -3493,45 +3946,45 @@ class Helpers
 
     public static function get_full_url($path,$data,$type,$placeholder = null){
         $place_holders = [
-            'default' => asset('public/assets/admin/img/100x100/2.jpg'),
-            'business' => asset('public/assets/admin/img/160x160/img2.jpg'),
-            'contact_us_image' => asset('public/assets/admin/img/160x160/img2.jpg'),
-            'profile' => asset('public/assets/admin/img/160x160/img2.jpg'),
-            'product' => asset('public/assets/admin/img/160x160/img2.jpg'),
-            'order' => asset('public/assets/admin/img/160x160/img2.jpg'),
-            'refund' => asset('public/assets/admin/img/160x160/img2.jpg'),
-            'delivery-man' => asset('public/assets/admin/img/160x160/img2.jpg'),
-            'admin' => asset('public/assets/admin/img/160x160/img1.jpg'),
-            'conversation' => asset('public/assets/admin/img/160x160/img1.jpg'),
-            'banner' => asset('public/assets/admin/img/900x400/img1.jpg'),
-            'campaign' => asset('public/assets/admin/img/900x400/img1.jpg'),
-            'notification' => asset('public/assets/admin/img/900x400/img1.jpg'),
-            'category' => asset('public/assets/admin/img/100x100/2.jpg'),
-            'store' => asset('public/assets/admin/img/160x160/img1.jpg'),
-            'vendor' => asset('public/assets/admin/img/160x160/img1.jpg'),
-            'brand' => asset('public/assets/admin/img/100x100/2.jpg'),
-            'upload_image' => asset('public/assets/admin/img/upload-img.png'),
-            'store/cover' => asset('public/assets/admin/img/100x100/2.jpg'),
-            'upload_image_4' => asset('/public/assets/admin/img/upload-4.png'),
-            'promotional_banner' => asset('public/assets/admin/img/100x100/2.jpg'),
-            'admin_feature' => asset('public/assets/admin/img/100x100/2.jpg'),
-            'aspect_1' => asset('/public/assets/admin/img/aspect-1.png'),
-            'special_criteria' => asset('public/assets/admin/img/100x100/2.jpg'),
-            'download_user_app_image' => asset('public/assets/admin/img/100x100/2.jpg'),
-            'reviewer_image' => asset('public/assets/admin/img/100x100/2.jpg'),
-            'fixed_header_image' => asset('/public/assets/admin/img/aspect-1.png'),
-            'header_icon' => asset('/public/assets/admin/img/aspect-1.png'),
-            'available_zone_image' => asset('public/assets/admin/img/100x100/2.jpg'),
-            'why_choose' => asset('/public/assets/admin/img/aspect-1.png'),
-            'header_banner' => asset('/public/assets/admin/img/aspect-1.png'),
-            'reviewer_company_image' => asset('public/assets/admin/img/100x100/2.jpg'),
-            'module' => asset('public/assets/admin/img/100x100/2.jpg'),
-            'parcel_category' => asset('/public/assets/admin/img/400x400/img2.jpg'),
-            'favicon' => asset('/public/assets/admin/img/favicon.png'),
-            'seller' => asset('public/assets/back-end/img/160x160/img1.jpg'),
-            'upload_placeholder' => asset('/public/assets/admin/img/upload-placeholder.png'),
-            'payment_modules/gateway_image' => asset('/public/assets/admin/img/payment/placeholder.png'),
-            'email_template' => asset('/public/assets/admin/img/blank1.png'),
+            'default' => public_asset('assets/admin/img/100x100/2.jpg'),
+            'business' => public_asset('assets/admin/img/160x160/img2.jpg'),
+            'contact_us_image' => public_asset('assets/admin/img/160x160/img2.jpg'),
+            'profile' => public_asset('assets/admin/img/160x160/img2.jpg'),
+            'product' => public_asset('assets/admin/img/160x160/img2.jpg'),
+            'order' => public_asset('assets/admin/img/160x160/img2.jpg'),
+            'refund' => public_asset('assets/admin/img/160x160/img2.jpg'),
+            'delivery-man' => public_asset('assets/admin/img/160x160/img2.jpg'),
+            'admin' => public_asset('assets/admin/img/160x160/img1.jpg'),
+            'conversation' => public_asset('assets/admin/img/160x160/img1.jpg'),
+            'banner' => public_asset('assets/admin/img/900x400/img1.jpg'),
+            'campaign' => public_asset('assets/admin/img/900x400/img1.jpg'),
+            'notification' => public_asset('assets/admin/img/900x400/img1.jpg'),
+            'category' => public_asset('assets/admin/img/100x100/2.jpg'),
+            'store' => public_asset('assets/admin/img/160x160/img1.jpg'),
+            'vendor' => public_asset('assets/admin/img/160x160/img1.jpg'),
+            'brand' => public_asset('assets/admin/img/100x100/2.jpg'),
+            'upload_image' => public_asset('assets/admin/img/upload-img.png'),
+            'store/cover' => public_asset('assets/admin/img/100x100/2.jpg'),
+            'upload_image_4' => public_asset('assets/admin/img/upload-4.png'),
+            'promotional_banner' => public_asset('assets/admin/img/100x100/2.jpg'),
+            'admin_feature' => public_asset('assets/admin/img/100x100/2.jpg'),
+            'aspect_1' => public_asset('assets/admin/img/aspect-1.png'),
+            'special_criteria' => public_asset('assets/admin/img/100x100/2.jpg'),
+            'download_user_app_image' => public_asset('assets/admin/img/100x100/2.jpg'),
+            'reviewer_image' => public_asset('assets/admin/img/100x100/2.jpg'),
+            'fixed_header_image' => public_asset('assets/admin/img/aspect-1.png'),
+            'header_icon' => public_asset('assets/admin/img/aspect-1.png'),
+            'available_zone_image' => public_asset('assets/admin/img/100x100/2.jpg'),
+            'why_choose' => public_asset('assets/admin/img/aspect-1.png'),
+            'header_banner' => public_asset('assets/admin/img/aspect-1.png'),
+            'reviewer_company_image' => public_asset('assets/admin/img/100x100/2.jpg'),
+            'module' => public_asset('assets/admin/img/100x100/2.jpg'),
+            'parcel_category' => public_asset('assets/admin/img/400x400/img2.jpg'),
+            'favicon' => public_asset('assets/admin/img/favicon.png'),
+            'seller' => public_asset('assets/back-end/img/160x160/img1.jpg'),
+            'upload_placeholder' => public_asset('assets/admin/img/upload-placeholder.png'),
+            'payment_modules/gateway_image' => public_asset('assets/admin/img/payment/placeholder.png'),
+            'email_template' => public_asset('assets/admin/img/blank1.png'),
         ];
 
         try {
@@ -3772,7 +4225,7 @@ class Helpers
 
                 $day_left=$store_subscription->expiry_date_parsed->format('Y-m-d');
                 if (Carbon::now()->diffInDays($day_left, false) > 0 && $store_subscription->is_canceled != 1) {
-                    $add_days= Carbon::now()->subDays(1)->diffInDays($day_left, false);
+                    $add_days = (int) Carbon::now()->subDays(1)->diffInDays($day_left, false);
                 }
                 if ($store_subscription->max_order != 'unlimited' && $store_subscription->max_order > 0) {
                     $add_orders=$store_subscription->max_order;
@@ -4072,7 +4525,7 @@ class Helpers
         if($store_subscription && $store_subscription?->is_canceled === 0 && $store_subscription?->is_trial === 0 ){
             $day_left=$store_subscription->expiry_date_parsed->format('Y-m-d');
             if (Carbon::now()->diffInDays($day_left, false) > 0) {
-                $add_days= Carbon::now()->diffInDays($day_left, false);
+                $add_days = (int) Carbon::now()->diffInDays($day_left, false);
                 $validity=$store_subscription?->validity;
                 $subscription_usage_max_time=BusinessSetting::where('key', 'subscription_usage_max_time')->first()?->value ?? 50 ;
                 $subscription_usage_max_time=  ($validity * $subscription_usage_max_time) /100 ;

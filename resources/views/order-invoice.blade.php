@@ -288,7 +288,7 @@
                                                                         {{ Str::limit($item_details['name'], 40, '...') }}
                                                                     </div>
                                                                     <br>
-                                                                    @if (count(json_decode($details['variation'], true)) > 0)
+                                                                    @if (count((json_decode($details['variation'], true)) ?? []) > 0)
                                                                     <span style="font-size: 12px;">
                                                                         {{ translate('messages.variation') }} :
                                                                         @foreach(json_decode($details['variation'],true) as  $variation)

@@ -115,6 +115,20 @@ class SubscriptionController extends Controller
 
 
 
+    public function subscription_payment_api(Request $request)
+    {
+        return $this->business_plan($request);
+    }
+
+    public function package_renew_change_update_api(Request $request)
+    {
+        if (!$request->filled('type')) {
+            $request->merge(['type' => 'renew']);
+        }
+
+        return $this->business_plan($request);
+    }
+
     public function transaction(Request $request)
     {
 

@@ -92,7 +92,7 @@
         @endif
         <td>{{ \App\CentralLogics\Helpers::time_date_format($disb['created_at']) }}</td>
         <td>
-            {{\App\CentralLogics\Helpers::format_currency($disb['disbursement_amount'])}}
+            {{\App\CentralLogics\Helpers::format_currency_by_country($disb['disbursement_amount'])}}
         </td>
         <td>
             <div class="name">{{translate('payment_method')}} : {{$disb->withdraw_method->method_name}}</div>

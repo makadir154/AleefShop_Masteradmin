@@ -16,7 +16,7 @@ class AutomatedMessage extends Model
     ];
 
     public function getMessageAttribute($value){
-        if (count($this->translations) > 0) {
+        if (count(($this->translations) ?? []) > 0) {
             foreach ($this->translations as $translation) {
                 if ($translation['key'] == 'message') {
                     return $translation['value'];

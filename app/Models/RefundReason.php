@@ -16,7 +16,7 @@ class RefundReason extends Model
     ];
 
     public function getReasonAttribute($value){
-        if (count($this->translations) > 0) {
+        if (count(($this->translations) ?? []) > 0) {
             foreach ($this->translations as $translation) {
                 if ($translation['key'] == 'reason') {
                     return $translation['value'];

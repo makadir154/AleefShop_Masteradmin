@@ -10,10 +10,14 @@ class StoreCoinTransaction extends Model
 {
     use HasFactory, ReportFilter;
 
-    protected $fillable = ['store_id','vendor_id','debit','credit','amount','current_coin','action','payload'];
+    protected $fillable = ['store_id','vendor_id','user_id','debit','credit','amount','current_coin','action','payload','status'];
 
     protected $casts = [
-        'payload' => 'array'
+        'payload' => 'array',
+        'debit' => 'decimal:3',
+        'credit' => 'decimal:3',
+        'current_coin' => 'decimal:3',
+        'status' => 'boolean',
     ];
 
     public function store()

@@ -95,6 +95,19 @@ class ConfigController extends Controller
         $currency_symbol = Cache::rememberForever("business_settings_currency_symbol", function () {
             return Currency::where(['currency_code' => Helpers::currency_code()])->first()->currency_symbol;
         });
+
+        // Multi-currency support
+        $active_currencies = Cache::rememberForever("active_currencies_config", function () {
+            return Currency::active()->select('currency_code', 'currency_symbol', 'exchange_rate', 'decimal_places')->get();
+        });
+
+        $default_currency = Cache::rememberForever("default_currency_config", function () {
+            return Currency::default()->select('currency_code', 'currency_symbol', 'exchange_rate', 'decimal_places')->first();
+        });
+
+        if (!$default_currency) {
+            $default_currency = Currency::where('currency_code', Helpers::currency_code())->first();
+        }
         $cod = json_decode($settings['cash_on_delivery'], true);
         $digital_payment = json_decode($settings['digital_payment'], true);
         $default_location = isset($settings['default_location']) ? json_decode($settings['default_location'], true) : 0;
@@ -184,6 +197,10 @@ class ConfigController extends Controller
             'default_location' => ['lat' => $default_location ? $default_location['lat'] : '23.757989', 'lng' => $default_location ? $default_location['lng'] : '90.360587'],
             'currency_symbol' => $currency_symbol,
             'currency_symbol_direction' => $settings['currency_symbol_position'],
+            'currency_code' => Helpers::currency_code(),
+            'currencies' => $active_currencies,
+            'default_currency' => $default_currency,
+            'multi_currency_status' => $active_currencies->count() > 1,
             'app_minimum_version_android' => (float)$settings['app_minimum_version_android'],
             'app_url_android' => $settings['app_url_android'],
             'app_url_ios' => $settings['app_url_ios'],
@@ -464,7 +481,7 @@ class ConfigController extends Controller
         $datas = DataSetting::with('translations')->where('type', 'react_landing_page')->get();
         $data = [];
         foreach ($datas as $key => $value) {
-            if (count($value->translations) > 0) {
+            if (count(($value->translations) ?? []) > 0) {
                 $cred = [
                     $value->key => $value->translations[0]['value'],
                 ];
@@ -579,7 +596,7 @@ class ConfigController extends Controller
         $datas = DataSetting::with('translations')->where('type', 'flutter_landing_page')->get();
         $data = [];
         foreach ($datas as $key => $value) {
-            if (count($value->translations) > 0) {
+            if (count(($value->translations) ?? []) > 0) {
                 $cred = [
                     $value->key => $value->translations[0]['value'],
                 ];

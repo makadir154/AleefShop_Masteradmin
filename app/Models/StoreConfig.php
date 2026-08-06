@@ -27,6 +27,11 @@ class StoreConfig extends Model
         'halal_tag_status' => 'boolean',
         'extra_packaging_status' => 'boolean',
         'extra_packaging_amount' => 'float',
+        'allow_negative_point_balance' => 'boolean',
+        'default_point_applicable' => 'boolean',
+        'point_per_currency' => 'decimal:3',
+        'courier_point_applicable' => 'boolean',
+        'courier_point_per_currency' => 'decimal:3',
     ];
 
     public function Store()

@@ -200,7 +200,7 @@ class ItemController extends Controller
             if(!$request->has('image')){
 
                 $oldDisk = 'public';
-                if ($item_data->storage && count($item_data->storage) > 0) {
+                if ($item_data->storage && count(($item_data->storage) ?? []) > 0) {
                     foreach ($item_data->storage as $value) {
                         if ($value['key'] == 'image') {
                             $oldDisk = $value['value'];
@@ -401,6 +401,11 @@ class ItemController extends Controller
             $food->organic = $request->organic ?? 0;
         }
         $food->is_halal = $request->is_halal ?? 0;
+        
+        // Set currency code from store's currency
+        $store = Helpers::get_store_data();
+        $food->currency_code = $store->currency_code ?? 'AED';
+        
         $food->save();
         $food->tags()->sync($tag_ids);
         $food->nutritions()->sync($nutrition_ids);
@@ -760,6 +765,10 @@ class ItemController extends Controller
         $p->stock = $request->current_stock??0;
         $p->organic = $request->organic ?? 0;
         $p->is_halal = $request->is_halal ?? 0;
+        
+        // Update currency code from store's currency (in case store currency changed)
+        $store = Helpers::get_store_data();
+        $p->currency_code = $store->currency_code ?? $p->currency_code ?? 'AED';
 
 
 
@@ -1724,7 +1733,7 @@ class ItemController extends Controller
         }
         else{
             $oldDisk = 'public';
-            if ($data->storage && count($data->storage) > 0) {
+            if ($data->storage && count(($data->storage) ?? []) > 0) {
                 foreach ($data->storage as $value) {
                     if ($value['key'] == 'image') {
                         $oldDisk = $value['value'];

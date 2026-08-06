@@ -1,4 +1,4 @@
-@extends('layouts.vendor.app')
+﻿@extends('layouts.vendor.app')
 
 @section('title', translate('messages.POS Orders'))
 
@@ -78,7 +78,7 @@
                             </div>
                             @if (count($products) === 0)
                                 <div class="search--no-found">
-                                    <img src="{{ asset('public/assets/admin/img/search-icon.png') }}" alt="img">
+                                    <img src="{{ public_asset('assets/admin/img/search-icon.png') }}" alt="img">
                                     <p>
                                         {{ translate('messages.no_products_on_store_pos_search') }}
                                     </p>
@@ -241,7 +241,7 @@
         src="https://maps.googleapis.com/maps/api/js?key={{ \App\Models\BusinessSetting::where('key', 'map_api_key')->first()->value }}&libraries=places&callback=initMap&v=3.49">
     </script>
 
-    <script src="{{asset('public/assets/admin/js/view-pages/pos.js')}}"></script>
+    <script src="{{public_asset('assets/admin/js/view-pages/pos.js')}}"></script>
     <script>
         "use strict";
         $(document).on('click', '.place-order-submit', function (event) {
@@ -480,7 +480,18 @@
                                                     let delivery_amount = ({{ $maximum_shipping_charge }} > {{ $minimum_shipping_charge }} && original_delivery_charge + extra_charge > {{ $maximum_shipping_charge }} ? {{ $maximum_shipping_charge }} : original_delivery_charge + extra_charge);
                                                     let delivery_charge =Math.round(( delivery_amount + Number.EPSILON) * 100) / 100;
                                                 document.getElementById('delivery_fee').value = delivery_charge;
-                                                $('#delivery_fee').siblings('strong').html(delivery_charge + '{{ \App\CentralLogics\Helpers::currency_symbol() }}');
+                                                
+                                                // Format currency with proper symbol
+                                                $.get({
+                                                    url: '{{ route('vendor.pos.format-currency') }}',
+                                                    data: { amount: delivery_charge },
+                                                    success: function(formatted) {
+                                                        $('#delivery_fee').siblings('strong').html(formatted);
+                                                    },
+                                                    error: function() {
+                                                        $('#delivery_fee').siblings('strong').html(delivery_charge + ' {{ \App\CentralLogics\Helpers::currency_symbol() }}');
+                                                    }
+                                                });
 
                                                 },
                                                 error:function(){
@@ -490,7 +501,18 @@
                                                 ({{ $maximum_shipping_charge }} > {{ $minimum_shipping_charge }} && original_delivery_charge  > {{ $maximum_shipping_charge }} ? {{ $maximum_shipping_charge }} : original_delivery_charge)
                                                 + Number.EPSILON) * 100) / 100;
                                                 document.getElementById('delivery_fee').value = delivery_charge;
-                                                $('#delivery_fee').siblings('strong').html(delivery_charge + '{{ \App\CentralLogics\Helpers::currency_symbol() }}');
+                                                
+                                                // Format currency with proper symbol
+                                                $.get({
+                                                    url: '{{ route('vendor.pos.format-currency') }}',
+                                                    data: { amount: delivery_charge },
+                                                    success: function(formatted) {
+                                                        $('#delivery_fee').siblings('strong').html(formatted);
+                                                    },
+                                                    error: function() {
+                                                        $('#delivery_fee').siblings('strong').html(delivery_charge + ' {{ \App\CentralLogics\Helpers::currency_symbol() }}');
+                                                    }
+                                                });
                                                 }
                                             });
                                         });

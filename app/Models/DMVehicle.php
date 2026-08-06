@@ -34,7 +34,7 @@ class DMVehicle extends Model
     }
 
     public function getTypeAttribute($value){
-        if (count($this->translations) > 0) {
+        if (count(($this->translations) ?? []) > 0) {
             foreach ($this->translations as $translation) {
                 if ($translation['key'] == 'type') {
                     return $translation['value'];

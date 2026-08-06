@@ -1,4 +1,4 @@
-@php($params=session('dash_params'))
+﻿@php($params=session('dash_params'))
 @if($params['zone_id']!='all')
     @php($zone_name=\App\Models\Zone::where('id',$params['zone_id'])->first()->name)
 @else
@@ -9,7 +9,7 @@
     <canvas id="business-overview" class="mt-2"></canvas>
 </div>
 
-<script src="{{asset('public/assets/admin')}}/vendor/chart.js/dist/Chart.min.js"></script>
+<script src="{{public_asset('assets/admin')}}/vendor/chart.js/dist/Chart.min.js"></script>
 
 <script>
     "use strict";

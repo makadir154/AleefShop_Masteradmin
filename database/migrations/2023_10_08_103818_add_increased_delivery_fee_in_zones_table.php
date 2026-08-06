@@ -12,7 +12,7 @@ return new class extends Migration
     public function up(): void
     {
         Schema::table('zones', function (Blueprint $table) {
-            $table->double('increased_delivery_fee',8,2)->default('0');
+            $table->decimal('increased_delivery_fee', 8, 2)->default('0');
             $table->boolean('increased_delivery_fee_status')->default('0');
             $table->string('increase_delivery_charge_message')->nullable();
             $table->boolean('offline_payment')->default(false);

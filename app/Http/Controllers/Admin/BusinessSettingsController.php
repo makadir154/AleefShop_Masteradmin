@@ -321,7 +321,7 @@ class BusinessSettingsController extends Controller
         ]);
 
         $values = [];
-        foreach (config('module.module_type') as $key => $value) {
+        foreach ((array) config('module.module_type', []) as $key => $value) {
             $values[$value] = $request[$value] ?? 0;
         }
 
@@ -736,7 +736,7 @@ class BusinessSettingsController extends Controller
 
             $response = Http::post($driveMondBaseUrl->value . '/api/store-configurations', [
                 'mart_business_name' => $name->value ?? "6amMart",
-                'mart_business_logo' => \App\CentralLogics\Helpers::get_full_url('business', $logo?->value ?? '', $logo?->storage[0]?->value ?? 'public', 'favicon') ?? asset('public/assets/admin/img/160x160/img2.jpg'),
+                'mart_business_logo' => \App\CentralLogics\Helpers::get_full_url('business', $logo?->value ?? '', $logo?->storage[0]?->value ?? 'public', 'favicon') ?? public_asset('assets/admin/img/160x160/img2.jpg'),
                 'mart_app_minimum_version_android' => $app_minimum_version_android,
                 'mart_app_url_android' => $app_url_android,
                 'mart_app_minimum_version_ios' => $app_minimum_version_ios,
@@ -820,19 +820,24 @@ class BusinessSettingsController extends Controller
     public function payment_index()
     {
         $published_status = 0; // Set a default value
-        $payment_published_status = config('get_payment_publish_status');
+        $payment_published_status = (array) config('get_payment_publish_status', []);
         if (isset($payment_published_status[0]['is_published'])) {
             $published_status = $payment_published_status[0]['is_published'];
         }
 
-        $routes = config('addon_admin_routes');
+        $routes = config('addon_admin_routes', []);
+        $routes = is_array($routes) ? $routes : [];
         $desiredName = 'payment_setup';
         $payment_url = '';
 
         foreach ($routes as $routeArray) {
-            foreach ($routeArray as $route) {
-                if ($route['name'] === $desiredName) {
-                    $payment_url = $route['url'];
+            foreach ((array) $routeArray as $route) {
+                if (!is_array($route)) {
+                    continue;
+                }
+
+                if (($route['name'] ?? null) === $desiredName) {
+                    $payment_url = (string) ($route['url'] ?? '');
                     break 2;
                 }
             }
@@ -1324,7 +1329,7 @@ class BusinessSettingsController extends Controller
 
                 $response = Http::post($driveMondBaseUrl->value . '/api/store-configurations', [
                     'mart_business_name' => $name->value ?? "6amMart",
-                    'mart_business_logo' => \App\CentralLogics\Helpers::get_full_url('business', $logo?->value ?? '', $logo?->storage[0]?->value ?? 'public', 'favicon') ?? asset('public/assets/admin/img/160x160/img2.jpg'),
+                    'mart_business_logo' => \App\CentralLogics\Helpers::get_full_url('business', $logo?->value ?? '', $logo?->storage[0]?->value ?? 'public', 'favicon') ?? public_asset('assets/admin/img/160x160/img2.jpg'),
                     'mart_app_minimum_version_android' => $app_minimum_version_android,
                     'mart_app_url_android' => $app_url_android,
                     'mart_app_minimum_version_ios' => $app_minimum_version_ios,
@@ -1377,6 +1382,13 @@ class BusinessSettingsController extends Controller
         }
 
         return back();
+    }
+
+    public function landing_page_settings($tab = 'index')
+    {
+        // The legacy landing-page editor was consolidated into Business Setup.
+        // Keep the old route operational so older sidebar/view links never fail.
+        return redirect()->route('admin.business-settings.business-setup', ['tab' => 'landing-page']);
     }
 
     public function update_landing_page_settings(Request $request, $tab)
@@ -1821,7 +1833,7 @@ class BusinessSettingsController extends Controller
                 $data = json_decode($banner_section_half->value, true);
             }
 
-            foreach ($request->banner_section_half as $key => $value) {
+            foreach ((array) $request->input('banner_section_half', []) as $key => $value) {
 
                 if ($request->hasfile("banner_section_half.{$key}.img")) {
                     if (isset($data[$key]['img'])) {
@@ -1930,21 +1942,36 @@ class BusinessSettingsController extends Controller
 
     public function currency_index()
     {
-        return view('admin-views.business-settings.currency-index');
+        $currencies = Currency::orderBy('currency_code')->paginate(15);
+        $defaultCurrency = Currency::default()->first();
+        return view('admin-views.business-settings.currency-index', compact('currencies', 'defaultCurrency'));
     }
 
     public function currency_store(Request $request)
     {
         $request->validate([
-            'currency_code' => 'required|unique:currencies',
+            'currency_code' => 'required|unique:currencies|size:3',
+            'currency_symbol' => 'required',
+            'country' => 'required',
+            'exchange_rate' => 'required|numeric|min:0',
+            'decimal_places' => 'required|integer|min:0|max:8',
         ]);
 
         Currency::create([
             "country" => $request['country'],
-            "currency_code" => $request['currency_code'],
-            "currency_symbol" => $request['symbol'],
+            "currency_code" => strtoupper($request['currency_code']),
+            "currency_symbol" => $request['currency_symbol'],
             "exchange_rate" => $request['exchange_rate'],
+            "decimal_places" => $request['decimal_places'],
+            "is_active" => $request->boolean('is_active', false),
+            "is_default" => false, // Only one default currency allowed
+            "rate_updated_at" => now(),
+            "rate_source" => 'manual'
         ]);
+
+        // Clear currency cache
+        \App\Services\CurrencyService::clearCache();
+
         Toastr::success(translate('messages.currency_added_successfully'));
         return back();
     }
@@ -1952,25 +1979,133 @@ class BusinessSettingsController extends Controller
     public function currency_edit($id)
     {
         $currency = Currency::find($id);
+        if (!$currency) {
+            Toastr::error(translate('messages.currency_not_found'));
+            return back();
+        }
         return view('admin-views.business-settings.currency-update', compact('currency'));
     }
 
     public function currency_update(Request $request, $id)
     {
-        Currency::where(['id' => $id])->update([
-            "country" => $request['country'],
-            "currency_code" => $request['currency_code'],
-            "currency_symbol" => $request['symbol'],
-            "exchange_rate" => $request['exchange_rate'],
+        $request->validate([
+            'currency_code' => 'required|size:3|unique:currencies,currency_code,' . $id,
+            'currency_symbol' => 'required',
+            'country' => 'required',
+            'exchange_rate' => 'required|numeric|min:0',
+            'decimal_places' => 'required|integer|min:0|max:8',
         ]);
+
+        $currency = Currency::find($id);
+        if (!$currency) {
+            Toastr::error(translate('messages.currency_not_found'));
+            return back();
+        }
+
+        $currency->update([
+            "country" => $request['country'],
+            "currency_code" => strtoupper($request['currency_code']),
+            "currency_symbol" => $request['currency_symbol'],
+            "exchange_rate" => $request['exchange_rate'],
+            "decimal_places" => $request['decimal_places'],
+            "is_active" => $request->boolean('is_active', $currency->is_active),
+            "rate_updated_at" => now(),
+            "rate_source" => 'manual'
+        ]);
+
+        // Clear currency cache
+        \App\Services\CurrencyService::clearCache();
+
         Toastr::success(translate('messages.currency_updated_successfully'));
-        return redirect('store-panel/business-settings/currency-add');
+        return redirect()->route('admin.business-settings.currency-add');
     }
 
     public function currency_delete($id)
     {
-        Currency::where(['id' => $id])->delete();
+        $currency = Currency::find($id);
+        if (!$currency) {
+            Toastr::error(translate('messages.currency_not_found'));
+            return back();
+        }
+
+        if ($currency->is_default) {
+            Toastr::error(translate('messages.cannot_delete_default_currency'));
+            return back();
+        }
+
+        // Check if currency is used in orders
+        $orderCount = \App\Models\Order::where('currency_code', $currency->currency_code)->count();
+        if ($orderCount > 0) {
+            Toastr::error(translate('messages.currency_used_in_orders'));
+            return back();
+        }
+
+        $currency->delete();
+
+        // Clear currency cache
+        \App\Services\CurrencyService::clearCache();
+
         Toastr::success(translate('messages.currency_deleted_successfully'));
+        return back();
+    }
+
+    public function currency_status($id)
+    {
+        $currency = Currency::find($id);
+        if (!$currency) {
+            Toastr::error(translate('messages.currency_not_found'));
+            return back();
+        }
+
+        $currency->is_active = !$currency->is_active;
+        $currency->save();
+
+        // Clear currency cache
+        \App\Services\CurrencyService::clearCache();
+
+        Toastr::success(translate('messages.currency_status_updated'));
+        return back();
+    }
+
+    public function set_default_currency($id)
+    {
+        $currency = Currency::find($id);
+        if (!$currency || !$currency->is_active) {
+            Toastr::error(translate('messages.currency_not_found_or_inactive'));
+            return back();
+        }
+
+        // Remove default from all currencies
+        Currency::where('is_default', true)->update(['is_default' => false]);
+
+        // Set new default
+        $currency->is_default = true;
+        $currency->save();
+
+        // Update business setting
+        $businessSetting = BusinessSetting::where('key', 'currency')->first();
+        if ($businessSetting) {
+            $businessSetting->value = $currency->currency_code;
+            $businessSetting->save();
+        }
+
+        // Clear currency cache
+        \App\Services\CurrencyService::clearCache();
+
+        Toastr::success(translate('messages.default_currency_updated'));
+        return back();
+    }
+
+    public function update_exchange_rates()
+    {
+        $success = \App\Services\CurrencyService::updateExchangeRates(true);
+        
+        if ($success) {
+            Toastr::success(translate('messages.exchange_rates_updated'));
+        } else {
+            Toastr::error(translate('messages.exchange_rates_update_failed'));
+        }
+
         return back();
     }
 
@@ -2620,7 +2755,7 @@ class BusinessSettingsController extends Controller
         }
         $socialLogin = BusinessSetting::where('key', 'social_login')->first();
         $credential_array = [];
-        foreach (json_decode($socialLogin['value'], true) as $key => $data) {
+        foreach ((array) json_decode($socialLogin?->value ?? '[]', true) as $key => $data) {
             if ($data['login_medium'] == $service) {
                 $cred = [
                     'login_medium' => $service,
@@ -2648,7 +2783,7 @@ class BusinessSettingsController extends Controller
         if ($request->hasfile('service_file')) {
             $fileName = Helpers::upload('apple-login/', 'p8', $request->file('service_file'));
         }
-        foreach (json_decode($appleLogin['value'], true) as $key => $data) {
+        foreach ((array) json_decode($appleLogin?->value ?? '[]', true) as $key => $data) {
             if ($data['login_medium'] == $service) {
                 $cred = [
                     'login_medium' => $service,
@@ -2685,11 +2820,11 @@ class BusinessSettingsController extends Controller
     public function login_settings_update(Request $request)
     {
         $social_login = [];
-        $social_login_data=Helpers::get_business_settings('social_login') ?? [];
+        $social_login_data = (array) (Helpers::get_business_settings('social_login') ?? []);
         foreach ($social_login_data as $social) {
             $social_login[$social['login_medium']] = (boolean)$social['status'];
         }
-        $social_login_data=Helpers::get_business_settings('apple_login') ?? [];
+        $social_login_data = (array) (Helpers::get_business_settings('apple_login') ?? []);
         foreach ($social_login_data as $social) {
             $social_login[$social['login_medium']] = (boolean)$social['status'];
         }

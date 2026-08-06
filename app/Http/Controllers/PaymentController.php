@@ -130,6 +130,20 @@ class PaymentController extends Controller
 
     }
 
+    public function set_payment_method(Request $request, string $name)
+    {
+        session()->put('payment_method', $name);
+
+        if ($request->expectsJson()) {
+            return response()->json([
+                'status' => true,
+                'payment_method' => $name,
+            ]);
+        }
+
+        return back();
+    }
+
     public function success()
     {
         $order = Order::where(['id' => session('order_id'), 'user_id'=>session('customer_id')])->first();

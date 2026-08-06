@@ -292,6 +292,17 @@ class CustomerController extends Controller
         $key = $request['search'];
         $customer = User::find($id);
         if (isset($customer)) {
+            // Get currency based on admin's selected country (from session)
+            $selectedCountryCode = session('selected_country', 'AE');
+            $targetCurrency = null;
+            
+            if ($selectedCountryCode && $selectedCountryCode !== 'all') {
+                $country = \App\Models\Country::where('iso2', $selectedCountryCode)->first();
+                if ($country && $country->currency_code) {
+                    $targetCurrency = $country->currency_code;
+                }
+            }
+            
             $total_order_amount = Order::selectRaw('sum(order_amount) as total_order_amount')->latest()->where(['user_id' => $id])
                 ->when(isset($key), function($query) use($key){
                     $query->Where('id', 'like', "%{$key}%");
@@ -302,9 +313,108 @@ class CustomerController extends Controller
                 $query->Where('id', 'like', "%{$key}%");
             } )
             ->Notpos()->paginate(config('default_pagination'));
-            return view('admin-views.customer.customer-view', compact('customer', 'orders','total_order_amount'));
+            
+            // Get loyalty points with currency conversion based on selected country
+            $loyaltyPointsData = \App\Services\LoyaltyPointCurrencyService::getUserLoyaltyPoints($id, $targetCurrency);
+            
+            return view('admin-views.customer.customer-view', compact('customer', 'orders','total_order_amount', 'loyaltyPointsData'));
         }
         Toastr::error(translate('messages.customer_not_found'));
+        return back();
+    }
+
+    /**
+     * Auto-detect and set customer currency based on their country
+     */
+    private function autoDetectCustomerCurrency($customer)
+    {
+        // Check if user already has a currency preference
+        $existingPreference = \App\Models\UserCurrencyPreference::where('user_id', $customer->id)->first();
+        
+        if ($existingPreference) {
+            return; // Already has preference, don't override
+        }
+
+        // Try to detect currency from customer's country
+        $currencyCode = null;
+        
+        // Check if customer has country_code field
+        if (isset($customer->country_code) && $customer->country_code) {
+            $country = \App\Models\Country::where('iso2', $customer->country_code)->first();
+            if ($country && $country->currency_code) {
+                $currencyCode = $country->currency_code;
+            }
+        }
+        
+        // If no country code, try to get from phone number
+        if (!$currencyCode && isset($customer->phone)) {
+            $currencyCode = $this->detectCurrencyFromPhone($customer->phone);
+        }
+        
+        // Set currency preference if detected
+        if ($currencyCode) {
+            // Verify currency exists and is active
+            $currency = \App\Models\Currency::where('currency_code', $currencyCode)
+                ->where('is_active', 1)
+                ->first();
+                
+            if ($currency) {
+                \App\Services\CurrencyService::setUserCurrency($currencyCode, $customer->id);
+            }
+        }
+    }
+
+    /**
+     * Detect currency from phone number country code
+     */
+    private function detectCurrencyFromPhone($phone)
+    {
+        // Remove any non-numeric characters
+        $phone = preg_replace('/[^0-9]/', '', $phone);
+        
+        // Common country code to currency mapping
+        $phoneCountryMap = [
+            '971' => 'AED',  // UAE
+            '880' => 'BDT',  // Bangladesh
+            '1' => 'USD',    // USA/Canada
+            '44' => 'GBP',   // UK
+            '91' => 'INR',   // India
+            '92' => 'PKR',   // Pakistan
+            '966' => 'SAR',  // Saudi Arabia
+            '20' => 'EGP',   // Egypt
+            '962' => 'JOD',  // Jordan
+            '965' => 'KWD',  // Kuwait
+            '968' => 'OMR',  // Oman
+            '974' => 'QAR',  // Qatar
+            '973' => 'BHD',  // Bahrain
+        ];
+        
+        // Check for matching country codes
+        foreach ($phoneCountryMap as $code => $currency) {
+            if (strpos($phone, $code) === 0) {
+                return $currency;
+            }
+        }
+        
+        return null;
+    }
+
+    public function updateCurrency(Request $request, $id)
+    {
+        $request->validate([
+            'currency_code' => 'required|exists:currencies,currency_code'
+        ]);
+
+        $customer = User::find($id);
+        if (!$customer) {
+            Toastr::error(translate('messages.customer_not_found'));
+            return back();
+        }
+
+        // Update or create currency preference
+        \App\Services\CurrencyService::setUserCurrency($request->currency_code, $id);
+
+        Toastr::success(translate('messages.currency_updated_successfully'));
         return back();
     }
 
@@ -440,6 +550,11 @@ class CustomerController extends Controller
     }
 
 
+
+    public function getCustomerForSelectSearch(Request $request)
+    {
+        return $this->get_customers($request);
+    }
 
     public function get_customers(Request $request){
         $key = explode(' ', $request['q']);

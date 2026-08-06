@@ -1,4 +1,4 @@
-<!DOCTYPE html>
+﻿<!DOCTYPE html>
 <?php
 
     $log_email_succ = session()->get('log_email_succ');
@@ -13,18 +13,18 @@
     <title>{{translate('messages.login')}}</title>
 
     <!-- Favicon -->
-    <link rel="shortcut icon" href="{{asset('public/favicon.ico')}}">
+    <link rel="shortcut icon" href="{{public_asset('public/favicon.ico')}}">
 
     <!-- Font -->
     <link href="https://fonts.googleapis.com/css2?family=Roboto:wght@300;400;700&display=swap" rel="stylesheet">
     <!-- CSS Implementing Plugins -->
-    <link rel="stylesheet" href="{{asset('public/assets/admin')}}/css/vendor.min.css">
-    <link rel="stylesheet" href="{{asset('public/assets/admin')}}/vendor/icon-set/style.css">
+    <link rel="stylesheet" href="{{public_asset('assets/admin')}}/css/vendor.min.css">
+    <link rel="stylesheet" href="{{public_asset('assets/admin')}}/vendor/icon-set/style.css">
     <!-- CSS Front Template -->
-    <link rel="stylesheet" href="{{asset('public/assets/admin/css/bootstrap.min.css')}}">
-    <link rel="stylesheet" href="{{asset('public/assets/admin/css/theme.minc619.css?v=1.0')}}">
-    <link rel="stylesheet" href="{{asset('public/assets/admin/css/style.css')}}">
-    <link rel="stylesheet" href="{{asset('public/assets/admin')}}/css/toastr.css">
+    <link rel="stylesheet" href="{{public_asset('assets/admin/css/bootstrap.min.css')}}">
+    <link rel="stylesheet" href="{{public_asset('assets/admin/css/theme.minc619.css?v=1.0')}}">
+    <link rel="stylesheet" href="{{public_asset('assets/admin/css/style.css')}}">
+    <link rel="stylesheet" href="{{public_asset('assets/admin')}}/css/toastr.css">
 </head>
 
 <body>
@@ -34,7 +34,7 @@
         <div class="auth-wrapper-left">
             <div class="auth-left-cont">
                 @php($store_logo = \App\Models\BusinessSetting::where(['key' => 'logo'])->first())
-                <img class="onerror-image"  data-onerror-image="{{asset('/public/assets/admin/img/favicon.png')}}"
+                <img class="onerror-image"  data-onerror-image="{{public_asset('assets/admin/img/favicon.png')}}"
                 src="{{\App\CentralLogics\Helpers::get_full_url('business', $store_logo?->value?? '', $store_logo?->storage[0]?->value ?? 'public','favicon')}}"  alt="public/img">
                 <h2 class="title">{{translate('Your')}} <span class="d-block">{{translate('All Service')}}</span> <strong class="text--039D55">{{translate('in one field')}}....</strong></h2>
             </div>
@@ -122,6 +122,8 @@
                         <!-- End forget password -->
                     </div>
 
+                    {{-- RECAPTCHA DISABLED - Commented out to fix GD extension error --}}
+                    {{--
                     @php($recaptcha = \App\CentralLogics\Helpers::get_business_settings('recaptcha'))
                     @if(isset($recaptcha) && $recaptcha['status'] == 1)
                         <input type="hidden" name="g-recaptcha-response" id="g-recaptcha-response">
@@ -154,6 +156,7 @@
                             </div>
                         </div>
                     @endif
+                    --}}
 
                     <button type="submit" class="btn btn-lg btn-block btn--primary mt-xxl-3" id="signInBtn">{{translate('messages.login')}}</button>
                 </form>
@@ -205,9 +208,9 @@
       </div>
       <div class="modal-body">
         <div class="forget-pass-content">
-            <img src="{{asset('/public/assets/admin/img/send-mail.svg')}}" alt="">
+            <img src="{{public_asset('assets/admin/img/send-mail.svg')}}" alt="">
             <!-- After Succeed -->
-            <!-- <img src="{{asset('/public/assets/admin/img/sent-mail.svg')}}" alt=""> -->
+            <!-- <img src="{{public_asset('assets/admin/img/sent-mail.svg')}}" alt=""> -->
             <h4>
                 {{ translate('Send_Mail_to_Your_Email') }} ?
             </h4>
@@ -232,9 +235,9 @@
       </div>
       <div class="modal-body">
         <div class="forget-pass-content">
-            <img src="{{asset('/public/assets/admin/img/send-mail.svg')}}" alt="">
+            <img src="{{public_asset('assets/admin/img/send-mail.svg')}}" alt="">
             <!-- After Succeed -->
-            <!-- <img src="{{asset('/public/assets/admin/img/sent-mail.svg')}}" alt=""> -->
+            <!-- <img src="{{public_asset('assets/admin/img/sent-mail.svg')}}" alt=""> -->
             <h4>
                 {{ translate('messages.Send_Mail_to_Your_Email') }} ?
             </h4>
@@ -260,7 +263,7 @@
         <div class="modal-body">
           <div class="forget-pass-content">
               <!-- After Succeed -->
-              <img src="{{asset('/public/assets/admin/img/sent-mail.svg')}}" alt="">
+              <img src="{{public_asset('assets/admin/img/sent-mail.svg')}}" alt="">
               <h4>
                 {{ translate('A mail has been sent to your registered email') }}!
               </h4>
@@ -273,11 +276,11 @@
     </div>
   </div>
 <!-- JS Implementing Plugins -->
-<script src="{{asset('public/assets/admin')}}/js/vendor.min.js"></script>
+<script src="{{public_asset('assets/admin')}}/js/vendor.min.js"></script>
 
 <!-- JS Front -->
-<script src="{{asset('public/assets/admin')}}/js/theme.min.js"></script>
-<script src="{{asset('public/assets/admin')}}/js/toastr.js"></script>
+<script src="{{public_asset('assets/admin')}}/js/theme.min.js"></script>
+<script src="{{public_asset('assets/admin')}}/js/toastr.js"></script>
 {!! Toastr::message() !!}
 
 @if ($errors->any())
@@ -332,6 +335,8 @@
     });
 
 
+{{-- RECAPTCHA DISABLED - Commented out to fix GD extension error --}}
+{{--
 $(document).on('click','.reloadCaptcha', function(){
     $.ajax({
         url: "{{ route('reload-captcha') }}",
@@ -350,6 +355,7 @@ $(document).on('click','.reloadCaptcha', function(){
         }
     });
 });
+--}}
 
 
     $(document).ready(function() {
@@ -359,6 +365,8 @@ $(document).on('click','.reloadCaptcha', function(){
         });
     });
 </script>
+{{-- RECAPTCHA DISABLED - Commented out to fix GD extension error --}}
+{{--
 @if(isset($recaptcha) && $recaptcha['status'] == 1)
     <script src="https://www.google.com/recaptcha/api.js?render={{$recaptcha['site_key']}}"></script>
 @endif
@@ -400,6 +408,7 @@ $(document).on('click','.reloadCaptcha', function(){
         });
     </script>
 @endif
+--}}
 {{-- recaptcha scripts end --}}
 
 
@@ -428,7 +437,7 @@ $(document).on('click','.reloadCaptcha', function(){
 
 <!-- IE Support -->
 <script>
-    if (/MSIE \d|Trident.*rv:/.test(navigator.userAgent)) document.write('<script src="{{asset('public//assets/admin')}}/vendor/babel-polyfill/polyfill.min.js"><\/script>');
+    if (/MSIE \d|Trident.*rv:/.test(navigator.userAgent)) document.write('<script src="{{public_asset('public//assets/admin')}}/vendor/babel-polyfill/polyfill.min.js"><\/script>');
 </script>
 </body>
 </html>

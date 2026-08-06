@@ -20,7 +20,7 @@ class AdminFeature extends Model
     }
 
     public function getTitleAttribute($value){
-        if (count($this->translations) > 0) {
+        if (count(($this->translations) ?? []) > 0) {
             foreach ($this->translations as $translation) {
                 if ($translation['key'] == 'title') {
                     return $translation['value'];
@@ -32,7 +32,7 @@ class AdminFeature extends Model
     }
 
     public function getSubTitleAttribute($value){
-        if (count($this->translations) > 0) {
+        if (count(($this->translations) ?? []) > 0) {
             foreach ($this->translations as $translation) {
                 if ($translation['key'] == 'sub_title') {
                     return $translation['value'];
@@ -44,7 +44,7 @@ class AdminFeature extends Model
     }
     public function getImageFullUrlAttribute(){
         $value = $this->image;
-        if (count($this->storage) > 0) {
+        if (count(($this->storage) ?? []) > 0) {
             foreach ($this->storage as $storage) {
                 if ($storage['key'] == 'image') {
                     return Helpers::get_full_url('admin_feature',$value,$storage['value']);

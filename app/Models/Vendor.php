@@ -29,7 +29,7 @@ class Vendor extends Authenticatable
     protected $appends = ['image_full_url'];
     public function getImageFullUrlAttribute(){
         $value = $this->image;
-        if (count($this->storage) > 0) {
+        if (count(($this->storage) ?? []) > 0) {
             foreach ($this->storage as $storage) {
                 if ($storage['key'] == 'image') {
                     return Helpers::get_full_url('vendor',$value,$storage['value']);

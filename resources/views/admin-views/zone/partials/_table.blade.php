@@ -1,4 +1,4 @@
-
+﻿
 @php($config=\App\CentralLogics\Helpers::get_business_settings('cash_on_delivery'))
 @php($digital_payment=\App\CentralLogics\Helpers::get_business_settings('digital_payment'))
 @php($offline_payment=\App\CentralLogics\Helpers::get_business_settings('offline_payment_status'))
@@ -20,8 +20,8 @@
                 <input type="checkbox" class="toggle-switch-input dynamic-checkbox"
                        data-id="status-{{$zone['id']}}"
                        data-type="status"
-                       data-image-on='{{asset('/public/assets/admin/img/modal')}}/zone-status-on.png'
-                       data-image-off="{{asset('/public/assets/admin/img/modal')}}/zone-status-off.png"
+                       data-image-on='{{public_asset('assets/admin/img/modal')}}/zone-status-on.png'
+                       data-image-off="{{public_asset('assets/admin/img/modal')}}/zone-status-off.png"
                        data-title-on="{{translate('Want_to_activate_this_Zone?')}}"
                        data-title-off="{{translate('Want_to_deactivate_this_Zone?')}}"
                        data-text-on="<p>{{translate('If_you_activate_this_zone,_Customers_can_see_all_stores_&_products_available_under_this_Zone_from_the_Customer_App_&_Website.')}}</p>"

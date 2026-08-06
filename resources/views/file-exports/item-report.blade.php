@@ -73,16 +73,16 @@
                     {{$item->orders_sum_quantity ?? 0}}
                 </td>
                 <td>
-                    {{ \App\CentralLogics\Helpers::format_currency($item->price) }}
+                    {{ \App\CentralLogics\Helpers::format_currency_by_country($item->price) }}
                 </td>
                 <td>
-                    {{ \App\CentralLogics\Helpers::format_currency($item->orders_sum_price) }}
+                    {{ \App\CentralLogics\Helpers::format_currency_by_country($item->orders_sum_price) }}
                 </td>
                 <td>
-                    {{ \App\CentralLogics\Helpers::format_currency($item->total_discount) }}
+                    {{ \App\CentralLogics\Helpers::format_currency_by_country($item->total_discount) }}
                 </td>
                 <td>
-                    {{ $item->orders_count>0? \App\CentralLogics\Helpers::format_currency(($item->orders_sum_price-$item->total_discount)/($item->orders_sum_quantity ?? 0) ) :0 }}
+                    {{ $item->orders_count>0? \App\CentralLogics\Helpers::format_currency_by_country(($item->orders_sum_price-$item->total_discount)/($item->orders_sum_quantity ?? 0) ) :0 }}
                 </td>
                 <td>{{ $item->rating_count }}</td>
                 <td>{{ round($item->avg_rating,1) }}</td>

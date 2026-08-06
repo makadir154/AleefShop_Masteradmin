@@ -72,7 +72,7 @@ class WalletBonus extends Model
      */
     public function getTitleAttribute($value): mixed
     {
-        if (count($this->translations) > 0) {
+        if (count(($this->translations) ?? []) > 0) {
             foreach ($this->translations as $translation) {
                 if ($translation['key'] == 'title') {
                     return $translation['value'];
@@ -89,7 +89,7 @@ class WalletBonus extends Model
      */
     public function getDescriptionAttribute($value): mixed
     {
-        if (count($this->translations) > 0) {
+        if (count(($this->translations) ?? []) > 0) {
             foreach ($this->translations as $translation) {
                 if ($translation['key'] == 'description') {
                     return $translation['value'];

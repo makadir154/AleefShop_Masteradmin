@@ -1,9 +1,9 @@
-@extends('layouts.vendor.app')
+﻿@extends('layouts.vendor.app')
 
 @section('title',translate('messages.settings'))
 
 @push('css_or_js')
-<link href="{{asset('public/assets/admin/css/croppie.css')}}" rel="stylesheet">
+<link href="{{public_asset('assets/admin/css/croppie.css')}}" rel="stylesheet">
 @endpush
 
 @section('content')
@@ -12,7 +12,7 @@
         <div class="page-header">
             <h1 class="page-header-title">
                 <span class="page-header-icon">
-                    <img src="{{asset('public/assets/admin/img/config.png')}}" class="w--30" alt="">
+                    <img src="{{public_asset('assets/admin/img/config.png')}}" class="w--30" alt="">
                 </span>
                 <span>
                     {{translate('messages.store_setup')}}
@@ -24,7 +24,7 @@
             <div class="card-body py-3">
                 <div class="d-flex flex-row justify-content-between align-items-center">
                     <h4 class="card-title align-items-center d-flex">
-                        <img src="{{asset('public/assets/admin/img/store.png')}}" class="w--20 mr-1" alt="">
+                        <img src="{{public_asset('assets/admin/img/store.png')}}" class="w--20 mr-1" alt="">
                         <span>{{translate('messages.store_temporarily_closed_title')}}</span>
                     </h4>
                     <label class="switch toggle-switch-lg m-0">
@@ -53,7 +53,7 @@
                     <div class="col-xl-4 col-lg-4 col-md-6 col-sm-6 col-12">
                         <div class="">
                             <label class="toggle-switch toggle-switch-sm d-flex justify-content-between border border-secondary rounded px-4 form-control" for="schedule_order">
-                                <span class="pr-2">{{translate('messages.scheduled_order')}}<span class="input-label-secondary" data-toggle="tooltip" data-placement="right" data-original-title="{{translate('When_enabled,_store_owner_can_take_scheduled_orders_from_customers.')}}"><img src="{{asset('/public/assets/admin/img/info-circle.svg')}}" alt="{{translate('messages.scheduled_order_hint')}}"></span></span>
+                                <span class="pr-2">{{translate('messages.scheduled_order')}}<span class="input-label-secondary" data-toggle="tooltip" data-placement="right" data-original-title="{{translate('When_enabled,_store_owner_can_take_scheduled_orders_from_customers.')}}"><img src="{{public_asset('assets/admin/img/info-circle.svg')}}" alt="{{translate('messages.scheduled_order_hint')}}"></span></span>
                                 <input type="checkbox" class="toggle-switch-input redirect-url " data-url="{{route('vendor.business-settings.toggle-settings',[$store->id,$store->schedule_order?0:1, 'schedule_order'])}}" id="schedule_order" {{$store->schedule_order?'checked':''}}>
                                 <span class="toggle-switch-label">
                                     <span class="toggle-switch-indicator"></span>
@@ -64,7 +64,7 @@
                     <div class="col-xl-4 col-lg-4 col-md-6 col-sm-6 col-12">
                         <div class="">
                             <label class="toggle-switch toggle-switch-sm d-flex justify-content-between border border-secondary rounded px-4 form-control" for="delivery">
-                                <span class="pr-2">{{translate('messages.delivery')}}<span class="input-label-secondary" data-toggle="tooltip" data-placement="right" data-original-title="{{translate('When_enabled,_customers_can_make_home_delivery_orders_from_this_store.')}}"><img src="{{asset('/public/assets/admin/img/info-circle.svg')}}" alt="{{translate('messages.home_delivery_hint')}}"></span></span>
+                                <span class="pr-2">{{translate('messages.delivery')}}<span class="input-label-secondary" data-toggle="tooltip" data-placement="right" data-original-title="{{translate('When_enabled,_customers_can_make_home_delivery_orders_from_this_store.')}}"><img src="{{public_asset('assets/admin/img/info-circle.svg')}}" alt="{{translate('messages.home_delivery_hint')}}"></span></span>
                                 <input type="checkbox" name="delivery" class="toggle-switch-input redirect-url " data-url="{{route('vendor.business-settings.toggle-settings',[$store->id,$store->delivery?0:1, 'delivery'])}}" id="delivery" {{$store->delivery?'checked':''}}>
                                 <span class="toggle-switch-label">
                                     <span class="toggle-switch-indicator"></span>
@@ -75,7 +75,7 @@
                     <div class="col-xl-4 col-lg-4 col-md-6 col-sm-6 col-12">
                         <div class="">
                             <label class="toggle-switch toggle-switch-sm d-flex justify-content-between border border-secondary rounded px-4 form-control" for="take_away">
-                                <span class="pr-2 text-capitalize">{{translate('messages.take_away')}}<span class="input-label-secondary" data-toggle="tooltip" data-placement="right" data-original-title="{{translate('When_enabled,_customers_can_place_takeaway_orders_from_this_store.')}}"><img src="{{asset('/public/assets/admin/img/info-circle.svg')}}" alt="{{translate('messages.take_away_hint')}}"></span></span>
+                                <span class="pr-2 text-capitalize">{{translate('messages.take_away')}}<span class="input-label-secondary" data-toggle="tooltip" data-placement="right" data-original-title="{{translate('When_enabled,_customers_can_place_takeaway_orders_from_this_store.')}}"><img src="{{public_asset('assets/admin/img/info-circle.svg')}}" alt="{{translate('messages.take_away_hint')}}"></span></span>
                                 <input type="checkbox" class="toggle-switch-input redirect-url " data-url="{{route('vendor.business-settings.toggle-settings',[$store->id,$store->take_away?0:1, 'take_away'])}}" id="take_away" {{$store->take_away?'checked':''}}>
                                 <span class="toggle-switch-label">
                                     <span class="toggle-switch-indicator"></span>
@@ -107,7 +107,7 @@
                             <label class="toggle-switch toggle-switch-sm d-flex justify-content-between border rounded px-3 form-control" for="free_delivery">
                                 <span class="pr-2">
                                     {{translate('messages.free_delivery')}}
-                                    <span data-toggle="tooltip" data-placement="right" data-original-title="{{translate('If this option is on, customers will get free delivery')}}" class="input-label-secondary"><img src="{{asset('public/assets/admin/img/info-circle.svg')}}" alt="i"></span>
+                                    <span data-toggle="tooltip" data-placement="right" data-original-title="{{translate('If this option is on, customers will get free delivery')}}" class="input-label-secondary"><img src="{{public_asset('assets/admin/img/info-circle.svg')}}" alt="i"></span>
                                 </span>
                                 <input type="checkbox" name="free_delivery" class="toggle-switch-input redirect-url" data-url="{{route('vendor.business-settings.toggle-settings',[$store->id,$store->free_delivery?0:1, 'free_delivery'])}}" id="free_delivery" {{$store->free_delivery?'checked':''}}>
                                 <span class="toggle-switch-label">
@@ -170,14 +170,14 @@
                                     <span data-toggle="tooltip" data-placement="right"
                                           data-original-title='{{translate("If_enabled,_customers_can_see_halal_tag_on_product")}}'
                                           class="input-label-secondary">
-                                        <img src="{{asset('public/assets/admin/img/info-circle.svg')}}" alt="i">
+                                        <img src="{{public_asset('assets/admin/img/info-circle.svg')}}" alt="i">
                                     </span>
                                 </span>
                                     <input type="checkbox"
                                            data-id="halal_tag_status"
                                            data-type="status"
-                                           data-image-on="{{ asset('/public/assets/admin/img/modal/schedule-on.png') }}"
-                                           data-image-off="{{ asset('/public/assets/admin/img/modal/schedule-off.png') }}"
+                                           data-image-on="{{ public_asset('assets/admin/img/modal/schedule-on.png') }}"
+                                           data-image-off="{{ public_asset('assets/admin/img/modal/schedule-off.png') }}"
                                            data-title-on="{{ translate('Want_to_enable_halal_tag_status_for_this_restaurant?') }}"
                                            data-title-off="{{ translate('Want_to_disable_halal_tag_status_for_this_restaurant?') }}"
                                            data-text-on="<p>{{ translate('If_enabled,_customers_can_see_halal_tag_on_product') }}"
@@ -216,18 +216,77 @@
                     <div class="row align-items-end g-2">
 
                         <div class=" col-md-4">
-                            <label class="input-label text-capitalize" for="minimum_order">{{translate('messages.minimum_order_amount')}}<span class="input-label-secondary" data-toggle="tooltip" data-placement="right" data-original-title="{{translate('Specify_the_minimum_order_amount_required_for_customers_when_ordering_from_this_store.')}}"><img src="{{asset('/public/assets/admin/img/info-circle.svg')}}" alt="{{translate('messages.self_delivery_hint')}}"></span></label>
+                            <label class="input-label text-capitalize" for="country_code">{{translate('messages.store_country')}}<span class="input-label-secondary" data-toggle="tooltip" data-placement="right" data-original-title="{{translate('Select_the_country_where_this_store_is_located._This_will_determine_the_currency_for_product_pricing.')}}"><img src="{{public_asset('assets/admin/img/info-circle.svg')}}" alt="{{translate('messages.store_country_hint')}}"></span></label>
+                            <select name="country_code" id="country_code" class="form-control">
+                                <option value="">{{translate('messages.select_country')}}</option>
+                                <option value="US" {{$store->country_code == 'US' ? 'selected' : ''}}>{{translate('messages.united_states')}} (USD)</option>
+                                <option value="BD" {{$store->country_code == 'BD' ? 'selected' : ''}}>{{translate('messages.bangladesh')}} (BDT)</option>
+                                <option value="AE" {{$store->country_code == 'AE' ? 'selected' : ''}}>{{translate('messages.united_arab_emirates')}} (AED)</option>
+                                <option value="SA" {{$store->country_code == 'SA' ? 'selected' : ''}}>{{translate('messages.saudi_arabia')}} (SAR)</option>
+                                <option value="GB" {{$store->country_code == 'GB' ? 'selected' : ''}}>{{translate('messages.united_kingdom')}} (GBP)</option>
+                                <option value="DE" {{$store->country_code == 'DE' ? 'selected' : ''}}>{{translate('messages.germany')}} (EUR)</option>
+                                <option value="FR" {{$store->country_code == 'FR' ? 'selected' : ''}}>{{translate('messages.france')}} (EUR)</option>
+                                <option value="JP" {{$store->country_code == 'JP' ? 'selected' : ''}}>{{translate('messages.japan')}} (JPY)</option>
+                                <option value="CA" {{$store->country_code == 'CA' ? 'selected' : ''}}>{{translate('messages.canada')}} (CAD)</option>
+                                <option value="AU" {{$store->country_code == 'AU' ? 'selected' : ''}}>{{translate('messages.australia')}} (AUD)</option>
+                                <option value="IN" {{$store->country_code == 'IN' ? 'selected' : ''}}>{{translate('messages.india')}} (INR)</option>
+                                <option value="CN" {{$store->country_code == 'CN' ? 'selected' : ''}}>{{translate('messages.china')}} (CNY)</option>
+                                <option value="BR" {{$store->country_code == 'BR' ? 'selected' : ''}}>{{translate('messages.brazil')}} (BRL)</option>
+                                <option value="MX" {{$store->country_code == 'MX' ? 'selected' : ''}}>{{translate('messages.mexico')}} (MXN)</option>
+                                <option value="KR" {{$store->country_code == 'KR' ? 'selected' : ''}}>{{translate('messages.south_korea')}} (KRW)</option>
+                                <option value="SG" {{$store->country_code == 'SG' ? 'selected' : ''}}>{{translate('messages.singapore')}} (SGD)</option>
+                                <option value="QA" {{$store->country_code == 'QA' ? 'selected' : ''}}>{{translate('messages.qatar')}} (QAR)</option>
+                                <option value="KW" {{$store->country_code == 'KW' ? 'selected' : ''}}>{{translate('messages.kuwait')}} (KWD)</option>
+                                <option value="BH" {{$store->country_code == 'BH' ? 'selected' : ''}}>{{translate('messages.bahrain')}} (BHD)</option>
+                                <option value="OM" {{$store->country_code == 'OM' ? 'selected' : ''}}>{{translate('messages.oman')}} (OMR)</option>
+                                <option value="JO" {{$store->country_code == 'JO' ? 'selected' : ''}}>{{translate('messages.jordan')}} (JOD)</option>
+                                <option value="EG" {{$store->country_code == 'EG' ? 'selected' : ''}}>{{translate('messages.egypt')}} (EGP)</option>
+                                <option value="MA" {{$store->country_code == 'MA' ? 'selected' : ''}}>{{translate('messages.morocco')}} (MAD)</option>
+                            </select>
+                        </div>
+
+                        <div class=" col-md-4">
+                            <label class="input-label text-capitalize" for="currency_code">{{translate('messages.store_currency')}}<span class="input-label-secondary" data-toggle="tooltip" data-placement="right" data-original-title="{{translate('Select_the_currency_for_this_store._This_will_be_used_for_product_pricing_display.')}}"><img src="{{public_asset('assets/admin/img/info-circle.svg')}}" alt="{{translate('messages.store_currency_hint')}}"></span></label>
+                            <select name="currency_code" id="currency_code" class="form-control">
+                                <option value="">{{translate('messages.select_currency')}}</option>
+                                <option value="USD" {{$store->currency_code == 'USD' ? 'selected' : ''}}>USD - {{translate('messages.us_dollar')}}</option>
+                                <option value="BDT" {{$store->currency_code == 'BDT' ? 'selected' : ''}}>BDT - {{translate('messages.bangladeshi_taka')}}</option>
+                                <option value="AED" {{$store->currency_code == 'AED' ? 'selected' : ''}}>AED - {{translate('messages.uae_dirham')}}</option>
+                                <option value="SAR" {{$store->currency_code == 'SAR' ? 'selected' : ''}}>SAR - {{translate('messages.saudi_riyal')}}</option>
+                                <option value="GBP" {{$store->currency_code == 'GBP' ? 'selected' : ''}}>GBP - {{translate('messages.british_pound')}}</option>
+                                <option value="EUR" {{$store->currency_code == 'EUR' ? 'selected' : ''}}>EUR - {{translate('messages.euro')}}</option>
+                                <option value="JPY" {{$store->currency_code == 'JPY' ? 'selected' : ''}}>JPY - {{translate('messages.japanese_yen')}}</option>
+                                <option value="CAD" {{$store->currency_code == 'CAD' ? 'selected' : ''}}>CAD - {{translate('messages.canadian_dollar')}}</option>
+                                <option value="AUD" {{$store->currency_code == 'AUD' ? 'selected' : ''}}>AUD - {{translate('messages.australian_dollar')}}</option>
+                                <option value="INR" {{$store->currency_code == 'INR' ? 'selected' : ''}}>INR - {{translate('messages.indian_rupee')}}</option>
+                                <option value="CNY" {{$store->currency_code == 'CNY' ? 'selected' : ''}}>CNY - {{translate('messages.chinese_yuan')}}</option>
+                                <option value="BRL" {{$store->currency_code == 'BRL' ? 'selected' : ''}}>BRL - {{translate('messages.brazilian_real')}}</option>
+                                <option value="MXN" {{$store->currency_code == 'MXN' ? 'selected' : ''}}>MXN - {{translate('messages.mexican_peso')}}</option>
+                                <option value="KRW" {{$store->currency_code == 'KRW' ? 'selected' : ''}}>KRW - {{translate('messages.south_korean_won')}}</option>
+                                <option value="SGD" {{$store->currency_code == 'SGD' ? 'selected' : ''}}>SGD - {{translate('messages.singapore_dollar')}}</option>
+                                <option value="QAR" {{$store->currency_code == 'QAR' ? 'selected' : ''}}>QAR - {{translate('messages.qatari_riyal')}}</option>
+                                <option value="KWD" {{$store->currency_code == 'KWD' ? 'selected' : ''}}>KWD - {{translate('messages.kuwaiti_dinar')}}</option>
+                                <option value="BHD" {{$store->currency_code == 'BHD' ? 'selected' : ''}}>BHD - {{translate('messages.bahraini_dinar')}}</option>
+                                <option value="OMR" {{$store->currency_code == 'OMR' ? 'selected' : ''}}>OMR - {{translate('messages.omani_rial')}}</option>
+                                <option value="JOD" {{$store->currency_code == 'JOD' ? 'selected' : ''}}>JOD - {{translate('messages.jordanian_dinar')}}</option>
+                                <option value="EGP" {{$store->currency_code == 'EGP' ? 'selected' : ''}}>EGP - {{translate('messages.egyptian_pound')}}</option>
+                                <option value="MAD" {{$store->currency_code == 'MAD' ? 'selected' : ''}}>MAD - {{translate('messages.moroccan_dirham')}}</option>
+                            </select>
+                        </div>
+
+                        <div class=" col-md-4">
+                            <label class="input-label text-capitalize" for="minimum_order">{{translate('messages.minimum_order_amount')}}<span class="input-label-secondary" data-toggle="tooltip" data-placement="right" data-original-title="{{translate('Specify_the_minimum_order_amount_required_for_customers_when_ordering_from_this_store.')}}"><img src="{{public_asset('assets/admin/img/info-circle.svg')}}" alt="{{translate('messages.self_delivery_hint')}}"></span></label>
                             <input type="number" id="minimum_order" name="minimum_order" step="0.01" min="0" max="100000" class="form-control" placeholder="100" value="{{$store->minimum_order>0?$store->minimum_order :''}}">
                         </div>
                         @if (config('module.'.$store->module->module_type)['order_place_to_schedule_interval'])
                         <div class=" col-md-4">
                             <label class="input-label text-capitalize" for="order_place_to_schedule_interval">{{translate('messages.minimum_processing_time')}}<span class="form-label-secondary" data-toggle="tooltip" data-placement="right"
-            data-original-title="{{translate('messages.minimum_processing_time_warning')}}"><img src="{{asset('/public/assets/admin/img/info-circle.svg')}}" alt="{{translate('messages.minimum_processing_time_warning')}}"></span></label>
+            data-original-title="{{translate('messages.minimum_processing_time_warning')}}"><img src="{{public_asset('assets/admin/img/info-circle.svg')}}" alt="{{translate('messages.minimum_processing_time_warning')}}"></span></label>
                             <input type="text" id="order_place_to_schedule_interval" name="order_place_to_schedule_interval" class="form-control" value="{{$store->order_place_to_schedule_interval}}">
                         </div>
                         @endif
                         <div class=" col-md-4">
-                            <label class="input-label text-capitalize" for="minimum_delivery_time">{{translate('messages.approx_delivery_time')}}<span class="input-label-secondary" data-toggle="tooltip" data-placement="right" data-original-title="{{translate('Set_the_total_time_to_deliver_products.')}}"><img src="{{asset('/public/assets/admin/img/info-circle.svg')}}" alt="{{translate('Set_the_total_time_to_deliver_products.')}}"></span></label>
+                            <label class="input-label text-capitalize" for="minimum_delivery_time">{{translate('messages.approx_delivery_time')}}<span class="input-label-secondary" data-toggle="tooltip" data-placement="right" data-original-title="{{translate('Set_the_total_time_to_deliver_products.')}}"><img src="{{public_asset('assets/admin/img/info-circle.svg')}}" alt="{{translate('Set_the_total_time_to_deliver_products.')}}"></span></label>
                             <div class="input-group">
                                 <input type="number" id="minimum_delivery_time" name="minimum_delivery_time" class="form-control" placeholder="Min: 10" value="{{explode('-',$store->delivery_time)[0]}}" title="{{translate('messages.minimum_delivery_time')}}">
                                 <input type="number" name="maximum_delivery_time" class="form-control" placeholder="Max: 20" value="{{explode(' ',explode('-',$store->delivery_time)[1])[0]}}" title="{{translate('messages.maximum_delivery_time')}}">
@@ -259,7 +318,7 @@
                                 <label class="input-label text-capitalize" for="maximum_shipping_charge">{{translate('messages.maximum_delivery_charge')}} ({{\App\CentralLogics\Helpers::currency_symbol()}})
                                     <span data-toggle="tooltip" data-placement="right" data-original-title="{{translate('It will add a limite on total delivery charge.') }}"
                                     class="input-label-secondary"><img
-                                        src="{{ asset('/public/assets/admin/img/info-circle.svg') }}"
+                                        src="{{ public_asset('assets/admin/img/info-circle.svg') }}"
                                         alt="{{ translate('messages.maximum_delivery_charge') }}"></span>
                                 </label>
                                 <input type="number" id="maximum_shipping_charge" name="maximum_shipping_charge" step="0.01" min="0" max="999999999" class="form-control" placeholder="10000" value="{{$store->maximum_shipping_charge??''}}">
@@ -273,7 +332,7 @@
                                 <label class="input-label text-capitalize" for="minimum_stock_for_warning">{{translate('messages.Minimum_stock_for_warning')}}
                                     <span data-toggle="tooltip" data-placement="right" data-original-title="{{translate('When_the_stock_of_a_product_reaches_its_minimum_value_that_you_have_set,_you_will_receive_a_warning_to_update_the_stock._Additionally,_these_products_will_appear_in_the_Admin’s_Low_Stock_list.') }}"
                                     class="input-label-secondary"><img
-                                        src="{{ asset('/public/assets/admin/img/info-circle.svg') }}"
+                                        src="{{ public_asset('assets/admin/img/info-circle.svg') }}"
                                         alt="{{ translate('messages.Minimum_stock_for_warning') }}"></span>
                                 </label>
                                 <input type="number" id="minimum_stock_for_warning" name="minimum_stock_for_warning"  min="0" max="999999999" class="form-control" placeholder="{{ translate('messages.Ex: 5') }}" value="{{$store?->storeConfig?->minimum_stock_for_warning??''}}">
@@ -285,7 +344,7 @@
                             <div class="">
                                 <label class="d-flex justify-content-between switch toggle-switch-sm text-dark" for="gst_status">
                                     <span>{{translate('messages.GST')}} <span class="form-label-secondary" data-toggle="tooltip" data-placement="right"
-                                    data-original-title="{{translate('messages.If GST is enable, GST number will show in invoice')}}"><img src="{{asset('/public/assets/admin/img/info-circle.svg')}}" alt="{{translate('messages.gst_status')}}"></span></span>
+                                    data-original-title="{{translate('messages.If GST is enable, GST number will show in invoice')}}"><img src="{{public_asset('assets/admin/img/info-circle.svg')}}" alt="{{translate('messages.gst_status')}}"></span></span>
                                     <input type="checkbox" class="toggle-switch-input" name="gst_status" id="gst_status" value="1" {{$store->gst_status?'checked':''}}>
                                     <span class="toggle-switch-label">
                                         <span class="toggle-switch-indicator"></span>
@@ -302,12 +361,12 @@
                                 <div class="">
                                     <label class="d-flex justify-content-between switch toggle-switch-sm text-dark" for="extra_packaging_status">
                                         <span>{{translate('messages.extra_packaging_charge_amount')}} <span class="form-label-secondary" data-toggle="tooltip" data-placement="right"
-                                        data-original-title="{{translate("By_enabling_the_status_customer_will_get_the_option_for_choosing_extra_packaging_charge_when_placing_order._for_extra_package_offer")}}"><img src="{{asset('/public/assets/admin/img/info-circle.svg')}}" alt="{{translate("By_enabling_the_status_customer_will_get_the_option_for_choosing_extra_packaging_charge_when_placing_order._for_extra_package_offer")}}"></span></span>
+                                        data-original-title="{{translate("By_enabling_the_status_customer_will_get_the_option_for_choosing_extra_packaging_charge_when_placing_order._for_extra_package_offer")}}"><img src="{{public_asset('assets/admin/img/info-circle.svg')}}" alt="{{translate("By_enabling_the_status_customer_will_get_the_option_for_choosing_extra_packaging_charge_when_placing_order._for_extra_package_offer")}}"></span></span>
                                         <input type="checkbox"
                                         data-id="extra_packaging_status"
                                         data-type="status"
-                                        data-image-on="{{ asset('/public/assets/admin/img/modal/schedule-on.png') }}"
-                                        data-image-off="{{ asset('/public/assets/admin/img/modal/schedule-off.png') }}"
+                                        data-image-on="{{ public_asset('assets/admin/img/modal/schedule-on.png') }}"
+                                        data-image-off="{{ public_asset('assets/admin/img/modal/schedule-off.png') }}"
                                         data-title-on="{{ translate('Want_to_enable_extra_packaging_status_for_this_restaurant?') }}"
                                         data-title-off="{{ translate('Want_to_disable_extra_packaging_status_for_this_restaurant?') }}"
                                         data-text-on="<p>{{ translate('If_enabled,_customers_have_to_pay_extra_packaging_charge_on_order') }}"
@@ -340,7 +399,7 @@
             <div class="card-header">
                 <h5 class="card-title">
                     <span class="card-header-icon">
-                        <img class="w--22" src="{{asset('public/assets/admin/img/store.png')}}" alt="">
+                        <img class="w--22" src="{{public_asset('assets/admin/img/store.png')}}" alt="">
                     </span>
                     <span class="p-md-1"> {{translate('messages.store_meta_data')}}</span>
                 </h5>
@@ -459,7 +518,7 @@
                                             </label>
                                             <div class="text-center">
                                                 <img class="img--110 min-height-170px min-width-170px onerror-image" id="viewer"
-                                                     data-onerror-image="{{ asset('public/assets/admin/img/upload.png') }}"
+                                                     data-onerror-image="{{ public_asset('assets/admin/img/upload.png') }}"
                                                      src="{{ $store->meta_image_full_url }}"
                                                      alt="{{ translate('meta_image') }}" />
                                             </div>
@@ -535,6 +594,24 @@
 @push('script_2')
     <script>
         "use strict";
+
+        // Country to currency mapping
+        const countryToCurrency = {
+            'US': 'USD', 'BD': 'BDT', 'AE': 'AED', 'SA': 'SAR', 'GB': 'GBP',
+            'DE': 'EUR', 'FR': 'EUR', 'JP': 'JPY', 'CA': 'CAD', 'AU': 'AUD',
+            'IN': 'INR', 'CN': 'CNY', 'BR': 'BRL', 'MX': 'MXN', 'KR': 'KRW',
+            'SG': 'SGD', 'QA': 'QAR', 'KW': 'KWD', 'BH': 'BHD', 'OM': 'OMR',
+            'JO': 'JOD', 'EG': 'EGP', 'MA': 'MAD'
+        };
+
+        // Auto-select currency when country changes
+        $('#country_code').on('change', function() {
+            const countryCode = $(this).val();
+            const currencyCode = countryToCurrency[countryCode];
+            if (currencyCode) {
+                $('#currency_code').val(currencyCode);
+            }
+        });
 
         $(document).on('click', '.restaurant-open-status', function (event) {
                 Swal.fire({

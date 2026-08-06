@@ -749,7 +749,7 @@ class AdvertisementController extends Controller
     {
 
         $oldDisk = 'public';
-            if ($attachment->storage && count($attachment->storage) > 0) {
+            if ($attachment->storage && count(($attachment->storage) ?? []) > 0) {
                 foreach ($attachment->storage as $value) {
                     if ($value['key'] == $fileKeyName) {
                         $oldDisk = $value['value'];

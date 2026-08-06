@@ -47,7 +47,7 @@ class SubscriptionPackage extends Model
         return $this->morphMany(Translation::class, 'translationable');
     }
     public function getPackageNameAttribute($value){
-        if (count($this->translations) > 0) {
+        if (count(($this->translations) ?? []) > 0) {
             foreach ($this->translations as $translation) {
                 if ($translation['key'] == 'package_name') {
                     return $translation['value'];
@@ -57,7 +57,7 @@ class SubscriptionPackage extends Model
         return $value;
     }
     public function getTextAttribute($value){
-        if (count($this->translations) > 0) {
+        if (count(($this->translations) ?? []) > 0) {
             foreach ($this->translations as $translation) {
                 if ($translation['key'] == 'text') {
                     return $translation['value'];

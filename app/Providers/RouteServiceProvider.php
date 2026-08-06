@@ -58,10 +58,15 @@ class RouteServiceProvider extends ServiceProvider
                 ->namespace($this->namespace)
                 ->group(base_path('routes/admin.php'));
 
-            Route::prefix('store-panel')
+            // The legacy vendor panel is intentionally not registered.
+            // Vendors are redirected to the unified StorePanel after authentication.
+
+            // Unified Store ERP/POS panel imported into AleefMart.
+            // URI prefix intentionally differs from public/store-panel (assets directory),
+            // otherwise Apache/PHP treats /store-panel as a physical directory and bypasses Laravel.
+            Route::prefix('store-erp')
                 ->middleware('web')
-                ->namespace($this->namespace)
-                ->group(base_path('routes/vendor.php'));
+                ->group(base_path('routes/store_panel.php'));
 
             Route::prefix('api/v1')
                 ->middleware('api')

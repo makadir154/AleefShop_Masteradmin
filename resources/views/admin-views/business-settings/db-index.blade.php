@@ -1,4 +1,4 @@
-@extends('layouts.admin.app')
+﻿@extends('layouts.admin.app')
 
 @section('title', translate('DB_clean'))
 
@@ -12,7 +12,7 @@
     <div class="page-header">
         <h1 class="page-header-title">
             <span class="page-header-icon">
-                <img src="{{asset('public/assets/admin/img/cloud-database.png')}}" class="w--26" alt="">
+                <img src="{{public_asset('assets/admin/img/cloud-database.png')}}" class="w--26" alt="">
             </span>
             <span>
                 {{translate('Clean database')}}

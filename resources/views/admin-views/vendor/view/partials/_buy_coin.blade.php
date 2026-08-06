@@ -2,7 +2,7 @@
     <div class="card-header">
         <h5 class="card-title">
             <span class="card-header-icon">
-                <img class="w--22" src="{{ asset('public/assets/admin/img/store.png') }}" alt="">
+                <img class="w--22" src="{{ public_asset('assets/admin/img/store.png') }}" alt="">
             </span>
             <span class="p-md-1"> {{ translate('messages.add_fund') }}</span>
         </h5>

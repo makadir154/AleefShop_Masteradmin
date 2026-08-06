@@ -50,7 +50,7 @@ class LanguageController extends Controller
         fwrite($lang_file, $read);
 
         $lang_array[] = [
-            'id' => $request['code'].count(json_decode($language['value'], true)) + 1,
+            'id' => $request['code'].count((json_decode($language['value'], true)) ?? []) + 1,
             'code' => $request['code'],
             'direction' => $request['direction'],
             'status' => 0,
@@ -313,7 +313,7 @@ class LanguageController extends Controller
                 $percentage= $percentage > 0 ? $percentage : 1;
 
                 $end_time =now();
-                $time_taken = $start_time->diffInSeconds($end_time);
+                $time_taken = (int) $start_time->diffInSeconds($end_time);
                 $rate_per_second = $time_taken > 0 ? $items_processed / $time_taken : 0.01;
                 $total_time_needed = $renmaining_translated_data_count > 0 ? $renmaining_translated_data_count / $rate_per_second : 1;
 

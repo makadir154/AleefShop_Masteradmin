@@ -74,15 +74,15 @@
                         {{ translate('messages.not_found') }}
                     @endif
                 </td>
-                <td>{{ \App\CentralLogics\Helpers::number_format_short($order['order_amount'] - $order->additional_charge -$order['dm_tips']-$order['total_tax_amount']-$order['delivery_charge']+$order['coupon_discount_amount'] + $order['store_discount_amount'] + $order['ref_bonus_amount'] - $order['extra_packaging_amount'] +$order['flash_admin_discount_amount'] +$order['flash_store_discount_amount'] ) }}</td>
-                <td>{{ \App\CentralLogics\Helpers::number_format_short($order->details()->sum(DB::raw('discount_on_item * quantity')) + $order['flash_admin_discount_amount'] +$order['flash_store_discount_amount'] ) }}</td>
-                <td>{{ \App\CentralLogics\Helpers::number_format_short($order['coupon_discount_amount']) }}</td>
-                <td>{{ \App\CentralLogics\Helpers::number_format_short($order['ref_bonus_amount']) }}</td>
-                <td>{{ \App\CentralLogics\Helpers::number_format_short($order['coupon_discount_amount'] + $order['store_discount_amount'] + $order['ref_bonus_amount'] ) }}</td>
-                <td>{{ \App\CentralLogics\Helpers::number_format_short($order['additional_charge']) }}</td>
-                <td>{{ \App\CentralLogics\Helpers::number_format_short($order['extra_packaging_amount']) }}</td>
-                <td>{{ \App\CentralLogics\Helpers::number_format_short($order['total_tax_amount']) }}</td>
-                <td>{{ \App\CentralLogics\Helpers::number_format_short($order['order_amount']) }}</td>
+                <td>{{ \App\CentralLogics\Helpers::number_format_short_by_country($order['order_amount'] - $order->additional_charge -$order['dm_tips']-$order['total_tax_amount']-$order['delivery_charge']+$order['coupon_discount_amount'] + $order['store_discount_amount'] + $order['ref_bonus_amount'] - $order['extra_packaging_amount'] +$order['flash_admin_discount_amount'] +$order['flash_store_discount_amount'] ) }}</td>
+                <td>{{ \App\CentralLogics\Helpers::number_format_short_by_country($order->details()->sum(DB::raw('discount_on_item * quantity')) + $order['flash_admin_discount_amount'] +$order['flash_store_discount_amount'] ) }}</td>
+                <td>{{ \App\CentralLogics\Helpers::number_format_short_by_country($order['coupon_discount_amount']) }}</td>
+                <td>{{ \App\CentralLogics\Helpers::number_format_short_by_country($order['ref_bonus_amount']) }}</td>
+                <td>{{ \App\CentralLogics\Helpers::number_format_short_by_country($order['coupon_discount_amount'] + $order['store_discount_amount'] + $order['ref_bonus_amount'] ) }}</td>
+                <td>{{ \App\CentralLogics\Helpers::number_format_short_by_country($order['additional_charge']) }}</td>
+                <td>{{ \App\CentralLogics\Helpers::number_format_short_by_country($order['extra_packaging_amount']) }}</td>
+                <td>{{ \App\CentralLogics\Helpers::number_format_short_by_country($order['total_tax_amount']) }}</td>
+                <td>{{ \App\CentralLogics\Helpers::number_format_short_by_country($order['order_amount']) }}</td>
                 <td>{{ translate($order->payment_status) }}</td>
                 <td>{{ translate($order->order_type) }}</td>
             </tr>

@@ -14,7 +14,7 @@ class AddDeliveryFeeComissionToOrderTransactionsTable extends Migration
     public function up()
     {
         Schema::table('order_transactions', function (Blueprint $table) {
-            $table->double('delivery_fee_comission',24, 2)->default('0');
+            $table->decimal('delivery_fee_comission', 24, 2)->default('0');
         });
     }
 

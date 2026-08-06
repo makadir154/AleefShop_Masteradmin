@@ -1,4 +1,4 @@
-<div class="modal-header p-0">
+﻿<div class="modal-header p-0">
     <h4 class="modal-title product-title">
     </h4>
     <button class="close call-when-done" type="button" data-dismiss="modal" aria-label="Close">
@@ -11,8 +11,8 @@
         <div class="d-flex align-items-center justify-content-center active">
             <img class="img-responsive initial--20 onerror-image"
             src="{{ $product['image_full_url'] }}"
-                data-onerror-image="{{ asset('public/assets/admin/img/160x160/img2.jpg') }}"
-                data-zoom="{{ asset('storage/app/public/product') }}/{{ $product['image'] }}" alt="Product image"
+                data-onerror-image="{{ public_asset('assets/admin/img/160x160/img2.jpg') }}"
+                data-zoom="{{ public_asset('storage/app/public/product') }}/{{ $product['image'] }}" alt="Product image"
                 width="">
             <div class="cz-image-zoom-pane"></div>
         </div>
@@ -135,7 +135,7 @@
                                             <label class="form-check-label"
                                                 for="choice-option-{{ $key }}-{{ $k }}">{{ Str::limit($option->label, 20, '...') }}</label>
                                             <span
-                                                class="ml-auto">{{ \App\CentralLogics\Helpers::format_currency($option->optionPrice) }}</span>
+                                                class="ml-auto">{!! \App\CentralLogics\Helpers::format_currency_by_store($option->optionPrice, $order->store) !!}</span>
                                         </div>
                                     @endforeach
                                 </div>
@@ -197,7 +197,7 @@
                                     value="{{ $add_on->id }}" autocomplete="off">
                                 <label class="d-flex align-items-center btn btn-sm check-label mx-1 addon-input"
                                     for="addon{{ $key }}">{{ Str::limit($add_on->name, 20, '...') }} <br>
-                                    {{ \App\CentralLogics\Helpers::format_currency($add_on->price) }}</label>
+                                    {!! \App\CentralLogics\Helpers::format_currency_by_store($add_on->price, $order->store) !!}</label>
                                 <label class="input-group addon-quantity-input mx-1 shadow bg-white rounded px-1"
                                     for="addon{{ $key }}">
                                     <button class="btn btn-sm h-100 text-dark px-0 addon-stepup" type="button"><i
@@ -234,7 +234,7 @@
     </div>
 </div>
 
-<script src="{{asset('public/assets/admin')}}/js/view-pages/common.js"></script>
+<script src="{{public_asset('assets/admin')}}/js/view-pages/common.js"></script>
 <script type="text/javascript">
     cartQuantityInitialize();
     getVariantPrice();

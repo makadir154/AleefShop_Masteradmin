@@ -46,7 +46,25 @@ class ZoneController extends BaseController
         );
         $language = getWebConfig('language');
         $defaultLang = str_replace('_', '-', app()->getLocale());
-        return view(ZoneViewPath::INDEX[VIEW], compact('zones','language','defaultLang'));
+        
+        // Get countries for dropdown
+        $countries = \App\Models\Country::active()->orderBy('name')->get();
+        
+        // Get selected country from session
+        $selectedCountryCode = session('selected_country', 'all');
+        $selectedCountryId = null;
+        
+        if ($selectedCountryCode && $selectedCountryCode !== 'all') {
+            $selectedCountry = $countries->firstWhere('iso2', $selectedCountryCode);
+            $selectedCountryId = $selectedCountry ? $selectedCountry->id : null;
+        }
+        
+        if (!$selectedCountryId) {
+            $defaultCountry = $countries->firstWhere('is_default', true);
+            $selectedCountryId = $defaultCountry ? $defaultCountry->id : null;
+        }
+        
+        return view(ZoneViewPath::INDEX[VIEW], compact('zones','language','defaultLang','countries','selectedCountryId'));
     }
 
     public function add(ZoneAddRequest $request): JsonResponse
@@ -237,6 +255,106 @@ class ZoneController extends BaseController
         $data = $this->zoneService->formatZoneCoordinates(zones: $zones);
 
         return response()->json($data);
+    }
+
+    public function getZonesByCountry(Request $request): JsonResponse
+    {
+        $countryCode = $request->input('country_code', 'all');
+        
+        $zones = $this->zoneRepo->getListWhere(
+            orderBy: ['column' => 'name', 'direction' => 'asc']
+        );
+
+        // Apply country filter if not 'all'
+        if ($countryCode && $countryCode !== 'all') {
+            $zones = $zones->filter(function($zone) use ($countryCode) {
+                return $zone->countryRelation && $zone->countryRelation->iso2 === $countryCode;
+            });
+        }
+
+        $formattedZones = $zones->map(function($zone) {
+            return [
+                'id' => $zone->id,
+                'name' => $zone->name,
+                'display_name' => $zone->display_name ?? $zone->name,
+            ];
+        })->values();
+
+        return response()->json([
+            'success' => true,
+            'zones' => $formattedZones
+        ]);
+    }
+
+    public function getStatesByCountry(Request $request): JsonResponse
+    {
+        $countryId = $request->input('country_id');
+        
+        if (!$countryId) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Country ID is required',
+                'states' => []
+            ]);
+        }
+
+        $states = \App\Models\State::where('country_id', $countryId)
+            ->orderBy('name')
+            ->get(['id', 'name']);
+
+        return response()->json([
+            'success' => true,
+            'states' => $states
+        ]);
+    }
+
+    public function getCitiesByState(Request $request): JsonResponse
+    {
+        $stateId = $request->input('state_id');
+        
+        if (!$stateId) {
+            return response()->json([
+                'success' => false,
+                'message' => 'State ID is required',
+                'cities' => []
+            ]);
+        }
+
+        $cities = \App\Models\City::where('state_id', $stateId)
+            ->orderBy('name')
+            ->get(['id', 'name']);
+
+        return response()->json([
+            'success' => true,
+            'cities' => $cities
+        ]);
+    }
+
+    public function getCountryCurrency(Request $request): JsonResponse
+    {
+        $countryId = $request->input('country_id');
+        
+        if (!$countryId) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Country ID is required'
+            ]);
+        }
+
+        $country = \App\Models\Country::find($countryId);
+        
+        if (!$country) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Country not found'
+            ]);
+        }
+
+        return response()->json([
+            'success' => true,
+            'currency_code' => $country->currency_code,
+            'currency_symbol' => $country->currency_symbol
+        ]);
     }
 
 }

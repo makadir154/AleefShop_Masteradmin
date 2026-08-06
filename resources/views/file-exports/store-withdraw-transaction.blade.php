@@ -38,7 +38,7 @@
             <tr>
                 <td>{{ $key+1 }}</td>
                 <td>{{date('Y-m-d '.config('timeformat'),strtotime($wr->created_at))}}</td>
-                <td>{{$wr['amount']}}</td>
+                <td>{{\App\CentralLogics\Helpers::format_currency_by_country($wr['amount'])}}</td>
                 <td>
                     @if($wr->vendor)
                     {{ $wr->vendor->stores[0]->name }}

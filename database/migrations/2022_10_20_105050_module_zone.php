@@ -18,8 +18,8 @@ class ModuleZone extends Migration
                 $table->id();
                 $table->foreignId('module_id');
                 $table->foreignId('zone_id');
-                $table->double('per_km_shipping_charge', 23, 2)->nullable();
-                $table->double('minimum_shipping_charge', 23, 2)->nullable();
+                $table->decimal('per_km_shipping_charge', 23, 2)->nullable();
+                $table->decimal('minimum_shipping_charge', 23, 2)->nullable();
             });
         }
     }

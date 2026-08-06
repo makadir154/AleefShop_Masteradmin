@@ -72,7 +72,7 @@
                     {{translate('messages.invalid_customer')}}
                     @endif
                 </td>
-                <td>{{\App\CentralLogics\Helpers::format_currency($exp['amount'])}}</td>
+                <td>{{\App\CentralLogics\Helpers::format_currency_by_country($exp['amount'])}}</td>
             </tr>
         @endforeach
         </tbody>

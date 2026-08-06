@@ -161,8 +161,10 @@ class OrderService
             ->where('status', 0)
             ->first();
 
+        // IMPROVEMENT: Skip if loyalty points already added (status=1 means already processed)
+        // This prevents duplicate points when points are added immediately on order placement
         if (!$loyalty || !$storeCoin) {
-            logs()->error('Failed to Update Status for Both Loyalty and Store Coin, can not find data for Loyalty Point May be Already Added Point, Order ID: ' . $this->order->id);
+            logs()->info('Loyalty points already added for order: ' . $this->order->id . ' (status=1) or store coin not found. Skipping final calculation.');
             return;
         }
 

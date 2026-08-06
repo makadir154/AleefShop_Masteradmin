@@ -16,9 +16,9 @@ class CreateDMVehiclesTable extends Migration
         Schema::create('d_m_vehicles', function (Blueprint $table) {
             $table->id();
             $table->string('type');
-            $table->double('starting_coverage_area',16,2);
-            $table->double('maximum_coverage_area',16,2);
-            $table->double('extra_charges',16,2);
+            $table->decimal('starting_coverage_area', 16, 2);
+            $table->decimal('maximum_coverage_area', 16, 2);
+            $table->decimal('extra_charges', 16, 2);
             $table->boolean('status')->default(0);
             $table->timestamps();
         });

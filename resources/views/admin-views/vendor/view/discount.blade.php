@@ -4,7 +4,7 @@
 
 @push('css_or_js')
     <!-- Custom styles for this page -->
-    <link href="{{asset('public/assets/admin/css/croppie.css')}}" rel="stylesheet">
+    <link href="{{public_asset('assets/admin/css/croppie.css')}}" rel="stylesheet">
 
 @endpush
 
@@ -72,11 +72,11 @@
                             <ul class="list-unstyled list-unstyled-py-3 text-dark">
                                 <li class="p-0 pt-1 justify-content-center justify-content-md-start">
                                     <span>{{translate('messages.max_discount')}} :</span>
-                                    <strong>{{\App\CentralLogics\Helpers::format_currency($store->discount?$store->discount->max_discount:0)}}</strong>
+                                    <strong>{{\App\CentralLogics\Helpers::format_currency_by_store($store->discount?$store->discount->max_discount:0, $store)}}</strong>
                                 </li>
                                 <li class="p-0 pt-1 justify-content-center justify-content-md-start">
                                     <span>{{translate('messages.min_purchase')}} :</span>
-                                    <strong>{{\App\CentralLogics\Helpers::format_currency($store->discount?$store->discount->min_purchase:0)}}</strong>
+                                    <strong>{{\App\CentralLogics\Helpers::format_currency_by_store($store->discount?$store->discount->min_purchase:0, $store)}}</strong>
                                 </li>
                             </ul>
 
@@ -114,13 +114,13 @@
                 </div>
                 <div class="col-md-4 col-6">
                     <div class="form-group">
-                        <label class="input-label" for="title">{{translate('messages.min_purchase')}} ({{\App\CentralLogics\Helpers::currency_symbol()}})</label>
+                        <label class="input-label" for="title">{{translate('messages.min_purchase')}} ({{\App\CentralLogics\Helpers::currency_symbol_by_store($store)}})</label>
                         <input type="number" name="min_purchase" step="0.01" min="0" max="100000" class="form-control" placeholder="100" value="{{$store->discount?$store->discount->min_purchase:'0'}}">
                     </div>
                 </div>
                 <div class="col-md-4 col-6">
                     <div class="form-group">
-                        <label class="input-label" for="title">{{translate('messages.max_discount')}} ({{\App\CentralLogics\Helpers::currency_symbol()}})</label>
+                        <label class="input-label" for="title">{{translate('messages.max_discount')}} ({{\App\CentralLogics\Helpers::currency_symbol_by_store($store)}})</label>
                         <input type="number" min="0" max="1000000" step="0.01" name="max_discount" class="form-control" value="{{$store->discount?$store->discount->max_discount:'0'}}">
                     </div>
                 </div>

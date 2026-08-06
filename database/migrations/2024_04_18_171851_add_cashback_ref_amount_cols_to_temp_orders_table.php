@@ -13,8 +13,8 @@ return new class extends Migration
     {
         Schema::table('orders', function (Blueprint $table) {
             $table->foreignId('cash_back_id')->nullable();
-            $table->double('extra_packaging_amount',23, 3)->default(0);
-            $table->double('ref_bonus_amount',23, 3)->default(0);
+            $table->decimal('extra_packaging_amount', 23, 3)->default(0);
+            $table->decimal('ref_bonus_amount', 23, 3)->default(0);
         });
     }
 

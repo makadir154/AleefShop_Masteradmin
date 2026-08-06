@@ -11,15 +11,15 @@
             <div class="d-flex flex-wrap justify-content-center align-items-center">
                 <span class="h5 m-0 mr-3 fz--11 d-flex align-items-center mb-2 mb-md-0">
                     <span class="legend-indicator chart-bg-2"></span>
-                    {{translate('messages.total_sell')}} : {{\App\CentralLogics\Helpers::format_currency(array_sum($total_sell))}}
+                    {{translate('messages.total_sell')}} : {{\App\CentralLogics\Helpers::format_currency_by_country(array_sum($total_sell))}}
                 </span>
                 <span class="h5 m-0 mr-3 fz--11 d-flex align-items-center mb-2 mb-md-0">
                     <span class="legend-indicator chart-bg-3"></span>
-                    {{translate('messages.admin_commission')}} : {{\App\CentralLogics\Helpers::format_currency(array_sum($commission))}}
+                    {{translate('messages.admin_commission')}} : {{\App\CentralLogics\Helpers::format_currency_by_country(array_sum($commission))}}
                 </span>
                 <span class="h5 m-0 fz--11 d-flex align-items-center mb-2 mb-md-0">
                     <span class="legend-indicator chart-bg-1"></span>
-                    {{translate('messages.delivery_commission')}} : {{\App\CentralLogics\Helpers::format_currency(array_sum($delivery_commission))}}
+                    {{translate('messages.delivery_commission')}} : {{\App\CentralLogics\Helpers::format_currency_by_country(array_sum($delivery_commission))}}
                 </span>
             </div>
         </div>
@@ -29,7 +29,7 @@
     <!-- Bar Chart -->
     <div class="d-flex align-items-center">
       <div class="chart--extension">
-        {{ \App\CentralLogics\Helpers::currency_symbol() }}({{translate('messages.currency')}})
+        {{ \App\CentralLogics\Helpers::selected_currency_symbol() }}({{translate('messages.currency')}})
       </div>
       <div class="chartjs-custom w-75 flex-grow-1">
           <canvas id="updatingData" class="initial--26"
@@ -72,7 +72,7 @@
                         "fontColor": "#97a4af",
                         "fontFamily": "Open Sans, sans-serif",
                         "padding": 5,
-                        "postfix": " {{\App\CentralLogics\Helpers::currency_symbol()}}"
+                        "postfix": " {{\App\CentralLogics\Helpers::selected_currency_symbol()}}"
                       }
                     }],
                     "xAxes": [{

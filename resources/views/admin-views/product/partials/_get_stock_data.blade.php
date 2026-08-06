@@ -1,8 +1,8 @@
-
+﻿
 <h3 class="modal-title text-center fs-20 mb-4">{{ translate('messages.stock_Update') }}</h3>
 
 <div class="d-flex gap-4 mb-3">
-    <img class="rounded img--100"  src="{{ $product['image_full_url'] ?? asset('public/assets/admin/img/160x160/img2.jpg') }}"alt="product">
+    <img class="rounded img--100"  src="{{ $product['image_full_url'] ?? public_asset('assets/admin/img/160x160/img2.jpg') }}"alt="product">
     <div>
         <div class="d-flex gap-2 fs-16 align-items-center">
             <span>{{ translate('Product_Name') }} </span>:
@@ -20,10 +20,10 @@
     <label for="total_qty" class="input-label" >
         {{translate('Total_Quantity')}}
     </label>
-    <input type="number" min="1" class="form-control" id="total_qty" name="current_stock" value="{{$product->stock}}" id="quantity" {{count(json_decode($product['variations'],true)) > 0 ? 'readonly' : ""}}>
+    <input type="number" min="1" class="form-control" id="total_qty" name="current_stock" value="{{$product->stock}}" id="quantity" {{count((json_decode($product['variations'],true)) ?? []) > 0 ? 'readonly' : ""}}>
 </div>
 
-@if (count(json_decode($product['variations'],true)) > 0)
+@if (count((json_decode($product['variations'],true)) ?? []) > 0)
 
 <div class="table-responsive mb-5">
     <table class="table table-borderless table-thead-bordered table-nowrap table-align-middle mb-0">

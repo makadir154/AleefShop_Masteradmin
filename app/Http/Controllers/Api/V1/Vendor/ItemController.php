@@ -238,7 +238,7 @@ class ItemController extends Controller
             if(!$request->has('image')){
 
                 $oldDisk = 'public';
-                if ($item_data->storage && count($item_data->storage) > 0) {
+                if ($item_data->storage && count(($item_data->storage) ?? []) > 0) {
                     foreach ($item_data->storage as $value) {
                         if ($value['key'] == 'image') {
                             $oldDisk = $value['value'];
@@ -341,6 +341,10 @@ class ItemController extends Controller
         $item->unit_id = $request->unit;
         $item->organic = $request->organic??0;
         $item->is_halal =  $request->is_halal ?? 0;
+        
+        // Set currency code from store's currency
+        $item->currency_code = $request['vendor']->stores[0]->currency_code ?? 'AED';
+        
         $item->save();
         $item->tags()->sync($tag_ids);
         $item->nutritions()->sync($nutrition_ids);
@@ -665,6 +669,9 @@ class ItemController extends Controller
         $p->unit_id = $request->unit;
         $p->organic = $request->organic??0;
         $p->is_halal =  $request->is_halal ?? 0;
+        
+        // Update currency code from store's currency
+        $p->currency_code = $request['vendor']->stores[0]->currency_code ?? $p->currency_code ?? 'AED';
 
         $product_approval_datas = \App\Models\BusinessSetting::where('key', 'product_approval_datas')->first()?->value ?? '';
         $product_approval_datas =json_decode($product_approval_datas , true);
@@ -862,7 +869,7 @@ class ItemController extends Controller
                 $item['item_name'] = $item->item->name;
                 $item['item_image'] = $item->item->image;
                 $item['item_image_full_url'] = $item->item->image_full_url;
-                if(count($item->item->translations)>0)
+                if(count(($item->item->translations) ?? [])>0)
                 {
                     $translate = array_column($item->item->translations->toArray(), 'value', 'key');
                     $item['item_name'] = $translate['name'];
@@ -998,7 +1005,7 @@ class ItemController extends Controller
         }
         else{
             $oldDisk = 'public';
-            if ($data->storage && count($data->storage) > 0) {
+            if ($data->storage && count(($data->storage) ?? []) > 0) {
                 foreach ($data->storage as $value) {
                     if ($value['key'] == 'image') {
                         $oldDisk = $value['value'];

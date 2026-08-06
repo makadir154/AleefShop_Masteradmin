@@ -12,9 +12,9 @@ class StoreCoinService
 
     private array $storeAction;
     private int $storeId;
-    private int $debit = 0;
-    private int $credit = 0;
-    private int $current_coin  = 0;
+    private float $debit = 0.0;
+    private float $credit = 0.0;
+    private float $current_coin  = 0.0;
     private Store $store;
     public function __construct()
     {
@@ -44,12 +44,12 @@ class StoreCoinService
 
     public function setCredit($amount)
     {
-        $this->credit = $amount;
+        $this->credit = round((float) $amount, 3);
     }
 
     public function setDebit($amount)
     {
-        $this->debit  = $amount;
+        $this->debit  = round((float) $amount, 3);
     }
 
 

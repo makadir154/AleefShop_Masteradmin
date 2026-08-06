@@ -5,8 +5,8 @@
     <td>
         <a class="media align-items-center" href="{{route('admin.item.view',[$food['id']])}}">
             <img class="avatar avatar-lg mr-3 onerror-image"
-            src="{{ $food['image'] ?? asset('public/assets/admin/img/160x160/img2.jpg') }}" 
-            data-onerror-image="{{asset('public/assets/admin/img/160x160/img2.jpg')}}" alt="{{$food->name}} image">
+            src="{{ $food['image'] ?? public_asset('assets/admin/img/160x160/img2.jpg') }}" 
+            data-onerror-image="{{public_asset('assets/admin/img/160x160/img2.jpg')}}" alt="{{$food->name}} image">
             <div class="media-body">
                 <h5 class="text-hover-primary mb-0">{{Str::limit($food['name'],20,'...')}}</h5>
             </div>
@@ -15,7 +15,7 @@
     <td>
     {{Str::limit($food->category?$food->category->name:translate('messages.category_deleted'),20,'...')}}
     </td>
-    <td>{{\App\CentralLogics\Helpers::format_currency($food['price'])}}</td>
+    <td>{{\App\CentralLogics\Helpers::format_currency_by_store($food['price'], $store)}}</td>
     <td>
         <label class="toggle-switch toggle-switch-sm" for="stocksCheckbox{{$food->id}}">
             <input type="checkbox" class="toggle-switch-input redirect-url" data-url="{{route('admin.item.status',[$food['id'],$food->status?0:1])}}" id="stocksCheckbox{{$food->id}}" {{$food->status?'checked':''}}>
@@ -40,4 +40,4 @@
     </td>
 </tr>
 @endforeach
-<script src="{{asset('public/assets/admin')}}/js/view-pages/common.js"></script>
+<script src="{{public_asset('assets/admin')}}/js/view-pages/common.js"></script>

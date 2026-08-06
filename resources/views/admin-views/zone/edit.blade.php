@@ -1,4 +1,4 @@
-@extends('layouts.admin.app')
+﻿@extends('layouts.admin.app')
 
 @section('title',translate('Update Zone'))
 
@@ -13,7 +13,7 @@
         <div class="page-header">
             <h1 class="page-header-title">
                 <span class="page-header-icon">
-                    <img src="{{asset('public/assets/admin/img/edit.png')}}" class="w--26" alt="">
+                    <img src="{{public_asset('assets/admin/img/edit.png')}}" class="w--26" alt="">
                 </span>
                 <span>
                    {{ translate('edit_zone')}}
@@ -49,7 +49,7 @@
                             </div>
                         </div>
                         <div class="instructions-image mt-4">
-                            <img src="{{asset('public/assets/admin/img/instructions.gif')}}" alt="instructions">
+                            <img src="{{public_asset('assets/admin/img/instructions.gif')}}" alt="instructions">
                         </div>
                     </div>
                 </div>
@@ -114,6 +114,64 @@
                                 </div>
                                 @endforeach
                             @endif
+                        
+                        <div class="row mb-3">
+                            <div class="form-group col-md-6">
+                                <label class="input-label" for="country_id">
+                                    {{ translate('messages.country') }}
+                                    <span class="text-danger">*</span>
+                                </label>
+                                <select name="country_id" id="country_id" class="form-control js-select2-custom" required>
+                                    <option value="">{{ translate('messages.select_country') }}</option>
+                                    @foreach(\App\Models\Country::active()->orderBy('name')->get() as $country)
+                                        <option value="{{ $country->id }}" 
+                                            data-currency-code="{{ $country->currency_code }}"
+                                            data-currency-symbol="{{ $country->currency_symbol }}"
+                                            {{ $zone->country == $country->id ? 'selected' : '' }}>
+                                            {{ $country->name }}
+                                        </option>
+                                    @endforeach
+                                </select>
+                            </div>
+
+                            <div class="form-group col-md-6">
+                                <label class="input-label" for="state_id">
+                                    {{ translate('messages.state') }}
+                                </label>
+                                <select name="state_id" id="state_id" class="form-control js-select2-custom">
+                                    <option value="">{{ translate('messages.select_state') }}</option>
+                                    @if($zone->state_id && $zone->state)
+                                        <option value="{{ $zone->state->id }}" selected>{{ $zone->state->name }}</option>
+                                    @endif
+                                </select>
+                            </div>
+                        </div>
+
+                        <div class="row mb-3">
+                            <div class="form-group col-md-6">
+                                <label class="input-label" for="city_id">
+                                    {{ translate('messages.city') }}
+                                </label>
+                                <select name="city_id" id="city_id" class="form-control js-select2-custom">
+                                    <option value="">{{ translate('messages.select_city') }}</option>
+                                    @if($zone->city_id && $zone->city)
+                                        <option value="{{ $zone->city->id }}" selected>{{ $zone->city->name }}</option>
+                                    @endif
+                                </select>
+                            </div>
+
+                            <div class="form-group col-md-6">
+                                <label class="input-label" for="currency_display">
+                                    {{ translate('messages.currency') }}
+                                </label>
+                                <input type="text" id="currency_display" class="form-control" readonly 
+                                    value="{{ $zone->currency_code ? $zone->currency_code . ' (' . $zone->currency_symbol . ')' : '' }}"
+                                    placeholder="{{ translate('Auto-filled from country') }}">
+                                <input type="hidden" name="currency_code" id="currency_code" value="{{ $zone->currency_code }}">
+                                <input type="hidden" name="currency_symbol" id="currency_symbol" value="{{ $zone->currency_symbol }}">
+                            </div>
+                        </div>
+                        
                         <div class="form-group d-none">
                             <label class="input-label" for="exampleFormControlInput1">{{ translate('messages.Coordinates') }}
                                 <span class="form-label-secondary" data-toggle="tooltip" data-placement="right" data-original-title="{{translate('messages.draw_your_zone_on_the_map')}}">
@@ -349,6 +407,98 @@
     $('#reset_btn').click(function(){
         location.reload(true);
     })
+
+    // Cascading Dropdowns for Country -> State -> City -> Currency (Edit Form)
+    $(document).ready(function() {
+        // When country changes
+        $('#country_id').on('change', function() {
+            const countryId = $(this).val();
+            const selectedOption = $(this).find('option:selected');
+            const currencyCode = selectedOption.data('currency-code');
+            const currencySymbol = selectedOption.data('currency-symbol');
+            
+            // Reset dependent dropdowns
+            $('#state_id').html('<option value="">{{ translate('messages.select_state') }}</option>').trigger('change');
+            $('#city_id').html('<option value="">{{ translate('messages.select_city') }}</option>').trigger('change');
+            
+            // Update currency
+            if (currencyCode && currencySymbol) {
+                $('#currency_display').val(currencyCode + ' (' + currencySymbol + ')');
+                $('#currency_code').val(currencyCode);
+                $('#currency_symbol').val(currencySymbol);
+            } else {
+                $('#currency_display').val('');
+                $('#currency_code').val('');
+                $('#currency_symbol').val('');
+            }
+            
+            if (!countryId) {
+                return;
+            }
+            
+            // Load states for selected country
+            $.ajax({
+                url: '{{ route('admin.zone.get-states-by-country') }}',
+                type: 'GET',
+                data: { country_id: countryId },
+                success: function(response) {
+                    if (response.success && response.states.length > 0) {
+                        let options = '<option value="">{{ translate('messages.select_state') }}</option>';
+                        response.states.forEach(function(state) {
+                            const selected = state.id == {{ $zone->state_id ?? 'null' }} ? 'selected' : '';
+                            options += `<option value="${state.id}" ${selected}>${state.name}</option>`;
+                        });
+                        $('#state_id').html(options);
+                        
+                        // Trigger state change if there's a pre-selected state
+                        if ({{ $zone->state_id ?? 'null' }}) {
+                            $('#state_id').trigger('change');
+                        }
+                    }
+                },
+                error: function() {
+                    toastr.error('{{ translate('Failed to load states') }}');
+                }
+            });
+        });
+        
+        // When state changes
+        $('#state_id').on('change', function() {
+            const stateId = $(this).val();
+            
+            // Reset city dropdown
+            $('#city_id').html('<option value="">{{ translate('messages.select_city') }}</option>').trigger('change');
+            
+            if (!stateId) {
+                return;
+            }
+            
+            // Load cities for selected state
+            $.ajax({
+                url: '{{ route('admin.zone.get-cities-by-state') }}',
+                type: 'GET',
+                data: { state_id: stateId },
+                success: function(response) {
+                    if (response.success && response.cities.length > 0) {
+                        let options = '<option value="">{{ translate('messages.select_city') }}</option>';
+                        response.cities.forEach(function(city) {
+                            const selected = city.id == {{ $zone->city_id ?? 'null' }} ? 'selected' : '';
+                            options += `<option value="${city.id}" ${selected}>${city.name}</option>`;
+                        });
+                        $('#city_id').html(options);
+                    }
+                },
+                error: function() {
+                    toastr.error('{{ translate('Failed to load cities') }}');
+                }
+            });
+        });
+        
+        // Trigger country change on page load if country is pre-selected
+        if ($('#country_id').val()) {
+            $('#country_id').trigger('change');
+        }
+    });
 
 </script>
 @endpush

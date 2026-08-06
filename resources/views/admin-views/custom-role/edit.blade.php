@@ -1,4 +1,4 @@
-@extends('layouts.admin.app')
+﻿@extends('layouts.admin.app')
 @section('title',translate('Edit Role'))
 @push('css_or_js')
 
@@ -10,7 +10,7 @@
     <div class="page-header">
         <h1 class="page-header-title">
             <span class="page-header-icon">
-                <img src="{{asset('public/assets/admin/img/edit.png')}}" class="w--26" alt="">
+                <img src="{{public_asset('assets/admin/img/edit.png')}}" class="w--26" alt="">
             </span>
             <span>
                 {{translate('messages.employee_Role')}}
@@ -283,5 +283,5 @@
 @endsection
 
 @push('script_2')
-    <script src="{{asset('public/assets/admin')}}/js/view-pages/custom-role-index.js"></script>
+    <script src="{{public_asset('assets/admin')}}/js/view-pages/custom-role-index.js"></script>
 @endpush

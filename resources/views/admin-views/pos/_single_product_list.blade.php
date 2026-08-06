@@ -1,5 +1,5 @@
 <?php
-if(session()->get('cart_product_ids') && count(session()->get('cart_product_ids'))>0){
+if(session()->get('cart_product_ids') && count((session()->get('cart_product_ids')) ?? [])>0){
     $cart_product_ids = session()->get('cart_product_ids');
 }else{
     $cart_product_ids = [];

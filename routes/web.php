@@ -47,6 +47,7 @@ Route::get('login/{tab}', 'LoginController@login')->name('login');
 Route::post('external-login-from-drivemond', 'LoginController@externalLoginFromDrivemond');
 Route::post('login_submit', 'LoginController@submit')->name('login_post')->middleware('actch');
 Route::get('logout', 'LoginController@logout')->name('logout');
+Route::post('logout', 'LoginController@logout')->name('logout.post');
 Route::get('/reload-captcha', 'LoginController@reloadCaptcha')->name('reload-captcha');
 Route::get('/reset-password', 'LoginController@reset_password_request')->name('reset-password');
 Route::post('/vendor-reset-password', 'LoginController@vendor_reset_password_request')->name('vendor-reset-password');
@@ -73,10 +74,11 @@ Route::get('payment-fail', 'PaymentController@fail')->name('payment-fail');
 Route::get('payment-cancel', 'PaymentController@cancel')->name('payment-cancel');
 
 $is_published = 0;
-try {
-$full_data = include('Modules/Gateways/Addon/info.php');
-$is_published = $full_data['is_published'] == 1 ? 1 : 0;
-} catch (\Exception $exception) {}
+$gatewayAddonInfo = base_path('Modules/Gateways/Addon/info.php');
+if (is_file($gatewayAddonInfo)) {
+    $full_data = include $gatewayAddonInfo;
+    $is_published = is_array($full_data) && (($full_data['is_published'] ?? 0) == 1) ? 1 : 0;
+}
 
 if (!$is_published) {
     Route::group(['prefix' => 'payment'], function () {
@@ -212,3 +214,12 @@ Route::group(['prefix' => 'deliveryman', 'as' => 'deliveryman.'], function () {
     Route::get('apply', 'DeliveryManController@create')->name('create');
     Route::post('apply', 'DeliveryManController@store')->name('store');
 });
+
+// Temporary fix for asset URLs with /public/ prefix
+Route::get('/public/{path}', function ($path) {
+    $file = public_path($path);
+    if (file_exists($file)) {
+        return response()->file($file);
+    }
+    abort(404);
+})->where('path', '.*');

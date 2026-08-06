@@ -1,4 +1,4 @@
-@extends('layouts.vendor.app')
+﻿@extends('layouts.vendor.app')
 @section('title',translate('messages.supplier List'))
 @push('css_or_js')
 
@@ -10,7 +10,7 @@
         <div class="d-flex flex-wrap justify-content-between align-items-center">
             <h1 class="page-header-title mb-2">
                 <span class="page-header-icon">
-                    <img src="{{asset('public/assets/admin/img/role.png')}}" class="w--26" alt="">
+                    <img src="{{public_asset('assets/admin/img/role.png')}}" class="w--26" alt="">
                 </span>
                 <span>
                     {{translate('messages.supplier_list')}}
@@ -55,13 +55,13 @@
                             class="dropdown-header">{{translate('messages.download_options')}}</span>
                         <a id="export-excel" class="dropdown-item" href="{{route('vendor.supplier.export-supplier', ['type'=>'excel',request()->getQueryString()])}}">
                             <img class="avatar avatar-xss avatar-4by3 mr-2"
-                                    src="{{asset('public/assets/admin/svg/components/excel.svg')}}"
+                                    src="{{public_asset('assets/admin/svg/components/excel.svg')}}"
                                     alt="Image Description">
                             {{translate('messages.excel')}}
                         </a>
                         <a id="export-csv" class="dropdown-item" href="{{route('vendor.supplier.export-supplier', ['type'=>'csv',request()->getQueryString()])}}">
                             <img class="avatar avatar-xss avatar-4by3 mr-2"
-                                    src="{{asset('public/assets/admin/svg/components/placeholder-csv-format.svg')}}"
+                                    src="{{public_asset('assets/admin/svg/components/placeholder-csv-format.svg')}}"
                                     alt="Image Description">
                             .{{translate('messages.csv')}}
                         </a>
@@ -135,7 +135,7 @@
         @endif
         @if(count($suppliers) === 0)
         <div class="empty--data">
-            <img src="{{asset('/public/assets/admin/svg/illustrations/sorry.svg')}}" alt="public">
+            <img src="{{public_asset('assets/admin/svg/illustrations/sorry.svg')}}" alt="public">
             <h5>
                 {{translate('no_data_found')}}
             </h5>

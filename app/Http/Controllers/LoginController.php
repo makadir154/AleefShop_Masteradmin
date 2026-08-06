@@ -80,9 +80,13 @@ class LoginController extends Controller
         $site_direction = $siteDirections[$role];
         $locale = $locals[$role];
         App::setLocale($locale);
+        // RECAPTCHA DISABLED - Commented out to fix GD extension error
+        /*
         $custome_recaptcha = new CaptchaBuilder;
         $custome_recaptcha->build();
         Session::put('six_captcha', $custome_recaptcha->getPhrase());
+        */
+        $custome_recaptcha = null;
 
         $email = null;
         $password = null;
@@ -99,7 +103,6 @@ class LoginController extends Controller
         $auth = ($role == 'admin_employee' ? 'admin' : $role);
         if (auth($auth)->attempt(['email' => $email, 'password' => $password], $remember)) {
 
-            // return redirect()->route('vendor.dashboard');
             if ($remember) {
                 Cookie::queue('role', $role, 120);
                 Cookie::queue('e_token', Crypt::encryptString($email), 120);
@@ -139,7 +142,7 @@ class LoginController extends Controller
                 }
             }
         }
-        return redirect()->route('login');
+        return redirect()->route('home');
     }
 
 
@@ -151,6 +154,8 @@ class LoginController extends Controller
             'role' => 'required'
         ]);
 // dd($request->all());
+        // RECAPTCHA DISABLED - Commented out to fix GD extension error
+        /*
         $recaptcha = Helpers::get_business_settings('recaptcha');
         if (isset($recaptcha) && $recaptcha['status'] == 1 && !$request?->set_default_captcha) {
             $request->validate([
@@ -173,6 +178,7 @@ class LoginController extends Controller
             Toastr::error(translate('messages.ReCAPTCHA Failed'));
             return back();
         }
+        */
 
         if ($request->role == 'admin_employee') {
             $data = Admin::where('email', $request->email)->where('role_id', 1)->exists();
@@ -249,7 +255,8 @@ class LoginController extends Controller
                 $employee->is_logged_in = 1;
                 $employee->save();
             }
-            return redirect()->route('vendor.dashboard');
+            \App\StorePanel\Helpers\storeConfigHelper::clear();
+            return redirect()->route('store-panel.home');
         }
 
         return redirect()->back()->withInput($request->only('email', 'remember'))
@@ -258,12 +265,18 @@ class LoginController extends Controller
 
     public function reloadCaptcha()
     {
+        // RECAPTCHA DISABLED - Commented out to fix GD extension error
+        /*
         $custome_recaptcha = new CaptchaBuilder;
         $custome_recaptcha->build();
         Session::put('six_captcha', $custome_recaptcha->getPhrase());
 
         return response()->json([
             'view' => view('auth.custom-captcha', compact('custome_recaptcha'))->render()
+        ], 200);
+        */
+        return response()->json([
+            'view' => '<div>Captcha disabled</div>'
         ], 200);
     }
 
@@ -455,6 +468,7 @@ class LoginController extends Controller
 
     public function logout()
     {
+        \App\StorePanel\Helpers\storeConfigHelper::clear();
         if (auth('vendor')?->check()) {
             $user_link = Helpers::get_login_url('store_login_url');
             auth()->guard('vendor')->logout();

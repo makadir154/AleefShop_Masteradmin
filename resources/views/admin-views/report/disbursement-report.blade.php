@@ -1,4 +1,4 @@
-@extends('layouts.admin.app')
+﻿@extends('layouts.admin.app')
 
 @section('title', translate('messages.disbursement_report'))
 
@@ -10,7 +10,7 @@
         <div class="page-header">
             <h1 class="page-header-title">
             <span class="page-header-icon">
-                <img src="{{asset('/public/assets/admin/img/report/new/disburstment.png')}}" class="w--22" alt="">
+                <img src="{{public_asset('assets/admin/img/report/new/disburstment.png')}}" class="w--22" alt="">
             </span>
                 <span>{{ translate('Disbursement_Report') }}</span>
             </h1>
@@ -26,32 +26,32 @@
         <!-- Reports -->
         <div class="disbursement-report mb-20">
             <div class="__card-3 rebursement-item">
-                <img src="{{asset('public/assets/admin/img/report/new/trx1.png')}}" class="icon" alt="report/new">
-                <h3 class="title text-008958">{{\App\CentralLogics\Helpers::format_currency($pending)}}
+                <img src="{{public_asset('assets/admin/img/report/new/trx1.png')}}" class="icon" alt="report/new">
+                <h3 class="title text-008958">{{\App\CentralLogics\Helpers::format_currency_by_country($pending)}}
                 </h3>
                 <h6 class="subtitle">{{ translate('Pending_Disbursements') }}</h6>
                 <div class="info-icon" data-toggle="tooltip" data-placement="top" data-original-title="{{ translate('All_the_pending_disbursement_requests_that_require_admin’s_action_(complete/cancel).') }}">
-                    <img src="{{asset('public/assets/admin/img/report/new/info1.png')}}" alt="report/new">
+                    <img src="{{public_asset('assets/admin/img/report/new/info1.png')}}" alt="report/new">
                 </div>
             </div>
 
             <div class="__card-3 rebursement-item">
-                <img src="{{asset('public/assets/admin/img/report/new/trx5.png')}}" class="icon" alt="report/new">
-                <h3 class="title text-FF7E0D">{{\App\CentralLogics\Helpers::format_currency($completed)}}
+                <img src="{{public_asset('assets/admin/img/report/new/trx5.png')}}" class="icon" alt="report/new">
+                <h3 class="title text-FF7E0D">{{\App\CentralLogics\Helpers::format_currency_by_country($completed)}}
                 </h3>
                 <h6 class="subtitle">{{ translate('Completed_Disbursements') }}</h6>
                 <div class="info-icon" data-toggle="tooltip" data-placement="top" data-original-title="{{ translate('The_amount_of_disbursement_is_completed.') }}">
-                    <img src="{{asset('public/assets/admin/img/report/new/info5.png')}}" alt="report/new">
+                    <img src="{{public_asset('assets/admin/img/report/new/info5.png')}}" alt="report/new">
                 </div>
             </div>
 
             <div class="__card-3 rebursement-item">
-                <img src="{{asset('public/assets/admin/img/report/new/trx3.png')}}" class="icon" alt="report/new">
-                <h3 class="title text-FF5A54">{{\App\CentralLogics\Helpers::format_currency($canceled)}}
+                <img src="{{public_asset('assets/admin/img/report/new/trx3.png')}}" class="icon" alt="report/new">
+                <h3 class="title text-FF5A54">{{\App\CentralLogics\Helpers::format_currency_by_country($canceled)}}
                 </h3>
                 <h6 class="subtitle">{{ translate('Canceled_Transactions') }}</h6>
                 <div class="info-icon" data-toggle="tooltip" data-placement="top" data-original-title="{{ translate('See_all_the_canceled_disbursement_amounts_here.') }}">
-                    <img src="{{asset('public/assets/admin/img/report/new/info3.png')}}" alt="report/new">
+                    <img src="{{public_asset('assets/admin/img/report/new/info3.png')}}" alt="report/new">
                 </div>
             </div>
         </div>
@@ -64,7 +64,7 @@
                         <div class="col-sm-6 col-md-3">
                             <select name="zone_id" class="form-control js-select2-custom set-filter" data-url="{{ url()->full() }}" data-filter="zone_id" id="zone">
                                 <option value="all">{{ translate('messages.All_Zones') }}</option>
-                                @foreach (\App\Models\Zone::orderBy('name')->get(['id','name']) as $z)
+                                @foreach (\App\Models\Zone::byCountry(session('selected_country'))->orderBy('name')->get(['id','name']) as $z)
                                     <option value="{{ $z['id'] }}"
                                         {{ isset($zone) && $zone->id == $z['id'] ? 'selected' : '' }}>
                                         {{ $z['name'] }}
@@ -195,11 +195,11 @@
                          class="hs-unfold-content dropdown-unfold dropdown-menu dropdown-menu-sm-right">
                         <span class="dropdown-header">{{translate('messages.download_options')}}</span>
                         <a id="export-excel" class="dropdown-item" href="{{route('admin.transactions.report.disbursement_report_export', ['type'=>'excel','tab'=>$tab,request()->getQueryString()])}}">
-                            <img class="avatar avatar-xss avatar-4by3 mr-2" src="{{asset('public/assets/admin')}}/svg/components/excel.svg" alt="Image Description">
+                            <img class="avatar avatar-xss avatar-4by3 mr-2" src="{{public_asset('assets/admin')}}/svg/components/excel.svg" alt="Image Description">
                             {{translate('messages.excel')}}
                         </a>
                         <a id="export-csv" class="dropdown-item" href="{{route('admin.transactions.report.disbursement_report_export', ['type'=>'excel','tab'=>$tab,request()->getQueryString()])}}">
-                            <img class="avatar avatar-xss avatar-4by3 mr-2" src="{{asset('public/assets/admin')}}/svg/components/placeholder-csv-format.svg" alt="Image Description">
+                            <img class="avatar avatar-xss avatar-4by3 mr-2" src="{{public_asset('assets/admin')}}/svg/components/placeholder-csv-format.svg" alt="Image Description">
                             {{translate('messages.csv')}}
                         </a>
                     </div>
@@ -266,7 +266,7 @@
                                 {{ \App\CentralLogics\Helpers::time_date_format($disbursement->created_at)  }}
                             </td>
                             <td>
-                                {{\App\CentralLogics\Helpers::format_currency($disbursement['disbursement_amount'])}}
+                                {{\App\CentralLogics\Helpers::format_currency_by_country($disbursement['disbursement_amount'])}}
                             </td>
                             <td>
                                 <div>
@@ -357,7 +357,7 @@
                                                                 </li>
                                                                 <li class="d-flex flex-wrap">
                                                                     <span class="name">{{ translate('amount') }}</span>
-                                                                    <strong>{{\App\CentralLogics\Helpers::format_currency($disbursement['disbursement_amount'])}}</strong>
+                                                                    <strong>{{\App\CentralLogics\Helpers::format_currency_by_country($disbursement['disbursement_amount'])}}</strong>
                                                                 </li>
                                                                 @forelse(json_decode($disbursement->withdraw_method->method_fields, true) as $key=> $item)
                                                                     <li class="d-flex flex-wrap">
@@ -433,7 +433,7 @@
                                                                     </li>
                                                                     <li class="d-flex flex-wrap">
                                                                         <span class="name">{{ translate('amount') }}</span>
-                                                                        <strong>{{\App\CentralLogics\Helpers::format_currency($disbursement['disbursement_amount'])}}</strong>
+                                                                        <strong>{{\App\CentralLogics\Helpers::format_currency_by_country($disbursement['disbursement_amount'])}}</strong>
                                                                     </li>
                                                                     @forelse(json_decode($disbursement->withdraw_method?->method_fields, true) ?? [] as $key=> $item)
                                                                         <li class="d-flex flex-wrap">
@@ -461,7 +461,7 @@
 
                 @if(count($disbursements) === 0)
                     <div class="empty--data">
-                        <img src="{{asset('/public/assets/admin/svg/illustrations/sorry.svg')}}" alt="public">
+                        <img src="{{public_asset('assets/admin/svg/illustrations/sorry.svg')}}" alt="public">
                         <h5>
                             {{translate('no_data_found')}}
                         </h5>
@@ -484,7 +484,7 @@
 @endpush
 
 @push('script_2')
-    <script src="{{ asset('public/assets/admin') }}/js/view-pages/admin-reports.js"></script>
+    <script src="{{ public_asset('assets/admin') }}/js/view-pages/admin-reports.js"></script>
     <script>
         "use strict";
         $(document).on('ready', function() {

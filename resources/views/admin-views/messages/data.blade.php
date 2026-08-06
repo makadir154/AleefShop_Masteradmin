@@ -1,4 +1,4 @@
-@foreach($conversations as $conv)
+﻿@foreach($conversations as $conv)
     @php($user= $conv->sender_type == 'admin' ? $conv->receiver :  $conv->sender)
     @if ($user)
     @php($unchecked=($conv->last_message?->sender_id == $user->id) ? $conv->unread_message_count : 0)
@@ -9,7 +9,7 @@
             <div class="chat-user-info-img d-none d-md-block">
                 <img class="avatar-img onerror-image"
                 src="{{ $user['image_full_url'] }}"
-                        data-onerror-image="{{asset('public/assets/admin')}}/img/160x160/img1.jpg"
+                        data-onerror-image="{{public_asset('assets/admin')}}/img/160x160/img1.jpg"
                         alt="Image Description">
             </div>
             <div class="chat-user-info-content">
@@ -27,7 +27,7 @@
             class="chat-user-info d-flex border-bottom p-3 align-items-center customer-list">
             <div class="chat-user-info-img d-none d-md-block">
                 <img class="avatar-img"
-                        src='{{asset('public/assets/admin')}}/img/160x160/img1.jpg'
+                        src='{{public_asset('assets/admin')}}/img/160x160/img1.jpg'
                         alt="Image Description">
             </div>
             <div class="chat-user-info-content">
@@ -39,4 +39,4 @@
     @endif
 @endforeach
 
-<script src="{{asset('public/assets/admin')}}/js/view-pages/common.js"></script>
+<script src="{{public_asset('assets/admin')}}/js/view-pages/common.js"></script>

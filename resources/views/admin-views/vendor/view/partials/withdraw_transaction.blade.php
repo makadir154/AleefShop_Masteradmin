@@ -16,7 +16,7 @@
                 <tr>
                     <td scope="row">{{$k+$withdraw_transaction->firstItem()}}</td>
                     <td>{{date('Y-m-d '.config('timeformat'), strtotime($wt->created_at))}}</td>
-                    <td>{{\App\CentralLogics\Helpers::format_currency($wt->amount)}}</td>
+                    <td>{{\App\CentralLogics\Helpers::format_currency_by_store($wt->amount, $store)}}</td>
                     <td>
                         @if($wt->approved==0)
                             <label class="badge badge-primary">{{ translate('messages.pending') }}</label>
@@ -45,7 +45,7 @@
 </div>
 @if(count($withdraw_transaction) === 0)
 <div class="empty--data">
-    <img src="{{asset('/public/assets/admin/svg/illustrations/sorry.svg')}}" alt="public">
+    <img src="{{public_asset('assets/admin/svg/illustrations/sorry.svg')}}" alt="public">
     <h5>
         {{translate('no_data_found')}}
     </h5>

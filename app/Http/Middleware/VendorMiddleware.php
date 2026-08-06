@@ -22,7 +22,6 @@ class VendorMiddleware
             {
                 auth()->guard('vendor')->logout();
                 return redirect()->route('home');
-                // return redirect()->route('vendor.auth.login');
             }
             return $next($request);
         }
@@ -31,17 +30,14 @@ class VendorMiddleware
             {
                 auth()->guard('vendor_employee')->logout();
                 return redirect()->route('home');
-                // return redirect()->route('vendor.auth.login');
             }
             if(!auth('vendor_employee')->user()->store->status)
             {
                 auth()->guard('vendor_employee')->logout();
                 return redirect()->route('home');
-                // return redirect()->route('vendor.auth.login');
             }
             return $next($request);
         }
         return redirect()->route('home');
-        // return redirect()->route('vendor.auth.login');
     }
 }

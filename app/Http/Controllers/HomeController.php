@@ -34,7 +34,7 @@ class HomeController extends Controller
         $datas =  DataSetting::with('translations', 'storage')->where('type', 'admin_landing_page')->get();
         $data = [];
         foreach ($datas as $key => $value) {
-            if (count($value->translations) > 0) {
+            if (count(($value->translations) ?? []) > 0) {
                 $cred = [
                     $value->key => $value->translations[0]['value'],
                 ];
@@ -45,7 +45,7 @@ class HomeController extends Controller
                 ];
                 array_push($data, $cred);
             }
-            if (count($value->storage) > 0) {
+            if (count(($value->storage) ?? []) > 0) {
                 $cred = [
                     $value->key . '_storage' => $value->storage[0]['value'],
                 ];
@@ -357,7 +357,7 @@ class HomeController extends Controller
         $data = DataSetting::withoutGlobalScope('translate')->with(['translations' => function ($query) use ($lang) {
             return $query->where('locale', $lang);
         }])->where(['key' => $name])->first();
-        if ($data && count($data->translations) > 0) {
+        if ($data && count(($data->translations) ?? []) > 0) {
             $data = $data->translations[0]['value'];
         } else {
             $data = $data ? $data->value : '';

@@ -1,4 +1,4 @@
-<div class="d-flex flex-row cart--table-scroll">
+﻿<div class="d-flex flex-row cart--table-scroll">
     <table class="table table-bordered">
         <thead class="text-muted thead-light">
             <tr class="text-center">
@@ -18,7 +18,7 @@
             $discount_on_product = 0;
             $variation_price = 0;
             ?>
-            @if (session()->has('cart') && count(session()->get('cart')) > 0)
+            @if (session()->has('cart') && count((session()->get('cart')) ?? []) > 0)
                 <?php
                 $cart = session()->get('cart');
                 if (isset($cart['tax'])) {
@@ -42,7 +42,7 @@
                             <td class="media align-items-center cursor-pointer quick-View-Cart-Item"
                                 data-product-id="{{$cartItem['id']}}" data-item-key="{{$key}}">
                                 <img class="avatar avatar-sm mr-1 onerror-image"
-                                     data-onerror-image="{{ asset('public/assets/admin/img/100x100/2.png') }}"
+                                     data-onerror-image="{{ public_asset('assets/admin/img/100x100/2.png') }}"
                                      src="{{ $cartItem['image_full_url'] }}"
 
                                     alt="{{ $cartItem['name'] }} image">
@@ -75,7 +75,7 @@
 
 <?php
 $add = false;
-if (session()->has('address') && count(session()->get('address')) > 0) {
+if (session()->has('address') && count((session()->get('address')) ?? []) > 0) {
     $add = true;
     $delivery_fee = session()->get('address')['delivery_fee'];
 } else {
@@ -382,8 +382,7 @@ if (isset($cart['paid'])) {
                                     <input type="hidden" name="distance" id="distance">
                                     <input type="hidden" name="delivery_fee" id="delivery_fee"
                                         value="{{ $old ? $old['delivery_fee'] : '' }}">
-                                    <strong>{{ $old ? $old['delivery_fee'] : 0 }}
-                                        {{ \App\CentralLogics\Helpers::currency_symbol() }}</strong>
+                                    <strong>{!! $old ? \App\CentralLogics\Helpers::format_currency($old['delivery_fee']) : \App\CentralLogics\Helpers::format_currency(0) !!}</strong>
                                 </div>
                             </div>
                             <input id="pac-input" class="controls rounded initial-8"
@@ -406,4 +405,4 @@ if (isset($cart['paid'])) {
     </div>
 </div>
 
-<script src="{{asset('public/assets/admin')}}/js/view-pages/common.js"></script>
+<script src="{{public_asset('assets/admin')}}/js/view-pages/common.js"></script>

@@ -1,4 +1,4 @@
-@extends('layouts.admin.app')
+﻿@extends('layouts.admin.app')
 
 @section('title',translate('edit_bonus'))
 
@@ -8,7 +8,7 @@
         <div class="page-header">
             <h1 class="page-header-title">
                 <span class="page-header-icon">
-                    <img src="{{asset('public/assets/admin/img/edit.png')}}" class="w--26" alt="">
+                    <img src="{{public_asset('assets/admin/img/edit.png')}}" class="w--26" alt="">
                 </span>
                 <span>
                     {{translate('messages.wallet_bonus_update')}}
@@ -211,7 +211,7 @@
 @endsection
 
 @push('script_2')
-    <script src="{{asset('public/assets/admin')}}/js/view-pages/wallet-bonus-edit.js"></script>
+    <script src="{{public_asset('assets/admin')}}/js/view-pages/wallet-bonus-edit.js"></script>
     <script>
         "use strict";
         $(document).on('ready', function () {

@@ -1,8 +1,14 @@
 <!DOCTYPE html>
 <?php
 
-$country=\App\Models\BusinessSetting::where('key','country')->first();
-$countryCode= strtolower($country?$country->value:'auto');
+// Get selected country from session, fallback to business setting, then to 'ae' (UAE)
+$selectedCountry = session('selected_country', null);
+if ($selectedCountry && $selectedCountry !== 'all') {
+    $countryCode = strtolower($selectedCountry);
+} else {
+    $country = \App\Models\BusinessSetting::where('key','country')->first();
+    $countryCode = strtolower($country ? $country->value : 'ae');
+}
 ?>
 <html dir="{{ session()->get('site_direction') }}" lang="{{ str_replace('_', '-', app()->getLocale()) }}" class="{{session()->get('site_direction') === 'rtl'?'active':'' }}">
 <head>
@@ -16,25 +22,26 @@ $countryCode= strtolower($country?$country->value:'auto');
     <link rel="shortcut icon" href="">
     <link rel="icon" type="image/x-icon" href="{{\App\CentralLogics\Helpers::get_full_url('business', $logo?->value?? '', $logo?->storage[0]?->value ?? 'public','favicon')}}">
     <!-- Font -->
-    <link href="{{asset('public/assets/admin/css/fonts.css')}}" rel="stylesheet">
+    <link href="{{public_asset('assets/admin/css/fonts.css')}}" rel="stylesheet">
     <!-- CSS Implementing Plugins -->
-    <link rel="stylesheet" href="{{asset('public/assets/admin/css/vendor.min.css')}}">
-    <link rel="stylesheet" href="{{asset('public/assets/admin/vendor/icon-set/style.css')}}">
-    <link rel="stylesheet" href="{{asset('public/assets/admin/css/custom.css')}}">
+    <link rel="stylesheet" href="{{public_asset('assets/admin/css/vendor.min.css')}}">
+    <link rel="stylesheet" href="{{public_asset('assets/admin/vendor/icon-set/style.css')}}">
+    <link rel="stylesheet" href="{{public_asset('assets/admin/css/custom.css')}}">
     <!-- CSS Front Template -->
-    <link rel="stylesheet" href="{{asset('public/assets/admin/css/owl.min.css')}}">
-    <link rel="stylesheet" href="{{asset('public/assets/admin/css/bootstrap.min.css')}}">
-    <link rel="stylesheet" href="{{asset('public/assets/admin/css/theme.minc619.css?v=1.0')}}">
-    <link rel="stylesheet" href="{{asset('public/assets/admin/css/bootstrap-tour-standalone.min.css')}}">
-    <link rel="stylesheet" href="{{asset('public/assets/admin/css/emogi-area.css')}}">
-    <link rel="stylesheet" href="{{asset('public/assets/admin/css/style.css')}}">
+    <link rel="stylesheet" href="{{public_asset('assets/admin/css/owl.min.css')}}">
+    <link rel="stylesheet" href="{{public_asset('assets/admin/css/bootstrap.min.css')}}">
+    <link rel="stylesheet" href="{{public_asset('assets/admin/css/theme.minc619.css?v=1.0')}}">
+    <link rel="stylesheet" href="{{public_asset('assets/admin/css/bootstrap-tour-standalone.min.css')}}">
+    <link rel="stylesheet" href="{{public_asset('assets/admin/css/emogi-area.css')}}">
+    <link rel="stylesheet" href="{{ public_asset('assets/admin/css/style.css') }}?v=20260806.31">
 
-    <link rel="stylesheet" href="{{asset('public/assets/admin/intltelinput/css/intlTelInput.css')}}">
+    <link rel="stylesheet" href="{{public_asset('assets/admin/intltelinput/css/intlTelInput.css')}}">
 
     @stack('css_or_js')
 
-    <script src="{{asset('public/assets/admin/vendor/hs-navbar-vertical-aside/hs-navbar-vertical-aside-mini-cache.js')}}"></script>
-    <link rel="stylesheet" href="{{asset('public/assets/admin/css/toastr.css')}}">
+    <script src="{{public_asset('public/assets/admin/vendor/hs-navbar-vertical-aside/hs-navbar-vertical-aside-mini-cache.js')}}"></script>
+    <link rel="stylesheet" href="{{public_asset('public/assets/admin/css/toastr.css')}}">
+
 </head>
 
 <body class="footer-offset">
@@ -50,15 +57,14 @@ $countryCode= strtolower($country?$country->value:'auto');
         <div class="col-md-12">
             <div id="loading" class="initial-hidden">
                 <div class="loader--inner">
-                    <img width="200" src="{{asset('public/assets/admin/img/loader.gif')}}" alt="image">
+                    <img width="200" src="{{public_asset('assets/admin/img/loader.gif')}}" alt="image">
                 </div>
             </div>
         </div>
     </div>
 </div>
-@if (!isset($module_type))
-@php($module_type = Config::get('module.current_module_type'))
-@endif
+{{-- Sidebar selection is isolated in a static resolver partial.
+     This prevents undefined-variable errors in compiled Blade views. --}}
 
 <!-- Builder -->
 @include('layouts.admin.partials._front-settings')
@@ -67,11 +73,7 @@ $countryCode= strtolower($country?$country->value:'auto');
 <!-- JS Preview mode only -->
 @include('layouts.admin.partials._header')
 
-@if(Request::is('admin/payment/configuration*') || Request::is('admin/sms/configuration*'))
-@php($module_type = 'settings')
-@endif
-
-@include("layouts.admin.partials._sidebar_{$module_type}")
+@include('layouts.admin.partials._sidebar_resolver')
 
 <!-- END ONLY DEV -->
 
@@ -226,9 +228,7 @@ $countryCode= strtolower($country?$country->value:'auto');
                                     <button type="button" id="new-dynamic-ok-button" class="btn btn-primary confirm-model min-w-120">{{translate('Yes')}}</button>
                                 </div>
                             </div>
-
                             <button data-dismiss="modal"  type="button" id="new-dynamic-ok-button-show" class="btn btn--primary  d-none min-w-120">{{translate('Okay')}}</button>
-
                         </div>
                     </div>
                 </div>
@@ -240,22 +240,22 @@ $countryCode= strtolower($country?$country->value:'auto');
 <!-- ========== END MAIN CONTENT ========== -->
 
 <!-- ========== END SECONDARY CONTENTS ========== -->
-<script src="{{asset('public/assets/admin')}}/js/custom.js"></script>
-<script src="{{asset('public/assets/admin')}}/js/firebase.min.js"></script>
+<script src="{{public_asset('assets/admin')}}/js/custom.js"></script>
+<script src="{{public_asset('assets/admin')}}/js/firebase.min.js"></script>
 <!-- JS Implementing Plugins -->
 
 @stack('script')
 <!-- JS Front -->
 
-<script src="{{asset('public/assets/admin')}}/js/vendor.min.js"></script>
-<script src="{{asset('public/assets/admin')}}/js/theme.min.js"></script>
-<script src="{{asset('public/assets/admin')}}/js/sweet_alert.js"></script>
-<script src="{{asset('public/assets/admin')}}/js/bootstrap-tour-standalone.min.js"></script>
-<script src="{{asset('public/assets/admin/js/owl.min.js')}}"></script>
-<script src="{{asset('public/assets/admin')}}/js/font-awesome.min.js"></script>
-<script src="{{asset('public/assets/admin')}}/js/emogi-area.js"></script>
-<script src="{{asset('public/assets/admin')}}/js/toastr.js"></script>
-<script src="{{asset('public/assets/admin/js/app-blade/admin.js')}}"></script>
+<script src="{{public_asset('assets/admin')}}/js/vendor.min.js"></script>
+<script src="{{public_asset('assets/admin')}}/js/theme.min.js"></script>
+<script src="{{public_asset('assets/admin')}}/js/sweet_alert.js"></script>
+<script src="{{public_asset('assets/admin')}}/js/bootstrap-tour-standalone.min.js"></script>
+<script src="{{public_asset('assets/admin/js/owl.min.js')}}"></script>
+<script src="{{public_asset('assets/admin')}}/js/font-awesome.min.js"></script>
+<script src="{{public_asset('assets/admin')}}/js/emogi-area.js"></script>
+<script src="{{public_asset('assets/admin')}}/js/toastr.js"></script>
+<script src="{{public_asset('assets/admin/js/app-blade/admin.js')}}"></script>
 
 
 {!! Toastr::message() !!}
@@ -278,9 +278,9 @@ $countryCode= strtolower($country?$country->value:'auto');
     let baseUrl = '{{ url('/') }}';
 </script>
 
-<script src="{{asset('public/assets/admin/js/view-pages/common.js')}}"></script>
+<script src="{{public_asset('assets/admin/js/view-pages/common.js')}}"></script>
 <audio id="myAudio">
-    <source src="{{asset('public/assets/admin/sound/notification.mp3')}}" type="audio/mpeg">
+    <source src="{{public_asset('assets/admin/sound/notification.mp3')}}" type="audio/mpeg">
 </audio>
 <script>
     var audio = document.getElementById("myAudio");
@@ -723,7 +723,7 @@ $countryCode= strtolower($country?$country->value:'auto');
             })
         }
 </script>
-        <script src="{{asset('public/assets/admin/intltelinput/js/intlTelInput.min.js')}}"></script>
+        <script src="{{public_asset('assets/admin/intltelinput/js/intlTelInput.min.js')}}"></script>
 
         <script>
 
@@ -746,7 +746,7 @@ $countryCode= strtolower($country?$country->value:'auto');
     inputs.forEach(input => {
         window.intlTelInput(input, {
             initialCountry: "{{$countryCode}}",
-            utilsScript: "{{ asset('public/assets/admin/intltelinput/js/utils.js') }}",
+            utilsScript: "{{ public_asset('assets/admin/intltelinput/js/utils.js') }}",
             autoInsertDialCode: true,
             nationalMode: false,
             formatOnDisplay: false,
@@ -797,10 +797,284 @@ $(document).on('keyup', 'input[type="tel"]', function () {
         $('#systemSelfToken').val(token)
     }
 
+    // Responsive country selector. The menu is portaled to <body> so it
+    // cannot be clipped by the horizontally compact mobile navbar.
+    function closeCountryDropdown() {
+        const dropdown = $('#countryDropdown');
+        dropdown.removeClass('show').hide();
+        $('#countrySelector').attr('aria-expanded', 'false');
+    }
+
+    function positionCountryDropdown() {
+        const trigger = document.getElementById('countrySelector');
+        const dropdown = document.getElementById('countryDropdown');
+
+        if (!trigger || !dropdown || !dropdown.classList.contains('show')) {
+            return;
+        }
+
+        const triggerRect = trigger.getBoundingClientRect();
+        const header = document.getElementById('header');
+        const headerBottom = header ? header.getBoundingClientRect().bottom : triggerRect.bottom;
+        const isPhone = window.matchMedia('(max-width: 575.98px)').matches;
+
+        dropdown.style.position = 'fixed';
+        dropdown.style.zIndex = '20050';
+        dropdown.style.transform = 'none';
+        dropdown.style.margin = '0';
+
+        if (isPhone) {
+            const top = Math.max(8, Math.round(headerBottom + 8));
+            dropdown.style.top = top + 'px';
+            dropdown.style.left = '12px';
+            dropdown.style.right = '12px';
+            dropdown.style.width = 'auto';
+            dropdown.style.minWidth = '0';
+            dropdown.style.maxWidth = 'none';
+            dropdown.style.maxHeight = `calc(100vh - ${top + 12}px)`;
+        } else {
+            const width = Math.min(360, Math.max(270, triggerRect.width));
+            const left = Math.max(12, Math.min(triggerRect.right - width, window.innerWidth - width - 12));
+            dropdown.style.top = Math.round(triggerRect.bottom + 6) + 'px';
+            dropdown.style.left = Math.round(left) + 'px';
+            dropdown.style.right = 'auto';
+            dropdown.style.width = width + 'px';
+            dropdown.style.minWidth = width + 'px';
+            dropdown.style.maxWidth = 'calc(100vw - 24px)';
+            dropdown.style.maxHeight = `calc(100vh - ${Math.round(triggerRect.bottom + 18)}px)`;
+        }
+    }
+
+    function appendCountryOption(dropdown, countryCode, countryName, flagUrl, currencyCode, selected) {
+        const item = $('<a>', {
+            class: 'dropdown-item admin-country-option' + (selected ? ' active' : ''),
+            href: '#',
+            role: 'option',
+            'aria-selected': selected ? 'true' : 'false'
+        });
+
+        $('<img>', {
+            src: flagUrl,
+            alt: countryName,
+            class: 'admin-country-option-flag'
+        }).appendTo(item);
+
+        const text = currencyCode ? `${countryName} (${currencyCode})` : countryName;
+        $('<span>', {
+            class: 'admin-country-option-name',
+            text: text
+        }).appendTo(item);
+
+        if (selected) {
+            $('<span>', {
+                class: 'admin-country-option-check',
+                text: '✓',
+                'aria-hidden': 'true'
+            }).appendTo(item);
+        }
+
+        item.on('click', function (event) {
+            event.preventDefault();
+            event.stopPropagation();
+            selectCountry(countryCode, countryName, flagUrl);
+        });
+
+        dropdown.append(item);
+    }
+
+    function openCountryDropdown(event) {
+        event.preventDefault();
+        event.stopPropagation();
+
+        const dropdown = $('#countryDropdown');
+        const opening = !dropdown.hasClass('show');
+
+        $('.dropdown-menu.show').not(dropdown).removeClass('show').hide();
+
+        if (!opening) {
+            closeCountryDropdown();
+            return;
+        }
+
+        // Move the country menu outside the scrolling navbar. This preserves
+        // the same element/ID while allowing a viewport-aligned mobile panel.
+        dropdown.appendTo(document.body);
+        dropdown.empty().append(
+            $('<div>', {
+                class: 'admin-country-loading',
+                text: '{{ translate("Loading countries...") }}'
+            })
+        );
+        dropdown.addClass('show').show();
+        $('#countrySelector').attr('aria-expanded', 'true');
+        positionCountryDropdown();
+
+        $.ajax({
+            url: '{{ route("admin.country.list") }}',
+            method: 'GET',
+            dataType: 'json',
+            success: function (countries) {
+                dropdown.empty();
+
+                const currentCode = String($('#countrySelector').attr('data-country-code') || 'all').toUpperCase();
+                const allLabel = '{{ translate("All Countries") }}';
+                const allFlagUrl = '{{ public_asset('assets/admin/img/all.png') }}';
+
+                appendCountryOption(
+                    dropdown,
+                    'all',
+                    allLabel,
+                    allFlagUrl,
+                    '',
+                    currentCode === 'ALL'
+                );
+
+                if (Array.isArray(countries)) {
+                    countries.forEach(function (country) {
+                        appendCountryOption(
+                            dropdown,
+                            country.iso2,
+                            country.name,
+                            country.flag_url,
+                            country.currency_code || '',
+                            String(country.iso2 || '').toUpperCase() === currentCode
+                        );
+                    });
+                }
+
+                if (dropdown.children().length === 0) {
+                    dropdown.append(
+                        $('<div>', {
+                            class: 'admin-country-loading',
+                            text: '{{ translate("No countries available") }}'
+                        })
+                    );
+                }
+
+                positionCountryDropdown();
+            },
+            error: function () {
+                dropdown.empty().append(
+                    $('<div>', {
+                        class: 'admin-country-loading text-danger',
+                        text: '{{ translate("Unable to load countries") }}'
+                    })
+                );
+                positionCountryDropdown();
+            }
+        });
+    }
+
+    function selectCountry(countryCode, countryName, flagUrl) {
+        closeCountryDropdown();
+        $('#countrySelector').attr('data-country-code', countryCode);
+        switchCountry(countryCode, countryName, flagUrl);
+    }
+
+    $(document).ready(function () {
+        $(document).on('click.adminCountry', function (event) {
+            if (!$(event.target).closest('#countrySelector, #countryDropdown').length) {
+                closeCountryDropdown();
+            }
+        });
+
+        $(document).on('keydown.adminCountry', function (event) {
+            if (event.key === 'Escape') {
+                closeCountryDropdown();
+            }
+        });
+
+        $(window).on('resize.adminCountry scroll.adminCountry', function () {
+            positionCountryDropdown();
+        });
+    });
+
+    function switchCountry(countryCode, countryName, flagUrl) {
+        const targetUrl = countryCode === 'all'
+            ? '{{ route("admin.country.change") }}'
+            : '{{ route("admin.country.switch") }}';
+
+        $.ajax({
+            url: targetUrl,
+            method: 'POST',
+            data: {
+                country_code: countryCode,
+                _token: '{{ csrf_token() }}'
+            },
+            success: function(response) {
+                if (response.success) {
+                    updateCountrySelector(countryCode, countryName, flagUrl);
+                    toastr.success('{{ translate("Country switched successfully") }}');
+
+                    if (countryCode !== 'all') {
+                        updateCurrencyInfoBar(response.country);
+                    }
+
+                    $(document).trigger('countryChanged', [countryCode]);
+                    setTimeout(function() {
+                        location.reload();
+                    }, 350);
+                } else {
+                    toastr.error(response.message || '{{ translate("Failed to switch country") }}');
+                }
+            },
+            error: function() {
+                toastr.error('{{ translate("Failed to switch country") }}');
+            }
+        });
+    }
+
+    function updateCountrySelector(countryCode, countryName, flagUrl) {
+        $('#countrySelector')
+            .attr('data-country-code', countryCode)
+            .attr('title', countryName);
+        $('#selectedCountryName').text(countryName);
+        $('#selectedCountryFlag')
+            .attr('src', flagUrl)
+            .attr('alt', countryName);
+    }
+
+    function updateCurrencyInfoBar(country) {
+        // Update currency information bar if it exists on the page
+        if ($('.currency-info-bar').length > 0) {
+            // Get currency information from the country data
+            $.ajax({
+                url: '{{ route("admin.country.data") }}',
+                method: 'GET',
+                data: { country_code: country.iso2 },
+                success: function(data) {
+                    if (data.currency) {
+                        // Update currency display elements
+                        $('.currency-info-bar').find('h6').first().html(
+                            '{{ translate("Selected Country") }}: ' + data.country.name
+                        );
+                        $('.currency-info-bar').find('small').first().html(
+                            '{{ translate("All amounts displayed in") }} <strong>' + 
+                            data.currency.currency_code + '</strong> (' + 
+                            data.currency.currency_symbol + ')'
+                        );
+                        
+                        // Update currency details
+                        $('.currency-info-bar').find('.text-primary').text(data.currency.currency_code);
+                        $('.currency-info-bar').find('.text-success').text(data.currency.currency_symbol);
+                        $('.currency-info-bar').find('.text-info').text(parseFloat(data.currency.exchange_rate).toFixed(4));
+                        
+                        // Update flag
+                        $('.currency-info-bar').find('img').first().attr('src', data.country.flag_url);
+                    }
+                },
+                error: function(xhr, status, error) {
+                    console.error('Failed to update currency info:', error);
+                }
+            });
+        }
+    }
+
 </script>
 
 <script>
-    if (/MSIE \d|Trident.*rv:/.test(navigator.userAgent)) document.write('<script src="{{asset('public/assets/admin')}}/vendor/babel-polyfill/polyfill.min.js"><\/script>');
+    if (/MSIE \d|Trident.*rv:/.test(navigator.userAgent)) document.write('<script src="{{public_asset('assets/admin')}}/vendor/babel-polyfill/polyfill.min.js"><\/script>');
 </script>
+@include('layouts.admin.partials._action_icon_fallback')
 </body>
 </html>

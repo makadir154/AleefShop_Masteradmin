@@ -16,7 +16,7 @@ return new class extends Migration
             $table->foreignId('disbursement_id');
             $table->foreignId('store_id')->nullable();
             $table->foreignId('delivery_man_id')->nullable();
-            $table->double('disbursement_amount', 23, 3)->default(0);
+            $table->decimal('disbursement_amount', 23, 3)->default(0);
             $table->foreignId('payment_method');
             $table->string('status')->default('pending');
             $table->timestamps();

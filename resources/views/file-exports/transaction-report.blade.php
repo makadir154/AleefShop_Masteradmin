@@ -1,4 +1,8 @@
 <div class="row">
+    @php
+        $currencyCode = $data['currency_code'] ?? null;
+        $formatCurrency = fn($value) => \App\CentralLogics\Helpers::format_currency($value, $currencyCode);
+    @endphp
     <div class="col-lg-12 text-center "><h1 >{{ translate('order_transactions_report') }}</h1></div>
     <div class="col-lg-12">
 
@@ -40,9 +44,9 @@
                 <th></th>
                 <th></th>
                 <th>
-                    {{ translate('Completed_Transactions')  }}- {{ $data['delivered'] ??translate('N/A') }}
+                    {{ translate('Completed_Transactions')  }}- {{ isset($data['delivered']) ? $formatCurrency($data['delivered']) : translate('N/A') }}
                     <br>
-                    {{ translate('Refunded_Transactions')  }}- {{ $data['canceled'] ??translate('N/A') }}
+                    {{ translate('Refunded_Transactions')  }}- {{ isset($data['canceled']) ? $formatCurrency($data['canceled']) : translate('N/A') }}
                 </th>
                 <th> </th>
                 <th></th>
@@ -54,11 +58,11 @@
                 <th></th>
                 <th></th>
                 <th>
-                    {{ translate('Admin_Earnings')  }} - {{ $data['admin_earned'] ??translate('N/A') }}
+                    {{ translate('Admin_Earnings')  }} - {{ isset($data['admin_earned']) ? $formatCurrency($data['admin_earned']) : translate('N/A') }}
                     <br>
-                    {{ translate('Store_Earnings')  }} - {{ $data['store_earned'] ??translate('N/A') }}
+                    {{ translate('Store_Earnings')  }} - {{ isset($data['store_earned']) ? $formatCurrency($data['store_earned']) : translate('N/A') }}
                     <br>
-                    {{ translate('Delivery_Man_Earnings')  }} - {{ $data['deliveryman_earned'] ??translate('N/A') }}
+                    {{ translate('Delivery_Man_Earnings')  }} - {{ isset($data['deliveryman_earned']) ? $formatCurrency($data['deliveryman_earned']) : translate('N/A') }}
                 </th>
                 <th> </th>
                 <th></th>
@@ -110,33 +114,33 @@
                     @endif
                 </td>
                 {{-- total_item_amount --}}
-                <td>{{ \App\CentralLogics\Helpers::format_currency($ot->order['order_amount'] - $ot->additional_charge - $ot->order['dm_tips']-$ot->order['delivery_charge'] - $ot['tax'] + $ot->order['coupon_discount_amount'] + $ot->order['store_discount_amount']   +$ot->order['flash_admin_discount_amount'] + $ot->order['flash_store_discount_amount'] + $ot->order['ref_bonus_amount'] - $ot->order['extra_packaging_amount']) }}</td>
+                <td>{{ $formatCurrency($ot->order['order_amount'] - $ot->additional_charge - $ot->order['dm_tips']-$ot->order['delivery_charge'] - $ot['tax'] + $ot->order['coupon_discount_amount'] + $ot->order['store_discount_amount']   +$ot->order['flash_admin_discount_amount'] + $ot->order['flash_store_discount_amount'] + $ot->order['ref_bonus_amount'] - $ot->order['extra_packaging_amount']) }}</td>
 
 
                 {{-- item_discount --}}
-                <td>{{ \App\CentralLogics\Helpers::format_currency($ot->order->details()->sum(DB::raw('discount_on_item * quantity')) + $ot->order['flash_admin_discount_amount'] +$ot->order['flash_store_discount_amount']) }}</td>
+                <td>{{ $formatCurrency($ot->order->details()->sum(DB::raw('discount_on_item * quantity')) + $ot->order['flash_admin_discount_amount'] +$ot->order['flash_store_discount_amount']) }}</td>
 
-                <td>{{ \App\CentralLogics\Helpers::format_currency($ot->order['coupon_discount_amount']) }}</td>
-                <td>{{ \App\CentralLogics\Helpers::format_currency($ot->order['ref_bonus_amount']) }}</td>
+                <td>{{ $formatCurrency($ot->order['coupon_discount_amount']) }}</td>
+                <td>{{ $formatCurrency($ot->order['ref_bonus_amount']) }}</td>
                 {{-- discounted_amount --}}
-                <td>  {{ \App\CentralLogics\Helpers::number_format_short($ot->order['coupon_discount_amount'] + $ot->order['store_discount_amount']+$ot->order['flash_store_discount_amount']+$ot->order['flash_admin_discount_amount'] +$ot->order['ref_bonus_amount']) }}</td>
+                <td>  {{ $formatCurrency($ot->order['coupon_discount_amount'] + $ot->order['store_discount_amount']+$ot->order['flash_store_discount_amount']+$ot->order['flash_admin_discount_amount'] +$ot->order['ref_bonus_amount']) }}</td>
 
-                <td>{{ \App\CentralLogics\Helpers::format_currency($ot->tax) }}</td>
-                <td>{{ \App\CentralLogics\Helpers::format_currency($ot->delivery_charge) }}</td>
-                <td>{{ \App\CentralLogics\Helpers::format_currency($ot->order_amount) }}</td>
+                <td>{{ $formatCurrency($ot->tax) }}</td>
+                <td>{{ $formatCurrency($ot->delivery_charge) }}</td>
+                <td>{{ $formatCurrency($ot->order_amount) }}</td>
                 {{-- admin_discount --}}
-                <td>{{ \App\CentralLogics\Helpers::format_currency($ot->admin_expense) }}</td>
+                <td>{{ $formatCurrency($ot->admin_expense) }}</td>
                 {{-- store_discount --}}
-                <td>{{ \App\CentralLogics\Helpers::format_currency($ot->discount_amount_by_store+$ot->order['flash_store_discount_amount']) }}</td>
+                <td>{{ $formatCurrency($ot->discount_amount_by_store+$ot->order['flash_store_discount_amount']) }}</td>
                 {{-- admin_commission --}}
-                <td>{{ \App\CentralLogics\Helpers::format_currency(($ot->admin_commission + $ot->admin_expense) - $ot->delivery_fee_comission -$ot->additional_charge - $ot->order['flash_admin_discount_amount']) }}</td>
+                <td>{{ $formatCurrency(($ot->admin_commission + $ot->admin_expense) - $ot->delivery_fee_comission -$ot->additional_charge - $ot->order['flash_admin_discount_amount']) }}</td>
 
-                <td>{{ \App\CentralLogics\Helpers::format_currency(($ot->additional_charge)) }}</td>
-                <td>{{ \App\CentralLogics\Helpers::format_currency(($ot->extra_packaging_amount)) }}</td>
-                <td>{{ \App\CentralLogics\Helpers::format_currency($ot->delivery_fee_comission) }}</td>
+                <td>{{ $formatCurrency(($ot->additional_charge)) }}</td>
+                <td>{{ $formatCurrency(($ot->extra_packaging_amount)) }}</td>
+                <td>{{ $formatCurrency($ot->delivery_fee_comission) }}</td>
                 {{-- admin_net_income --}}
-                <td>{{ \App\CentralLogics\Helpers::format_currency(($ot->admin_commission  - $ot->order['flash_admin_discount_amount'])) }}</td>
-                <td>{{ \App\CentralLogics\Helpers::format_currency($ot->store_amount - $ot->tax) }}</td>
+                <td>{{ $formatCurrency(($ot->admin_commission  - $ot->order['flash_admin_discount_amount'])) }}</td>
+                <td>{{ $formatCurrency($ot->store_amount - $ot->tax) }}</td>
                 @if ($ot->received_by == 'admin')
                     <td>{{ translate('messages.admin') }}</td>
                 @elseif ($ot->received_by == 'deliveryman')

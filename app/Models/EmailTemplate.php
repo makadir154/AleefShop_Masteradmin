@@ -16,7 +16,7 @@ class EmailTemplate extends Model
 
     public function getImageFullUrlAttribute(){
         $value = $this->image;
-        if (count($this->storage) > 0) {
+        if (count(($this->storage) ?? []) > 0) {
             foreach ($this->storage as $storage) {
                 if ($storage['key'] == 'image') {
                     return Helpers::get_full_url('email_template',$value,$storage['value']);
@@ -29,7 +29,7 @@ class EmailTemplate extends Model
 
     public function getLogoFullUrlAttribute(){
         $value = $this->logo;
-        if (count($this->storage) > 0) {
+        if (count(($this->storage) ?? []) > 0) {
             foreach ($this->storage as $storage) {
                 if ($storage['key'] == 'logo') {
                     return Helpers::get_full_url('email_template',$value,$storage['value']);
@@ -42,7 +42,7 @@ class EmailTemplate extends Model
 
     public function getIconFullUrlAttribute(){
         $value = $this->icon;
-        if (count($this->storage) > 0) {
+        if (count(($this->storage) ?? []) > 0) {
             foreach ($this->storage as $storage) {
                 if ($storage['key'] == 'icon') {
                     return Helpers::get_full_url('email_template',$value,$storage['value']);
@@ -58,7 +58,7 @@ class EmailTemplate extends Model
     }
 
     public function getTitleAttribute($value){
-        if (count($this->translations) > 0) {
+        if (count(($this->translations) ?? []) > 0) {
             foreach ($this->translations as $translation) {
                 if ($translation['key'] == 'title') {
                     return $translation['value'];
@@ -70,7 +70,7 @@ class EmailTemplate extends Model
     }
 
     public function getBodyAttribute($value){
-        if (count($this->translations) > 0) {
+        if (count(($this->translations) ?? []) > 0) {
             foreach ($this->translations as $translation) {
                 if ($translation['key'] == 'body') {
                     return $translation['value'];
@@ -82,7 +82,7 @@ class EmailTemplate extends Model
     }
 
     public function getButtonNameAttribute($value){
-        if (count($this->translations) > 0) {
+        if (count(($this->translations) ?? []) > 0) {
             foreach ($this->translations as $translation) {
                 if ($translation['key'] == 'button_name') {
                     return $translation['value'];
@@ -94,7 +94,7 @@ class EmailTemplate extends Model
     }
 
     public function getFooterTextAttribute($value){
-        if (count($this->translations) > 0) {
+        if (count(($this->translations) ?? []) > 0) {
             foreach ($this->translations as $translation) {
                 if ($translation['key'] == 'footer_text') {
                     return $translation['value'];
@@ -106,7 +106,7 @@ class EmailTemplate extends Model
     }
 
     public function getCopyrightTextAttribute($value){
-        if (count($this->translations) > 0) {
+        if (count(($this->translations) ?? []) > 0) {
             foreach ($this->translations as $translation) {
                 if ($translation['key'] == 'copyright_text') {
                     return $translation['value'];

@@ -1,4 +1,4 @@
-@extends('layouts.admin.app')
+﻿@extends('layouts.admin.app')
 
 @section('title',translate('FCM Settings'))
 
@@ -12,7 +12,7 @@
         <div class="page-header">
             <h1 class="page-header-title">
                 <span class="page-header-icon">
-                    <img src="{{asset('public/assets/admin/img/firebase.png')}}" class="w--26" alt="">
+                    <img src="{{public_asset('assets/admin/img/firebase.png')}}" class="w--26" alt="">
                 </span>
                 <span>{{translate('messages.firebase_push_notification_setup')}}
                 </span>
@@ -31,13 +31,13 @@
                     <ul class="nav nav-tabs nav--tabs border-0 gap-2">
                         <li class="nav-item mr-2 mr-md-4">
                             <a href="{{ route('admin.business-settings.fcm-index') }}" class="nav-link pb-2 px-0 pb-sm-3 active" data-slide="1">
-                                <img src="{{asset('/public/assets/admin/img/notify.png')}}" alt="">
+                                <img src="{{public_asset('assets/admin/img/notify.png')}}" alt="">
                                 <span>{{translate('Push Notification')}}</span>
                             </a>
                         </li>
                         <li class="nav-item">
                             <a href="{{ route('admin.business-settings.fcm-config') }}" class="nav-link pb-2 px-0 pb-sm-3" data-slide="2">
-                                <img src="{{asset('/public/assets/admin/img/firebase2.png')}}" alt="">
+                                <img src="{{public_asset('assets/admin/img/firebase2.png')}}" alt="">
                                 <span>{{translate('Firebase Configuration')}}</span>
                             </a>
                         </li>
@@ -107,7 +107,7 @@
                                         @php($opm=\App\Models\NotificationMessage::with('translations')->where('module_type',$mod_type)->where('key','order_pending_message')->first())
                                         @php($data=$opm?$opm:null)
                                         <?php
-                                                if(isset($opm->translations) && count($opm->translations)){
+                                                if(isset($opm->translations) && count(($opm->translations) ?? [])){
                                                     $translate = [];
                                                     foreach($opm->translations as $t)
                                                     {
@@ -130,8 +130,8 @@
                                                             <input type="checkbox"
                                                                    data-id="pending_status"
                                                                    data-type="toggle"
-                                                                   data-image-on="{{ asset('/public/assets/admin/img/modal/pending-order-on.png') }}"
-                                                                   data-image-off="{{ asset('/public/assets/admin/img/modal/pending-order-off.png') }}"
+                                                                   data-image-on="{{ public_asset('assets/admin/img/modal/pending-order-on.png') }}"
+                                                                   data-image-off="{{ public_asset('assets/admin/img/modal/pending-order-off.png') }}"
                                                                    data-title-on="{{ translate('By Turning ON Order') }} <strong>{{ translate('pending Message') }}</strong>"
                                                                    data-title-off="{{ translate('By Turning OFF Order') }} <strong>{{ translate('pending Message') }}</strong>"
                                                                    data-text-on="<p>{{ translate('User will get a clear message to know that the order is pending.') }}</p>"
@@ -159,7 +159,7 @@
                                         @php($ocm=\App\Models\NotificationMessage::with('translations')->where('module_type',$mod_type)->where('key','order_confirmation_msg')->first())
                                         @php($data=$ocm?$ocm:'')
                                         <?php
-                                        if(isset($ocm->translations)&&count($ocm->translations)){
+                                        if(isset($ocm->translations)&&count(($ocm->translations) ?? [])){
                                                 $translate_2 = [];
                                                 foreach($ocm->translations as $t)
                                                 {
@@ -183,8 +183,8 @@
                                                             <input type="checkbox"
                                                                    data-id="confirm_status"
                                                                    data-type="toggle"
-                                                                   data-image-on="{{ asset('/public/assets/admin/img/modal/pending-order-on.png') }}"
-                                                                   data-image-off="{{ asset('/public/assets/admin/img/modal/pending-order-off.png') }}"
+                                                                   data-image-on="{{ public_asset('assets/admin/img/modal/pending-order-on.png') }}"
+                                                                   data-image-off="{{ public_asset('assets/admin/img/modal/pending-order-off.png') }}"
                                                                    data-title-on="{{ translate('By Turning ON Order') }} <strong>{{ translate('confirmation Message') }}</strong>"
                                                                    data-title-off="{{ translate('By Turning OFF Order') }} <strong>{{ translate('confirmation Message') }}</strong>"
                                                                    data-text-on="<p>{{ translate('User will get a clear message to know that the order is confirmed.') }}</p>"
@@ -215,7 +215,7 @@
                                         @php($data=$oprm?$oprm:null)
 
                                         <?php
-                                        if(isset($oprm->translations) && count($oprm->translations)){
+                                        if(isset($oprm->translations) && count(($oprm->translations) ?? [])){
                                                 $translate_3 = [];
                                                 foreach($oprm->translations as $t)
                                                 {
@@ -238,8 +238,8 @@
                                                             <input type="checkbox"
                                                                    data-id="processing_status"
                                                                    data-type="toggle"
-                                                                   data-image-on="{{ asset('/public/assets/admin/img/modal/pending-order-on.png') }}"
-                                                                   data-image-off="{{ asset('/public/assets/admin/img/modal/pending-order-off.png') }}"
+                                                                   data-image-on="{{ public_asset('assets/admin/img/modal/pending-order-on.png') }}"
+                                                                   data-image-off="{{ public_asset('assets/admin/img/modal/pending-order-off.png') }}"
                                                                    data-title-on="{{ translate('By Turning ON Order') }} <strong>{{ translate('processing Message') }}</strong>"
                                                                    data-title-off="{{ translate('By Turning OFF Order') }} <strong>{{ translate('processing Message') }}</strong>"
                                                                    data-text-on="<p>{{ translate('User will get a clear message to know that the order is processing.') }}</p>"
@@ -265,7 +265,7 @@
                                         @php($dbs=\App\Models\NotificationMessage::with('translations')->where('module_type',$mod_type)->where('key','order_handover_message')->first())
                                         @php($data=$dbs?$dbs:'')
                                         <?php
-                                        if(isset($dbs->translations) && count($dbs->translations)){
+                                        if(isset($dbs->translations) && count(($dbs->translations) ?? [])){
                                                 $translate_4 = [];
                                                 foreach($dbs->translations as $t)
                                                 {
@@ -289,8 +289,8 @@
                                                             <input type="checkbox"
                                                                    data-id="order_handover_message_status"
                                                                    data-type="toggle"
-                                                                   data-image-on="{{ asset('/public/assets/admin/img/modal/pending-order-on.png') }}"
-                                                                   data-image-off="{{ asset('/public/assets/admin/img/modal/pending-order-off.png') }}"
+                                                                   data-image-on="{{ public_asset('assets/admin/img/modal/pending-order-on.png') }}"
+                                                                   data-image-off="{{ public_asset('assets/admin/img/modal/pending-order-off.png') }}"
                                                                    data-title-on="{{ translate('By Turning ON Order') }} <strong>{{ translate('Order Handover Message') }}</strong>"
                                                                    data-title-off="{{ translate('By Turning OFF Order') }} <strong>{{ translate('Order Handover Message') }}</strong>"
                                                                    data-text-on="<p>{{ translate('User will get a clear message to know that the order is handovered.') }}</p>"
@@ -320,7 +320,7 @@
                                         @php($ofdm=\App\Models\NotificationMessage::with('translations')->where('module_type',$mod_type)->where('key','out_for_delivery_message')->first())
                                         @php($data=$ofdm?$ofdm:'')
                                         <?php
-                                        if(isset($ofdm->translations) && count($ofdm->translations)){
+                                        if(isset($ofdm->translations) && count(($ofdm->translations) ?? [])){
                                                 $translate_5 = [];
                                                 foreach($ofdm->translations as $t)
                                                 {
@@ -345,8 +345,8 @@
                                                             <input type="checkbox"
                                                                    data-id="out_for_delivery"
                                                                    data-type="toggle"
-                                                                   data-image-on="{{ asset('/public/assets/admin/img/modal/pending-order-on.png') }}"
-                                                                   data-image-off="{{ asset('/public/assets/admin/img/modal/pending-order-off.png') }}"
+                                                                   data-image-on="{{ public_asset('assets/admin/img/modal/pending-order-on.png') }}"
+                                                                   data-image-off="{{ public_asset('assets/admin/img/modal/pending-order-off.png') }}"
                                                                    data-title-on="{{ translate('By Turning ON Order') }} <strong>{{ translate('Out For Delivery Message') }}</strong>"
                                                                    data-title-off="{{ translate('By Turning OFF Order') }} <strong>{{ translate('Out For Delivery Message') }}</strong>"
                                                                    data-text-on="<p>{{ translate('User will get a clear message to know that the order is out for delivery.') }}</p>"
@@ -371,7 +371,7 @@
                                         @php($odm=\App\Models\NotificationMessage::with('translations')->where('module_type',$mod_type)->where('key','order_delivered_message')->first())
                                         @php($data=$odm?$odm:'')
                                         <?php
-                                        if(isset($odm->translations)&&count($odm->translations)){
+                                        if(isset($odm->translations)&&count(($odm->translations) ?? [])){
                                                 $translate_6 = [];
                                                 foreach($odm->translations as $t)
                                                 {
@@ -395,8 +395,8 @@
                                                             <input type="checkbox"
                                                                    data-id="delivered_status"
                                                                    data-type="toggle"
-                                                                   data-image-on="{{ asset('/public/assets/admin/img/modal/pending-order-on.png') }}"
-                                                                   data-image-off="{{ asset('/public/assets/admin/img/modal/pending-order-off.png') }}"
+                                                                   data-image-on="{{ public_asset('assets/admin/img/modal/pending-order-on.png') }}"
+                                                                   data-image-off="{{ public_asset('assets/admin/img/modal/pending-order-off.png') }}"
                                                                    data-title-on="{{ translate('By Turning ON Order') }} <strong>{{ translate('delivered Message') }}</strong>"
                                                                    data-title-off="{{ translate('By Turning OFF Order') }} <strong>{{ translate('delivered Message') }}</strong>"
                                                                    data-text-on="<p>{{ translate('User will get a clear message to know that the order is delivered.') }}</p>"
@@ -422,7 +422,7 @@
                                         @php($dba=\App\Models\NotificationMessage::with('translations')->where('module_type',$mod_type)->where('key','delivery_boy_assign_message')->first())
                                         @php($data=$dba?$dba:'')
                                         <?php
-                                        if(isset($dba->translations) && count($dba->translations)){
+                                        if(isset($dba->translations) && count(($dba->translations) ?? [])){
                                                 $translate_7 = [];
                                                 foreach($dba->translations as $t)
                                                 {
@@ -446,8 +446,8 @@
                                                             <input type="checkbox"
                                                                    data-id="delivery_boy_assign"
                                                                    data-type="toggle"
-                                                                   data-image-on="{{ asset('/public/assets/admin/img/modal/pending-order-on.png') }}"
-                                                                   data-image-off="{{ asset('/public/assets/admin/img/modal/pending-order-off.png') }}"
+                                                                   data-image-on="{{ public_asset('assets/admin/img/modal/pending-order-on.png') }}"
+                                                                   data-image-off="{{ public_asset('assets/admin/img/modal/pending-order-off.png') }}"
                                                                    data-title-on="{{ translate('By Turning ON Order') }} <strong>{{ translate('Delivery Man Assigned Message') }}</strong>"
                                                                    data-title-off="{{ translate('By Turning OFF Order') }} <strong>{{ translate('Delivery Man Assigned Message') }}</strong>"
                                                                    data-text-on="<p>{{ translate('User will get a clear message to know that the order is assigned to a delivery man.') }}</p>"
@@ -475,7 +475,7 @@
 
                                         @php($data=$dbc?$dbc:'')
                                         <?php
-                                        if(isset($dbc->translations) && count($dbc->translations)){
+                                        if(isset($dbc->translations) && count(($dbc->translations) ?? [])){
                                                 $translate_8 = [];
                                                 foreach($dbc->translations as $t)
                                                 {
@@ -499,8 +499,8 @@
                                                             <input type="checkbox"
                                                                    data-id="delivery_boy_delivered"
                                                                    data-type="toggle"
-                                                                   data-image-on="{{ asset('/public/assets/admin/img/modal/pending-order-on.png') }}"
-                                                                   data-image-off="{{ asset('/public/assets/admin/img/modal/pending-order-off.png') }}"
+                                                                   data-image-on="{{ public_asset('assets/admin/img/modal/pending-order-on.png') }}"
+                                                                   data-image-off="{{ public_asset('assets/admin/img/modal/pending-order-off.png') }}"
                                                                    data-title-on="{{ translate('By Turning ON Order') }} <strong>{{ translate('Delivery Man Delivered Message') }}</strong>"
                                                                    data-title-off="{{ translate('By Turning OFF Order') }} <strong>{{ translate('Delivery Man Delivered Message') }}</strong>"
                                                                    data-text-on="<p>{{ translate('User will get a clear message to know that the order is delivered by a delivery man.') }}</p>"
@@ -528,7 +528,7 @@
                                         @php($ocm=\App\Models\NotificationMessage::with('translations')->where('module_type',$mod_type)->where('key','order_cancled_message')->first())
                                         @php($data=$ocm?$ocm:'')
                                         <?php
-                                        if(isset($ocm->translations) && count($ocm->translations)){
+                                        if(isset($ocm->translations) && count(($ocm->translations) ?? [])){
 
                                                 $translate_9 = [];
                                                 foreach($ocm->translations as $t)
@@ -554,8 +554,8 @@
                                                                    name="order_cancled_message_status"
                                                                    data-id="order_cancled_message"
                                                                    data-type="toggle"
-                                                                   data-image-on="{{ asset('/public/assets/admin/img/modal/pending-order-on.png') }}"
-                                                                   data-image-off="{{ asset('/public/assets/admin/img/modal/pending-order-off.png') }}"
+                                                                   data-image-on="{{ public_asset('assets/admin/img/modal/pending-order-on.png') }}"
+                                                                   data-image-off="{{ public_asset('assets/admin/img/modal/pending-order-off.png') }}"
                                                                    data-title-on="{{ translate('By Turning ON Order') }} <strong>{{ translate('canceled Message') }}</strong>"
                                                                    data-title-off="{{ translate('By Turning OFF Order') }} <strong>{{ translate('canceled Message') }}</strong>"
                                                                    data-text-on="<p>{{ translate('User will get a clear message to know that the order is canceled.') }}</p>"
@@ -582,7 +582,7 @@
                                             @php($orm=\App\Models\NotificationMessage::with('translations')->where('module_type',$mod_type)->where('key','order_refunded_message')->first())
                                             @php($data=$orm?$orm:'')
                                             <?php
-                                            if(isset($orm->translations)&&count($orm->translations)){
+                                            if(isset($orm->translations)&&count(($orm->translations) ?? [])){
                                                     $translate_10 = [];
                                                     foreach($orm->translations as $t)
                                                     {
@@ -606,8 +606,8 @@
                                                                 <input type="checkbox"
                                                                        data-id="order_refunded_message"
                                                                        data-type="toggle"
-                                                                       data-image-on="{{ asset('/public/assets/admin/img/modal/pending-order-on.png') }}"
-                                                                       data-image-off="{{ asset('/public/assets/admin/img/modal/pending-order-off.png') }}"
+                                                                       data-image-on="{{ public_asset('assets/admin/img/modal/pending-order-on.png') }}"
+                                                                       data-image-off="{{ public_asset('assets/admin/img/modal/pending-order-off.png') }}"
                                                                        data-title-on="{{ translate('By Turning ON Order') }} <strong>{{ translate('Order Refund Message') }}</strong>"
                                                                        data-title-off="{{ translate('By Turning OFF Order') }} <strong>{{ translate('Order Refund Message') }}</strong>"
                                                                        data-text-on="<p>{{ translate('User will get a clear message to know that the order is refunded.') }}</p>"
@@ -634,7 +634,7 @@
                                             @php($rrcm=\App\Models\NotificationMessage::with('translations')->where('module_type',$mod_type)->where('key','refund_request_canceled')->first())
                                             @php($data=$rrcm?$rrcm:'')
                                             <?php
-                                            if(isset($rrcm->translations) && count($rrcm->translations)){
+                                            if(isset($rrcm->translations) && count(($rrcm->translations) ?? [])){
                                                     $translate_11 = [];
                                                     foreach($rrcm->translations as $t)
                                                     {
@@ -657,8 +657,8 @@
                                                                 <input type="checkbox"
                                                                        data-id="refund_request_canceled"
                                                                        data-type="toggle"
-                                                                       data-image-on="{{ asset('/public/assets/admin/img/modal/pending-order-on.png') }}"
-                                                                       data-image-off="{{ asset('/public/assets/admin/img/modal/pending-order-off.png') }}"
+                                                                       data-image-on="{{ public_asset('assets/admin/img/modal/pending-order-on.png') }}"
+                                                                       data-image-off="{{ public_asset('assets/admin/img/modal/pending-order-off.png') }}"
                                                                        data-title-on="{{ translate('By Turning ON Order') }} <strong>{{ translate('Refund Request Cancel Message') }}</strong>"
                                                                        data-title-off="{{ translate('By Turning OFF Order') }} <strong>{{ translate('Refund Request Cancel Message') }}</strong>"
                                                                        data-text-on="<p>{{ translate('User will get a clear message to know that the order\'s refund request is canceled.') }}</p>"
@@ -686,7 +686,7 @@
                                         @php($ooa=\App\Models\NotificationMessage::with('translations')->where('module_type',$mod_type)->where('key','offline_order_accept_message')->first())
                                         @php($data=$ooa?$ooa:'')
                                         <?php
-                                        if(isset($ooa->translations) && count($ooa->translations)){
+                                        if(isset($ooa->translations) && count(($ooa->translations) ?? [])){
 
                                                 $translate_12 = [];
                                                 foreach($ooa->translations as $t)
@@ -712,8 +712,8 @@
 
                                                                    data-id="offline_order_accept_message"
                                                                    data-type="toggle"
-                                                                   data-image-on="{{ asset('/public/assets/admin/img/modal/pending-order-on.png') }}"
-                                                                   data-image-off="{{ asset('/public/assets/admin/img/modal/pending-order-off.png') }}"
+                                                                   data-image-on="{{ public_asset('assets/admin/img/modal/pending-order-on.png') }}"
+                                                                   data-image-off="{{ public_asset('assets/admin/img/modal/pending-order-off.png') }}"
                                                                    data-title-on="{{ translate('By Turning ON Offline Order') }} <strong>{{ translate('accept Message') }}</strong>"
                                                                    data-title-off="{{ translate('By Turning OFF Offline Order') }} <strong>{{ translate('accept Message') }}</strong>"
                                                                    data-text-on="<p>{{ translate('User will get a clear message to know that the offline order is accepted.') }}</p>"
@@ -740,7 +740,7 @@
                                         @php($ood=\App\Models\NotificationMessage::with('translations')->where('module_type',$mod_type)->where('key','offline_order_deny_message')->first())
                                         @php($data=$ood?$ood:'')
                                         <?php
-                                        if(isset($ood->translations) && count($ood->translations)){
+                                        if(isset($ood->translations) && count(($ood->translations) ?? [])){
 
                                                 $translate_13 = [];
                                                 foreach($ood->translations as $t)
@@ -765,8 +765,8 @@
                                                             <input type="checkbox"
                                                                    data-id="offline_order_deny_message"
                                                                    data-type="toggle"
-                                                                   data-image-on="{{ asset('/public/assets/admin/img/modal/pending-order-on.png') }}"
-                                                                   data-image-off="{{ asset('/public/assets/admin/img/modal/pending-order-off.png') }}"
+                                                                   data-image-on="{{ public_asset('assets/admin/img/modal/pending-order-on.png') }}"
+                                                                   data-image-off="{{ public_asset('assets/admin/img/modal/pending-order-off.png') }}"
                                                                    data-title-on="{{ translate('By Turning ON Offline Order') }} <strong>{{ translate('deny Message') }}</strong>"
                                                                    data-title-off="{{ translate('By Turning OFF Offline Order') }} <strong>{{ translate('deny Message') }}</strong>"
                                                                    data-text-on="<p>{{ translate('User will get a clear message to know that the offline order is denied.') }}</p>"
@@ -820,7 +820,7 @@
                             <div class="item">
                                 <div class="mb-20">
                                     <div class="text-center">
-                                        <img src="{{asset('/public/assets/admin/img/email-templates/3.png')}}" alt="" class="mb-20">
+                                        <img src="{{public_asset('assets/admin/img/email-templates/3.png')}}" alt="" class="mb-20">
                                         <h5 class="modal-title">{{translate('Write_a_message_in_the_Notification_Body')}}</h5>
                                     </div>
                                     <p>
@@ -842,7 +842,7 @@
                             <div class="item">
                                 <div class="mb-20">
                                     <div class="text-center">
-                                        <img src="{{asset('/public/assets/admin/img/firebase/slide-4.png')}}" alt="" class="mb-20">
+                                        <img src="{{public_asset('assets/admin/img/firebase/slide-4.png')}}" alt="" class="mb-20">
                                         <h5 class="modal-title">{{translate('Please Visit the Docs to Set FCM on Mobile Apps')}}</h5>
                                     </div>
                                     <div class="text-center">

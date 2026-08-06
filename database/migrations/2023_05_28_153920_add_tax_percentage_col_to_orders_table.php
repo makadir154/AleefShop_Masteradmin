@@ -14,7 +14,7 @@ class AddTaxPercentageColToOrdersTable extends Migration
     public function up()
     {
         Schema::table('orders', function (Blueprint $table) {
-            $table->double('tax_percentage', 24, 3)->nullable();
+            $table->decimal('tax_percentage', 24, 3)->nullable();
         });
     }
 

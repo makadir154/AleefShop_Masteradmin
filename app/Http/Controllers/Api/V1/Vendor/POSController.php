@@ -58,7 +58,7 @@ class POSController extends Controller
             {
                 $product = Item::find($c['item_id']);
                 if ($product) {
-                    if (count(json_decode($product['variations'], true)) > 0) {
+                    if (count((json_decode($product['variations'], true)) ?? []) > 0) {
                         $price = Helpers::variation_price($product, json_encode($c['variation']));
                     } else {
                         $price = $product['price'];

@@ -24,7 +24,7 @@
         </td>
         <td class="text-right pr-xl-5">
             <div class="pr-xl-5">
-                {{\App\CentralLogics\Helpers::format_currency($exp['amount'])}}
+                {{\App\CentralLogics\Helpers::format_currency_by_country($exp['amount'])}}
             </div>
         </td>
     </tr>

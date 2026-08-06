@@ -1,4 +1,4 @@
-@extends('layouts.admin.app')
+﻿@extends('layouts.admin.app')
 
 @section('title',\App\Models\BusinessSetting::where(['key'=>'business_name'])->first()->value??translate('messages.dashboard'))
 
@@ -9,13 +9,16 @@
 @section('content')
     <div class="content container-fluid">
         @if(auth('admin')->user()->role_id == 1)
-        @php($mod = \App\Models\Module::find(Config::get('module.current_module_id')))
+        @php
+            $mod = \App\Models\Module::find(Config::get('module.current_module_id'));
+        @endphp
         <!-- Page Header -->
         <div class="page-header">
             <div class="row align-items-center py-2">
+                @if($mod)
                 <div class="col-sm mb-2 mb-sm-0">
                     <div class="d-flex align-items-center">
-                        <img class="onerror-image" data-onerror-image="{{asset('/public/assets/admin/img/parcel.svg')}}" src="{{$mod->icon_full_url }}"
+                        <img class="onerror-image" data-onerror-image="{{public_asset('assets/admin/img/parcel.svg')}}" src="{{$mod->icon_full_url }}"
                         width="38" alt="img">
                         <div class="w-0 flex-grow pl-2">
                             <h1 class="page-header-title mb-0">{{translate($mod->module_name)}} {{translate('messages.Dashboard')}}.</h1>
@@ -23,11 +26,17 @@
                         </div>
                     </div>
                 </div>
+                @else
+                <div class="col-sm mb-2 mb-sm-0">
+                    <h1 class="page-header-title mb-0">{{translate('messages.Dashboard')}}</h1>
+                    <p class="page-header-text m-0">{{translate('messages.Please select a valid module')}}</p>
+                </div>
+                @endif
 
                 <div class="col-sm-auto min--280">
                     <select name="zone_id" class="form-control js-select2-custom fetch_data_zone_wise">
                         <option value="all">{{ translate('messages.All_Zones') }}</option>
-                        @foreach(\App\Models\Zone::orderBy('name')->get() as $zone)
+                        @foreach(\App\Models\Zone::byCountry(session('selected_country'))->orderBy('name')->get() as $zone)
                             <option
                                 value="{{$zone['id']}}" {{$params['zone_id'] == $zone['id']?'selected':''}}>
                                 {{$zone['name']}}
@@ -61,7 +70,7 @@
                 <div class="row g-4" id="order_stats">
                         <div class="col-lg-3">
                             <a class="__card-1 bg-E6F6EE h-100" href="{{route('admin.parcel.orders',['all'])}}">
-                                <img src="{{asset('/public/assets/admin/img/report/new/total.png')}}" class="icon" alt="report/new">
+                                <img src="{{public_asset('assets/admin/img/report/new/total.png')}}" class="icon" alt="report/new">
                                 <h3 class="title text-success">{{$data['total_orders']}}</h3>
                                 <h6 class="subtitle font-regular">{{ translate('total_orders') }}</h6>
                             </a>
@@ -76,7 +85,7 @@
                                     </span>
                                     <h4 class="title">{{$data['searching_for_dm']}}</h4>
                                     <span class="subtitle font-regular">{{translate('unassigned_orders')}}</span>
-                                    <img src="{{asset('/public/assets/admin/img/dashboard/1.png')}}" alt="img" class="resturant-icon top-50px">
+                                    <img src="{{public_asset('assets/admin/img/dashboard/1.png')}}" alt="img" class="resturant-icon top-50px">
                                     </a>
                                     <!-- End Card -->
                                 </div>
@@ -88,7 +97,7 @@
                                     </span>
                                     <h4 class="title">{{$data['picked_up']}}</h4>
                                     <span class="subtitle font-regular">{{translate('out_for_delivery')}}</span>
-                                    <img src="{{asset('/public/assets/admin/img/dashboard/4.png')}}" alt="img" class="resturant-icon top-50px">
+                                    <img src="{{public_asset('assets/admin/img/dashboard/4.png')}}" alt="img" class="resturant-icon top-50px">
                                     </a>
                                     <!-- End Card -->
                                 </div>
@@ -100,7 +109,7 @@
                                     </span>
                                     <h4 class="title text-success">{{$data['delivered']}}</h4>
                                     <span class="subtitle font-regular">{{translate('delivered')}}</span>
-                                    <img src="{{asset('/public/assets/admin/img/dashboard/2.png')}}" alt="img" class="resturant-icon top-50px">
+                                    <img src="{{public_asset('assets/admin/img/dashboard/2.png')}}" alt="img" class="resturant-icon top-50px">
                                     </a>
                                     <!-- End Card -->
                                 </div>
@@ -112,7 +121,7 @@
                                     </span>
                                     <h4 class="title">{{$data['refund_requested']}}</h4>
                                     <span class="subtitle font-regular">{{translate('Failed Orders')}}</span>
-                                    <img src="{{asset('/public/assets/admin/img/dashboard/5.png')}}" alt="img" class="resturant-icon top-50px">
+                                    <img src="{{public_asset('assets/admin/img/dashboard/5.png')}}" alt="img" class="resturant-icon top-50px">
                                     </a>
                                     <!-- End Card -->
                                 </div>
@@ -260,12 +269,12 @@
 @endsection
 
 @push('script')
-    <script src="{{asset('public/assets/admin')}}/vendor/chart.js/dist/Chart.min.js"></script>
-    <script src="{{asset('public/assets/admin')}}/vendor/chart.js.extensions/chartjs-extensions.js"></script>
-    <script src="{{asset('public/assets/admin')}}/vendor/chartjs-plugin-datalabels/dist/chartjs-plugin-datalabels.min.js"></script>
+    <script src="{{public_asset('assets/admin')}}/vendor/chart.js/dist/Chart.min.js"></script>
+    <script src="{{public_asset('assets/admin')}}/vendor/chart.js.extensions/chartjs-extensions.js"></script>
+    <script src="{{public_asset('assets/admin')}}/vendor/chartjs-plugin-datalabels/dist/chartjs-plugin-datalabels.min.js"></script>
 
     <!-- Apex Charts -->
-    <script src="{{asset('/public/assets/admin/js/apex-charts/apexcharts.js')}}"></script>
+    <script src="{{public_asset('assets/admin/js/apex-charts/apexcharts.js')}}"></script>
     <!-- Apex Charts -->
 
 @endpush

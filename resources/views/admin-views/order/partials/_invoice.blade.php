@@ -1,4 +1,4 @@
-<div class="content container-fluid invoice-page initial-38">
+﻿<div class="content container-fluid invoice-page initial-38">
     <div id="printableArea">
         <div>
             <div class="text-center">
@@ -12,7 +12,7 @@
             <div class="print--invoice initial-38-1">
                 @if ($order->store)
                     <div class="text-center pt-4 mb-3">
-                        <img class="invoice-logo" src="{{ asset('/public/assets/admin/img/invoice-logo.png') }}"
+                        <img class="invoice-logo" src="{{ public_asset('assets/admin/img/invoice-logo.png') }}"
                             alt="">
                         <div class="top-info">
                             <h2 class="store-name">{{ $order->store->name }}</h2>
@@ -26,9 +26,9 @@
                     </div>
                 @endif
                 <div class="top-info">
-                    <img src="{{ asset('/public/assets/admin/img/invoice-star.png') }}" alt="" class="w-100">
+                    <img src="{{ public_asset('assets/admin/img/invoice-star.png') }}" alt="" class="w-100">
                     <div class="text-uppercase text-center">{{ translate('messages.cash_receipt') }}</div>
-                    <img src="{{ asset('/public/assets/admin/img/invoice-star.png') }}" alt="" class="w-100">
+                    <img src="{{ public_asset('assets/admin/img/invoice-star.png') }}" alt="" class="w-100">
                 </div>
                 <div class="order-info-id text-center">
                     <h5 class="d-flex justify-content-center"><span>{{ translate('order_id') }}</span> <span>:</span> <span>{{ $order['id'] }}</span></h5>
@@ -117,7 +117,7 @@
                                 <tr>
                                     <td>{{ translate('messages.delivery_charge') }}</td>
                                     <td class="text-center">1</td>
-                                    <td>{{ \App\CentralLogics\Helpers::format_currency($order->delivery_charge) }}</td>
+                                    <td>{!! \App\CentralLogics\Helpers::format_currency_by_store($order->delivery_charge, $order->store) !!}</td>
                                 </tr>
                             @else
                                 @php($sub_total = 0)
@@ -135,7 +135,7 @@
                                         <td class="text-break">
                                             {{ $item['name'] }} <br>
                                             @if ($order->store && $order->store->module->module_type == 'food')
-                                                @if (count(json_decode($detail['variation'], true)) > 0)
+                                                @if (count((json_decode($detail['variation'], true)) ?? []) > 0)
                                                     <strong><u>{{ translate('messages.variation') }} : </u></strong>
                                                     @foreach (json_decode($detail['variation'], true) as $variation)
                                                         @if (isset($variation['name']) && isset($variation['values']))
@@ -145,7 +145,7 @@
                                                             @foreach ($variation['values'] as $value)
                                                                 <span class="d-block text-capitalize">
                                                                     &nbsp; &nbsp; {{ $value['label'] }} :
-                                                                    <strong>{{ \App\CentralLogics\Helpers::format_currency($value['optionPrice']) }}</strong>
+                                                                    <strong>{!! \App\CentralLogics\Helpers::format_currency_by_store($value['optionPrice'], $order->store) !!}</strong>
                                                                 </span>
                                                             @endforeach
                                                         @else
@@ -163,14 +163,14 @@
                                                 @endforeach
                                             @endif
                                         @else
-                                            @if (count(json_decode($detail['variation'], true)) > 0)
+                                            @if (count((json_decode($detail['variation'], true)) ?? []) > 0)
                                                 <strong><u>Variation : </u></strong>
                                                 @foreach (json_decode($detail['variation'], true)[0] as $key1 => $variation)
                                                     @if ($key1 != 'stock')
                                                         <div class="font-size-sm text-body">
                                                             <span>{{ $key1 }} : </span>
                                                             <span
-                                                                class="font-weight-bold">{{ $key1 == 'price' ? \App\CentralLogics\Helpers::format_currency($variation) : $variation }}</span>
+                                                                class="font-weight-bold">{{ $key1 == 'price' ? \App\CentralLogics\Helpers::format_currency_by_store($variation, $order->store) : $variation }}</span>
                                                         </div>
                                                     @endif
                                                 @endforeach
@@ -186,15 +186,15 @@
                                                     <span class="text-break">{{ $addon['name'] }} : </span>
                                                     <span class="font-weight-bold">
                                                         {{ $addon['quantity'] }} x
-                                                        {{ \App\CentralLogics\Helpers::format_currency($addon['price']) }}
+                                                        {!! \App\CentralLogics\Helpers::format_currency_by_store($addon['price'], $order->store) !!}
                                                     </span>
                                                 </div>
                                                 @php($add_ons_cost += $addon['price'] * $addon['quantity'])
                                             @endforeach
                                         </div>
-                                        @if (count(json_decode($detail['variation'], true)) <= 0)
+                                        @if (count((json_decode($detail['variation'], true)) ?? []) <= 0)
                                             <div class="price">
-                                                {{ \App\CentralLogics\Helpers::format_currency($detail->price) }}
+                                                {!! \App\CentralLogics\Helpers::format_currency_by_store($detail->price, $order->store) !!}
                                             </div>
                                         @endif
                                     </td>
@@ -203,7 +203,7 @@
                                     </td>
                                     <td class="w-28p">
                                         @php($amount = $detail['price'] * $detail['quantity'])
-                                        {{ \App\CentralLogics\Helpers::format_currency($amount) }}
+                                        {!! \App\CentralLogics\Helpers::format_currency_by_store($amount, $order->store) !!}
                                     </td>
                                 </tr>
                                 @php($sub_total += $amount)
@@ -222,64 +222,64 @@
                                     @endif
                                 :</dt>
                             <dd class="col-6">
-                                {{ \App\CentralLogics\Helpers::format_currency($sub_total + $add_ons_cost) }}</dd>
+                                {!! \App\CentralLogics\Helpers::format_currency_by_store($sub_total + $add_ons_cost, $order->store) !!}</dd>
                             <dt class="col-6">{{ translate('messages.discount') }}:</dt>
                             <dd class="col-6">
                                 -
-                                {{ \App\CentralLogics\Helpers::format_currency($order['store_discount_amount'] + $order['flash_admin_discount_amount']  + $order['flash_store_discount_amount']) }}
+                                {!! \App\CentralLogics\Helpers::format_currency_by_store($order['store_discount_amount'] + $order['flash_admin_discount_amount']  + $order['flash_store_discount_amount'], $order->store) !!}
                             </dd>
 
 
                             <dt class="col-6">{{ translate('messages.coupon_discount') }}:</dt>
                             <dd class="col-6">
                                 -
-                                {{ \App\CentralLogics\Helpers::format_currency($order['coupon_discount_amount']) }}
+                                {!! \App\CentralLogics\Helpers::format_currency_by_store($order['coupon_discount_amount'], $order->store) !!}
                             </dd>
                             @if ($order['ref_bonus_amount'] > 0)
                             <dt class="col-6">{{ translate('messages.Referral_Discount') }}:</dt>
                             <dd class="col-6">
                                 -
-                                {{ \App\CentralLogics\Helpers::format_currency($order['ref_bonus_amount']) }}
+                                {!! \App\CentralLogics\Helpers::format_currency_by_store($order['ref_bonus_amount'], $order->store) !!}
                             </dd>
                             @endif
                             @if ($order->tax_status == 'excluded' || $order->tax_status == null  )
                             <dt class="col-6">{{ translate('messages.vat/tax') }}:</dt>
                             <dd class="col-6">+
-                                {{ \App\CentralLogics\Helpers::format_currency($order['total_tax_amount']) }}</dd>
+                                {!! \App\CentralLogics\Helpers::format_currency_by_store($order['total_tax_amount'], $order->store) !!}</dd>
                             @endif
                             <dt class="col-6">{{ translate('messages.delivery_man_tips') }}:</dt>
                             <dd class="col-6">
                                 @php($delivery_man_tips = $order['dm_tips'])
-                                + {{ \App\CentralLogics\Helpers::format_currency($delivery_man_tips) }}
+                                + {!! \App\CentralLogics\Helpers::format_currency_by_store($delivery_man_tips, $order->store) !!}
                             </dd>
                             <dt class="col-6">{{ translate('messages.delivery_charge') }}:</dt>
                             <dd class="col-6">
                                 @php($del_c = $order['delivery_charge'])
-                                {{ \App\CentralLogics\Helpers::format_currency($del_c) }}
+                                {!! \App\CentralLogics\Helpers::format_currency_by_store($del_c, $order->store) !!}
                             </dd>
                         @else
                             <dt class="col-6">{{ translate('messages.delivery_man_tips') }}:</dt>
                             <dd class="col-6">
                                 @php($delivery_man_tips = $order['dm_tips'])
-                                + {{ \App\CentralLogics\Helpers::format_currency($delivery_man_tips) }}
+                                + {!! \App\CentralLogics\Helpers::format_currency_by_store($delivery_man_tips, $order->store) !!}
                             </dd>
                             @endif
                             <dt class="col-6">{{ \App\CentralLogics\Helpers::get_business_data('additional_charge_name')??translate('messages.additional_charge') }}:</dt>
                             <dd class="col-6">
                                 @php($additional_charge = $order['additional_charge'])
-                                + {{ \App\CentralLogics\Helpers::format_currency($additional_charge) }}
+                                + {!! \App\CentralLogics\Helpers::format_currency_by_store($additional_charge, $order->store) !!}
                             </dd>
 
                             @if ($order['extra_packaging_amount'] > 0)
                             <dt class="col-6">{{ translate('messages.Extra_Packaging_Amount') }}:</dt>
                             <dd class="col-6">
                                 +
-                                {{ \App\CentralLogics\Helpers::format_currency($order['extra_packaging_amount']) }}
+                                {!! \App\CentralLogics\Helpers::format_currency_by_store($order['extra_packaging_amount'], $order->store) !!}
                             </dd>
                             @endif
                         <dt class="col-6 total">{{ translate('messages.total') }}:</dt>
                         <dd class="col-6 total">
-                            {{ \App\CentralLogics\Helpers::format_currency($order->order_amount) }}</dd>
+                            {!! \App\CentralLogics\Helpers::format_currency_by_store($order->order_amount, $order->store) !!}</dd>
                             @if ($order?->payments)
                                 @foreach ($order?->payments as $payment)
                                     @if ($payment->payment_status == 'paid')
@@ -295,7 +295,7 @@
                                     <dt class="col-6 text-left">{{ translate('Due_Amount') }} ({{  $payment->payment_method == 'cash_on_delivery' ?  translate('messages.COD') : translate($payment->payment_method) }}) :</dt>
                                     @endif
                                 <dd class="col-6 ">
-                                    {{ \App\CentralLogics\Helpers::format_currency($payment->amount) }}
+                                    {!! \App\CentralLogics\Helpers::format_currency_by_store($payment->amount, $order->store) !!}
                                 </dd>
                                 @endforeach
                             @endif
@@ -314,9 +314,9 @@
                 </div>
             </div>
             <div class="top-info mt-2">
-                <img src="{{ asset('/public/assets/admin/img/invoice-star.png') }}" alt="" class="w-100">
+                <img src="{{ public_asset('assets/admin/img/invoice-star.png') }}" alt="" class="w-100">
                 <div class="text-uppercase text-center">{{ translate('THANK YOU') }}</div>
-                <img src="{{ asset('/public/assets/admin/img/invoice-star.png') }}" alt="" class="w-100">
+                <img src="{{ public_asset('assets/admin/img/invoice-star.png') }}" alt="" class="w-100">
                 <div class="copyright">
                     &copy; {{ \App\Models\BusinessSetting::where(['key' => 'business_name'])->first()->value }}.
                     <span

@@ -1,9 +1,9 @@
-@extends('layouts.admin.app')
+﻿@extends('layouts.admin.app')
 @section('title',translate('Withdraw information View'))
 @push('css_or_js')
     <!-- Custom styles for this page -->
-    <link href="{{asset('public/assets')}}/vendor/datatables/dataTables.bootstrap4.min.css" rel="stylesheet">
-    <link href="{{asset('public/assets/css/croppie.css')}}" rel="stylesheet">
+    <link href="{{public_asset('assets')}}/vendor/datatables/dataTables.bootstrap4.min.css" rel="stylesheet">
+    <link href="{{public_asset('assets/css/croppie.css')}}" rel="stylesheet">
 
 @endpush
 
@@ -13,7 +13,7 @@
     <div class="page-header">
         <h1 class="page-header-title mr-3 mb-md-0">
             <span class="page-header-icon">
-                <img src="{{asset('public/assets/admin/img/withdraw.png')}}" class="w--26" alt="">
+                <img src="{{public_asset('assets/admin/img/withdraw.png')}}" class="w--26" alt="">
             </span>
             <span>
                 {{translate('messages.store_withdraw_information')}}

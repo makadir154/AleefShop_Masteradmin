@@ -1,10 +1,10 @@
-@foreach($items as $key=>$item)
+﻿@foreach($items as $key=>$item)
         <tr>
             <td>{{$key+1}}</td>
             <td>
                 <a class="media align-items-center" href="{{route('vendor.item.view',[$item['id']])}}">
                     <img class="avatar avatar-lg mr-3 onerror-image" src="{{ $item['image_full_url']}}"
-                         data-onerror-image="{{asset('public/assets/admin/img/160x160/img2.jpg')}}" alt="{{$item->name}} image">
+                         data-onerror-image="{{public_asset('assets/admin/img/160x160/img2.jpg')}}" alt="{{$item->name}} image">
                     <div class="media-body">
                         <h5 class="text-hover-primary mb-0">{{Str::limit($item['name'],20,'...')}}</h5>
                     </div>
@@ -54,4 +54,4 @@
             </td>
         </tr>
     @endforeach
-    <script src="{{asset('public/assets/admin')}}/js/view-pages/common.js"></script>
+    <script src="{{public_asset('assets/admin')}}/js/view-pages/common.js"></script>

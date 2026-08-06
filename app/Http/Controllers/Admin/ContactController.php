@@ -75,6 +75,28 @@ class ContactController extends Controller
         return Excel::download(new ContactMessageExport($contacts,$request['search']), 'Contacts.xlsx');
     }
 
+    public function search(Request $request)
+    {
+        $key = array_filter(explode(' ', (string) $request->input('search', '')));
+        $contacts = Contact::query()
+            ->when($key, function ($query) use ($key) {
+                $query->where(function ($query) use ($key) {
+                    foreach ($key as $value) {
+                        $query->orWhere('name', 'like', "%{$value}%")
+                            ->orWhere('subject', 'like', "%{$value}%")
+                            ->orWhere('email', 'like', "%{$value}%");
+                    }
+                });
+            })
+            ->orderBy('name')
+            ->get();
+
+        return response()->json([
+            'view' => view('admin-views.contacts.partials._table', compact('contacts'))->render(),
+            'count' => $contacts->count(),
+        ]);
+    }
+
     public function view($id)
     {
         $contact = Contact::findOrFail($id);

@@ -20,7 +20,7 @@ return new class extends Migration
             $table->text('add_on_ids')->nullable();
             $table->text('add_on_qtys')->nullable();
             $table->string('item_type');
-            $table->double('price', 24, 3);
+            $table->decimal('price', 24, 3);
             $table->integer('quantity');
             $table->text('variation')->nullable();
             $table->timestamps();

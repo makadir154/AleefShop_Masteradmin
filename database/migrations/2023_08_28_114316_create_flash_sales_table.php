@@ -16,8 +16,8 @@ return new class extends Migration
             $table->foreignId('module_id');
             $table->string('title',100)->nullable();
             $table->boolean('is_publish')->default(1);
-            $table->double('admin_discount_percentage',24,3);
-            $table->double('vendor_discount_percentage',24,3);
+            $table->decimal('admin_discount_percentage', 24, 3);
+            $table->decimal('vendor_discount_percentage', 24, 3);
             $table->datetime('start_date')->nullable();
             $table->datetime('end_date')->nullable();
             $table->timestamps();

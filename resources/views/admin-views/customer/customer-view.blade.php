@@ -1,4 +1,4 @@
-@extends('layouts.admin.app')
+﻿@extends('layouts.admin.app')
 
 @section('title',translate('Customer Details'))
 
@@ -26,7 +26,7 @@
             <div class="card-body">
                 <div class="d-flex flex-wrap align-items-center justify-content-between gap-3">
                     <div class="d-flex gap-2 align-items-center">
-                        <img src="{{asset('public/assets/admin/img/icons/coupon-icon.png')}}" width="16" height="16" alt="">
+                        <img src="{{public_asset('assets/admin/img/icons/coupon-icon.png')}}" width="16" height="16" alt="">
                         <p class="mb-0">{{ translate('If you want to make a customized COUPON for this customer, click the Create Coupon button and influence them buy more from your store.') }}</p>
                     </div>
 
@@ -39,6 +39,38 @@
         </div>
         @endif
 
+        <!-- Currency Info (Based on Selected Country) -->
+        <div class="card mb-3">
+            <div class="card-body">
+                <div class="d-flex flex-wrap align-items-center justify-content-between gap-3">
+                    <div class="d-flex gap-2 align-items-center flex-grow-1">
+                        <img src="{{public_asset('assets/admin/img/icons/currency.png')}}" width="16" height="16" alt="" onerror="this.src='{{public_asset('assets/admin/img/icons/coupon-icon.png')}}'">
+                        <div>
+                            <p class="mb-0 font-weight-bold">{{ translate('Display Currency') }}</p>
+                            @php
+                                $selectedCountryCode = session('selected_country', 'AE');
+                                $displayCurrency = 'AED';
+                                $currencySymbol = 'د.إ';
+                                
+                                if ($selectedCountryCode && $selectedCountryCode !== 'all') {
+                                    $country = \App\Models\Country::where('iso2', $selectedCountryCode)->first();
+                                    if ($country) {
+                                        $displayCurrency = $country->currency_code;
+                                        $currency = \App\Models\Currency::where('currency_code', $displayCurrency)->first();
+                                        $currencySymbol = $currency ? $currency->currency_symbol : $country->currency_symbol;
+                                    }
+                                }
+                            @endphp
+                            <small class="text-muted">
+                                {{ translate('Showing values in') }}: <strong>{{ $displayCurrency }} ({{ $currencySymbol }})</strong>
+                                - {{ translate('Based on selected country filter') }}
+                            </small>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
         <div class="row mb-3 g-2">
             <div class="col-lg-6">
                 <div class="card">
@@ -46,7 +78,7 @@
                         <div class="d-flex flex-wrap gap-3">
                             <div class="color-card flex-column align-items-center justify-content-center color-2 flex-grow-1">
                                 <div class="img-box">
-                                    <img class="resturant-icon w--30" src="{{asset('/public/assets/admin/img/icons/order-icon-1.png')}}" alt="">
+                                    <img class="resturant-icon w--30" src="{{public_asset('assets/admin/img/icons/order-icon-1.png')}}" alt="">
                                 </div>
                                 <div class="d-flex flex-column align-items-center">
                                     <h2 class="title"> {{ $orders->total() }} </h2>
@@ -57,7 +89,7 @@
                             </div>
                             <div class="color-card flex-column align-items-center justify-content-center color-5 flex-grow-1">
                                 <div class="img-box">
-                                    <img class="resturant-icon w--30" src="{{asset('/public/assets/admin/img/icons/order-icon-2.png')}}" alt="">
+                                    <img class="resturant-icon w--30" src="{{public_asset('assets/admin/img/icons/order-icon-2.png')}}" alt="">
                                 </div>
                                 <div class="d-flex flex-column align-items-center">
                                     <h2 class="title"> {{ \App\CentralLogics\Helpers::format_currency($total_order_amount[0]->total_order_amount) }} </h2>
@@ -76,7 +108,7 @@
                         <div class="d-flex flex-wrap gap-3">
                             <div class="color-card flex-column align-items-center justify-content-center color-7 flex-grow-1">
                                 <div class="img-box">
-                                    <img class="resturant-icon w--30" src="{{asset('/public/assets/admin/img/icons/order-icon-3.png')}}" alt="transactions">
+                                    <img class="resturant-icon w--30" src="{{public_asset('assets/admin/img/icons/order-icon-3.png')}}" alt="transactions">
                                 </div>
                                 <div class="d-flex flex-column align-items-center">
                                     <h2 class="title"> {{$customer->wallet_balance??0}} </h2>
@@ -87,12 +119,21 @@
                             </div>
                             <div class="color-card flex-column align-items-center justify-content-center color-4 flex-grow-1">
                                 <div class="img-box">
-                                    <img class="resturant-icon w--30" src="{{asset('/public/assets/admin/img/icons/order-icon-4.png')}}" alt="transactions">
+                                    <img class="resturant-icon w--30" src="{{public_asset('assets/admin/img/icons/order-icon-4.png')}}" alt="transactions">
                                 </div>
                                 <div class="d-flex flex-column align-items-center">
-                                    <h2 class="title"> {{$customer->loyalty_point??0}} </h2>
+                                    <h2 class="title"> 
+                                        {{ number_format($loyaltyPointsData['points'] ?? $customer->loyalty_point ?? 0, 0) }}
+                                        @if(isset($loyaltyPointsData) && $loyaltyPointsData['currency'] !== 'AED')
+                                            <small class="text-muted" style="font-size: 14px;">{{ $loyaltyPointsData['currency'] }}</small>
+                                        @endif
+                                    </h2>
                                     <div class="subtitle">
                                         {{translate('messages.loyalty_point')}}
+                                        @if(isset($loyaltyPointsData) && $loyaltyPointsData['currency'] !== 'AED')
+                                            <br>
+                                            <small class="text-muted">(≈ {{ number_format($loyaltyPointsData['base_points'], 0) }} AED)</small>
+                                        @endif
                                     </div>
                                 </div>
                             </div>
@@ -141,13 +182,13 @@
                             <span class="dropdown-header">{{ translate('messages.download_options') }}</span>
                             <a id="export-excel" class="dropdown-item" href="{{route('admin.customer.order-export', ['type'=>'excel','id'=>$customer->id,request()->getQueryString()])}}">
                                 <img class="avatar avatar-xss avatar-4by3 mr-2"
-                                    src="{{ asset('public/assets/admin') }}/svg/components/excel.svg"
+                                    src="{{ public_asset('assets/admin') }}/svg/components/excel.svg"
                                     alt="Image Description">
                                 {{ translate('messages.excel') }}
                             </a>
                             <a id="export-csv" class="dropdown-item" href="{{route('admin.customer.order-export', ['type'=>'csv','id'=>$customer->id,request()->getQueryString()])}}">
                                 <img class="avatar avatar-xss avatar-4by3 mr-2"
-                                    src="{{ asset('public/assets/admin') }}/svg/components/placeholder-csv-format.svg"
+                                    src="{{ public_asset('assets/admin') }}/svg/components/placeholder-csv-format.svg"
                                     alt="Image Description">
                                 .{{ translate('messages.csv') }}
                             </a>
@@ -288,7 +329,7 @@
                     </div>
                     @if(count($orders) === 0)
                     <div class="empty--data">
-                        <img src="{{asset('/public/assets/admin/svg/illustrations/sorry.svg')}}" alt="public">
+                        <img src="{{public_asset('assets/admin/svg/illustrations/sorry.svg')}}" alt="public">
                         <h5>
                             {{translate('no_data_found')}}
                         </h5>
@@ -318,7 +359,7 @@
                         <div class="card-body">
                             <div class="media gap-3 flex-wrap">
                                 <div class="avatar avatar-circle avatar-70">
-                                    <img class="avatar-img onerror-image" width="70" height="70" data-onerror-image="{{asset('public/assets/admin/img/160x160/img1.jpg')}}" src="{{ $customer->image_full_url }}"
+                                    <img class="avatar-img onerror-image" width="70" height="70" data-onerror-image="{{public_asset('assets/admin/img/160x160/img1.jpg')}}" src="{{ $customer->image_full_url }}"
                                     alt="Image Description">
                                 </div>
                                 <div class="media-body">

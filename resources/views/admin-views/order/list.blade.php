@@ -1,4 +1,4 @@
-@extends('layouts.admin.app')
+﻿@extends('layouts.admin.app')
 
 @section('title',translate('messages.Order List'))
 
@@ -15,7 +15,7 @@
                 <div class="col-xl-10 col-md-9 col-sm-8 mb-3 mb-sm-0 {{$parcel_order ? 'mb-2':''}}">
                     <h1 class="page-header-title text-capitalize m-0">
                         <span class="page-header-icon">
-                            <img src="{{asset('public/assets/admin/img/order.png')}}" class="w--26" alt="">
+                            <img src="{{public_asset('assets/admin/img/order.png')}}" class="w--26" alt="">
                         </span>
                         <span>
                             @if ($parcel_order) {{translate('messages.parcel_orders')}}
@@ -30,6 +30,20 @@
             <!-- End Row -->
         </div>
         <!-- End Page Header -->
+        
+        <!-- TEMPORARY DEBUG INFO - REMOVE AFTER TESTING -->
+        <div class="alert alert-info mb-3">
+            <strong>🔍 Currency Debug Info:</strong><br>
+            <small>
+                Selected Country: <strong>{{ session('selected_country', 'NOT SET') }}</strong><br>
+                Selected Currency: <strong>{{ session('selected_currency', 'NOT SET') }}</strong><br>
+                Config Currency: <strong>{{ config('currency', 'NOT SET') }}</strong><br>
+                Test Format (100): <strong>{!! \App\CentralLogics\Helpers::format_currency(100) !!}</strong><br>
+                Currency Symbol: <strong>{{ \App\CentralLogics\Helpers::currency_symbol() }}</strong>
+            </small>
+        </div>
+        <!-- END DEBUG INFO -->
+        
         <!-- Card -->
         <div class="card">
             <!-- Header -->
@@ -75,13 +89,13 @@
                             <span class="dropdown-header">{{translate('messages.download_options')}}</span>
                             <a id="export-excel" class="dropdown-item" href="javascript:;">
                                 <img class="avatar avatar-xss avatar-4by3 mr-2"
-                                        src="{{asset('public/assets/admin')}}/svg/components/excel.svg"
+                                        src="{{public_asset('assets/admin')}}/svg/components/excel.svg"
                                         alt="Image Description">
                                 {{translate('messages.excel')}}
                             </a>
                             <a id="export-csv" class="dropdown-item" href="javascript:;">
                                 <img class="avatar avatar-xss avatar-4by3 mr-2"
-                                        src="{{asset('public/assets/admin')}}/svg/components/placeholder-csv-format.svg"
+                                        src="{{public_asset('assets/admin')}}/svg/components/placeholder-csv-format.svg"
                                         alt="Image Description">
                                 .{{translate('messages.csv')}}
                             </a>
@@ -350,7 +364,7 @@
                             <td>
                                 <div class="text-right mw--85px">
                                     <div>
-                                        {{\App\CentralLogics\Helpers::format_currency($order['order_amount'])}}
+                                        {!! \App\CentralLogics\Helpers::format_currency_by_store($order['order_amount'], $order->store) !!}
                                     </div>
                                     @if($order->payment_status=='paid')
                                     <strong class="text-success">
@@ -450,7 +464,7 @@
             </div>
             @if(count($orders) === 0)
             <div class="empty--data">
-                <img src="{{asset('/public/assets/admin/svg/illustrations/sorry.svg')}}" alt="public">
+                <img src="{{public_asset('assets/admin/svg/illustrations/sorry.svg')}}" alt="public">
                 <h5>
                     {{translate('no_data_found')}}
                 </h5>
@@ -611,7 +625,7 @@
 @endsection
 
 @push('script_2')
-    <script src="{{asset('public/assets/admin')}}/js/view-pages/order-list.js"></script>
+    <script src="{{public_asset('assets/admin')}}/js/view-pages/order-list.js"></script>
     <script>
         "use strict";
         $(document).on('ready', function () {
@@ -690,7 +704,7 @@
                 },
                 language: {
                     zeroRecords: '<div class="text-center p-4">' +
-                        '<img class="w-7rem mb-3" src="{{asset('public/assets/admin')}}/svg/illustrations/sorry.svg" alt="Image Description">' +
+                        '<img class="w-7rem mb-3" src="{{public_asset('assets/admin')}}/svg/illustrations/sorry.svg" alt="Image Description">' +
 
                         '</div>'
                 }

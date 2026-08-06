@@ -1,9 +1,8 @@
 <?php
 
 use App\Http\Controllers\Api\V1\AffiliateLinkController;
-use App\WebSockets\Handler\DMLocationSocketHandler;
+use App\Http\Controllers\Api\V1\DeliveryManLocationController;
 use Illuminate\Support\Facades\Route;
-use BeyondCode\LaravelWebSockets\Facades\WebSocketsRouter;
 
 /*
 |--------------------------------------------------------------------------
@@ -33,6 +32,18 @@ Route::group(['namespace' => 'Api\V1', 'middleware'=>'localization'], function (
 
     Route::get('zone/list', 'ZoneController@get_zones');
     Route::get('zone/check', 'ZoneController@zonesCheck');
+
+    // Currency routes
+    Route::group(['prefix' => 'currencies'], function () {
+        Route::get('/', 'CurrencyController@index');
+        Route::get('/exchange-rates', 'CurrencyController@exchangeRates');
+        Route::post('/convert', 'CurrencyController@convert');
+        Route::get('/multi-price', 'CurrencyController@getMultiCurrencyPrice');
+        Route::get('/payment-methods/{currency_code}', 'CurrencyController@getSupportedPaymentMethods');
+        Route::post('/suggest', 'CurrencyController@getCurrencySuggestion');
+        Route::post('/convert-points', 'CurrencyController@convertPointsToCurrency');
+        Route::get('/analytics', 'CurrencyController@getAnalytics');
+    });
 
     Route::get('offline_payment_method_list', 'ConfigController@offline_payment_method_list');
     Route::group(['prefix' => 'auth', 'namespace' => 'Auth'], function () {
@@ -131,10 +142,10 @@ Route::group(['namespace' => 'Api\V1', 'middleware'=>'localization'], function (
             });
 
 
-            Route::post('make-collected-cash-payment', 'DeliverymanController@make_payment')->name('make_payment');
-            Route::post('make-wallet-adjustment', 'DeliverymanController@make_wallet_adjustment')->name('make_wallet_adjustment');
-            Route::get('wallet-payment-list', 'DeliverymanController@wallet_payment_list')->name('wallet_payment_list');
-            Route::get('wallet-provided-earning-list', 'DeliverymanController@wallet_provided_earning_list')->name('wallet_provided_earning_list');
+            Route::post('make-collected-cash-payment', 'DeliverymanController@make_payment')->name('deliveryman.make_payment');
+            Route::post('make-wallet-adjustment', 'DeliverymanController@make_wallet_adjustment')->name('deliveryman.make_wallet_adjustment');
+            Route::get('wallet-payment-list', 'DeliverymanController@wallet_payment_list')->name('deliveryman.wallet_payment_list');
+            Route::get('wallet-provided-earning-list', 'DeliverymanController@wallet_provided_earning_list')->name('deliveryman.wallet_provided_earning_list');
 
 
             // Chatting
@@ -173,9 +184,9 @@ Route::group(['namespace' => 'Api\V1', 'middleware'=>'localization'], function (
 
         Route::put('send-order-otp', 'VendorController@send_order_otp');
 
-        Route::post('make-collected-cash-payment', 'VendorController@make_payment')->name('make_payment');
-        Route::post('make-wallet-adjustment', 'VendorController@make_wallet_adjustment')->name('make_wallet_adjustment');
-        Route::get('wallet-payment-list', 'VendorController@wallet_payment_list')->name('wallet_payment_list');
+        Route::post('make-collected-cash-payment', 'VendorController@make_payment')->name('vendor.make_payment');
+        Route::post('make-wallet-adjustment', 'VendorController@make_wallet_adjustment')->name('vendor.make_wallet_adjustment');
+        Route::get('wallet-payment-list', 'VendorController@wallet_payment_list')->name('vendor.wallet_payment_list');
 
 
         Route::get('get-withdraw-method-list', 'WithdrawMethodController@withdraw_method_list');
@@ -322,11 +333,20 @@ Route::group(['namespace' => 'Api\V1', 'middleware'=>'localization'], function (
     Route::get('stores/details/{id}', 'StoreController@get_details');
 
     Route::group(['middleware'=>['module-check']], function(){
+        // Shared currency preference endpoint for both authenticated customers and guests.
+        // A single route prevents duplicate method/URI registrations where the first route
+        // would otherwise shadow the second one.
+        Route::group(['prefix' => 'customer/currency', 'middleware' => 'apiGuestCheck'], function () {
+            Route::get('preference', 'CurrencyController@getUserCurrency');
+            Route::post('preference', 'CurrencyController@setUserCurrency');
+        });
+
         Route::group(['prefix' => 'customer', 'middleware' => 'auth:api'], function () {
             Route::post('get-data', 'CustomerController@getCustomer');
             Route::post('external-update-data', 'CustomerController@externalUpdateCustomer')->withoutMiddleware(['auth:api','module-check']);
             Route::get('notifications', 'NotificationController@get_notifications');
             Route::get('info', 'CustomerController@info');
+            
             Route::get('update-zone', 'CustomerController@update_zone');
             Route::post('update-profile', 'CustomerController@update_profile');
             Route::post('update-interest', 'CustomerController@update_interest');
@@ -375,6 +395,7 @@ Route::group(['namespace' => 'Api\V1', 'middleware'=>'localization'], function (
 
             //Loyalty
             Route::group(['prefix'=>'loyalty-point'], function() {
+                Route::get('balance', 'LoyaltyPointController@get_loyalty_points');
                 Route::post('point-transfer', 'LoyaltyPointController@point_transfer');
                 Route::get('transactions', 'LoyaltyPointController@transactions');
             });
@@ -521,6 +542,7 @@ Route::group(['namespace' => 'Api\V1', 'middleware'=>'localization'], function (
     Route::get('get-vehicles', 'ConfigController@get_vehicles');
 });
 
-WebSocketsRouter::webSocket('/delivery-man/live-location', DMLocationSocketHandler::class);
+Route::post('delivery-man/live-location', [DeliveryManLocationController::class, 'store'])
+    ->middleware('throttle:120,1');
 
 Route::get('track/link/{id}', [AffiliateLinkController::class, 'trackLink'])->middleware('track-affiliate');

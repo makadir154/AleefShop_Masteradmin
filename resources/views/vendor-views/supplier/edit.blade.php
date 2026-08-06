@@ -1,4 +1,4 @@
-@extends('layouts.vendor.app')
+﻿@extends('layouts.vendor.app')
 @section('title', translate('messages.supplier Edit'))
 
 @section('content')
@@ -7,7 +7,7 @@
         <div class="page-header">
             <h1 class="page-header-title">
                 <span class="page-header-icon">
-                    <img src="{{ asset('public/assets/admin/img/edit.png') }}" class="w--26" alt="">
+                    <img src="{{ public_asset('assets/admin/img/edit.png') }}" class="w--26" alt="">
                 </span>
                 <span>
                     {{ translate('messages.supplier_update') }}
@@ -87,7 +87,7 @@
     <script>
         "use strict";
         $('#reset_btn').click(function() {
-            $('#viewer').attr('src', '{{ asset('storage/app/public/vendor') }}/{{ $supplier['image'] }}');
+            $('#viewer').attr('src', '{{ public_asset('storage/app/public/vendor') }}/{{ $supplier['image'] }}');
         })
     </script>
 @endpush

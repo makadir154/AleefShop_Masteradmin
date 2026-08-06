@@ -1,10 +1,10 @@
-@extends('layouts.admin.app')
+﻿@extends('layouts.admin.app')
 
 @section('title', request()->product_gellary  == 1 ?  translate('Add item') : translate('Edit item'))
 
 @push('css_or_js')
     <meta name="csrf-token" content="{{ csrf_token() }}">
-    <link href="{{ asset('public/assets/admin/css/tags-input.min.css') }}" rel="stylesheet">
+    <link href="{{ public_asset('assets/admin/css/tags-input.min.css') }}" rel="stylesheet">
 @endpush
 
 @section('content')
@@ -16,7 +16,7 @@
         <div class="page-header d-flex flex-wrap __gap-15px justify-content-between align-items-center">
             <h1 class="page-header-title">
                 <span class="page-header-icon">
-                    <img src="{{ asset('public/assets/admin/img/edit.png') }}" class="w--22" alt="">
+                    <img src="{{ public_asset('assets/admin/img/edit.png') }}" class="w--22" alt="">
                 </span>
                 <span>
                     {{ request()->product_gellary  == 1 ?  translate('Add_item') : translate('item_update') }}
@@ -170,7 +170,7 @@
                                             <div id="product_images_{{ $key }}" class="spartan_item_wrapper min-w-176px max-w-176px">
                                                 <img class="img--square onerror-image"
                                                 src="{{ \App\CentralLogics\Helpers::get_full_url('product',$photo['img'] ?? '',$photo['storage']) }}"
-                                                    data-onerror-image="{{ asset('public/assets/admin/img/upload-img.png') }}"
+                                                    data-onerror-image="{{ public_asset('assets/admin/img/upload-img.png') }}"
                                                     alt="Product image">
                                                     {{-- <div class="pen spartan_remove_row"><i class="tio-edit"></i></div> --}}
                                                     <a href="#" data-key={{ $key }} data-photo="{{ $photo['img'] }}"
@@ -191,8 +191,8 @@
                                     </label>
                                     <label class="d-inline-block m-0 position-relative">
                                         <img class="img--176 border onerror-image" id="viewer"
-                                        src="{{ $product['image_full_url'] ?? asset('public/assets/admin/img/upload-img.png') }}"
-                                            data-onerror-image="{{ asset('public/assets/admin/img/upload-img.png') }}"
+                                        src="{{ $product['image_full_url'] ?? public_asset('assets/admin/img/upload-img.png') }}"
+                                            data-onerror-image="{{ public_asset('assets/admin/img/upload-img.png') }}"
                                             alt="thumbnail" />
                                         <div class="icon-file-group">
                                             <div class="icon-file">
@@ -261,7 +261,7 @@
                                             for="exampleFormControlSelect1">{{ translate('messages.sub_category') }}<span
                                                 class="form-label-secondary" data-toggle="tooltip" data-placement="right"
                                                 data-original-title="{{ translate('messages.category_required_warning') }}"><img
-                                                    src="{{ asset('/public/assets/admin/img/info-circle.svg') }}"
+                                                    src="{{ public_asset('assets/admin/img/info-circle.svg') }}"
                                                     alt="{{ translate('messages.category_required_warning') }}"></span></label>
                                         <select name="sub_category_id" class="js-data-example-ajax form-control"
                                             id="sub-categories">
@@ -464,7 +464,7 @@
                                     for="exampleFormControlSelect1">{{ translate('messages.addon') }}<span
                                         class="form-label-secondary" data-toggle="tooltip" data-placement="right"
                                         data-original-title="{{ translate('messages.store_required_warning') }}"><img
-                                            src="{{ asset('/public/assets/admin/img/info-circle.svg') }}"
+                                            src="{{ public_asset('assets/admin/img/info-circle.svg') }}"
                                             alt="{{ translate('messages.store_required_warning') }}"></span></label>
                                 <select name="addon_ids[]" class="form-control js-select2-custom" multiple="multiple"
                                     id="add_on">
@@ -593,7 +593,7 @@
                         </div>
                         <div class="card-body">
                             <div id="add_new_option">
-                                @if (isset($product->food_variations) && count(json_decode($product->food_variations,true))>0)
+                                @if (isset($product->food_variations) && count((json_decode($product->food_variations,true)) ?? [])>0)
                                     @foreach (json_decode($product->food_variations, true) as $key_choice_options => $item)
                                         @if (isset($item['price']))
                                         @break
@@ -609,10 +609,10 @@
                             </div>
 
                                 <!-- Empty Variation -->
-                                @if (!isset($product->food_variations) || count(json_decode($product->food_variations,true))<1)
+                                @if (!isset($product->food_variations) || count((json_decode($product->food_variations,true)) ?? [])<1)
                                 <div id="empty-variation">
                                     <div class="text-center">
-                                        <img src="{{ asset('/public/assets/admin/img/variation.png') }}" alt="">
+                                        <img src="{{ public_asset('assets/admin/img/variation.png') }}" alt="">
                                         <div>{{ translate('No variation added') }}</div>
                                     </div>
                                 </div>
@@ -739,8 +739,8 @@
 
 
 @push('script_2')
-<script src="{{ asset('public/assets/admin') }}/js/tags-input.min.js"></script>
-<script src="{{ asset('public/assets/admin/js/spartan-multi-image-picker.js') }}"></script>
+<script src="{{ public_asset('assets/admin') }}/js/tags-input.min.js"></script>
+<script src="{{ public_asset('assets/admin/js/spartan-multi-image-picker.js') }}"></script>
 <script>
     "use strict";
      let removedImageKeys = [];
@@ -1012,7 +1012,7 @@
     });
 
     $(document).ready(function() {
-        @if (count(json_decode($product['add_ons'], true)) > 0)
+        @if (count((json_decode($product['add_ons'], true)) ?? []) > 0)
             getStoreData(
                 '{{ url('/') }}/admin/store/get-addons?@foreach (json_decode($product['add_ons'], true) as $addon)data[]={{ $addon }}& @endforeach store_id=',
                 '{{ $product['store_id'] }}', 'add_on');
@@ -1424,7 +1424,7 @@
             groupClassName: 'spartan_item_wrapper min-w-176px max-w-176px',
             maxFileSize: '',
             placeholderImage: {
-                image: "{{ asset('public/assets/admin/img/upload-img.png') }}",
+                image: "{{ public_asset('assets/admin/img/upload-img.png') }}",
                 width: '176px'
             },
             dropFileLabel: "Drop Here",
@@ -1465,7 +1465,7 @@
         $('#choice_attributes').val(null).trigger('change');
         $('#customer_choice_options').empty().trigger('change');
         $('#variant_combination').empty().trigger('change');
-        $('#viewer').attr('src', "{{ asset('public/assets/admin/img/upload.png') }}");
+        $('#viewer').attr('src', "{{ public_asset('assets/admin/img/upload.png') }}");
         $("#coba").empty().spartanMultiImagePicker({
             fieldName: 'item_images[]',
             maxCount: 6,
@@ -1473,7 +1473,7 @@
             groupClassName: 'spartan_item_wrapper min-w-176px max-w-176px',
             maxFileSize: '',
             placeholderImage: {
-                image: "{{ asset('public/assets/admin/img/upload-img.png') }}",
+                image: "{{ public_asset('assets/admin/img/upload-img.png') }}",
                 width: '100%'
             },
             dropFileLabel: "Drop Here",

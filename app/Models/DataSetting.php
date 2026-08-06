@@ -32,7 +32,7 @@ class DataSetting extends Model
 
 
     public function getValueAttribute($value){
-        if (count($this->translations) > 0) {
+        if (count(($this->translations) ?? []) > 0) {
             foreach ($this->translations as $translation) {
                 if ($translation['key'] == $this->key) {
                     return $translation['value'];

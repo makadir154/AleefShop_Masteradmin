@@ -12,6 +12,7 @@ use Illuminate\Support\Facades\App;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Foundation\Application;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Facades\Route;
 
 trait  Processor
 {
@@ -91,6 +92,11 @@ trait  Processor
         if (in_array($payment_info->payment_platform, ['web', 'app']) && $payment_info['external_redirect_link'] != null) {
             return redirect($payment_info['external_redirect_link'] . '?flag=' . $payment_flag . '&&token=' . base64_encode($token_string));
         }
-        return redirect()->route('payment-' . $payment_flag, ['token' => base64_encode($token_string)]);
+        $routeName = 'payment-' . $payment_flag;
+        if (!Route::has($routeName)) {
+            $routeName = 'payment-fail';
+        }
+
+        return redirect()->route($routeName, ['token' => base64_encode($token_string)]);
     }
 }

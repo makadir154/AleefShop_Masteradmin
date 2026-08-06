@@ -1,4 +1,4 @@
-@extends('layouts.blank')
+﻿@extends('layouts.blank')
 
 @section('content')
     <!-- Title -->
@@ -24,7 +24,7 @@
                         <span data-bs-toggle="tooltip" data-bs-placement="top" data-bs-custom-class="custom-tooltip"
                               data-bs-title="Click on the section to automatically import database">
 
-                            <img src="{{asset('public/assets/installation')}}/assets/img/svg-icons/info.svg" alt=""
+                            <img src="{{public_asset('assets/installation')}}/assets/img/svg-icons/info.svg" alt=""
                                  class="svg">
                         </span>
             </a>

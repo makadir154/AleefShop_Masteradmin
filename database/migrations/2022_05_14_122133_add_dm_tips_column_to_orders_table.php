@@ -14,7 +14,7 @@ class AddDmTipsColumnToOrdersTable extends Migration
     public function up()
     {
         Schema::table('orders', function (Blueprint $table) {
-            $table->double('dm_tips', 24, 2)->default(0);
+            $table->decimal('dm_tips', 24, 2)->default(0);
         });
     }
 

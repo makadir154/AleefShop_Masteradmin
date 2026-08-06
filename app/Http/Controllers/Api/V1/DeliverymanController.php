@@ -15,6 +15,7 @@ use Illuminate\Http\Request;
 use App\CentralLogics\Helpers;
 use App\Models\BusinessSetting;
 use App\Models\DeliveryHistory;
+use App\Events\DeliveryManLocationUpdated;
 use App\Models\ProvideDMEarning;
 use App\Models\UserNotification;
 use App\Models\WithdrawalMethod;
@@ -22,6 +23,7 @@ use App\CentralLogics\OrderLogic;
 use App\Models\DeliveryManWallet;
 use App\Models\AccountTransaction;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
 use App\Models\DisbursementDetails;
 use App\Http\Controllers\Controller;
 use Illuminate\Support\Facades\Config;
@@ -334,15 +336,47 @@ class DeliverymanController extends Controller
 
     public function record_location_data(Request $request)
     {
-        $dm = DeliveryMan::where(['auth_token' => $request['token']])->first();
-        DeliveryHistory::updateOrCreate(['delivery_man_id' => $dm['id']], [
-            'longitude' => $request['longitude'],
-            'latitude' => $request['latitude'],
-            'time' => now(),
-            'location' => $request['location'],
-            'created_at' => now(),
-            'updated_at' => now()
+        $validated = $request->validate([
+            'token' => ['required', 'string', 'max:255'],
+            'longitude' => ['required', 'numeric', 'between:-180,180'],
+            'latitude' => ['required', 'numeric', 'between:-90,90'],
+            'location' => ['required', 'string', 'max:1000'],
+        ]);
+
+        $dm = DeliveryMan::query()
+            ->where('auth_token', $validated['token'])
+            ->first();
+
+        if (! $dm) {
+            return response()->json(['message' => translate('Invalid delivery man token')], 401);
+        }
+
+        $recordedAt = now();
+
+        DeliveryHistory::query()->updateOrCreate(
+            ['delivery_man_id' => $dm->getKey()],
+            [
+                'longitude' => (float) $validated['longitude'],
+                'latitude' => (float) $validated['latitude'],
+                'time' => $recordedAt,
+                'location' => $validated['location'],
+            ]
+        );
+
+        try {
+            broadcast(new DeliveryManLocationUpdated(
+                deliveryManId: (int) $dm->getKey(),
+                longitude: (float) $validated['longitude'],
+                latitude: (float) $validated['latitude'],
+                location: $validated['location'],
+                recordedAt: $recordedAt->toIso8601String(),
+            ))->toOthers();
+        } catch (\Throwable $exception) {
+            Log::warning('Delivery man location was stored but could not be broadcast.', [
+                'delivery_man_id' => $dm->getKey(),
+                'exception' => $exception->getMessage(),
             ]);
+        }
 
         return response()->json(['message' => translate('location recorded')], 200);
     }

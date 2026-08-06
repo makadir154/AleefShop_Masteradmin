@@ -1,4 +1,4 @@
-@extends('layouts.vendor.app')
+﻿@extends('layouts.vendor.app')
 @section('title', translate('messages.Supplier Add'))
 @push('css_or_js')
     <meta name="csrf-token" content="{{ csrf_token() }}">
@@ -10,7 +10,7 @@
         <div class="page-header">
             <h1 class="page-header-title">
                 <span class="page-header-icon">
-                    <img src="{{ asset('public/assets/admin/img/role.png') }}" class="w--26" alt="">
+                    <img src="{{ public_asset('assets/admin/img/role.png') }}" class="w--26" alt="">
                 </span>
                 <span>
                     {{ translate('messages.add_new_supplier') }}
@@ -83,7 +83,7 @@
     <script>
         "use strict";
         $('#reset_btn').click(function() {
-            $('#viewer').attr('src', '{{ asset('public/assets/admin/img/160x160/img1.jpg') }}');
+            $('#viewer').attr('src', '{{ public_asset('assets/admin/img/160x160/img1.jpg') }}');
         })
         $("#customFileUpload").change(function () {
     readURL(this, 'viewer');

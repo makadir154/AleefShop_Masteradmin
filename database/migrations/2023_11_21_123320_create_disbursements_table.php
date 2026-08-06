@@ -15,7 +15,7 @@ return new class extends Migration
             $table->id();
             $table->string('title');
             $table->text('description')->nullable();
-            $table->double('total_amount', 23, 3)->default(0);
+            $table->decimal('total_amount', 23, 3)->default(0);
             $table->string('status')->default('pending');
             $table->string('created_for');
             $table->timestamps();

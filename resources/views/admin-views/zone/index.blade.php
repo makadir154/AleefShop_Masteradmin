@@ -1,4 +1,4 @@
-@extends('layouts.admin.app')
+﻿@extends('layouts.admin.app')
 
 @section('title',translate('Add new zone'))
 
@@ -13,7 +13,7 @@
         <div class="page-header">
             <h1 class="page-header-title">
                 <span class="page-header-icon">
-                    <img src="{{asset('public/assets/admin/img/zone.png')}}" class="w--26" alt="">
+                    <img src="{{public_asset('assets/admin/img/zone.png')}}" class="w--26" alt="">
                 </span>
                 <span>
                     {{translate('messages.Add_New_Business_Zone')}}
@@ -51,7 +51,7 @@
                                     </div>
                                 </div>
                                 <div class="instructions-image mt-4">
-                                    <img src="{{asset('public/assets/admin/img/instructions.gif')}}" alt="instructions">
+                                    <img src="{{public_asset('assets/admin/img/instructions.gif')}}" alt="instructions">
                                 </div>
                             </div>
                         </div>
@@ -75,7 +75,7 @@
                                         <span class="form-label-secondary text-danger"
                                         data-toggle="tooltip" data-placement="right"
                                         data-original-title="{{ translate('Choose_your_preferred_language_&_set_your_zone_name.') }}"><img
-                                        src="{{ asset('/public/assets/admin/img/info-circle.svg') }}"
+                                        src="{{ public_asset('assets/admin/img/info-circle.svg') }}"
                                         alt="{{ translate('messages.veg_non_veg') }}"></span>
                                     </ul>
 
@@ -106,6 +106,57 @@
                                         </div>
                                     @endforeach
                                 @endif
+                                </div>
+
+                                <div class="row mb-3">
+                                    <div class="form-group col-md-6">
+                                        <label class="input-label" for="country_id">
+                                            {{ translate('messages.country') }}
+                                            <span class="text-danger">*</span>
+                                        </label>
+                                        <select name="country_id" id="country_id" class="form-control js-select2-custom" required>
+                                            <option value="">{{ translate('messages.select_country') }}</option>
+                                            @foreach($countries as $country)
+                                                <option value="{{ $country->id }}" 
+                                                    data-currency-code="{{ $country->currency_code }}"
+                                                    data-currency-symbol="{{ $country->currency_symbol }}"
+                                                    {{ $selectedCountryId == $country->id ? 'selected' : '' }}>
+                                                    {{ $country->name }}
+                                                </option>
+                                            @endforeach
+                                        </select>
+                                    </div>
+
+                                    <div class="form-group col-md-6">
+                                        <label class="input-label" for="state_id">
+                                            State
+                                        </label>
+                                        <select name="state_id" id="state_id" class="form-control js-select2-custom" disabled>
+                                            <option value="">Select State</option>
+                                        </select>
+                                    </div>
+                                </div>
+
+                                <div class="row mb-3">
+                                    <div class="form-group col-md-6">
+                                        <label class="input-label" for="city_id">
+                                            City
+                                        </label>
+                                        <select name="city_id" id="city_id" class="form-control js-select2-custom" disabled>
+                                            <option value="">Select City</option>
+                                        </select>
+                                    </div>
+
+                                    <div class="form-group col-md-6">
+                                        <label class="input-label" for="currency_display">
+                                            {{ translate('messages.currency') }}
+                                        </label>
+                                        <input type="text" id="currency_display" class="form-control" readonly 
+                                            placeholder="Auto-filled from country">
+                                        <input type="hidden" name="currency_code" id="currency_code">
+                                        <input type="hidden" name="currency_symbol" id="currency_symbol">
+                                    </div>
+                                    </div>
                                 </div>
 
                                 <div class="form-group mb-3 d-none">
@@ -165,13 +216,13 @@
                                     <span class="dropdown-header">{{ translate('messages.download_options') }}</span>
                                     <a id="export-excel" class="dropdown-item" href="{{route('admin.business-settings.zone.export', ['type'=>'excel',request()->getQueryString()])}}">
                                         <img class="avatar avatar-xss avatar-4by3 mr-2"
-                                            src="{{ asset('public/assets/admin') }}/svg/components/excel.svg"
+                                            src="{{ public_asset('assets/admin') }}/svg/components/excel.svg"
                                             alt="Image Description">
                                         {{ translate('messages.excel') }}
                                     </a>
                                     <a id="export-csv" class="dropdown-item" href="{{route('admin.business-settings.zone.export', ['type'=>'csv',request()->getQueryString()])}}">
                                         <img class="avatar avatar-xss avatar-4by3 mr-2"
-                                            src="{{ asset('public/assets/admin') }}/svg/components/placeholder-csv-format.svg"
+                                            src="{{ public_asset('assets/admin') }}/svg/components/placeholder-csv-format.svg"
                                             alt="Image Description">
                                         .{{ translate('messages.csv') }}
                                     </a>
@@ -229,8 +280,8 @@
                                             <input type="checkbox" class="toggle-switch-input dynamic-checkbox"
                                                    data-id="status-{{$zone['id']}}"
                                                    data-type="status"
-                                                   data-image-on='{{asset('/public/assets/admin/img/modal')}}/zone-status-on.png'
-                                                   data-image-off="{{asset('/public/assets/admin/img/modal')}}/zone-status-off.png"
+                                                   data-image-on='{{public_asset('assets/admin/img/modal')}}/zone-status-on.png'
+                                                   data-image-off="{{public_asset('assets/admin/img/modal')}}/zone-status-off.png"
                                                    data-title-on="{{translate('Want_to_activate_this_Zone?')}}"
                                                    data-title-off="{{translate('Want_to_deactivate_this_Zone?')}}"
                                                    data-text-on="<p>{{translate('If_you_activate_this_zone,_Customers_can_see_all_stores_&_products_available_under_this_Zone_from_the_Customer_App_&_Website.')}}</p>"
@@ -320,7 +371,7 @@
                     </div>
                     @if(count($zones) === 0)
                     <div class="empty--data">
-                        <img src="{{asset('/public/assets/admin/svg/illustrations/sorry.svg')}}" alt="public">
+                        <img src="{{public_asset('assets/admin/svg/illustrations/sorry.svg')}}" alt="public">
                         <h5>
                             {{translate('no_data_found')}}
                         </h5>
@@ -343,7 +394,7 @@
                         {{translate("NEXT_IMPORTANT_STEP:_You_need_to_select_‘Payment_Method’_and_add_‘Business_Modules’_with_other_details_from_the_Zone_Settings._If_you_don’t_finish_the_setup,_the_Zone_you_created_won’t_function_properly.")}}
                     </p>
                 </div>
-                <img src="{{asset('/public/assets/admin/img/zone-settings-popup-arrow.gif')}}" alt="admin/img" class="w-100">
+                <img src="{{public_asset('assets/admin/img/zone-settings-popup-arrow.gif')}}" alt="admin/img" class="w-100">
                 <div class="mt-3 d-flex flex-wrap align-items-center justify-content-between">
                     <label class="form-check form--check m-0">
                         <input type="checkbox" class="form-check-input rounded redirect-url" data-url="{{route('admin.business-settings.zone.instruction')}}">
@@ -370,7 +421,7 @@
                 </div>
                 <div class="modal-body pt-0">
                     <div class="text-center mb-20">
-                        <img src="{{asset('/public/assets/admin/img/zone-status-on.png')}}" alt="" class="mb-20">
+                        <img src="{{public_asset('assets/admin/img/zone-status-on.png')}}" alt="" class="mb-20">
                         <h5 class="modal-title">{{translate('By switching the status to “ON”,  this zone and under all the functionality of this zone will be turned on')}}</h5>
                         <p class="txt">
                             {{translate("In the user app & website all stores & products  already assigned under this zone will show to the customers")}}
@@ -688,5 +739,113 @@
                 lastpolygon.setMap(null);
                 $('#coordinates').val(null);
             })
+
+        // Cascading Dropdowns for Country -> State -> City -> Currency
+        $(document).ready(function() {
+            console.log('Cascading dropdowns initialized');
+            
+            // When country changes
+            $('#country_id').on('change', function() {
+                const countryId = $(this).val();
+                const selectedOption = $(this).find('option:selected');
+                const currencyCode = selectedOption.data('currency-code');
+                const currencySymbol = selectedOption.data('currency-symbol');
+                
+                console.log('Country changed:', countryId);
+                
+                // Reset dependent dropdowns
+                $('#state_id').html('<option value="">Select State</option>').prop('disabled', true).trigger('change');
+                $('#city_id').html('<option value="">Select City</option>').prop('disabled', true).trigger('change');
+                
+                // Update currency
+                if (currencyCode && currencySymbol) {
+                    $('#currency_display').val(currencyCode + ' (' + currencySymbol + ')');
+                    $('#currency_code').val(currencyCode);
+                    $('#currency_symbol').val(currencySymbol);
+                    console.log('Currency updated:', currencyCode, currencySymbol);
+                } else {
+                    $('#currency_display').val('');
+                    $('#currency_code').val('');
+                    $('#currency_symbol').val('');
+                }
+                
+                if (!countryId) {
+                    console.log('No country selected, returning');
+                    return;
+                }
+                
+                // Load states for selected country using existing API
+                console.log('Loading states for country:', countryId);
+                $.ajax({
+                    url: '{{ route('admin.zone.get-states-by-country') }}',
+                    type: 'GET',
+                    data: { country_id: countryId },
+                    success: function(response) {
+                        console.log('States response:', response);
+                        if (response.success && response.states && response.states.length > 0) {
+                            let options = '<option value="">Select State</option>';
+                            response.states.forEach(function(state) {
+                                options += `<option value="${state.id}">${state.name}</option>`;
+                            });
+                            $('#state_id').html(options).prop('disabled', false);
+                            console.log('Loaded', response.states.length, 'states');
+                        } else {
+                            $('#state_id').html('<option value="">No states available</option>');
+                            console.log('No states found for country');
+                        }
+                    },
+                    error: function(xhr, status, error) {
+                        console.error('Error loading states:', error, xhr.responseText);
+                        toastr.error('Failed to load states');
+                    }
+                });
+            });
+            
+            // When state changes
+            $('#state_id').on('change', function() {
+                const stateId = $(this).val();
+                
+                console.log('State changed:', stateId);
+                
+                // Reset city dropdown
+                $('#city_id').html('<option value="">Select City</option>').prop('disabled', true).trigger('change');
+                
+                if (!stateId) {
+                    console.log('No state selected, returning');
+                    return;
+                }
+                
+                // Load cities for selected state using existing API
+                console.log('Loading cities for state:', stateId);
+                $.ajax({
+                    url: '{{ route('admin.zone.get-cities-by-state') }}',
+                    type: 'GET',
+                    data: { state_id: stateId },
+                    success: function(response) {
+                        console.log('Cities response:', response);
+                        if (response.success && response.cities && response.cities.length > 0) {
+                            let options = '<option value="">Select City</option>';
+                            response.cities.forEach(function(city) {
+                                options += `<option value="${city.id}">${city.name}</option>`;
+                            });
+                            $('#city_id').html(options).prop('disabled', false);
+                            console.log('Loaded', response.cities.length, 'cities');
+                        } else {
+                            $('#city_id').html('<option value="">No cities available</option>');
+                            console.log('No cities found for state');
+                        }
+                    },
+                    error: function(xhr, status, error) {
+                        console.error('Error loading cities:', error, xhr.responseText);
+                        toastr.error('Failed to load cities');
+                    }
+                });
+            });
+            
+            // Trigger country change on page load if country is pre-selected
+            if ($('#country_id').val()) {
+                $('#country_id').trigger('change');
+            }
+        });
         </script>
 @endpush

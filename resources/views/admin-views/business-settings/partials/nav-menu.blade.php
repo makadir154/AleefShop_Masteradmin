@@ -1,4 +1,4 @@
-<div class="d-flex flex-wrap justify-content-between align-items-center mb-5 mt-4 __gap-12px">
+﻿<div class="d-flex flex-wrap justify-content-between align-items-center mb-5 mt-4 __gap-12px">
     <div class="js-nav-scroller hs-nav-scroller-horizontal mt-2">
         <!-- Nav -->
         <ul class="nav nav-tabs border-0 nav--tabs nav--pills">
@@ -46,7 +46,7 @@
         <div class="blinkings active">
             <i class="tio-info-outined"></i>
             <div class="business-notes">
-                <h6><img src="{{asset('/public/assets/admin/img/notes.png')}}" alt=""> {{translate('Note')}}</h6>
+                <h6><img src="{{public_asset('assets/admin/img/notes.png')}}" alt=""> {{translate('Note')}}</h6>
                 <div>
                     @if (Request::is('admin/business-settings/business-setup/refund-settings'))
                     {{ translate('messages.*If_the_Admin_enables_the_‘Refund_Request_Mode’,_customers_can_request_a_refund.') }}

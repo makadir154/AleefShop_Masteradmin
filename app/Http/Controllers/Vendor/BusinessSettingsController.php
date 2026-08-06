@@ -44,6 +44,8 @@ class BusinessSettingsController extends Controller
         }
 
         $store->minimum_order = $request->minimum_order??0;
+        $store->country_code = $request->country_code;
+        $store->currency_code = $request->currency_code;
         $store->gst = json_encode(['status'=>$request->gst_status, 'code'=>$request->gst]);
         // $store->delivery_charge = $store->self_delivery_system?$request->delivery_charge??0: $store->delivery_charge;
         $store->minimum_shipping_charge = $store->sub_self_delivery?$request->minimum_delivery_charge??0: $store->minimum_shipping_charge;

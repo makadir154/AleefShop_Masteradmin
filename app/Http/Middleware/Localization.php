@@ -33,7 +33,7 @@ class Localization
         } catch (\Exception $exception) {
             info($exception->getMessage());
         }
-        if ($request->is('store-panel*')) {
+        if ($request->is('store-erp*')) {
             if (session()->has('vendor_local')) {
                 App::setLocale(session()->get('vendor_local'));
             }

@@ -7,11 +7,11 @@
                 @php($store_logo = \App\Models\BusinessSetting::where(['key' => 'logo'])->first())
                 <a class="navbar-brand" href="{{ route('admin.dispatch.dashboard') }}" aria-label="Front">
                     <img class="navbar-brand-logo initial--36 onerror-image onerror-image"
-                         data-onerror-image="{{ asset('public/assets/admin/img/160x160/img2.jpg') }}"
+                         data-onerror-image="{{ public_asset('assets/admin/img/160x160/img2.jpg') }}"
                          src="{{\App\CentralLogics\Helpers::get_full_url('business', $store_logo?->value?? '', $store_logo?->storage[0]?->value ?? 'public','favicon')}}"
                          alt="Logo">
                     <img class="navbar-brand-logo-mini initial--36 onerror-image onerror-image"
-                         data-onerror-image="{{ asset('public/assets/admin/img/160x160/img2.jpg') }}"
+                         data-onerror-image="{{ public_asset('assets/admin/img/160x160/img2.jpg') }}"
                          src="{{\App\CentralLogics\Helpers::get_full_url('business', $store_logo?->value?? '', $store_logo?->storage[0]?->value ?? 'public','favicon')}}"
                          alt="Logo">
                 </a>
@@ -340,7 +340,7 @@
 {{--                                </li>--}}
 
                                 {{-- <li class="navbar-vertical-aside-has-menu {{ Request::is('admin/business-settings/login_page*') ? 'active' : '' }}">
-                                    <a class="nav-link " href="{{ route('admin.business-settings.login_page') }}"
+                                    <a class="nav-link " href="{{ route('admin.business-settings.login-settings.index') }}"
                                        title="{{ translate('messages.login_page') }}">
                                         <span class="tio-circle nav-indicator-icon"></span>
                                         <span class="text-truncate">{{ translate('messages.login_page') }}</span>
@@ -424,7 +424,8 @@
                     <!-- End Dashboards -->
 
 
-                    @if(count(config('addon_admin_routes'))>0)
+                    @php($addonAdminRoutes = (array) config('addon_admin_routes', []))
+                    @if(count($addonAdminRoutes) > 0)
                         <li class="nav-item">
                             <small
                                 class="nav-subtitle">{{translate('messages.addon_menus')}}</small>
@@ -438,8 +439,8 @@
                             </a>
                             <ul class="js-navbar-vertical-aside-submenu nav nav-sub"
                                 style="display: {{Request::is('admin/payment/configuration/*') || Request::is('admin/sms/configuration/*')?'block':'none'}}">
-                                @foreach(config('addon_admin_routes') as $routes)
-                                    @foreach($routes as $route)
+                                @foreach($addonAdminRoutes as $routes)
+                                    @foreach((array) $routes as $route)
                                         <li class="navbar-vertical-aside-has-menu {{Request::is($route['path'])  ? 'active' :''}}">
                                             <a class="js-navbar-vertical-aside-menu-link nav-link "
                                                href="{{ $route['url'] }}" title="{{ translate($route['name']) }}">
@@ -470,7 +471,7 @@
                                 <div class="cmn--media right-dropdown-icon d-flex align-items-center">
                                     <div class="avatar avatar-sm avatar-circle">
                                         <img class="avatar-img onerror-image"
-                                             data-onerror-image="{{asset('public/assets/admin/img/160x160/img1.jpg')}}"
+                                             data-onerror-image="{{public_asset('assets/admin/img/160x160/img1.jpg')}}"
 
                                              src="{{auth('admin')->user()?->toArray()['image_full_url']}}"
 
@@ -493,7 +494,7 @@
                                     <div class="media align-items-center">
                                         <div class="avatar avatar-sm avatar-circle mr-2">
                                             <img class="avatar-img onerror-image"
-                                                 data-onerror-image="{{asset('public/assets/admin/img/160x160/img1.jpg')}}"
+                                                 data-onerror-image="{{public_asset('assets/admin/img/160x160/img1.jpg')}}"
 
                                                  src="{{auth('admin')->user()?->toArray()['image_full_url']}}"
 

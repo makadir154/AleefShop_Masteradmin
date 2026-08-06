@@ -48,7 +48,7 @@
             </span>
         @endif
     </td>
-    <td>{{\App\CentralLogics\Helpers::format_currency($order['order_amount'])}}</td>
+    <td>{{\App\CentralLogics\Helpers::format_currency_by_store($order['order_amount'], $store)}}</td>
     <td class="text-capitalize text-center">
         @if($order['order_status']=='pending')
             <span class="badge badge-soft-info">

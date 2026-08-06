@@ -14,7 +14,7 @@ class ReactTestimonial extends Model
     protected $appends = ['reviewer_image_full_url','company_image_full_url'];
     public function getReviewerImageFullUrlAttribute(){
         $value = $this->reviewer_image;
-        if (count($this->storage) > 0) {
+        if (count(($this->storage) ?? []) > 0) {
             foreach ($this->storage as $storage) {
                 if ($storage['key'] == 'reviewer_image') {
                     return Helpers::get_full_url('reviewer_image',$value,$storage['value']);
@@ -26,7 +26,7 @@ class ReactTestimonial extends Model
     }
     public function getCompanyImageFullUrlAttribute(){
         $value = $this->company_image;
-        if (count($this->storage) > 0) {
+        if (count(($this->storage) ?? []) > 0) {
             foreach ($this->storage as $storage) {
                 if ($storage['key'] == 'company_image') {
                     return Helpers::get_full_url('reviewer_company_image',$value,$storage['value']);

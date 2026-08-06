@@ -64,6 +64,7 @@ class ReportController extends Controller
         $store_id = $request->query('store_id', 'all');
         $store = is_numeric($store_id) ? Store::findOrFail($store_id) : null;
         $filter = $request->query('filter', 'all_time');
+        $currencyCode = $this->resolveReportCurrencyCode($zone, $store);
 
         $order_transactions = OrderTransaction::with('order', 'order.details', 'order.customer', 'order.store')->when(isset($zone), function ($query) use ($zone) {
             return $query->where('zone_id', $zone->id);
@@ -258,7 +259,7 @@ class ReportController extends Controller
             })->orderBy('created_at', 'desc')
             ->sum(DB::raw('original_delivery_charge + dm_tips'));
 
-        return view('admin-views.report.day-wise-report', compact('order_transactions', 'zone', 'store', 'filter', 'admin_earned', 'admin_earned_delivery_commission', 'store_earned', 'deliveryman_earned','key'));
+        return view('admin-views.report.day-wise-report', compact('order_transactions', 'zone', 'store', 'filter', 'admin_earned', 'admin_earned_delivery_commission', 'store_earned', 'deliveryman_earned', 'key', 'currencyCode'));
     }
 
     public function day_wise_export(Request $request)
@@ -276,6 +277,7 @@ class ReportController extends Controller
         $store_id = $request->query('store_id', 'all');
         $store = is_numeric($store_id) ? Store::findOrFail($store_id) : null;
         $filter = $request->query('filter', 'all_time');
+        $currencyCode = $this->resolveReportCurrencyCode($zone, $store);
 
         $order_transactions = OrderTransaction::when(isset($zone), function ($query) use ($zone) {
             return $query->where('zone_id', $zone->id);
@@ -575,6 +577,7 @@ class ReportController extends Controller
                 'delivered'=>$delivered,
                 'canceled'=>$canceled,
                 'filter'=>$filter,
+                'currency_code'=>$currencyCode,
             ];
 
         if ($request->type == 'excel') {
@@ -618,6 +621,30 @@ class ReportController extends Controller
         $items = $this->get_item_data($request);
         $items =  $items->paginate(config('default_pagination'))->withQueryString();
         return view('admin-views.report.item-wise-report', compact('zone', 'store', 'category', 'items', 'filter'));
+    }
+
+    private function resolveReportCurrencyCode($zone, $store): ?string
+    {
+        $currencyCode = null;
+
+        if ($zone) {
+            if (!empty($zone->currency_code)) {
+                $currencyCode = $zone->currency_code;
+            }
+            if (!empty($zone->country_code)) {
+                $currencyCode = Helpers::getCurrencyByCountryCode($zone->country_code);
+            }
+        }
+
+        if (!$currencyCode && $store) {
+            if (!empty($store->currency_code)) {
+                $currencyCode = $store->currency_code;
+            } elseif (!empty($store->country_code)) {
+                $currencyCode = Helpers::getCurrencyByCountryCode($store->country_code);
+            }
+        }
+
+        return $currencyCode ?: session('selected_currency') ?: null;
     }
 
 
@@ -1137,6 +1164,8 @@ class ReportController extends Controller
         $key = explode(' ', $request['search']);
 
         $filter = $request->query('filter', 'all_time');
+        $currencyCode = session('selected_currency');
+        $currencySymbol = $currencyCode ? Helpers::get_currency_symbol($currencyCode) : Helpers::currency_symbol();
 
         $stores = Store::with('orders')
             ->when(isset($key), function ($query) use ($key) {
@@ -1329,7 +1358,7 @@ class ReportController extends Controller
                 $data = $monthly_order;
         }
 
-        return view('admin-views.report.store-summary-report', compact('stores', 'new_stores', 'orders', 'order_payment_methods', 'items', 'monthly_order', 'label', 'data', 'filter', 'total_order_amount', 'total_ongoing', 'total_canceled', 'total_delivered'));
+        return view('admin-views.report.store-summary-report', compact('stores', 'new_stores', 'orders', 'order_payment_methods', 'items', 'monthly_order', 'label', 'data', 'filter', 'total_order_amount', 'total_ongoing', 'total_canceled', 'total_delivered', 'currencyCode', 'currencySymbol'));
     }
 
     public function store_summary_search(Request $request)
@@ -1337,6 +1366,7 @@ class ReportController extends Controller
         $key = explode(' ', $request['search']);
 
         $filter = $request->query('filter', 'all_time');
+        $currencyCode = session('selected_currency');
 
         $stores = Store::with('orders')
             ->when(isset($filter) && $filter == 'this_year', function ($query) {
@@ -1383,7 +1413,7 @@ class ReportController extends Controller
 
         return response()->json([
             'count' => count($stores),
-            'view' => view('admin-views.report.partials._store_summary_table', compact('stores'))->render()
+            'view' => view('admin-views.report.partials._store_summary_table', compact('stores', 'currencyCode'))->render()
         ]);
     }
 
@@ -1543,10 +1573,10 @@ class ReportController extends Controller
             $to = Carbon::parse($to);
             $from = Carbon::parse($from);
 
-            $years_count = $to->diffInYears($from);
-            $months_count = $to->diffInMonths($from);
-            $weeks_count = $to->diffInWeeks($from);
-            $days_count = $to->diffInDays($from);
+            $years_count = (int) $to->diffInYears($from);
+            $months_count = (int) $to->diffInMonths($from);
+            $weeks_count = (int) $to->diffInWeeks($from);
+            $days_count = (int) $to->diffInDays($from);
 
 
             if ($years_count > 0) {
@@ -2053,10 +2083,10 @@ class ReportController extends Controller
             $to = Carbon::parse($to);
             $from = Carbon::parse($from);
 
-            $years_count = $to->diffInYears($from);
-            $months_count = $to->diffInMonths($from);
-            $weeks_count = $to->diffInWeeks($from);
-            $days_count = $to->diffInDays($from);
+            $years_count = (int) $to->diffInYears($from);
+            $months_count = (int) $to->diffInMonths($from);
+            $weeks_count = (int) $to->diffInWeeks($from);
+            $days_count = (int) $to->diffInDays($from);
 
             // dd($days_count);
 
@@ -2418,6 +2448,7 @@ class ReportController extends Controller
             $total_ongoing = $orders->whereIn('order_status', ['pending', 'accepted', 'confirmed', 'processing', 'handover', 'picked_up'])->count();
             $total_canceled = $orders->whereIn('order_status', ['failed', 'canceled'])->count();
             $total_delivered = $orders->whereIn('order_status', ['delivered'])->count();
+            $currencyCode = session('selected_currency');
 
             $data = [
                 'stores'=>$stores,
@@ -2428,10 +2459,11 @@ class ReportController extends Controller
                 'total_ongoing'=>$total_ongoing,
                 'total_canceled'=>$total_canceled,
                 'total_delivered'=>$total_delivered,
-                'cash_payments'=>count($order_payment_methods)>0?\App\CentralLogics\Helpers::number_format_short(isset($order_payment_methods[0])?$order_payment_methods[0]->total_order_amount:0):0,
-                'digital_payments'=>count($order_payment_methods)>0?\App\CentralLogics\Helpers::number_format_short(isset($order_payment_methods[1])?$order_payment_methods[1]->total_order_amount:0):0,
-                'wallet_payments'=>count($order_payment_methods)>0?\App\CentralLogics\Helpers::number_format_short(isset($order_payment_methods[2])?$order_payment_methods[2]->total_order_amount:0):0,
+                'cash_payments'=>count($order_payment_methods)>0?(isset($order_payment_methods[0])?$order_payment_methods[0]->total_order_amount:0):0,
+                'digital_payments'=>count($order_payment_methods)>0?(isset($order_payment_methods[1])?$order_payment_methods[1]->total_order_amount:0):0,
+                'wallet_payments'=>count($order_payment_methods)>0?(isset($order_payment_methods[2])?$order_payment_methods[2]->total_order_amount:0):0,
                 'filter'=>$filter,
+                'currency_code'=>$currencyCode,
             ];
         if ($request->type == 'excel') {
             return Excel::download(new StoreSummaryReportExport($data), 'StoreSummaryReport.xlsx');

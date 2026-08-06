@@ -1,4 +1,4 @@
-@extends('layouts.admin.app')
+﻿@extends('layouts.admin.app')
 
 @section('title',translate('Edit_Cashback_Offer'))
 
@@ -8,7 +8,7 @@
         <div class="page-header">
             <h1 class="page-header-title">
                 <span class="page-header-icon">
-                    <img src="{{asset('public/assets/admin/img/Create_Cashback_Offer.png')}}" class="w--26" alt="">
+                    <img src="{{public_asset('assets/admin/img/Create_Cashback_Offer.png')}}" class="w--26" alt="">
                 </span>
                 <span>
                     {{translate('messages.Edit_Cashback_Offer')}}

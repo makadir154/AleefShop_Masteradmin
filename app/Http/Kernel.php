@@ -18,7 +18,6 @@ class Kernel extends HttpKernel
     protected $middleware = [
         // \App\Http\Middleware\TrustHosts::class,
         // \App\Http\Middleware\TrustProxies::class,
-        // \Fruitcake\Cors\HandleCors::class,
         \App\Http\Middleware\PreventRequestsDuringMaintenance::class,
         \Illuminate\Foundation\Http\Middleware\ValidatePostSize::class,
         \App\Http\Middleware\TrimStrings::class,
@@ -78,7 +77,12 @@ class Kernel extends HttpKernel
         'current-module' => \App\Http\Middleware\CurrentModule::class,
         'apiGuestCheck' => \App\Http\Middleware\APIGuestMiddleware::class,
         'subscription' => \App\Http\Middleware\Subscription::class,
+        'country-currency' => \App\Http\Middleware\SetCountryCurrency::class,
         'track-affiliate' => \App\Http\Middleware\TrackAffiliateLink::class,
+        'store-panel.auth' => \App\Http\Middleware\StorePanel\AuthenticateStorePanel::class,
+        'store-panel.context' => \App\Http\Middleware\StorePanel\EnsureStoreContext::class,
+        'store-panel.module' => \App\Http\Middleware\StorePanel\EnsureModuleFeature::class,
+        'store-panel.permission' => \App\Http\Middleware\StorePanel\CheckPermission::class,
 
     ];
 }

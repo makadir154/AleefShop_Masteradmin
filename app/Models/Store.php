@@ -91,6 +91,9 @@ class Store extends Model
         'latitude',
         'longitude',
         'address',
+        'country_code',
+        'currency_code',
+        'store_category',
         'footer_text',
         'minimum_order',
         'comission',
@@ -142,6 +145,7 @@ class Store extends Model
         'minimum_order' => 'float',
         'comission' => 'float',
         'tax' => 'float',
+        'coin' => 'float',
         'minimum_shipping_charge' => 'float',
         'maximum_shipping_charge'=>'float',
         'per_km_shipping_charge' => 'float',
@@ -175,7 +179,10 @@ class Store extends Model
         'reviews_comments_count'=>'integer',
         'package_id'=>'integer',
         'distance' => 'float',
-        'is_affiliate_enable' => 'boolean'
+        'is_affiliate_enable' => 'boolean',
+        'store_category' => 'string',
+        'country_code' => 'string',
+        'currency_code' => 'string'
     ];
 
     /**
@@ -205,7 +212,7 @@ class Store extends Model
      * @return mixed
      */
     public function getNameAttribute($value){
-        if (count($this->translations) > 0) {
+        if (count(($this->translations) ?? []) > 0) {
             foreach ($this->translations as $translation) {
                 if ($translation['key'] == 'name') {
                     return $translation['value'];
@@ -222,7 +229,7 @@ class Store extends Model
      */
     public function getAddressAttribute($value): mixed
     {
-        if (count($this->translations) > 0) {
+        if (count(($this->translations) ?? []) > 0) {
             foreach ($this->translations as $translation) {
                 if ($translation['key'] == 'address') {
                     return $translation['value'];
@@ -281,7 +288,7 @@ class Store extends Model
 
     public function getLogoFullUrlAttribute(){
         $value = $this->logo;
-        if (count($this->storage) > 0) {
+        if (count(($this->storage) ?? []) > 0) {
             foreach ($this->storage as $storage) {
                 if ($storage['key'] == 'logo') {
                     return Helpers::get_full_url('store',$value,$storage['value']);
@@ -293,7 +300,7 @@ class Store extends Model
     }
     public function getCoverPhotoFullUrlAttribute(){
         $value = $this->cover_photo;
-        if (count($this->storage) > 0) {
+        if (count(($this->storage) ?? []) > 0) {
             foreach ($this->storage as $storage) {
                 if ($storage['key'] == 'cover_photo') {
                     return Helpers::get_full_url('store/cover',$value,$storage['value']);
@@ -305,7 +312,7 @@ class Store extends Model
     }
     public function getMetaImageFullUrlAttribute(){
         $value = $this->meta_image;
-        if (count($this->storage) > 0) {
+        if (count(($this->storage) ?? []) > 0) {
             foreach ($this->storage as $storage) {
                 if ($storage['key'] == 'meta_image') {
                     return Helpers::get_full_url('store',$value,$storage['value']);
@@ -441,6 +448,14 @@ class Store extends Model
     public function zone(): BelongsTo
     {
         return $this->belongsTo(Zone::class);
+    }
+
+    /**
+     * @return BelongsTo
+     */
+    public function currency(): BelongsTo
+    {
+        return $this->belongsTo(Currency::class, 'currency_code', 'currency_code');
     }
 
     /**

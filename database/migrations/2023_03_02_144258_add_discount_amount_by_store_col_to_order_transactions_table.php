@@ -14,7 +14,7 @@ class AddDiscountAmountByStoreColToOrderTransactionsTable extends Migration
     public function up()
     {
         Schema::table('order_transactions', function (Blueprint $table) {
-            $table->double('discount_amount_by_store',23, 3)->default(0)->nullable();
+            $table->decimal('discount_amount_by_store', 23, 3)->default(0)->nullable();
         });
     }
 

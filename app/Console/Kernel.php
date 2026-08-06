@@ -24,6 +24,9 @@ class Kernel extends ConsoleKernel
      */
     protected function schedule(Schedule $schedule)
     {
+        // Update exchange rates every 6 hours
+        $schedule->command('currency:update-rates')->everySixHours();
+        
         // $schedule->command('inspire')->hourly();
     }
 

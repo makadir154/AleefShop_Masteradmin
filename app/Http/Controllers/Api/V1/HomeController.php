@@ -56,7 +56,7 @@ class HomeController extends Controller
         $data = DataSetting::withoutGlobalScope('translate')->with(['translations' => function ($query) use ($lang) {
             return $query->where('locale', $lang);
         }])->where(['key' => $name])->first();
-        if($data && count($data->translations)>0){
+        if($data && count(($data->translations) ?? [])>0){
             $data = $data->translations[0]['value'];
         }else{
             $data = $data ? $data->value: '';

@@ -75,7 +75,7 @@ class Brand extends Model
 
     public function getImageFullUrlAttribute(){
         $value = $this->image;
-        if (count($this->storage) > 0) {
+        if (count(($this->storage) ?? []) > 0) {
             foreach ($this->storage as $storage) {
                 if ($storage['key'] == 'image') {
                     return Helpers::get_full_url('brand',$value,$storage['value']);
@@ -140,7 +140,7 @@ class Brand extends Model
      */
     public function getNameAttribute($value): mixed
     {
-        if (count($this->translations) > 0) {
+        if (count(($this->translations) ?? []) > 0) {
             foreach ($this->translations as $translation) {
                 if ($translation['key'] == 'name') {
                     return $translation['value'];

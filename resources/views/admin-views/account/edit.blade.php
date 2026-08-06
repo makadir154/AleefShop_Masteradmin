@@ -17,7 +17,7 @@
             <h4 class="text-capitalize">{{translate('messages.add_account_transaction')}}</h4>
         </div>
         <div class="card-body">
-            <form action="{{route('admin.account-transaction.store')}}" method='post' id="add_transaction">
+            <form action="{{ route('admin.transactions.account-transaction.update', $account_transaction->id) }}" method="post" id="add_transaction">
                 @csrf
                 @method('PUT')
                 <div class="row">
@@ -78,7 +78,7 @@
 @endsection
 
 @push('script_2')
-<script src="{{asset('public/assets/admin')}}/js/view-pages/account-index.js"></script>
+<script src="{{public_asset('assets/admin')}}/js/view-pages/account-index.js"></script>
 <script>
     "use strict";
     $('#store').select2({
@@ -138,7 +138,7 @@
             }
         });
         $.post({
-            url: '{{route('admin.account-transaction.update')}}',
+            url: $('#add_transaction').attr('action'),
             data: formData,
             cache: false,
             contentType: false,
@@ -157,7 +157,7 @@
                         ProgressBar: true
                     });
                     setTimeout(function () {
-                        location.href = '{{route('admin.account-transaction.index')}}';
+                        location.href = '{{route('admin.transactions.account-transaction.index')}}';
                     }, 2000);
                 }
             }

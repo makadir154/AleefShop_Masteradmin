@@ -1,4 +1,4 @@
-@extends('layouts.admin.app')
+﻿@extends('layouts.admin.app')
 
 @section('title', translate('messages.disbursement_method_list'))
 
@@ -12,7 +12,7 @@
         <div class="mb-3">
             <div class="page-title-wrap d-flex justify-content-between flex-wrap align-items-center gap-3 mb-3">
                 <h2 class="h1 mb-0 text-capitalize d-flex align-items-center gap-2">
-                    <img width="20" src="{{asset('/public/assets/admin/img/icons/withdraw.png')}}" alt="">
+                    <img width="20" src="{{public_asset('assets/admin/img/icons/withdraw.png')}}" alt="">
                     {{ translate('messages.withdraw_method_list')}}
                 </h2>
             </div>
@@ -123,7 +123,7 @@
                         </table>
                         @if(count($withdrawal_methods)==0)
                             <div class="empty--data">
-                                <img src="{{asset('/public/assets/admin/svg/illustrations/sorry.svg')}}" alt="public">
+                                <img src="{{public_asset('assets/admin/svg/illustrations/sorry.svg')}}" alt="public">
                         <h5>
                             {{translate('no_data_found')}}
                         </h5>

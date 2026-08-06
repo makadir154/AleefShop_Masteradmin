@@ -17,10 +17,10 @@ return new class extends Migration
             $table->foreignId('order_id')->nullable();
             $table->foreignId('user_id')->nullable();
             $table->string('cashback_type');
-            $table->double('calculated_amount', 23, 3)->default(0);
-            $table->double('cashback_amount', 23, 3)->default(0);
-            $table->double('min_purchase', 23, 3)->default(0);
-            $table->double('max_discount', 23, 3)->default(0);
+            $table->decimal('calculated_amount', 23, 3)->default(0);
+            $table->decimal('cashback_amount', 23, 3)->default(0);
+            $table->decimal('min_purchase', 23, 3)->default(0);
+            $table->decimal('max_discount', 23, 3)->default(0);
             $table->timestamps();
         });
     }

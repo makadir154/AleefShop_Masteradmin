@@ -1,4 +1,4 @@
-@extends('layouts.admin.app')
+﻿@extends('layouts.admin.app')
 
 @section('title',translate('Banner View'))
 
@@ -31,7 +31,7 @@
                         <div class="d-flex align-items-center">
                             <img class="avatar avatar-xxl avatar-4by3 mr-4 onerror-image"
                             src="{{ $banner->image_full_url }}"
-                                 data-onerror-image="{{asset('public/assets/admin/img/160x160/img2.jpg')}}"
+                                 data-onerror-image="{{public_asset('assets/admin/img/160x160/img2.jpg')}}"
                                  alt="Image Description">
                             <div class="d-block">
 
@@ -74,7 +74,7 @@
                             </tr>
                             <tr>
                                 <th colspan="3">
-                                    <form action="{{route('admin.banner.addstore',$banner->id)}}" id="store-add-form" method="POST">
+                                    <form action="javascript:void(0)" id="store-add-form" method="POST">
                                         @csrf
                                         <!-- Search -->
                                         <div class="row">
@@ -122,7 +122,7 @@
                                     <td>
                                         <div class="inline--1">
                                             <img class="img--60 img--circle onerror-image"
-                                                 data-onerror-image="{{asset('public/assets/admin/img/160x160/img1.jpg')}}"
+                                                 data-onerror-image="{{public_asset('assets/admin/img/160x160/img1.jpg')}}"
                                                  src="{{ $dm['logo_full_url'] }}"
 >
                                         </div>
@@ -147,7 +147,7 @@
                                     <td>
                                         <!-- Dropdown -->
                                         <div class="inline--2 redirect-url"
-                                                 data-url="{{route('admin.banner.campaign',[$banner->id, $dm['id']])}}">
+                                                 data-url="javascript:void(0)">
                                                 <span class="legend-indicator bg-danger"></span>{{ translate('messages.remove') }}
                                             </div>
                                         <!-- End Dropdown -->
@@ -230,7 +230,7 @@
                 }
             });
             $.post({
-                url: '{{route('admin.store.search')}}',
+                url: window.location.href,
                 data: formData,
                 cache: false,
                 contentType: false,

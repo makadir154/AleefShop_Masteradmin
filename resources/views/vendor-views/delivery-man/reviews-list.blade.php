@@ -1,4 +1,4 @@
-@extends('layouts.vendor.app')
+﻿@extends('layouts.vendor.app')
 
 @section('title','Review List')
 
@@ -57,9 +57,9 @@
                                         </td>
                                         <td>
                                             @if ($review->customer)
-                                            <a href="{{route('vendor.customer.view',[$review->user_id])}}">
-                                                {{$$review->customer->f_name}} {{$review->customer?->l_name}}
-                                            </a>
+                                            <span>
+                                                {{ $review->customer->f_name }} {{ $review->customer?->l_name }}
+                                            </span>
                                             @else
                                                 {{translate('messages.customer_not_found')}}
                                             @endif
@@ -87,7 +87,7 @@
                     </div>
                     @if(count($reviews) === 0)
                         <div class="empty--data">
-                            <img src="{{asset('/public/assets/admin/svg/illustrations/sorry.svg')}}" alt="public">
+                            <img src="{{public_asset('assets/admin/svg/illustrations/sorry.svg')}}" alt="public">
                             <h5>
                                 {{translate('no_data_found')}}
                             </h5>

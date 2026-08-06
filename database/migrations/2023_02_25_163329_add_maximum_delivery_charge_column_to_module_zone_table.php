@@ -14,7 +14,7 @@ class AddMaximumDeliveryChargeColumnToModuleZoneTable extends Migration
     public function up()
     {
         Schema::table('module_zone', function (Blueprint $table) {
-            $table->double('maximum_shipping_charge', 23, 2)->nullable();
+            $table->decimal('maximum_shipping_charge', 23, 2)->nullable();
         });
     }
 

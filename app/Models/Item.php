@@ -20,6 +20,7 @@ class Item extends Model
     protected $casts = [
         'tax' => 'float',
         'price' => 'float',
+        'currency_code' => 'string',
         'status' => 'integer',
         'discount' => 'float',
         'avg_rating' => 'float',
@@ -44,6 +45,19 @@ class Item extends Model
         'rating_count'=>'integer',
         'unit_id'=>'integer',
         'is_halal'=>'integer',
+        // Integrated StorePanel pricing, stock and pharmacy fields.
+        'buy_price' => 'float',
+        'cost_price' => 'float',
+        'retail_price' => 'float',
+        'b2b_price' => 'float',
+        'min_stock' => 'float',
+        'reorder_point' => 'float',
+        'track_stock' => 'boolean',
+        'is_taxable' => 'boolean',
+        'medicin_form_id' => 'integer',
+        'generic_id' => 'integer',
+        'manufactured_at' => 'date',
+        'expiry_date' => 'date',
     ];
 
     protected $appends = ['unit_type','image_full_url','images_full_url'];
@@ -164,7 +178,7 @@ class Item extends Model
     }
 
     public function getNameAttribute($value){
-        if (count($this->translations) > 0) {
+        if (count(($this->translations) ?? []) > 0) {
             foreach ($this->translations as $translation) {
                 if ($translation['key'] == 'name') {
                     return $translation['value'];
@@ -176,7 +190,7 @@ class Item extends Model
     }
 
     public function getDescriptionAttribute($value){
-        if (count($this->translations) > 0) {
+        if (count(($this->translations) ?? []) > 0) {
             foreach ($this->translations as $translation) {
                 if ($translation['key'] == 'description') {
                     return $translation['value'];
@@ -188,7 +202,7 @@ class Item extends Model
     }
     public function getImageFullUrlAttribute(){
         $value = $this->image;
-        if (count($this->storage) > 0) {
+        if (count(($this->storage) ?? []) > 0) {
             foreach ($this->storage as $storage) {
                 if ($storage['key'] == 'image') {
                     return Helpers::get_full_url('product',$value,$storage['value']);
@@ -235,6 +249,16 @@ class Item extends Model
     public function pharmacy_item_details()
     {
         return $this->hasOne(PharmacyItemDetails::class, 'item_id');
+    }
+
+    public function storePanelMedicineForm()
+    {
+        return $this->belongsTo(\App\Models\StorePanel\MedicinForm::class, 'medicin_form_id');
+    }
+
+    public function storePanelGeneric()
+    {
+        return $this->belongsTo(\App\Models\StorePanel\Generic::class, 'generic_id');
     }
     public function ecommerce_item_details()
     {

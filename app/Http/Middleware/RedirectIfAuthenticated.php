@@ -27,8 +27,9 @@ class RedirectIfAuthenticated
                 }
                 break;
             case 'vendor':
+            case 'vendor_employee':
                 if (Auth::guard($guard)->check()) {
-                    return redirect()->route('vendor.dashboard');
+                    return redirect()->route('store-panel.home');
                 }
                 break;
             default:

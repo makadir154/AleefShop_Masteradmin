@@ -1,4 +1,4 @@
-@extends('layouts.admin.app')
+﻿@extends('layouts.admin.app')
 
 @section('title', translate('Order Details'))
 
@@ -19,7 +19,7 @@
                 <div class="col-sm mb-2 mb-sm-0">
                     <h1 class="page-header-title">
                         <span class="page-header-icon">
-                            <img src="{{ asset('/public/assets/admin/img/shopping-basket.png') }}" class="w--20"
+                            <img src="{{ public_asset('assets/admin/img/shopping-basket.png') }}" class="w--20"
                                 alt="">
                         </span>
                         <span>
@@ -419,8 +419,8 @@
                                     <div class="avatar avatar-xl mr-3"
                                         title="{{ $order->parcel_category ? $order->parcel_category->name : translate('messages.parcel_category_not_found') }}">
                                         <img class="img-fluid onerror-image"
-                                        src="{{ $order->parcel_category?->image_full_url ?? asset('public/assets/admin/img/160x160/img2.jpg') }}"
-                                            data-onerror-image="{{ asset('public/assets/admin/img/160x160/img2.jpg') }}">
+                                        src="{{ $order->parcel_category?->image_full_url ?? public_asset('assets/admin/img/160x160/img2.jpg') }}"
+                                            data-onerror-image="{{ public_asset('assets/admin/img/160x160/img2.jpg') }}">
                                     </div>
                                     <div class="media-body">
                                         <div class="row">
@@ -442,7 +442,7 @@
 
                                             <div class="col col-md-3 align-self-center text-right">
                                                 <h6>{{ translate('messages.delivery_charge') }}</h6>
-                                                <span>{{ \App\CentralLogics\Helpers::format_currency($del_c) }}</span>
+                                                <span>{!! \App\CentralLogics\Helpers::format_currency_by_store($del_c, $order->store) !!}</span>
                                             </div>
                                         </div>
                                     </div>
@@ -528,7 +528,7 @@
                                                                             class="tio-edit"></i></span>
                                                                     <img class="img-fluid rounded aspect-ratio-1 onerror-image"
                                                                     src="{{ $product->image_full_url }}"
-                                                                        data-onerror-image="{{ asset('public/assets/admin/img/100x100/2.png') }}"
+                                                                        data-onerror-image="{{ public_asset('assets/admin/img/100x100/2.png') }}"
                                                                         alt="Image Description">
                                                                 </div>
                                                             @else
@@ -536,7 +536,7 @@
                                                                     href="{{ route('admin.item.view', [$detail->item['id'],'module_id' => $order->module_id]) }}">
                                                                     <img class="img-fluid rounded aspect-ratio-1 onerror-image"
                                                                     src="{{ $product->image_full_url }}"
-                                                                        data-onerror-image="{{ asset('public/assets/admin/img/100x100/2.png') }}"
+                                                                        data-onerror-image="{{ public_asset('assets/admin/img/100x100/2.png') }}"
                                                                         alt="Image Description">
                                                                 </a>
                                                             @endif
@@ -546,7 +546,7 @@
                                                                         {{ $detail->item['name'] }}</strong>
                                                                     <h6>
                                                                         {{ $detail['quantity'] }} x
-                                                                        {{ \App\CentralLogics\Helpers::format_currency($detail['price']) }}
+                                                                        {!! \App\CentralLogics\Helpers::format_currency_by_store($detail['price'], $order->store) !!}
                                                                     </h6>
                                                                     @if ($order->store && $order->store->module->module_type == 'food')
                                                                         @if (isset($detail['variation']) ? json_decode($detail['variation'], true) : [])
@@ -562,7 +562,7 @@
                                                                                             class="d-block text-capitalize">
                                                                                             &nbsp; &nbsp;
                                                                                             {{ $value['label'] }} :
-                                                                                            <strong>{{ \App\CentralLogics\Helpers::format_currency($value['optionPrice']) }}</strong>
+                                                                                            <strong>{!! \App\CentralLogics\Helpers::format_currency_by_store($value['optionPrice'], $order->store) !!}</strong>
                                                                                         </span>
                                                                                     @endforeach
                                                                                 @else
@@ -585,7 +585,7 @@
                                                                             @endforeach
                                                                         @endif
                                                                     @else
-                                                                        @if (count(json_decode($detail['variation'], true)) > 0)
+                                                                        @if (count((json_decode($detail['variation'], true)) ?? []) > 0)
                                                                             <strong><u>{{ translate('messages.variation') }}
                                                                                     :
                                                                                 </u></strong>
@@ -619,7 +619,7 @@
                                                                             : </span>
                                                                         <span class="font-weight-bold">
                                                                             {{ $addon['quantity'] }} x
-                                                                            {{ \App\CentralLogics\Helpers::format_currency($addon['price']) }}
+                                                                            {!! \App\CentralLogics\Helpers::format_currency_by_store($addon['price'], $order->store) !!}
                                                                         </span>
                                                                     </div>
                                                                     @php($total_addon_price += $addon['price'] * $addon['quantity'])
@@ -637,7 +637,7 @@
                                                     <td class="text-right">
                                                         <div>
                                                             @php($amount = $detail['price'] * $detail['quantity'])
-                                                            <h5>{{ \App\CentralLogics\Helpers::format_currency($amount) }}
+                                                            <h5>{!! \App\CentralLogics\Helpers::format_currency_by_store($amount, $order->store) !!}
                                                             </h5>
                                                         </div>
                                                     </td>
@@ -670,16 +670,16 @@
                                                                         class="avatar-status avatar-lg-status avatar-status-dark"><i
                                                                             class="tio-edit"></i></span>
                                                                     <img class="img-fluid rounded onerror-image"
-                                                                        src="{{ $campaign?->image_full_url ?? asset('public/assets/admin/img/900x400/img1.jpg') }}"
-                                                                        data-onerror-image="{{ asset('public/assets/admin/img/160x160/img2.jpg') }}"
+                                                                        src="{{ $campaign?->image_full_url ?? public_asset('assets/admin/img/900x400/img1.jpg') }}"
+                                                                        data-onerror-image="{{ public_asset('assets/admin/img/160x160/img2.jpg') }}"
                                                                         alt="Image Description">
                                                                 </div>
                                                             @else
                                                                 <a class="avatar avatar-xl mr-3"
                                                                     href="{{ route('admin.campaign.view', ['item', $detail->campaign['id']]) }}">
                                                                     <img class="img-fluid rounded onerror-image"
-                                                                        src="{{ $campaign?->image_full_url ?? asset('public/assets/admin/img/900x400/img1.jpg') }}"
-                                                                        data-onerror-image="{{ asset('public/assets/admin/img/160x160/img2.jpg') }}"
+                                                                        src="{{ $campaign?->image_full_url ?? public_asset('assets/admin/img/900x400/img1.jpg') }}"
+                                                                        data-onerror-image="{{ public_asset('assets/admin/img/160x160/img2.jpg') }}"
                                                                         alt="Image Description">
                                                                 </a>
                                                             @endif
@@ -691,7 +691,7 @@
 
                                                                     <h6>
                                                                         {{ $detail['quantity'] }} x
-                                                                        {{ \App\CentralLogics\Helpers::format_currency($detail['price']) }}
+                                                                        {!! \App\CentralLogics\Helpers::format_currency_by_store($detail['price'], $order->store) !!}
                                                                     </h6>
                                                                     @if ($order->store && $order->store->module->module_type == 'food')
                                                                         @if (isset($detail['variation']) ? json_decode($detail['variation'], true) : [])
@@ -707,7 +707,7 @@
                                                                                             class="d-block text-capitalize">
                                                                                             &nbsp; &nbsp;
                                                                                             {{ $value['label'] }} :
-                                                                                            <strong>{{ \App\CentralLogics\Helpers::format_currency($value['optionPrice']) }}</strong>
+                                                                                            <strong>{!! \App\CentralLogics\Helpers::format_currency_by_store($value['optionPrice'], $order->store) !!}</strong>
                                                                                         </span>
                                                                                     @endforeach
                                                                                 @else
@@ -730,7 +730,7 @@
                                                                             @endforeach
                                                                         @endif
                                                                     @else
-                                                                        @if (count(json_decode($detail['variation'], true)) > 0)
+                                                                        @if (count((json_decode($detail['variation'], true)) ?? []) > 0)
                                                                             <strong><u>{{ translate('messages.variation') }}
                                                                                     :</u></strong>
                                                                             @foreach (json_decode($detail['variation'], true)[0] as $key1 => $variation)
@@ -762,7 +762,7 @@
                                                                             : </span>
                                                                         <span class="font-weight-bold">
                                                                             {{ $addon['quantity'] }} x
-                                                                            {{ \App\CentralLogics\Helpers::format_currency($addon['price']) }}
+                                                                            {!! \App\CentralLogics\Helpers::format_currency_by_store($addon['price'], $order->store) !!}
                                                                         </span>
                                                                     </div>
                                                                     @php($total_addon_price += $addon['price'] * $addon['quantity'])
@@ -773,7 +773,7 @@
                                                     <td class="text-right">
                                                         <div>
                                                             @php($amount = $detail['price'] * $detail['quantity'])
-                                                            <h5>{{ \App\CentralLogics\Helpers::format_currency($amount) }}
+                                                            <h5>{!! \App\CentralLogics\Helpers::format_currency_by_store($amount, $order->store) !!}
                                                             </h5>
                                                         </div>
                                                     </td>
@@ -861,11 +861,11 @@
                                
                                         <dt class="col-6">{{ translate('messages.items_price') }}:</dt>
                                         <dd class="col-6">
-                                            {{ \App\CentralLogics\Helpers::format_currency($product_price) }}</dd>
+                                            {!! \App\CentralLogics\Helpers::format_currency_by_store($product_price, $order->store) !!}</dd>
                                         @if ($order->store && $order->store->module->module_type == 'food')
                                             <dt class="col-6">{{ translate('messages.addon_cost') }}:</dt>
                                             <dd class="col-6">
-                                                {{ \App\CentralLogics\Helpers::format_currency($total_addon_price) }}
+                                                {!! \App\CentralLogics\Helpers::format_currency_by_store($total_addon_price, $order->store) !!}
                                                 <hr>
                                             </dd>
                                         @endif
@@ -876,23 +876,23 @@
                                             @endif
                                             :</dt>
                                         <dd class="col-6">
-                                            {{ \App\CentralLogics\Helpers::format_currency($product_price + $total_addon_price) }}
+                                            {!! \App\CentralLogics\Helpers::format_currency_by_store($product_price + $total_addon_price, $order->store) !!}
                                         </dd>
                                         <dt class="col-6">{{ translate('messages.discount') }}:</dt>
                                         <dd class="col-6">
-                                            - {{ \App\CentralLogics\Helpers::format_currency($store_discount_amount + $admin_flash_discount_amount  + $store_flash_discount_amount) }}
+                                            - {!! \App\CentralLogics\Helpers::format_currency_by_store($store_discount_amount + $admin_flash_discount_amount  + $store_flash_discount_amount, $order->store) !!}
                                         </dd>
 
 
 
                                         <dt class="col-6">{{ translate('messages.coupon_discount') }}:</dt>
                                         <dd class="col-6">
-                                            - {{ \App\CentralLogics\Helpers::format_currency($coupon_discount_amount) }}
+                                            - {!! \App\CentralLogics\Helpers::format_currency_by_store($coupon_discount_amount, $order->store) !!}
                                         </dd>
                                         @if ($ref_bonus_amount > 0)
                                         <dt class="col-6">{{ translate('messages.Referral_Discount') }}:</dt>
                                         <dd class="col-6">
-                                            - {{ \App\CentralLogics\Helpers::format_currency($ref_bonus_amount) }}
+                                            - {!! \App\CentralLogics\Helpers::format_currency_by_store($ref_bonus_amount, $order->store) !!}
                                         </dd>
                                         @endif
                                         @if ($order->tax_status == 'excluded' || $order->tax_status == null  )
@@ -900,35 +900,35 @@
                                         <dt class="col-6">{{ translate('messages.vat/tax') }}:</dt>
                                         <dd class="col-6 text-right">
                                             +
-                                            {{ \App\CentralLogics\Helpers::format_currency($total_tax_amount) }}
+                                            {!! \App\CentralLogics\Helpers::format_currency_by_store($total_tax_amount, $order->store) !!}
                                         </dd>
                                         @endif
                                         <dt class="col-6">{{ translate('messages.delivery_fee') }}:</dt>
                                         <dd class="col-6">
-                                            + {{ \App\CentralLogics\Helpers::format_currency($del_c) }}
+                                            + {!! \App\CentralLogics\Helpers::format_currency_by_store($del_c, $order->store) !!}
                                             <hr>
                                         </dd>
                                     @endif
 
                                     <dt class="col-6">{{ translate('messages.delivery_man_tips') }}</dt>
                                     <dd class="col-6">
-                                        + {{ \App\CentralLogics\Helpers::format_currency($deliverman_tips) }}</dd>
+                                        + {!! \App\CentralLogics\Helpers::format_currency_by_store($deliverman_tips, $order->store) !!}</dd>
                                     <dt class="col-6">{{ \App\CentralLogics\Helpers::get_business_data('additional_charge_name')??\App\CentralLogics\Helpers::get_business_data('additional_charge_name')??translate('messages.additional_charge') }}</dt>
 
                                     <dd class="col-6">
-                                        + {{ \App\CentralLogics\Helpers::format_currency($additional_charge) }}</dd>
+                                        + {!! \App\CentralLogics\Helpers::format_currency_by_store($additional_charge, $order->store) !!}</dd>
 
                                         @if ($extra_packaging_amount > 0)
                                         <dt class="col-6">{{ translate('messages.Extra_Packaging_Amount') }}:</dt>
                                         <dd class="col-6">
-                                            + {{ \App\CentralLogics\Helpers::format_currency($extra_packaging_amount) }}
+                                            + {!! \App\CentralLogics\Helpers::format_currency_by_store($extra_packaging_amount, $order->store) !!}
                                         </dd>
                                         @endif
 
                                     <dt class="col-6">{{ translate('messages.total') }}:</dt>
                                     <dd class="col-6">
 
-                                        {{ \App\CentralLogics\Helpers::format_currency($product_price + $del_c + $total_tax_amount + $total_addon_price + $deliverman_tips + $additional_charge - $coupon_discount_amount - $store_discount_amount - $admin_flash_discount_amount - $store_flash_discount_amount - $ref_bonus_amount +$extra_packaging_amount )  }}
+                                        {!! \App\CentralLogics\Helpers::format_currency_by_store($product_price + $del_c + $total_tax_amount + $total_addon_price + $deliverman_tips + $additional_charge - $coupon_discount_amount - $store_discount_amount - $admin_flash_discount_amount - $store_flash_discount_amount - $ref_bonus_amount +$extra_packaging_amount, $order->store) !!}
                                     </dd>
                                     @if ($order?->payments)
                                         @foreach ($order?->payments as $payment)
@@ -945,7 +945,7 @@
                                             <dt class="col-6">{{ translate('Due_Amount') }} ({{  $payment->payment_method == 'cash_on_delivery' ?  translate('messages.COD') : translate($payment->payment_method) }}) :</dt>
                                             @endif
                                         <dd class="col-6 text-right">
-                                            {{ \App\CentralLogics\Helpers::format_currency($payment->amount) }}
+                                            {!! \App\CentralLogics\Helpers::format_currency_by_store($payment->amount, $order->store) !!}
                                         </dd>
                                         @endforeach
                                     @endif
@@ -1065,7 +1065,7 @@
                                             <div class="col-3">
                                                 <img class="img__aspect-1 rounded border w-100 onerror-image" data-toggle="modal"
                                                     data-target="#imagemodal{{ $key }}"
-                                                    data-onerror-image="{{ asset('public/assets/admin/img/160x160/img2.jpg') }}"
+                                                    data-onerror-image="{{ public_asset('assets/admin/img/160x160/img2.jpg') }}"
                                                     src="{{ \App\CentralLogics\Helpers::get_full_url('refund',$img['img'],$img['storage']) }}">
                                             </div>
                                             <div class="modal fade" id="imagemodal{{ $key }}" tabindex="-1"
@@ -1104,8 +1104,8 @@
                                     @else
                                         <div class="col-3">
                                             <img class="img__aspect-1 rounded border w-100 onerror-image"
-                                                data-onerror-image="{{ asset('public/assets/admin/img/160x160/img2.jpg') }}"
-                                                src="{{ asset('public/assets/admin/img/160x160/img2.jpg') }}">
+                                                data-onerror-image="{{ public_asset('assets/admin/img/160x160/img2.jpg') }}"
+                                                src="{{ public_asset('assets/admin/img/160x160/img2.jpg') }}">
                                         </div>
                                     @endif
                                 </div>
@@ -1294,8 +1294,8 @@
                                     href="{{ !$order?->store?->sub_self_delivery ?  route('admin.users.delivery-man.preview', [$order->delivery_man['id']]) : '#' }}">
                                     <div class="avatar avatar-circle">
                                         <img class="avatar-img onerror-image"
-                                            data-onerror-image="{{ asset('public/assets/admin/img/160x160/img1.jpg') }}"
-                                            src="{{ $order->delivery_man?->image_full_url ?? asset('public/assets/admin/img/160x160/img1.jpg') }}"
+                                            data-onerror-image="{{ public_asset('assets/admin/img/160x160/img1.jpg') }}"
+                                            src="{{ $order->delivery_man?->image_full_url ?? public_asset('assets/admin/img/160x160/img1.jpg') }}"
                                             alt="Image Description">
                                     </div>
                                     <div class="media-body">
@@ -1357,7 +1357,7 @@
                                 href="{{ route('admin.users.customer.view', [$order->customer['id']]) }}">
                                 <div class="avatar avatar-circle">
                                     <img class="avatar-img onerror-image"
-                                        data-onerror-image="{{ asset('public/assets/admin/img/160x160/img1.jpg') }}"
+                                        data-onerror-image="{{ public_asset('assets/admin/img/160x160/img1.jpg') }}"
                                         src="{{ $order->customer->image_full_url }}"
                                         alt="Image Description">
                                 </div>
@@ -1510,7 +1510,7 @@
                                     <div class="col-3">
                                         <img class="img__aspect-1 rounded border w-100 onerror-image" data-toggle="modal"
                                             data-target="#imagemodal{{ $key }}"
-                                            data-onerror-image="{{ asset('public/assets/admin/img/160x160/img2.jpg') }}"
+                                            data-onerror-image="{{ public_asset('assets/admin/img/160x160/img2.jpg') }}"
                                             src="{{\App\CentralLogics\Helpers::get_full_url('order',$img['img'],$img['storage']) }}">
                                     </div>
                                     <div class="modal fade" id="imagemodal{{ $key }}" tabindex="-1"
@@ -1565,8 +1565,8 @@
                                 href="{{ route('admin.store.view', [$order->store['id'],'module_id' => $order->module_id]) }}">
                                 <div class="avatar avatar-circle">
                                     <img class="avatar-img w-75px onerror-image"
-                                        data-onerror-image="{{ asset('public/assets/admin/img/100x100/1.png') }}"
-                                        src="{{$order?->store?->logo_full_url ?? asset('public/assets/admin/img/100x100/1.png')  }}"
+                                        data-onerror-image="{{ public_asset('assets/admin/img/100x100/1.png') }}"
+                                        src="{{$order?->store?->logo_full_url ?? public_asset('assets/admin/img/100x100/1.png')  }}"
                                         alt="Image Description">
                                 </div>
                                 <div class="media-body">
@@ -1858,7 +1858,7 @@
                                     <li class="list-group-item">
                                         <span class="dm_list" role='button' data-id="{{ $dm['id'] }}">
                                             <img class="avatar avatar-sm avatar-circle mr-1 onerror-image"
-                                                data-onerror-image="{{ asset('public/assets/admin/img/160x160/img1.jpg') }}"
+                                                data-onerror-image="{{ public_asset('assets/admin/img/160x160/img1.jpg') }}"
                                                 src="{{$dm['image_full_url'] }}"
                                                 alt="{{ $dm['name'] }}">
                                             {{ $dm['name'] }}
@@ -2564,12 +2564,12 @@
                         position: new google.maps.LatLng({{ $address['latitude'] }},
                             {{ $address['longitude'] }}),
                         title: "{{ Str::limit($order->customer->f_name . ' ' . $order->customer->l_name, 15, '...') }}",
-                        // icon: "{{ asset('public/assets/admin/img/restaurant_map.png') }}"
+                        // icon: "{{ public_asset('assets/admin/img/restaurant_map.png') }}"
                     @else
                         position: new google.maps.LatLng({{ $order->store->latitude }},
                             {{ $order->store->longitude }}),
                         title: "{{ Str::limit($order?->store?->name, 15, '...') }}",
-                        icon: "{{ asset('public/assets/admin/img/restaurant_map.png') }}",
+                        icon: "{{ public_asset('assets/admin/img/restaurant_map.png') }}",
                     @endif
                     map: map,
 
@@ -2579,11 +2579,11 @@
                     return function() {
                         @if ($parcel_order)
                             infowindow.setContent(
-                                "<div style='float:left'><img style='max-height:40px;wide:auto;' src='{{ $order?->customer?->image_full_url ?? asset('public/assets/admin/img/160x160/img1.jpg') }}'></div><div style='float:right; padding: 10px;'><b>{{ $order->customer->f_name }}{{ $order->customer->l_name }}</b><br />{{ $address['address'] }}</div>"
+                                "<div style='float:left'><img style='max-height:40px;wide:auto;' src='{{ $order?->customer?->image_full_url ?? public_asset('assets/admin/img/160x160/img1.jpg') }}'></div><div style='float:right; padding: 10px;'><b>{{ $order->customer->f_name }}{{ $order->customer->l_name }}</b><br />{{ $address['address'] }}</div>"
                             );
                         @else
                             infowindow.setContent(
-                                "<div style='float:left'><img style='max-height:40px;wide:auto;' src='{{ $order?->store?->logo_full_url ?? asset('public/assets/admin/img/160x160/img1.jpg') }}'></div><div class='text-break' style='float:right; padding: 10px;'><b>{{ Str::limit($order?->store?->name, 15, '...') }}</b><br /> {{ $order->store->address }}</div>"
+                                "<div style='float:left'><img style='max-height:40px;wide:auto;' src='{{ $order?->store?->logo_full_url ?? public_asset('assets/admin/img/160x160/img1.jpg') }}'></div><div class='text-break' style='float:right; padding: 10px;'><b>{{ Str::limit($order?->store?->name, 15, '...') }}</b><br /> {{ $order->store->address }}</div>"
                             );
                         @endif
                         infowindow.open(map, Restaurantmarker);
@@ -2594,7 +2594,7 @@
             map.fitBounds(dmbounds);
             for (var i = 0; i < deliveryMan.length; i++) {
                 if (deliveryMan[i].lat) {
-                    // var contentString = "<div style='float:left'><img style='max-height:40px;wide:auto;' src='{{ asset('storage/app/public/delivery-man') }}/"+deliveryMan[i].image+"'></div><div style='float:right; padding: 10px;'><b>"+deliveryMan[i].name+"</b><br/> "+deliveryMan[i].location+"</div>";
+                    // var contentString = "<div style='float:left'><img style='max-height:40px;wide:auto;' src='{{ public_asset('storage/app/public/delivery-man') }}/"+deliveryMan[i].image+"'></div><div style='float:right; padding: 10px;'><b>"+deliveryMan[i].name+"</b><br/> "+deliveryMan[i].location+"</div>";
                     var point = new google.maps.LatLng(deliveryMan[i].lat, deliveryMan[i].lng);
                     dmbounds.extend(point);
                     map.fitBounds(dmbounds);
@@ -2602,7 +2602,7 @@
                         position: point,
                         map: map,
                         title: deliveryMan[i].location,
-                        icon: "{{ asset('public/assets/admin/img/delivery_boy_map.png') }}"
+                        icon: "{{ public_asset('assets/admin/img/delivery_boy_map.png') }}"
                     });
                     dmMarkers[deliveryMan[i].id] = marker;
                     google.maps.event.addListener(marker, 'click', (function(marker, i) {
@@ -2793,13 +2793,13 @@
                             {{ $address['longitude'] }}),
                         map: map,
                         title: "{{ $order->customer->f_name }} {{ $order->customer->l_name }}",
-                        icon: "{{ asset('public/assets/admin/img/customer_location.png') }}"
+                        icon: "{{ public_asset('assets/admin/img/customer_location.png') }}"
                     });
 
                     google.maps.event.addListener(marker, 'click', (function(marker) {
                         return function() {
                             infowindow.setContent(
-                                "<div style='float:left'><img style='max-height:40px;wide:auto;' src='{{ $order?->customer?->image_full_url ?? asset('public/assets/admin/img/160x160/img1.jpg') }}'></div><div style='float:right; padding: 10px;'><b>{{ $order->customer->f_name }} {{ $order->customer->l_name }}</b><br />{{ $address['address'] }}</div>"
+                                "<div style='float:left'><img style='max-height:40px;wide:auto;' src='{{ $order?->customer?->image_full_url ?? public_asset('assets/admin/img/160x160/img1.jpg') }}'></div><div style='float:right; padding: 10px;'><b>{{ $order->customer->f_name }} {{ $order->customer->l_name }}</b><br />{{ $address['address'] }}</div>"
                             );
                             infowindow.open(map, marker);
                         }
@@ -2812,13 +2812,13 @@
                             {{ $order->dm_last_location['longitude'] }}),
                         map: map,
                         title: "{{ $order->delivery_man->f_name }} {{ $order->delivery_man->l_name }}",
-                        icon: "{{ asset('public/assets/admin/img/delivery_boy_map.png') }}"
+                        icon: "{{ public_asset('assets/admin/img/delivery_boy_map.png') }}"
                     });
 
                     google.maps.event.addListener(dmmarker, 'click', (function(dmmarker) {
                         return function() {
                             infowindow.setContent(
-                                "<div style='float:left'><img style='max-height:40px;wide:auto;' src='{{ $order?->delivery_man?->image_full_url ?? asset('public/assets/admin/img/160x160/img1.jpg') }}'></div> <div style='float:right; padding: 10px;'><b>{{ $order->delivery_man->f_name }} {{ $order->delivery_man->l_name }}</b><br /> {{ $order->dm_last_location['location'] }}</div>"
+                                "<div style='float:left'><img style='max-height:40px;wide:auto;' src='{{ $order?->delivery_man?->image_full_url ?? public_asset('assets/admin/img/160x160/img1.jpg') }}'></div> <div style='float:right; padding: 10px;'><b>{{ $order->delivery_man->f_name }} {{ $order->delivery_man->l_name }}</b><br /> {{ $order->dm_last_location['location'] }}</div>"
                             );
                             infowindow.open(map, dmmarker);
                         }
@@ -2832,13 +2832,13 @@
                             {{ $order->store->longitude }}),
                         map: map,
                         title: "{{ Str::limit($order?->store?->name, 15, '...') }}",
-                        icon: "{{ asset('public/assets/admin/img/restaurant_map.png') }}"
+                        icon: "{{ public_asset('assets/admin/img/restaurant_map.png') }}"
                     });
 
                     google.maps.event.addListener(Retaurantmarker, 'click', (function(Retaurantmarker) {
                         return function() {
                             infowindow.setContent(
-                                "<div style='float:left'><img style='max-height:40px;wide:auto;' src='{{ $order?->store?->logo_full_url ?? asset('public/assets/admin/img/100x100/1.png') }}'></div> <div style='float:right; padding: 10px;'><b>{{ Str::limit($order?->store?->name, 15, '...') }}</b><br /> {{ $order->store->address }}</div>"
+                                "<div style='float:left'><img style='max-height:40px;wide:auto;' src='{{ $order?->store?->logo_full_url ?? public_asset('assets/admin/img/100x100/1.png') }}'></div> <div style='float:right; padding: 10px;'><b>{{ Str::limit($order?->store?->name, 15, '...') }}</b><br /> {{ $order->store->address }}</div>"
                             );
                             infowindow.open(map, Retaurantmarker);
                         }
@@ -2851,7 +2851,7 @@
                             {{ $receiver_details['longitude'] }}),
                         map: map,
                         title: "{{ Str::limit($receiver_details['contact_person_name'], 15, '...') }}",
-                        // icon: "{{ asset('public/assets/admin/img/restaurant_map.png') }}"
+                        // icon: "{{ public_asset('assets/admin/img/restaurant_map.png') }}"
                     });
 
                     google.maps.event.addListener(Receivermarker, 'click', (function(Receivermarker) {
@@ -2885,17 +2885,17 @@
         })
     </script>
 
-    <script src="{{ asset('public/assets/admin/js/spartan-multi-image-picker.js') }}"></script>
+    <script src="{{ public_asset('assets/admin/js/spartan-multi-image-picker.js') }}"></script>
     <script type="text/javascript">
         $(function() {
             $("#coba").spartanMultiImagePicker({
                 fieldName: 'order_proof[]',
-                maxCount: 6-{{ ($order->order_proof && is_array($order->order_proof))?count(json_decode($order->order_proof)):0 }},
+                maxCount: 6-{{ ($order->order_proof && is_array($order->order_proof))?count((json_decode($order->order_proof)) ?? []):0 }},
                 rowHeight: '176px !important',
                 groupClassName: 'spartan_item_wrapper min-w-176px max-w-176px',
                 maxFileSize: '',
                 placeholderImage: {
-                    image: "{{ asset('public/assets/admin/img/upload-img.png') }}",
+                    image: "{{ public_asset('assets/admin/img/upload-img.png') }}",
                     width: '176px'
                 },
                 dropFileLabel: "Drop Here",

@@ -44,7 +44,7 @@ class ModuleWiseBanner extends Model
 
 
     public function getValueAttribute($value){
-        if (count($this->translations) > 0) {
+        if (count(($this->translations) ?? []) > 0) {
             foreach ($this->translations as $translation) {
                 if ($translation['key'] == $this->key) {
                     return $translation['value'];
@@ -56,7 +56,7 @@ class ModuleWiseBanner extends Model
 
     public function getValueFullUrlAttribute(){
         $value = $this->value;
-        if (count($this->storage) > 0) {
+        if (count(($this->storage) ?? []) > 0) {
             foreach ($this->storage as $storage) {
                 if ($storage['key'] == 'value') {
                     return Helpers::get_full_url('promotional_banner',$value,$storage['value']);

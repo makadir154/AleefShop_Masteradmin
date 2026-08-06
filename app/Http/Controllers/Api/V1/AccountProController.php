@@ -44,6 +44,11 @@ class AccountProController extends Controller
         }
     }
 
+    public function upgradeAccountByWallet(Request $request)
+    {
+        return $this->upgradeAccount($request);
+    }
+
     public function buyPoint(Request $request)
     {
         $currencyNeed = $this->proService->needCurrencyToBecomePro();

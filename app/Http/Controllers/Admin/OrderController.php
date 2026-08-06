@@ -928,11 +928,11 @@ class OrderController extends Controller
             $data['variant'] = json_encode([]);
             $data['variation'] = json_encode([]);
             if ($request->session()->has('order_cart') && !isset($request->cart_item_key)) {
-                if (count($request->session()->get('order_cart')) > 0) {
+                if (count(($request->session()->get('order_cart')) ?? []) > 0) {
                     foreach ($request->session()->get('order_cart') as $key => $cartItem) {
                         // dd($cartItem);
                         if ($cartItem && $cartItem['item_id'] == $request['id'] && $cartItem['status'] == true) {
-                            if (count(json_decode($cartItem['variation'], true)) > 0) {
+                            if (count((json_decode($cartItem['variation'], true)) ?? []) > 0) {
                                 if (json_decode($cartItem['variation'], true)[0]['type'] == $str) {
                                     return response()->json([
                                         'data' => 1
@@ -949,7 +949,7 @@ class OrderController extends Controller
             }
             //Check the string and decreases quantity for the stock
             if ($str != null) {
-                $count = count(json_decode($product->variations));
+                $count = count((json_decode($product->variations)) ?? []);
                 for ($i = 0; $i < $count; $i++) {
                     if (json_decode($product->variations)[$i]->type == $str) {
                         $vr = json_decode($product->variations);

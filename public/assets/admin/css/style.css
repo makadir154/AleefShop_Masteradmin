@@ -360,11 +360,22 @@ a[class*="btn--"]:hover {
 
 .btn--primary {
     box-shadow: none !important;
+    color: #fff !important;
     background: var(--primary-clr);
     border-color: var(--primary-clr) !important;
 }
 
-.btn--primary:hover {
+/* Keep button labels and icon-font glyphs readable in every state. */
+.btn--primary i,
+.btn--primary span,
+.btn--primary [class^="tio-"],
+.btn--primary [class*=" tio-"] {
+    color: inherit !important;
+}
+
+.btn--primary:hover,
+.btn--primary:focus,
+.btn--primary:active {
     color: #fff !important;
 }
 
@@ -7174,6 +7185,16 @@ ul.delivery--information-single li:not(:last-child) {
 .__navbar-nav {
     -moz-column-gap: 38px;
     column-gap: 38px;
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    overflow-y: visible !important;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: none; /* Firefox */
+    -ms-overflow-style: none; /* IE and Edge */
+}
+
+.__navbar-nav::-webkit-scrollbar {
+    display: none; /* Chrome, Safari, Opera */
 }
 
 @media (max-width: 1499px) {
@@ -7196,17 +7217,28 @@ ul.delivery--information-single li:not(:last-child) {
 }
 @media (max-width: 575px) {
     .__navbar-nav {
-        -moz-column-gap: 10px;
-        column-gap: 10px;
-        padding-inline-start: 8px;
+        -moz-column-gap: 8px;
+        column-gap: 8px;
+        padding-inline-start: 6px;
+        overflow-x: auto;
+        overflow-y: visible !important;
+        flex-wrap: nowrap;
+        -webkit-overflow-scrolling: touch;
     }
     .__navbar-nav li {
-        flex-grow: 1;
+        flex-shrink: 0;
+        flex-grow: 0;
     }
     .__navbar-nav li a:not(.module--nav-icon) {
-        padding-inline-start: 0 !important;
-        padding-inline-end: 0 !important;
+        padding-inline-start: 6px !important;
+        padding-inline-end: 6px !important;
         margin: 0 !important;
+    }
+    /* Ensure module button stays visible */
+    .__navbar-nav li a.module--nav-icon {
+        min-width: 100px !important;
+        padding: 0 10px !important;
+        white-space: nowrap;
     }
 }
 .__nav-item {
@@ -7257,15 +7289,25 @@ ul.delivery--information-single li:not(:last-child) {
 }
 @media screen and (width < 992px) {
     .__nav-item .__nav-link {
-        padding: 22px 12px;
+        padding: 22px 8px;
     }
     .__nav-item .__nav-link svg,
     .__nav-item .__nav-link span {
         display: none;
     }
-    .__nav-item .__nav-link svg:first-child {
+    .__nav-item .__nav-link img:first-child {
         display: block;
         width: 20px;
+    }
+    /* Keep module button visible on mobile */
+    .__nav-item .__nav-link.module--nav-icon span {
+        display: inline !important;
+        font-size: 11px;
+        margin: 0 4px !important;
+    }
+    .__nav-item .__nav-link.module--nav-icon img {
+        display: inline !important;
+        width: 16px !important;
     }
 }
 .__nav-item .__nav-link:focus ~ .__nav-module {
@@ -8070,11 +8112,21 @@ ul.delivery--information-single li:not(:last-child) {
 }
 @media (max-width: 575px) {
     .__nav-item .__nav-link.module--nav-icon {
-        padding: 0 8px !important;
+        padding: 0 10px !important;
+        min-width: 100px !important;
+        height: 3.5rem;
     }
     .__nav-item .__nav-link.module--nav-icon img,
     .__nav-item .__nav-link.module--nav-icon svg {
-        width: 18px;
+        width: 16px !important;
+        margin-inline-end: 4px !important;
+    }
+    .__nav-item .__nav-link.module--nav-icon span {
+        font-size: 11px !important;
+        display: inline !important;
+    }
+    .__nav-item .__nav-link.module--nav-icon img:last-child {
+        display: none !important;
     }
 }
 .w-0 {
@@ -9139,10 +9191,26 @@ body > .initial-38-1 {
 
 .navbar-nav .dropdown-menu.lang-menu {
     position: absolute;
+    z-index: 1050;
+}
+
+.navbar-nav .dropdown-menu.country-menu {
+    position: absolute;
+    z-index: 1050;
+}
+
+.navbar-expand-lg .navbar-nav .dropdown-menu {
+    position: absolute;
 }
 
 @media (max-width: 575px) {
     .navbar-nav .dropdown-menu.lang-menu {
+        left: unset;
+        right: 0;
+        padding-left: 10px !important;
+        padding-right: 10px !important;
+    }
+    .navbar-nav .dropdown-menu.country-menu {
         left: unset;
         right: 0;
         padding-left: 10px !important;
@@ -13767,4 +13835,1128 @@ video#VisaChipCardVideo {
 
 .navbar-vertical-aside-mini-mode .promo-card {
     display: none;
+}
+
+/* Fix for country and language dropdown visibility */
+.navbar-nav .topbar-text.dropdown {
+    position: relative;
+}
+
+/* Fix dropdown button text being cut off */
+.navbar-nav .topbar-link.dropdown-toggle,
+.navbar-nav .topbar-link.country-selector-btn {
+    display: flex !important;
+    align-items: center !important;
+    padding: 8px 12px !important;
+    min-height: 40px !important;
+    line-height: 1.5 !important;
+    white-space: nowrap !important;
+}
+
+.navbar-nav .topbar-link.dropdown-toggle span,
+.navbar-nav .topbar-link.country-selector-btn span {
+    display: inline-block !important;
+    vertical-align: middle !important;
+}
+
+.navbar-nav .dropdown-menu.country-menu,
+.navbar-nav .dropdown-menu.lang-menu {
+    position: absolute !important;
+    z-index: 10050 !important;
+    display: none;
+    min-width: 200px;
+    max-height: 400px;
+    overflow-y: auto;
+    background: white;
+    border: 1px solid #ddd;
+    border-radius: 4px;
+    box-shadow: 0 2px 8px rgba(0,0,0,0.15);
+    margin-top: 5px;
+}
+
+.navbar-nav .dropdown-menu.country-menu.show,
+.navbar-nav .dropdown-menu.lang-menu.show {
+    display: block !important;
+}
+
+.navbar-nav .dropdown-menu.country-menu .dropdown-item,
+.navbar-nav .dropdown-menu.lang-menu .dropdown-item {
+    padding: 8px 16px;
+    cursor: pointer;
+    white-space: nowrap;
+}
+
+.navbar-nav .dropdown-menu.country-menu .dropdown-item:hover,
+.navbar-nav .dropdown-menu.lang-menu .dropdown-item:hover {
+    background-color: #f8f9fa;
+}
+
+/* Ensure navbar doesn't clip dropdowns and buttons */
+#header,
+.navbar,
+.navbar-nav-wrap,
+.navbar-nav-wrap-content-right,
+.navbar-nav {
+    overflow: visible !important;
+}
+
+/* Fix for navbar items with dropdowns */
+.navbar-nav .nav-item.max-sm-m-0 {
+    position: relative;
+    display: flex !important;
+    align-items: center !important;
+}
+
+.navbar-nav .hs-unfold {
+    position: relative;
+    display: flex !important;
+    align-items: center !important;
+}
+
+/* Ensure navbar list items don't clip content */
+.navbar-nav > li {
+    overflow: visible !important;
+}
+
+
+/* Admin mobile header consistency — Hotfix 27 */
+@media (max-width: 1199.98px) {
+    #header.navbar {
+        width: 100%;
+        max-width: 100%;
+        padding-inline: 0 !important;
+    }
+
+    #header .navbar-nav-wrap {
+        display: flex !important;
+        flex-wrap: nowrap !important;
+        align-items: center !important;
+        width: 100%;
+        min-width: 0;
+    }
+
+    #header .admin-mobile-nav-toggle {
+        display: flex !important;
+        align-items: center !important;
+        justify-content: center !important;
+        flex: 0 0 44px !important;
+        width: 44px !important;
+        min-width: 44px !important;
+        max-width: 44px !important;
+        height: 3.75rem;
+        padding: 0 !important;
+        margin: 0 !important;
+        overflow: visible !important;
+        position: relative;
+        z-index: 101;
+    }
+
+    #header .admin-mobile-sidebar-toggle {
+        display: inline-flex !important;
+        align-items: center !important;
+        justify-content: center !important;
+        float: none !important;
+        width: 44px;
+        min-width: 44px;
+        height: 3.75rem;
+        padding: 0 !important;
+        margin: 0 !important;
+        border: 0;
+        background: transparent;
+        color: #006161;
+        font-size: 18px;
+        line-height: 1;
+        opacity: 1 !important;
+        visibility: visible !important;
+    }
+
+    #header .admin-mobile-sidebar-toggle i {
+        margin: 0 !important;
+        color: inherit;
+    }
+
+    #header .navbar-nav-wrap-content-right {
+        flex: 1 1 auto !important;
+        width: calc(100% - 44px) !important;
+        min-width: 0 !important;
+        max-width: calc(100% - 44px) !important;
+        margin-inline-start: 0 !important;
+    }
+
+    #header .__navbar-nav {
+        display: flex !important;
+        flex-wrap: nowrap !important;
+        justify-content: flex-start !important;
+        width: 100%;
+        min-width: 0;
+        max-width: 100%;
+        padding-inline: 2px;
+        overflow-x: auto !important;
+        overflow-y: hidden !important;
+        overscroll-behavior-inline: contain;
+        scrollbar-width: none;
+        -webkit-overflow-scrolling: touch;
+    }
+
+    #header .__navbar-nav::-webkit-scrollbar {
+        display: none;
+    }
+
+    #header .__navbar-nav > .nav-item,
+    #header .__navbar-nav > .__nav-item {
+        flex: 0 0 auto !important;
+        min-width: 0;
+    }
+}
+
+@media (max-width: 575.98px) {
+    html,
+    body {
+        width: 100%;
+        max-width: 100%;
+        overflow-x: hidden;
+    }
+
+    #header .admin-mobile-nav-toggle,
+    #header .admin-mobile-sidebar-toggle {
+        flex-basis: 40px !important;
+        width: 40px !important;
+        min-width: 40px !important;
+        max-width: 40px !important;
+    }
+
+    #header .navbar-nav-wrap-content-right {
+        width: calc(100% - 40px) !important;
+        max-width: calc(100% - 40px) !important;
+    }
+
+    #header .__navbar-nav {
+        column-gap: 4px !important;
+        padding-inline: 0 4px;
+        scroll-padding-inline-start: 0;
+    }
+
+    #header .__nav-item .__nav-link,
+    #header .navbar-nav > .nav-item > .btn,
+    #header .navbar-nav .topbar-link.dropdown-toggle,
+    #header .navbar-nav .topbar-link.country-selector-btn {
+        min-height: 3.75rem !important;
+    }
+
+    #header .__nav-item .__nav-link {
+        padding-inline: 7px !important;
+    }
+
+    #header .navbar-nav .topbar-link.dropdown-toggle,
+    #header .navbar-nav .topbar-link.country-selector-btn {
+        padding-inline: 8px !important;
+    }
+
+    #header #selectedCountryName {
+        display: inline-block !important;
+        max-width: 108px;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+    }
+
+    #content.main,
+    #content.main > .content,
+    #content.main > .content.container-fluid {
+        width: 100%;
+        max-width: 100%;
+        min-width: 0;
+    }
+
+    #content.main > .content.container-fluid {
+        padding-inline: 16px !important;
+    }
+
+    #content .row,
+    #content [class*="col-"] {
+        min-width: 0;
+    }
+
+    #content .table-responsive {
+        display: block;
+        width: 100%;
+        max-width: 100%;
+        overflow-x: auto !important;
+        -webkit-overflow-scrolling: touch;
+    }
+}
+
+
+/* Admin true mobile viewport reset — Hotfix 28 */
+@media (max-width: 1199.98px) {
+    /* Bootstrap's generic navbar-vertical-aside-show rules keep desktop/mini
+       sidebar padding on small screens. Always reset the application canvas
+       while the sidebar behaves as an off-canvas overlay. */
+    body.navbar-vertical-aside-show .main,
+    body.navbar-vertical-aside-show-sm .main,
+    body.navbar-vertical-aside-show-md .main,
+    body.navbar-vertical-aside-show-lg .main,
+    body.navbar-vertical-aside-show-xl .main,
+    body.navbar-vertical-aside-show-xxl .main,
+    body.navbar-vertical-aside-show.navbar-vertical-aside-mini-mode .main,
+    body.navbar-vertical-aside-show.navbar-vertical-aside-compact-mode .main,
+    body.navbar-vertical-aside-show-sm.navbar-vertical-aside-mini-mode .main,
+    body.navbar-vertical-aside-show-md.navbar-vertical-aside-mini-mode .main,
+    body.navbar-vertical-aside-show-lg.navbar-vertical-aside-mini-mode .main,
+    body.navbar-vertical-aside-show-xl.navbar-vertical-aside-mini-mode .main,
+    body.navbar-vertical-aside-show-xxl.navbar-vertical-aside-mini-mode .main,
+    body.navbar-vertical-aside-show-sm.navbar-vertical-aside-compact-mode .main,
+    body.navbar-vertical-aside-show-md.navbar-vertical-aside-compact-mode .main,
+    body.navbar-vertical-aside-show-lg.navbar-vertical-aside-compact-mode .main,
+    body.navbar-vertical-aside-show-xl.navbar-vertical-aside-compact-mode .main,
+    body.navbar-vertical-aside-show-xxl.navbar-vertical-aside-compact-mode .main {
+        padding-inline-start: 0 !important;
+    }
+
+    body.navbar-vertical-aside-show .footer,
+    body.navbar-vertical-aside-show-sm .footer,
+    body.navbar-vertical-aside-show-md .footer,
+    body.navbar-vertical-aside-show-lg .footer,
+    body.navbar-vertical-aside-show-xl .footer,
+    body.navbar-vertical-aside-show-xxl .footer,
+    body.navbar-vertical-aside-show.navbar-vertical-aside-mini-mode .footer,
+    body.navbar-vertical-aside-show.navbar-vertical-aside-compact-mode .footer {
+        margin-inline-start: 0 !important;
+    }
+
+    body.navbar-vertical-aside-show #header.navbar:not(.navbar-vertical),
+    body.navbar-vertical-aside-show-sm #header.navbar:not(.navbar-vertical),
+    body.navbar-vertical-aside-show-md #header.navbar:not(.navbar-vertical),
+    body.navbar-vertical-aside-show-lg #header.navbar:not(.navbar-vertical),
+    body.navbar-vertical-aside-show-xl #header.navbar:not(.navbar-vertical),
+    body.navbar-vertical-aside-show-xxl #header.navbar:not(.navbar-vertical),
+    body.navbar-vertical-aside-show.navbar-vertical-aside-mini-mode #header.navbar:not(.navbar-vertical),
+    body.navbar-vertical-aside-show.navbar-vertical-aside-compact-mode #header.navbar:not(.navbar-vertical) {
+        margin-inline-start: 0 !important;
+        inset-inline-start: 0 !important;
+    }
+
+    #header .admin-mobile-menu-icon {
+        display: block !important;
+        flex: 0 0 auto;
+        color: #006161;
+        pointer-events: none;
+    }
+}
+
+@media (max-width: 767.98px) {
+    /* Tutorial/tour pull-tab overlaps cards and inputs on phones. */
+    .toggle-tour,
+    .direction-toggle {
+        display: none !important;
+    }
+
+    #content.main > .content.container-fluid {
+        padding-inline: 12px !important;
+    }
+
+    #content .page-header {
+        margin-bottom: 1rem;
+    }
+
+    #content .page-header > .row,
+    #content .page-header .row.align-items-center {
+        display: flex;
+        flex-direction: column;
+        align-items: stretch !important;
+        margin-inline: 0 !important;
+    }
+
+    #content .page-header .row > [class*="col-"] {
+        flex: 0 0 100% !important;
+        width: 100% !important;
+        max-width: 100% !important;
+        padding-inline: 0 !important;
+    }
+
+    #content .page-header .col-sm-auto,
+    #content .page-header .min--280 {
+        width: 100% !important;
+        min-width: 0 !important;
+        max-width: 100% !important;
+        margin-top: 12px;
+    }
+
+    #content .page-header .d-flex.align-items-center {
+        align-items: flex-start !important;
+    }
+
+    #content .page-header .onerror-image {
+        flex: 0 0 38px;
+        width: 38px !important;
+        height: 38px;
+        object-fit: contain;
+    }
+
+    #content .page-header .w-0.flex-grow {
+        min-width: 0;
+        width: auto !important;
+    }
+
+    #content .page-header-title {
+        font-size: 1.125rem !important;
+        line-height: 1.35 !important;
+        white-space: normal !important;
+        overflow-wrap: anywhere;
+    }
+
+    #content .page-header-text {
+        font-size: 0.875rem !important;
+        line-height: 1.45 !important;
+        white-space: normal !important;
+        overflow-wrap: anywhere;
+    }
+
+    #content .page-header select.form-control,
+    #content .page-header .select2-container,
+    #content .page-header .select2-selection {
+        width: 100% !important;
+        max-width: 100% !important;
+    }
+
+    #content .currency-info-bar .row > [class*="col-"] {
+        flex: 0 0 100% !important;
+        max-width: 100% !important;
+    }
+
+    #content .currency-info-bar .col-md-4 {
+        margin-top: 12px;
+        text-align: start !important;
+    }
+
+    #content .currency-info-bar .justify-content-md-end {
+        justify-content: flex-start !important;
+    }
+}
+
+@media (max-width: 575.98px) {
+    #header.navbar,
+    #header .navbar-nav-wrap {
+        min-width: 0 !important;
+    }
+
+    #header .admin-mobile-nav-toggle {
+        flex: 0 0 44px !important;
+        width: 44px !important;
+        min-width: 44px !important;
+        max-width: 44px !important;
+    }
+
+    #header .admin-mobile-sidebar-toggle {
+        width: 44px !important;
+        min-width: 44px !important;
+        max-width: 44px !important;
+        padding: 0 !important;
+        margin: 0 !important;
+    }
+
+    #header .navbar-nav-wrap-content-right {
+        width: calc(100% - 44px) !important;
+        max-width: calc(100% - 44px) !important;
+    }
+
+    /* Keep compact icon navigation and let country/message remain reachable. */
+    #header .__nav-item .__nav-link > span,
+    #header .__nav-item .__nav-link > svg {
+        display: none !important;
+    }
+
+    #header .__nav-item .__nav-link {
+        width: 38px;
+        min-width: 38px;
+        justify-content: center;
+        padding-inline: 6px !important;
+    }
+
+    #header .__nav-item .__nav-link img {
+        margin: 0 !important;
+    }
+
+    #header #selectedCountryName {
+        max-width: 96px;
+    }
+}
+
+/* Admin smart mobile header — Hotfix 29 */
+.admin-country-flag {
+    display: block;
+    width: 22px;
+    height: 16px;
+    flex: 0 0 22px;
+    object-fit: cover;
+    border-radius: 2px;
+    margin: 0 8px 0 0;
+}
+
+.admin-country-caret {
+    flex: 0 0 auto;
+    margin-inline-start: 6px;
+}
+
+/* The country list is moved under <body> by JavaScript so a scrolling
+   navbar can never crop it. */
+body > #countryDropdown.admin-country-menu {
+    display: none;
+    padding: 6px;
+    overflow-x: hidden;
+    overflow-y: auto;
+    background: #fff;
+    border: 1px solid rgba(0, 97, 97, 0.14);
+    border-radius: 12px;
+    box-shadow: 0 14px 40px rgba(29, 54, 70, 0.2);
+    z-index: 20050 !important;
+}
+
+body > #countryDropdown.admin-country-menu.show {
+    display: block !important;
+}
+
+body > #countryDropdown .admin-country-option {
+    display: flex !important;
+    align-items: center;
+    gap: 10px;
+    width: 100%;
+    min-width: 0;
+    padding: 10px 12px !important;
+    margin: 0;
+    color: #334257 !important;
+    border-radius: 8px;
+    white-space: normal !important;
+    text-decoration: none;
+}
+
+body > #countryDropdown .admin-country-option:hover,
+body > #countryDropdown .admin-country-option:focus,
+body > #countryDropdown .admin-country-option.active {
+    color: #006161 !important;
+    background: #edf8f7 !important;
+}
+
+body > #countryDropdown .admin-country-option-flag {
+    width: 24px;
+    height: 17px;
+    flex: 0 0 24px;
+    object-fit: cover;
+    border-radius: 2px;
+}
+
+body > #countryDropdown .admin-country-option-name {
+    min-width: 0;
+    flex: 1 1 auto;
+    overflow-wrap: anywhere;
+}
+
+body > #countryDropdown .admin-country-option-check {
+    flex: 0 0 auto;
+    color: #009faa;
+    font-weight: 700;
+}
+
+body > #countryDropdown .admin-country-loading {
+    padding: 14px 12px;
+    color: #6b7280;
+    text-align: center;
+}
+
+@media (max-width: 575.98px) {
+    #header.navbar {
+        min-height: 3.75rem;
+    }
+
+    #header .navbar-nav-wrap {
+        padding-inline: 4px !important;
+    }
+
+    #header .admin-mobile-nav-toggle,
+    #header .admin-mobile-sidebar-toggle {
+        flex: 0 0 38px !important;
+        width: 38px !important;
+        min-width: 38px !important;
+        max-width: 38px !important;
+    }
+
+    #header .navbar-nav-wrap-content-right {
+        width: calc(100% - 38px) !important;
+        max-width: calc(100% - 38px) !important;
+        overflow: visible !important;
+    }
+
+    #header .__navbar-nav {
+        display: flex !important;
+        align-items: center !important;
+        justify-content: flex-start !important;
+        gap: 2px !important;
+        width: 100%;
+        max-width: 100%;
+        padding: 0 !important;
+        overflow: visible !important;
+    }
+
+    #header .__navbar-nav > .nav-item,
+    #header .__navbar-nav > .__nav-item,
+    #header .__navbar-nav > li {
+        flex: 0 0 auto !important;
+        margin: 0 !important;
+    }
+
+    #header .__nav-item .__nav-link:not(.admin-module-selector) {
+        width: 32px !important;
+        min-width: 32px !important;
+        max-width: 32px !important;
+        height: 3.75rem !important;
+        min-height: 3.75rem !important;
+        padding: 0 6px !important;
+        justify-content: center !important;
+    }
+
+    #header .__nav-item .__nav-link:not(.admin-module-selector) > img:first-child {
+        width: 19px !important;
+        height: 19px !important;
+        object-fit: contain;
+        margin: 0 !important;
+    }
+
+    #header .admin-country-nav {
+        margin-inline-start: auto !important;
+    }
+
+    #header .country-selector-btn {
+        display: inline-flex !important;
+        align-items: center !important;
+        justify-content: center !important;
+        width: 34px !important;
+        min-width: 34px !important;
+        max-width: 34px !important;
+        height: 40px !important;
+        min-height: 40px !important;
+        padding: 0 !important;
+        border-radius: 50%;
+    }
+
+    #header .admin-country-flag {
+        width: 23px;
+        height: 17px;
+        flex-basis: 23px;
+        margin: 0 !important;
+    }
+
+    #header .admin-country-label,
+    #header .admin-country-caret,
+    #header #selectedCountryName {
+        display: none !important;
+    }
+
+    #header .admin-message-nav,
+    #header .admin-language-nav,
+    #header .admin-module-nav {
+        width: 34px !important;
+        min-width: 34px !important;
+        max-width: 34px !important;
+    }
+
+    #header .admin-message-nav .nav-msg-icon {
+        display: inline-flex !important;
+        align-items: center !important;
+        justify-content: center !important;
+        width: 34px !important;
+        min-width: 34px !important;
+        max-width: 34px !important;
+        height: 40px !important;
+        min-height: 40px !important;
+        padding: 0 !important;
+        margin: 0 !important;
+    }
+
+    #header .admin-message-nav .nav-msg-icon img {
+        width: 20px !important;
+        height: 20px !important;
+        margin: 0 !important;
+    }
+
+    #header .admin-language-btn {
+        display: inline-flex !important;
+        align-items: center !important;
+        justify-content: center !important;
+        width: 34px !important;
+        min-width: 34px !important;
+        max-width: 34px !important;
+        height: 40px !important;
+        min-height: 40px !important;
+        padding: 0 !important;
+        margin: 0 !important;
+        font-size: 11px;
+        font-weight: 700;
+        text-transform: uppercase;
+    }
+
+    #header .admin-language-code {
+        display: inline !important;
+        margin: 0 !important;
+        color: #006161;
+    }
+
+    #header .admin-language-btn::after {
+        display: none !important;
+    }
+
+    #header .admin-module-selector,
+    #header .__nav-item .__nav-link.module--nav-icon.admin-module-selector {
+        display: inline-flex !important;
+        align-items: center !important;
+        justify-content: center !important;
+        width: 34px !important;
+        min-width: 34px !important;
+        max-width: 34px !important;
+        height: 40px !important;
+        min-height: 40px !important;
+        padding: 0 !important;
+        margin: 0 !important;
+        border-radius: 9px;
+        background: #edf5ff !important;
+        box-shadow: none !important;
+    }
+
+    #header .admin-module-selector > img:first-child,
+    #header .__nav-item .__nav-link.module--nav-icon.admin-module-selector > img:first-child {
+        display: block !important;
+        width: 20px !important;
+        height: 20px !important;
+        max-width: 20px !important;
+        object-fit: contain;
+        margin: 0 !important;
+    }
+
+    #header .admin-module-label,
+    #header .admin-module-angle {
+        display: none !important;
+    }
+
+    /* Settings and module panels become viewport panels instead of opening
+       outside the narrow right edge. */
+    #header .__nav-item > .__nav-module {
+        position: fixed !important;
+        top: 66px !important;
+        left: 10px !important;
+        right: 10px !important;
+        inset-inline-start: 10px !important;
+        inset-inline-end: 10px !important;
+        width: auto !important;
+        max-width: none !important;
+        max-height: calc(100vh - 78px) !important;
+        overflow-y: auto;
+        z-index: 20040 !important;
+    }
+
+    #header .lang-menu {
+        position: fixed !important;
+        top: 66px !important;
+        right: 12px !important;
+        left: auto !important;
+        transform: none !important;
+        min-width: 92px !important;
+        max-width: calc(100vw - 24px) !important;
+        z-index: 20045 !important;
+    }
+
+    body > #countryDropdown.admin-country-menu {
+        width: auto !important;
+        min-width: 0 !important;
+        max-width: none !important;
+        border-radius: 14px;
+    }
+}
+
+@media (max-width: 359.98px) {
+    #header .__nav-item .__nav-link:not(.admin-module-selector) {
+        width: 30px !important;
+        min-width: 30px !important;
+        max-width: 30px !important;
+        padding-inline: 5px !important;
+    }
+
+    #header .admin-country-nav,
+    #header .admin-message-nav,
+    #header .admin-language-nav,
+    #header .admin-module-nav,
+    #header .country-selector-btn,
+    #header .admin-message-nav .nav-msg-icon,
+    #header .admin-language-btn,
+    #header .admin-module-selector {
+        width: 32px !important;
+        min-width: 32px !important;
+        max-width: 32px !important;
+    }
+}
+
+
+/* Admin balanced mobile icon header — Hotfix 30 */
+.admin-module-mobile-icon {
+    display: none;
+}
+
+@media (max-width: 575.98px) {
+    #header.navbar {
+        height: 56px !important;
+        min-height: 56px !important;
+        background: #fff !important;
+        box-shadow: 0 4px 16px rgba(0, 50, 66, 0.07) !important;
+    }
+
+    #header .navbar-nav-wrap {
+        display: flex !important;
+        align-items: center !important;
+        gap: 4px !important;
+        width: 100% !important;
+        height: 56px !important;
+        min-height: 56px !important;
+        padding: 0 6px !important;
+        overflow: hidden !important;
+    }
+
+    #header .admin-mobile-nav-toggle {
+        flex: 0 0 32px !important;
+        width: 32px !important;
+        min-width: 32px !important;
+        max-width: 32px !important;
+        height: 32px !important;
+        margin: 0 !important;
+    }
+
+    #header .admin-mobile-sidebar-toggle,
+    #header .__nav-item .__nav-link:not(.admin-module-selector),
+    #header .country-selector-btn,
+    #header .admin-message-nav .nav-msg-icon,
+    #header .admin-language-btn,
+    #header .admin-module-selector,
+    #header .__nav-item .__nav-link.module--nav-icon.admin-module-selector {
+        display: inline-flex !important;
+        align-items: center !important;
+        justify-content: center !important;
+        flex: 0 0 32px !important;
+        width: 32px !important;
+        min-width: 32px !important;
+        max-width: 32px !important;
+        height: 32px !important;
+        min-height: 32px !important;
+        max-height: 32px !important;
+        padding: 0 !important;
+        margin: 0 !important;
+        color: #006d6a !important;
+        background: transparent !important;
+        border: 1px solid transparent !important;
+        border-radius: 9px !important;
+        box-shadow: none !important;
+        line-height: 1 !important;
+        transition: background-color .18s ease, border-color .18s ease, color .18s ease !important;
+    }
+
+    #header .admin-mobile-sidebar-toggle:hover,
+    #header .admin-mobile-sidebar-toggle:focus,
+    #header .__nav-item .__nav-link:not(.admin-module-selector):hover,
+    #header .__nav-item .__nav-link:not(.admin-module-selector):focus,
+    #header .country-selector-btn:hover,
+    #header .country-selector-btn:focus,
+    #header .admin-message-nav .nav-msg-icon:hover,
+    #header .admin-message-nav .nav-msg-icon:focus,
+    #header .admin-language-btn:hover,
+    #header .admin-language-btn:focus,
+    #header .admin-module-selector:hover,
+    #header .admin-module-selector:focus,
+    #header .__nav-item .__nav-link.active {
+        color: #006161 !important;
+        background: #edf8f7 !important;
+        border-color: #d2ebe7 !important;
+        outline: none !important;
+    }
+
+    #header .admin-mobile-menu-icon {
+        width: 20px !important;
+        height: 20px !important;
+    }
+
+    #header .navbar-nav-wrap-content-right {
+        display: flex !important;
+        flex: 1 1 auto !important;
+        width: auto !important;
+        max-width: none !important;
+        min-width: 0 !important;
+        height: 56px !important;
+        overflow: hidden !important;
+    }
+
+    #header .__navbar-nav {
+        display: flex !important;
+        align-items: center !important;
+        justify-content: space-between !important;
+        gap: 2px !important;
+        width: 100% !important;
+        min-width: 0 !important;
+        height: 56px !important;
+        padding: 0 !important;
+        margin: 0 !important;
+        overflow: hidden !important;
+    }
+
+    #header .__navbar-nav > li,
+    #header .__navbar-nav > .nav-item,
+    #header .__navbar-nav > .__nav-item,
+    #header .admin-country-nav,
+    #header .admin-message-nav,
+    #header .admin-language-nav,
+    #header .admin-module-nav {
+        display: flex !important;
+        align-items: center !important;
+        justify-content: center !important;
+        flex: 0 0 32px !important;
+        width: 32px !important;
+        min-width: 32px !important;
+        max-width: 32px !important;
+        height: 32px !important;
+        padding: 0 !important;
+        margin: 0 !important;
+    }
+
+    #header .admin-country-nav {
+        margin-inline-start: 0 !important;
+    }
+
+    #header .__nav-item .__nav-link > span,
+    #header .__nav-item .__nav-link > svg:not(.admin-module-mobile-icon),
+    #header .admin-country-label,
+    #header .admin-country-caret,
+    #header .admin-module-label,
+    #header .admin-module-angle {
+        display: none !important;
+    }
+
+    #header .__nav-item .__nav-link:not(.admin-module-selector) > img:first-child {
+        display: block !important;
+        width: 18px !important;
+        height: 18px !important;
+        max-width: 18px !important;
+        object-fit: contain !important;
+        margin: 0 !important;
+    }
+
+    #header .admin-message-nav .nav-msg-icon img {
+        width: 18px !important;
+        height: 18px !important;
+        max-width: 18px !important;
+        margin: 0 !important;
+        filter: brightness(0) saturate(100%) invert(31%) sepia(35%) saturate(1190%) hue-rotate(129deg) brightness(89%) contrast(101%);
+    }
+
+    #header .admin-message-nav .btn-status {
+        top: -3px !important;
+        right: -3px !important;
+        min-width: 15px !important;
+        height: 15px !important;
+        padding: 0 3px !important;
+        font-size: 9px !important;
+        line-height: 15px !important;
+    }
+
+    #header .admin-country-flag {
+        display: block !important;
+        width: 20px !important;
+        height: 15px !important;
+        max-width: 20px !important;
+        flex: 0 0 20px !important;
+        object-fit: contain !important;
+        border-radius: 3px !important;
+        margin: 0 !important;
+    }
+
+    #header .admin-language-code {
+        display: inline-flex !important;
+        align-items: center !important;
+        justify-content: center !important;
+        margin: 0 !important;
+        color: currentColor !important;
+        font-size: 10px !important;
+        font-weight: 800 !important;
+        letter-spacing: .02em !important;
+        line-height: 1 !important;
+    }
+
+    #header .admin-language-btn::after {
+        display: none !important;
+    }
+
+    #header .admin-module-desktop-icon {
+        display: none !important;
+    }
+
+    #header .admin-module-mobile-icon {
+        display: block !important;
+        width: 18px !important;
+        height: 18px !important;
+        color: currentColor !important;
+    }
+
+    #header .admin-module-selector,
+    #header .__nav-item .__nav-link.module--nav-icon.admin-module-selector {
+        background: transparent !important;
+    }
+}
+
+@media (min-width: 400px) and (max-width: 575.98px) {
+    #header .admin-mobile-nav-toggle,
+    #header .admin-mobile-sidebar-toggle,
+    #header .__nav-item .__nav-link:not(.admin-module-selector),
+    #header .country-selector-btn,
+    #header .admin-message-nav .nav-msg-icon,
+    #header .admin-language-btn,
+    #header .admin-module-selector,
+    #header .__nav-item .__nav-link.module--nav-icon.admin-module-selector,
+    #header .__navbar-nav > li,
+    #header .__navbar-nav > .nav-item,
+    #header .__navbar-nav > .__nav-item,
+    #header .admin-country-nav,
+    #header .admin-message-nav,
+    #header .admin-language-nav,
+    #header .admin-module-nav {
+        flex-basis: 34px !important;
+        width: 34px !important;
+        min-width: 34px !important;
+        max-width: 34px !important;
+        height: 34px !important;
+        min-height: 34px !important;
+        max-height: 34px !important;
+    }
+}
+
+
+/* Admin mobile module icon visibility — Hotfix 31 */
+@media (max-width: 575.98px) {
+    #header .navbar-nav-wrap {
+        gap: 2px !important;
+        padding-inline: 5px !important;
+    }
+
+    #header .admin-mobile-nav-toggle,
+    #header .admin-mobile-sidebar-toggle {
+        flex: 0 0 30px !important;
+        width: 30px !important;
+        min-width: 30px !important;
+        max-width: 30px !important;
+        height: 30px !important;
+        min-height: 30px !important;
+        max-height: 30px !important;
+    }
+
+    #header .navbar-nav-wrap-content-right {
+        flex: 1 1 auto !important;
+        width: auto !important;
+        min-width: 0 !important;
+        max-width: none !important;
+        overflow: hidden !important;
+    }
+
+    #header .__navbar-nav {
+        display: flex !important;
+        align-items: center !important;
+        justify-content: space-between !important;
+        gap: 0 !important;
+        width: 100% !important;
+        min-width: 0 !important;
+        max-width: 100% !important;
+        padding: 0 !important;
+        overflow: hidden !important;
+    }
+
+    #header .__navbar-nav > li,
+    #header .__navbar-nav > .nav-item,
+    #header .__navbar-nav > .__nav-item,
+    #header .admin-country-nav,
+    #header .admin-message-nav,
+    #header .admin-language-nav,
+    #header .admin-module-nav {
+        flex: 0 0 30px !important;
+        width: 30px !important;
+        min-width: 30px !important;
+        max-width: 30px !important;
+        height: 30px !important;
+        min-height: 30px !important;
+        max-height: 30px !important;
+        margin: 0 !important;
+        overflow: visible !important;
+    }
+
+    #header .__nav-item .__nav-link:not(.admin-module-selector),
+    #header .country-selector-btn,
+    #header .admin-message-nav .nav-msg-icon,
+    #header .admin-language-btn,
+    #header .admin-module-selector,
+    #header .__nav-item .__nav-link.module--nav-icon.admin-module-selector {
+        flex: 0 0 30px !important;
+        width: 30px !important;
+        min-width: 30px !important;
+        max-width: 30px !important;
+        height: 30px !important;
+        min-height: 30px !important;
+        max-height: 30px !important;
+    }
+
+    #header .admin-module-nav {
+        display: flex !important;
+        visibility: visible !important;
+        opacity: 1 !important;
+        position: relative !important;
+        z-index: 6 !important;
+    }
+
+    #header .admin-module-selector,
+    #header .__nav-item .__nav-link.module--nav-icon.admin-module-selector {
+        display: inline-flex !important;
+        align-items: center !important;
+        justify-content: center !important;
+        visibility: visible !important;
+        opacity: 1 !important;
+        overflow: visible !important;
+    }
+
+    #header .admin-module-mobile-icon {
+        display: block !important;
+        visibility: visible !important;
+        opacity: 1 !important;
+        width: 17px !important;
+        height: 17px !important;
+        min-width: 17px !important;
+        color: #006d6a !important;
+        stroke: currentColor !important;
+        flex: 0 0 17px !important;
+        pointer-events: none !important;
+    }
+}
+
+@media (max-width: 359.98px) {
+    #header .admin-mobile-nav-toggle,
+    #header .admin-mobile-sidebar-toggle,
+    #header .__navbar-nav > li,
+    #header .__navbar-nav > .nav-item,
+    #header .__navbar-nav > .__nav-item,
+    #header .admin-country-nav,
+    #header .admin-message-nav,
+    #header .admin-language-nav,
+    #header .admin-module-nav,
+    #header .__nav-item .__nav-link:not(.admin-module-selector),
+    #header .country-selector-btn,
+    #header .admin-message-nav .nav-msg-icon,
+    #header .admin-language-btn,
+    #header .admin-module-selector,
+    #header .__nav-item .__nav-link.module--nav-icon.admin-module-selector {
+        flex-basis: 28px !important;
+        width: 28px !important;
+        min-width: 28px !important;
+        max-width: 28px !important;
+        height: 28px !important;
+        min-height: 28px !important;
+        max-height: 28px !important;
+    }
 }

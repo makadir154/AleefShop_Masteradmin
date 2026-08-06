@@ -1,0 +1,95 @@
+<?php
+
+namespace App\Http\Middleware\StorePanel;
+
+use App\StorePanel\Helpers\storeConfigHelper;
+use Closure;
+use Illuminate\Http\Request;
+
+class EnsureModuleFeature
+{
+    public function handle(Request $request, Closure $next)
+    {
+        $name = (string) optional($request->route())->getName();
+        $name = str_starts_with($name, 'store-panel.') ? substr($name, 12) : $name;
+
+        if ($this->isPosRoute($name) && ! storeConfigHelper::posEnabled()) {
+            abort(403, 'POS is disabled for this store by the administrator.');
+        }
+
+        if ($this->isItemManagementRoute($name) && ! storeConfigHelper::itemManagementEnabled()) {
+            abort(403, 'Product and item management is disabled for this store by the administrator.');
+        }
+
+        $feature = $this->featureForRoute($name);
+        if ($feature && !storeConfigHelper::supports($feature)) {
+            abort(403, sprintf(
+                '%s is not available for the %s module.',
+                ucwords(str_replace('_', ' ', $feature)),
+                storeConfigHelper::moduleLabel()
+            ));
+        }
+
+        return $next($request);
+    }
+
+    private function featureForRoute(string $route): ?string
+    {
+        if ($this->startsWithAny($route, ['pharmacy.', 'medicin-forms.', 'generics.'])) {
+            return 'pharmacy';
+        }
+        if ($this->startsWithAny($route, ['restaurant.', 'restaurant-settings.', 'kitchen_production.', 'production.'])) {
+            return 'restaurant';
+        }
+        if ($this->startsWithAny($route, ['courier.'])) {
+            return 'courier';
+        }
+        if ($this->startsWithAny($route, ['ecommerce.', 'delivery-men.', 'vehicles.'])) {
+            return 'ecommerce';
+        }
+        if ($this->startsWithAny($route, ['pos.', 'pos-registers.', 'pos_return.'])) {
+            return 'general_pos';
+        }
+
+        return null;
+    }
+
+    private function isPosRoute(string $route): bool
+    {
+        return $this->startsWithAny($route, [
+            'pos.',
+            'pos-registers.',
+            'pos_return.',
+            'pharmacy.',
+            'restaurant.pos.',
+        ]);
+    }
+
+    private function isItemManagementRoute(string $route): bool
+    {
+        return $this->startsWithAny($route, [
+            'products.',
+            'categories.',
+            'brands.',
+            'product_units.',
+            'attributes.',
+            'addons.',
+            'product-bundles.',
+            'products-quick.',
+            'products.quick_price.',
+            'barcode_labels.',
+            'opening.stock.',
+            'stock_adjustments.',
+        ]);
+    }
+
+    private function startsWithAny(string $value, array $prefixes): bool
+    {
+        foreach ($prefixes as $prefix) {
+            if (str_starts_with($value, $prefix)) {
+                return true;
+            }
+        }
+        return false;
+    }
+}

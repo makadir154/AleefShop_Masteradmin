@@ -94,7 +94,7 @@ class Module extends Model
      */
     public function getModuleNameAttribute($value): mixed
     {
-        if (count($this->translations) > 0) {
+        if (count(($this->translations) ?? []) > 0) {
             foreach ($this->translations as $translation) {
                 if ($translation['key'] == 'module_name') {
                     return $translation['value'];
@@ -111,7 +111,7 @@ class Module extends Model
      */
     public function getDescriptionAttribute($value): mixed
     {
-        if (count($this->translations) > 0) {
+        if (count(($this->translations) ?? []) > 0) {
             foreach ($this->translations as $translation) {
                 if ($translation['key'] == 'description') {
                     return $translation['value'];
@@ -152,7 +152,7 @@ class Module extends Model
 
     public function getIconFullUrlAttribute(){
         $value = $this->icon;
-        if (count($this->storage) > 0) {
+        if (count(($this->storage) ?? []) > 0) {
             foreach ($this->storage as $storage) {
                 if ($storage['key'] == 'icon') {
                     return Helpers::get_full_url('module',$value,$storage['value']);
@@ -164,7 +164,7 @@ class Module extends Model
     }
     public function getThumbnailFullUrlAttribute(){
         $value = $this->thumbnail;
-        if (count($this->storage) > 0) {
+        if (count(($this->storage) ?? []) > 0) {
             foreach ($this->storage as $storage) {
                 if ($storage['key'] == 'thumbnail') {
                     return Helpers::get_full_url('module',$value,$storage['value']);

@@ -1,4 +1,8 @@
 <div class="row">
+    @php
+        $currencyCode = $data['currency_code'] ?? null;
+        $formatCurrency = fn($value) => \App\CentralLogics\Helpers::format_currency($value, $currencyCode);
+    @endphp
     <div class="col-lg-12 text-center "><h1 >{{ translate('store_summary_reports') }}</h1></div>
     <div class="col-lg-12">
 
@@ -30,7 +34,7 @@
                     <br>
                     {{ translate('total_orders')  }}- {{ $data['orders'] ??translate('N/A') }}
                     <br>
-                    {{ translate('total_order_amount')  }}- {{ $data['total_order_amount'] ??translate('N/A') }}
+                    {{ translate('total_order_amount')  }}- {{ isset($data['total_order_amount']) ? $formatCurrency($data['total_order_amount']) : translate('N/A') }}
                     <br>
                     {{ translate('completed_orders')  }}- {{ $data['total_delivered'] ??translate('N/A') }}
                     <br>
@@ -48,11 +52,11 @@
                 <th></th>
                 <th></th>
                 <th>
-                    {{ translate('cash_payments')  }} - {{ $data['cash_payments'] ??translate('N/A') }}
+                    {{ translate('cash_payments')  }} - {{ isset($data['cash_payments']) ? $formatCurrency($data['cash_payments']) : translate('N/A') }}
                     <br>
-                    {{ translate('digital_payments')  }} - {{ $data['digital_payments'] ??translate('N/A') }}
+                    {{ translate('digital_payments')  }} - {{ isset($data['digital_payments']) ? $formatCurrency($data['digital_payments']) : translate('N/A') }}
                     <br>
-                    {{ translate('wallet_payments')  }} - {{ $data['wallet_payments'] ??translate('N/A') }}
+                    {{ translate('wallet_payments')  }} - {{ isset($data['wallet_payments']) ? $formatCurrency($data['wallet_payments']) : translate('N/A') }}
                 </th>
                 <th> </th>
                 <th></th>
@@ -89,7 +93,7 @@
                 {{ $delivered }}
             </td>
             <td>
-                {{\App\CentralLogics\Helpers::number_format_short($store->orders->where('order_status','delivered')->sum('order_amount'))}}
+                {{ $formatCurrency($store->orders->where('order_status','delivered')->sum('order_amount')) }}
             </td>
             <td>
                 {{ ($store->orders->count() > 0 && $delivered > 0)? number_format((100*$delivered)/$store->orders->count(), config('round_up_to_digit')): 0 }}%

@@ -82,7 +82,16 @@ trait AddonHelper
     function getDirectories(string $path): array
     {
         $directories = [];
+
+        if (!is_dir($path) || !is_readable($path)) {
+            return $directories;
+        }
+
         $items = scandir($path);
+        if ($items === false) {
+            return $directories;
+        }
+
         foreach ($items as $item) {
             if ($item == '..' || $item == '.')
                 continue;

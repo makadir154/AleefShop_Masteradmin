@@ -30,7 +30,7 @@ class Campaign extends Model
     }
 
     public function getTitleAttribute($value){
-        if (count($this->translations) > 0) {
+        if (count(($this->translations) ?? []) > 0) {
             foreach ($this->translations as $translation) {
                 if ($translation['key'] == 'title') {
                     return $translation['value'];
@@ -42,7 +42,7 @@ class Campaign extends Model
     }
 
     public function getDescriptionAttribute($value){
-        if (count($this->translations) > 0) {
+        if (count(($this->translations) ?? []) > 0) {
             foreach ($this->translations as $translation) {
                 if ($translation['key'] == 'description') {
                     return $translation['value'];
@@ -74,7 +74,7 @@ class Campaign extends Model
 
     public function getImageFullUrlAttribute(){
         $value = $this->image;
-        if (count($this->storage) > 0) {
+        if (count(($this->storage) ?? []) > 0) {
             foreach ($this->storage as $storage) {
                 if ($storage['key'] == 'image') {
                     return Helpers::get_full_url('campaign',$value,$storage['value']);

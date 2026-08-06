@@ -12,8 +12,8 @@ return new class extends Migration
     public function up(): void
     {
         Schema::table('orders', function (Blueprint $table) {
-            $table->double('flash_admin_discount_amount', 24, 3)->default(0);
-            $table->double('flash_store_discount_amount', 24, 3)->default(0);
+            $table->decimal('flash_admin_discount_amount', 24, 3)->default(0);
+            $table->decimal('flash_store_discount_amount', 24, 3)->default(0);
         });
     }
 

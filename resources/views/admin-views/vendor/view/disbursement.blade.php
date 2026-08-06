@@ -4,7 +4,7 @@
 
 @push('css_or_js')
     <!-- Custom styles for this page -->
-    <link href="{{asset('public/assets/admin/css/croppie.css')}}" rel="stylesheet">
+    <link href="{{public_asset('assets/admin/css/croppie.css')}}" rel="stylesheet">
 
 @endpush
 
@@ -41,11 +41,11 @@
                                  class="hs-unfold-content dropdown-unfold dropdown-menu dropdown-menu-sm-right">
                                 <span class="dropdown-header">{{translate('messages.download_options')}}</span>
                                 <a id="export-excel" class="dropdown-item" href="{{route('admin.store.disbursement-export', ['id'=>$store->id,'type'=>'excel'])}}">
-                                    <img class="avatar avatar-xss avatar-4by3 mr-2" src="{{asset('public/assets/admin')}}/svg/components/excel.svg" alt="Image Description">
+                                    <img class="avatar avatar-xss avatar-4by3 mr-2" src="{{public_asset('assets/admin')}}/svg/components/excel.svg" alt="Image Description">
                                     {{translate('messages.excel')}}
                                 </a>
                                 <a id="export-csv" class="dropdown-item" href="{{route('admin.store.disbursement-export', ['id'=>$store->id,'type'=>'csv'])}}">
-                                    <img class="avatar avatar-xss avatar-4by3 mr-2" src="{{asset('public/assets/admin')}}/svg/components/placeholder-csv-format.svg" alt="Image Description">
+                                    <img class="avatar avatar-xss avatar-4by3 mr-2" src="{{public_asset('assets/admin')}}/svg/components/placeholder-csv-format.svg" alt="Image Description">
                                     {{translate('messages.csv')}}
                                 </a>
                             </div>
@@ -81,7 +81,7 @@
                                         #{{ $store->disbursement_id }}
                                     </td>
                                     <td>
-                                        {{\App\CentralLogics\Helpers::format_currency($store['disbursement_amount'])}}
+                                        {{\App\CentralLogics\Helpers::format_currency_by_store($store['disbursement_amount'], $store)}}
                                     </td>
                                     <td>
                                         <div>
@@ -159,7 +159,7 @@
                                                                         </li>
                                                                         <li class="d-flex flex-wrap">
                                                                             <span class="name">{{ translate('amount') }}</span>
-                                                                            <strong>{{\App\CentralLogics\Helpers::format_currency($store['disbursement_amount'])}}</strong>
+                                                                            <strong>{{\App\CentralLogics\Helpers::format_currency_by_store($store['disbursement_amount'], $store)}}</strong>
                                                                         </li>
                                                                         @forelse(json_decode($store->withdraw_method->method_fields, true) as $key=> $item)
                                                                             <li class="d-flex flex-wrap">
@@ -187,7 +187,7 @@
                 @if(count($disbursements) === 0)
 
                             <div class="empty--data">
-                                <img src="{{asset('/public/assets/admin/svg/illustrations/sorry.svg')}}" alt="public">
+                                <img src="{{public_asset('assets/admin/svg/illustrations/sorry.svg')}}" alt="public">
                                 <h5>
                                     {{translate('no_data_found')}}
                                 </h5>

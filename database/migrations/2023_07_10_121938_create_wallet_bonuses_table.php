@@ -16,9 +16,9 @@ return new class extends Migration
             $table->string('title');
             $table->text('description')->nullable();
             $table->string('bonus_type');
-            $table->double('bonus_amount', 23, 3)->default(0);
-            $table->double('minimum_add_amount', 23, 3)->default(0);
-            $table->double('maximum_bonus_amount', 23, 3)->default(0);
+            $table->decimal('bonus_amount', 23, 3)->default(0);
+            $table->decimal('minimum_add_amount', 23, 3)->default(0);
+            $table->decimal('maximum_bonus_amount', 23, 3)->default(0);
             $table->date('start_date')->nullable();
             $table->date('end_date')->nullable();
             $table->boolean('status')->default(1);

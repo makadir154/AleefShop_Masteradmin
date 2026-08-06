@@ -15,13 +15,13 @@
     <link href="https://fonts.googleapis.com/css2?family=Open+Sans:wght@400;600&amp;display=swap" rel="stylesheet">
 
     <!-- CSS Implementing Plugins -->
-    <link rel="stylesheet" href="{{asset('public/assets/admin')}}/css/vendor.min.css">
-    <link rel="stylesheet" href="{{asset('public/assets/admin')}}/vendor/icon-set/style.css">
+    <link rel="stylesheet" href="{{public_asset('assets/admin')}}/css/vendor.min.css">
+    <link rel="stylesheet" href="{{public_asset('assets/admin')}}/vendor/icon-set/style.css">
 
     <!-- CSS Front Template -->
-    <link rel="stylesheet" href="{{asset('public/assets/admin/css/bootstrap.min.css')}}">
-    <link rel="stylesheet" href="{{asset('public/assets/admin/css/theme.minc619.css?v=1.0')}}">
-    <link rel="stylesheet" href="{{asset('public/assets/admin/css/style.css')}}">
+    <link rel="stylesheet" href="{{public_asset('assets/admin/css/bootstrap.min.css')}}">
+    <link rel="stylesheet" href="{{public_asset('assets/admin/css/theme.minc619.css?v=1.0')}}">
+    <link rel="stylesheet" href="{{public_asset('assets/admin/css/style.css')}}">
 </head>
 
 <body>
@@ -33,7 +33,7 @@
             <div class="col-sm-6">
                 <div class="text-center text-sm-right mr-sm-4 mb-5 mb-sm-0">
                     <img class="w-60 w-sm-100 mx-auto mw-15rem"
-                         src="{{asset('public/assets/admin')}}/svg/illustrations/think.svg" alt="Image Description">
+                         src="{{public_asset('assets/admin')}}/svg/illustrations/think.svg" alt="Image Description">
                 </div>
             </div>
 
@@ -41,7 +41,7 @@
                 <h1 class="display-1 mb-0">404</h1>
                 <p class="lead">{{translate('messages.404_warning_message')}}.</p>
                 @if(auth('vendor')->check())
-                    <a class="btn btn-primary" href="{{route('vendor.dashboard')}}">{{translate('messages.dashboard')}}</a>
+                    <a class="btn btn-primary" href="{{route('store-panel.home')}}">{{translate('messages.dashboard')}}</a>
                 @else
                     <a class="btn btn-primary" href="{{route('admin.dashboard')}}">{{translate('messages.dashboard')}}</a>
                 @endif
@@ -64,7 +64,7 @@
 
 
 <!-- JS Front -->
-<script src="{{asset('public/assets/admin')}}/js/theme.min.js"></script>
+<script src="{{public_asset('assets/admin')}}/js/theme.min.js"></script>
 </body>
 
 </html>

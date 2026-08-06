@@ -30,7 +30,7 @@ class Advertisement extends Model
     protected $appends = ['cover_image_full_url','profile_image_full_url' ,'video_attachment_full_url','active'];
     public function getCoverImageFullUrlAttribute(){
         $value = $this->cover_image;
-        if (count($this->storage) > 0) {
+        if (count(($this->storage) ?? []) > 0) {
             foreach ($this->storage as $storage) {
                 if ($storage['key'] == 'cover_image') {
                     return Helpers::get_full_url('advertisement',$value,$storage['value'],'ad_cover');
@@ -42,7 +42,7 @@ class Advertisement extends Model
     }
     public function getProfileImageFullUrlAttribute(){
         $value = $this->profile_image;
-        if (count($this->storage) > 0) {
+        if (count(($this->storage) ?? []) > 0) {
             foreach ($this->storage as $storage) {
                 if ($storage['key'] == 'profile_image') {
                     return Helpers::get_full_url('advertisement',$value,$storage['value']);
@@ -54,7 +54,7 @@ class Advertisement extends Model
     }
     public function getVideoAttachmentFullUrlAttribute(){
         $value = $this->video_attachment;
-        if (count($this->storage) > 0) {
+        if (count(($this->storage) ?? []) > 0) {
             foreach ($this->storage as $storage) {
                 if ($storage['key'] == 'video_attachment') {
                     return Helpers::get_full_url('advertisement',$value,$storage['value']);
@@ -84,7 +84,7 @@ class Advertisement extends Model
 
 
     public function getTitleAttribute($value){
-        if (count($this->translations) > 0) {
+        if (count(($this->translations) ?? []) > 0) {
             foreach ($this->translations as $translation) {
                 if ($translation['key'] == 'title') {
                     return $translation['value'];
@@ -94,7 +94,7 @@ class Advertisement extends Model
         return $value;
     }
     public function getDescriptionAttribute($value){
-        if (count($this->translations) > 0) {
+        if (count(($this->translations) ?? []) > 0) {
             foreach ($this->translations as $translation) {
                 if ($translation['key'] == 'description') {
                     return $translation['value'];

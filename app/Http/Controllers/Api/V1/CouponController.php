@@ -52,7 +52,7 @@ class CouponController extends Controller
                 }
                 else if($coupon->coupon_type == 'zone_wise')
                 {
-                    if(count(array_intersect(json_decode($zone_id, true), json_decode($coupon->data,true))))
+                    if(count((array_intersect(json_decode($zone_id, true), json_decode($coupon->data,true))) ?? []))
                     {
                         $data[] = $coupon;
                     }

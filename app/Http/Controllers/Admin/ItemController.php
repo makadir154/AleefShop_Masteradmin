@@ -94,7 +94,7 @@ class ItemController extends Controller
             if(!$request->has('image')){
 
                 $oldDisk = 'public';
-                if ($item_data->storage && count($item_data->storage) > 0) {
+                if ($item_data->storage && count(($item_data->storage) ?? []) > 0) {
                     foreach ($item_data->storage as $value) {
                         if ($value['key'] == 'image') {
                             $oldDisk = $value['value'];
@@ -886,7 +886,7 @@ class ItemController extends Controller
             }
 
             if ($str != null) {
-                $count = count(json_decode($product->variations));
+                $count = count((json_decode($product->variations)) ?? []);
                 for ($i = 0; $i < $count; $i++) {
                     if (json_decode($product->variations)[$i]->type == $str) {
                         $price = json_decode($product->variations)[$i]->price - Helpers::product_discount_calculate($product, json_decode($product->variations)[$i]->price, $product->store)['discount_amount'];

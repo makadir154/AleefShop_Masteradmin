@@ -140,7 +140,7 @@ class POSController extends Controller
             }
 
             if ($str != null) {
-                $count = count(json_decode($product->variations));
+                $count = count((json_decode($product->variations)) ?? []);
                 for ($i = 0; $i < $count; $i++) {
                     if (json_decode($product->variations)[$i]->type == $str) {
                         $price = json_decode($product->variations)[$i]->price - Helpers::product_discount_calculate($product, json_decode($product->variations)[$i]->price,$product->store)['discount_amount'];
@@ -356,7 +356,7 @@ class POSController extends Controller
             $data['variations'] = $variations;
             $data['variant'] = $str;
             if ($request->session()->has('cart') && !isset($request->cart_item_key)) {
-                if (count($request->session()->get('cart')) > 0) {
+                if (count(($request->session()->get('cart')) ?? []) > 0) {
                     foreach ($request->session()->get('cart') as $key => $cartItem) {
                         if (is_array($cartItem) && $cartItem['id'] == $request['id'] && $cartItem['variant'] == $str) {
                             return response()->json([
@@ -369,7 +369,7 @@ class POSController extends Controller
             }
             //Check the string and decreases quantity for the stock
             if ($str != null) {
-                $count = count(json_decode($product->variations));
+                $count = count((json_decode($product->variations)) ?? []);
                 for ($i = 0; $i < $count; $i++) {
                     if (json_decode($product->variations)[$i]->type == $str) {
                         $price = json_decode($product->variations)[$i]->price;
@@ -582,7 +582,7 @@ class POSController extends Controller
             return back();
         }
         if ($request->session()->has('cart')) {
-            if (count($request->session()->get('cart')) < 2) {
+            if (count(($request->session()->get('cart')) ?? []) < 2) {
                 Toastr::error(translate('messages.cart_empty_warning'));
                 return back();
             }
@@ -722,7 +722,7 @@ class POSController extends Controller
                         $order_details[] = $or_d;
                     }else{
 
-                        if (count(json_decode($product['variations'], true)) > 0) {
+                        if (count((json_decode($product['variations'], true)) ?? []) > 0) {
                             $variant_data = Helpers::variation_price($product, json_encode([$c['variations']]));
                             $price = $variant_data['price'];
                             $stock = $variant_data['stock'];
@@ -969,5 +969,12 @@ class POSController extends Controller
             return response()->json($user,200);
         }
         return response()->json([],200);
+    }
+
+    public function format_currency(Request $request)
+    {
+        $amount = $request->amount ?? 0;
+        $formatted = Helpers::format_currency($amount);
+        return response()->json($formatted, 200);
     }
 }

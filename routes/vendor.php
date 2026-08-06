@@ -16,6 +16,13 @@ Route::group(['namespace' => 'Vendor', 'as' => 'vendor.'], function () {
         Route::post('/store-reply/{id}', 'ReviewController@update_reply')->name('review-reply')->middleware(['module:reviews' ,'subscription:reviews']);
         Route::get('site_direction', 'BusinessSettingsController@site_direction_vendor')->name('site_direction');
 
+        // Country management routes for vendor panel
+        Route::group(['prefix' => 'country', 'as' => 'country.'], function () {
+            Route::get('/', 'CountryController@getCountries')->name('list');
+            Route::post('switch', 'CountryController@switchCountry')->name('switch');
+            Route::post('change', 'CountryController@changeCountry')->name('change');
+            Route::get('current', 'CountryController@getCurrentCountry')->name('current');
+        });
 
         Route::group(['prefix' => 'pos', 'as' => 'pos.'], function () {
             Route::post('variant_price', 'POSController@variant_price')->name('variant_price');
@@ -36,6 +43,7 @@ Route::group(['namespace' => 'Vendor', 'as' => 'vendor.'], function () {
                 Route::post('order', 'POSController@place_order')->name('order');
                 Route::post('customer-store', 'POSController@customer_store')->name('customer-store');
                 Route::get('data', 'POSController@extra_charge')->name('extra_charge');
+                Route::get('format-currency', 'POSController@format_currency')->name('format-currency');
             });
         });
 
@@ -44,7 +52,6 @@ Route::group(['namespace' => 'Vendor', 'as' => 'vendor.'], function () {
             Route::get('/subscriber-detail',  [SubscriptionController::class, 'subscriberDetail'])->name('subscriberDetail');
 
             Route::get('/invoice/{id}',  [SubscriptionController::class, 'invoice'])->name('invoice');
-            Route::get('/subscriber-list',  [SubscriptionController::class, 'subscriberList'])->name('subscriberList');
             Route::post('/cancel-subscription/{id}',  [SubscriptionController::class, 'cancelSubscription'])->name('cancelSubscription');
             Route::post('/switch-to-commission/{id}',  [SubscriptionController::class, 'switchToCommission'])->name('switchToCommission');
             Route::get('/package-view/{id}/{store_id}',  [SubscriptionController::class, 'packageView'])->name('packageView');
@@ -121,9 +128,6 @@ Route::group(['namespace' => 'Vendor', 'as' => 'vendor.'], function () {
             Route::get('add-new', 'PurchaseController@add_new')->name('add-new');
             Route::post('add-new', 'PurchaseController@store');
             Route::get('list', 'PurchaseController@list')->name('list');
-            Route::get('edit/{id}', 'PurchaseController@edit')->name('edit');
-            Route::post('update/{id}', 'PurchaseController@update')->name('update');
-            Route::delete('delete/{id}', 'PurchaseController@distroy')->name('delete');
             Route::get('list-export', 'PurchaseController@list_export')->name('export-purchase');
         });
 
@@ -241,14 +245,8 @@ Route::group(['namespace' => 'Vendor', 'as' => 'vendor.'], function () {
         Route::group(['prefix' => 'order', 'as' => 'order.' , 'middleware' => ['module:order']], function () {
             Route::get('list/{status}', 'OrderController@list')->name('list');
             Route::put('status-update/{id}', 'OrderController@status')->name('status-update');
-            Route::post('add-to-cart', 'OrderController@add_to_cart')->name('add-to-cart');
-            Route::post('remove-from-cart', 'OrderController@remove_from_cart')->name('remove-from-cart');
-            Route::get('update/{order}', 'OrderController@update')->name('update');
-            Route::get('edit-order/{order}', 'OrderController@edit')->name('edit');
             Route::get('details/{id}', 'OrderController@details')->name('details');
             Route::get('status', 'OrderController@status')->name('status');
-            Route::get('quick-view', 'OrderController@quick_view')->name('quick-view');
-            Route::get('quick-view-cart-item', 'OrderController@quick_view_cart_item')->name('quick-view-cart-item');
             Route::get('generate-invoice/{id}', 'OrderController@generate_invoice')->name('generate-invoice');
             Route::post('add-payment-ref-code/{id}', 'OrderController@add_payment_ref_code')->name('add-payment-ref-code');
             Route::post('update-order-amount', 'OrderController@edit_order_amount')->name('update-order-amount');
@@ -301,7 +299,6 @@ Route::group(['namespace' => 'Vendor', 'as' => 'vendor.'], function () {
             Route::get('coin-report', 'ReportController@coinReport')->name('coin-report');
             Route::get('coin-report-export', 'ReportController@coinReportExport')->name('coin-report-export');
             Route::get('expense-export', 'ReportController@expense_export')->name('expense-export');
-            Route::post('expense-report-search', 'ReportController@expense_search')->name('expense-report-search');
             Route::get('disbursement-report', 'ReportController@disbursement_report')->name('disbursement-report');
             Route::get('disbursement-report-export/{type}', 'ReportController@disbursement_report_export')->name('disbursement-report-export');
         });

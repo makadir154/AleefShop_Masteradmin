@@ -1,9 +1,9 @@
-@extends('layouts.admin.app')
+﻿@extends('layouts.admin.app')
 @section('title',translate('Withdraw information View'))
 @push('css_or_js')
     <!-- Custom styles for this page -->
-    <link href="{{asset('public/assets')}}/vendor/datatables/dataTables.bootstrap4.min.css" rel="stylesheet">
-    <link href="{{asset('public/assets/css/croppie.css')}}" rel="stylesheet">
+    <link href="{{public_asset('assets')}}/vendor/datatables/dataTables.bootstrap4.min.css" rel="stylesheet">
+    <link href="{{public_asset('assets/css/croppie.css')}}" rel="stylesheet">
 
 @endpush
 
@@ -88,13 +88,13 @@
                     @if ($seller->approved== 0)
 
                     <div class="text-center mt-3">
-                        <form class="d-inline-block" action="{{route('admin.sellers.withdraw_status')}}" method="POST">
+                        <form class="d-inline-block" action="{{route('admin.transactions.store.withdraw_status', $seller->id)}}" method="POST">
                             @csrf
                             <input type="hidden" name="id" value="{{$seller->id}}">
                             <input type="hidden" name="approved" value="1">
                             <button type="submit" class="btn btn-primary">{{translate('messages.Approve')}}</button>
                         </form>
-                        <form class="d-inline-block" action="{{route('admin.sellers.withdraw_status')}}" method="POST">
+                        <form class="d-inline-block" action="{{route('admin.transactions.store.withdraw_status', $seller->id)}}" method="POST">
                             @csrf
                             <input type="hidden" name="id" value="{{$seller->id}}">
                             <input type="hidden" name="approved" value="2">
@@ -129,8 +129,8 @@
 
 @push('script')
     <!-- Page level plugins -->
-    <script src="{{asset('public/assets')}}/vendor/datatables/jquery.dataTables.min.js"></script>
-    <script src="{{asset('public/assets')}}/vendor/datatables/dataTables.bootstrap4.min.js"></script>
+    <script src="{{public_asset('assets')}}/vendor/datatables/jquery.dataTables.min.js"></script>
+    <script src="{{public_asset('assets')}}/vendor/datatables/dataTables.bootstrap4.min.js"></script>
 
     <script>
         "use strict";

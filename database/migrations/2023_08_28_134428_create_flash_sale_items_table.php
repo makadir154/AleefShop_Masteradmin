@@ -19,9 +19,9 @@ return new class extends Migration
             $table->integer('sold')->default(0);
             $table->integer('available_stock');
             $table->string('discount_type');
-            $table->double('discount', 23, 3)->default(0);
-            $table->double('discount_amount', 23, 3)->default(0);
-            $table->double('price', 23, 3)->default(0);
+            $table->decimal('discount', 23, 3)->default(0);
+            $table->decimal('discount_amount', 23, 3)->default(0);
+            $table->decimal('price', 23, 3)->default(0);
             $table->boolean('status')->default(1);
             $table->timestamps();
         });

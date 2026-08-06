@@ -25,6 +25,32 @@ use Illuminate\Support\Facades\Log;
 
 use function Laravel\Prompts\error;
 
+if (! function_exists('public_asset')) {
+    /**
+     * Generate a URL for a file inside Laravel's public directory.
+     *
+     * The public directory is already the web root, so generated URLs must
+     * not contain an additional /public segment.
+     *
+     * @param string $path
+     * @param bool|null $secure
+     * @return string
+     */
+    function public_asset($path, $secure = null)
+    {
+        if (preg_match('/^https?:\/\//i', $path)) {
+            return $path;
+        }
+
+        $path = ltrim($path, '/');
+
+        // Keep legacy calls such as public_asset('public/assets/...') working.
+        $path = preg_replace('#^public/#i', '', $path);
+
+        return asset($path, $secure);
+    }
+}
+
 if (! function_exists('translate')) {
     function translate($key, $replace = [])
     {

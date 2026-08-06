@@ -28,10 +28,60 @@ class DashboardController extends Controller
     {
         DB::statement("SET sql_mode=(SELECT REPLACE(@@sql_mode,'ONLY_FULL_GROUP_BY',''));");
     }
+
+    /**
+     * Apply country filter to queries based on selected country
+     */
+    private function applyCountryFilter($query, $countryCode, $filterType = 'orders')
+    {
+        if ($countryCode == 'all') {
+            return $query;
+        }
+
+        switch ($filterType) {
+            case 'orders':
+                // Filter orders by currency_code matching the country's currency
+                return $query->where('currency_code', function($subQuery) use ($countryCode) {
+                    $subQuery->select('currency_code')
+                            ->from('countries')
+                            ->where('iso2', $countryCode)
+                            ->limit(1);
+                });
+
+            case 'stores':
+                // Filter stores by country_code
+                return $query->where('country_code', $countryCode);
+
+            case 'items':
+                // Filter items by stores in the country
+                return $query->whereHas('store', function($subQuery) use ($countryCode) {
+                    $subQuery->where('country_code', $countryCode);
+                });
+
+            case 'customers':
+                // Filter customers by addresses in the country
+                return $query->whereHas('addresses', function($subQuery) use ($countryCode) {
+                    $subQuery->where('country_code', $countryCode);
+                });
+
+            case 'transactions':
+                // Filter transactions by currency_code matching the country's currency
+                return $query->where('currency_code', function($subQuery) use ($countryCode) {
+                    $subQuery->select('currency_code')
+                            ->from('countries')
+                            ->where('iso2', $countryCode)
+                            ->limit(1);
+                });
+
+            default:
+                return $query;
+        }
+    }
     public function user_dashboard(Request $request)
     {
         $params = [
             'zone_id' => $request['zone_id'] ?? 'all',
+            'country_code' => 'all', // Temporarily disabled country filtering
             'module_id' => Config::get('module.current_module_id'),
             'statistics_type' => $request['statistics_type'] ?? 'overall',
             'user_overview' => $request['user_overview'] ?? 'overall',
@@ -44,7 +94,13 @@ class DashboardController extends Controller
         $total_sell = $data['total_sell'];
         $commission = $data['commission'];
         $delivery_commission = $data['delivery_commission'];
-        $customers = User::zone($params['zone_id'])->take(2)->get();
+        $customers = User::zone($params['zone_id'])
+            ->when($params['country_code'] != 'all', function ($q) use ($params) {
+                return $q->whereHas('addresses', function ($query) use ($params) {
+                    return $query->where('country_code', $params['country_code']);
+                });
+            })
+            ->take(2)->get();
 
         $delivery_man = DeliveryMan::with('last_location')->when(is_numeric($params['zone_id']), function ($q) use ($params) {
             return $q->where('zone_id', $params['zone_id']);
@@ -158,6 +214,7 @@ class DashboardController extends Controller
     {
         $params = [
             'zone_id' => $request['zone_id'] ?? 'all',
+            'country_code' => 'all', // Temporarily disabled country filtering
             'module_id' => Config::get('module.current_module_id'),
             'statistics_type' => $request['statistics_type'] ?? 'overall',
             'user_overview' => $request['user_overview'] ?? 'overall',
@@ -171,7 +228,13 @@ class DashboardController extends Controller
         $commission = $data['commission'];
         $delivery_commission = $data['delivery_commission'];
         $label = $data['label'];
-        $customers = User::zone($params['zone_id'])->take(2)->get();
+        $customers = User::zone($params['zone_id'])
+            ->when($params['country_code'] != 'all', function ($q) use ($params) {
+                return $q->whereHas('addresses', function ($query) use ($params) {
+                    return $query->where('country_code', $params['country_code']);
+                });
+            })
+            ->take(2)->get();
 
         $delivery_man = DeliveryMan::with('last_location')->when(is_numeric($params['zone_id']), function ($q) use ($params) {
             return $q->where('zone_id', $params['zone_id']);
@@ -223,6 +286,7 @@ class DashboardController extends Controller
     {
         $params = [
             'zone_id' => $request['zone_id'] ?? 'all',
+            'country_code' => 'all', // Temporarily disabled country filtering
             'module_id' => Config::get('module.current_module_id'),
             'statistics_type' => $request['statistics_type'] ?? 'overall',
             'user_overview' => $request['user_overview'] ?? 'overall',
@@ -271,6 +335,53 @@ class DashboardController extends Controller
         }
         return response()->json([
             'view' => view('admin-views.partials._dashboard-order-stats', compact('data'))->render()
+        ], 200);
+    }
+
+    public function country(Request $request)
+    {
+        $params = session('dash_params');
+        foreach ($params as $key => $value) {
+            if ($key == 'country_code') {
+                $params['country_code'] = $request['country_code'];
+            }
+        }
+        session()->put('dash_params', $params);
+
+        $data = self::dashboard_data($request);
+        $total_sell = $data['total_sell'];
+        $commission = $data['commission'];
+        $popular = $data['popular'];
+        $top_deliveryman = $data['top_deliveryman'];
+        $top_rated_foods = $data['top_rated_foods'];
+        $top_restaurants = $data['top_restaurants'];
+        $top_customers = $data['top_customers'];
+        $top_sell = $data['top_sell'];
+        $delivery_commission = $data['delivery_commission'];
+        $module_type = Config::get('module.current_module_type');
+
+        return response()->json([
+            'popular_restaurants' => view('admin-views.partials._popular-restaurants', compact('popular'))->render(),
+            'top_deliveryman' => view('admin-views.partials._top-deliveryman', compact('top_deliveryman'))->render(),
+            'top_rated_foods' => view('admin-views.partials._top-rated-foods', compact('top_rated_foods'))->render(),
+            'top_restaurants' => view('admin-views.partials._top-restaurants', compact('top_restaurants'))->render(),
+            'top_customers' => view('admin-views.partials._top-customer', compact('top_customers'))->render(),
+            'top_selling_foods' => view('admin-views.partials._top-selling-foods', compact('top_sell'))->render(),
+
+            'order_stats' =>$module_type == 'parcel'? view('admin-views.partials._dashboard-order-stats-parcel', compact('data'))->render():
+
+            ($module_type == 'food'? view('admin-views.partials._dashboard-order-stats-food', compact('data'))->render():
+            view('admin-views.partials._dashboard-order-stats', compact('data'))->render()),
+
+
+            'user_overview' => view('admin-views.partials._user-overview-chart', compact('data'))->render(),
+            'monthly_graph' => view('admin-views.partials._monthly-earning-graph', compact('total_sell', 'commission', 'delivery_commission'))->render(),
+            'stat_zone' => view('admin-views.partials._zone-change', compact('data'))->render(),
+            'currency_info' => [
+                'country_code' => $params['country_code'],
+                'currency_code' => session('selected_currency', 'AED'),
+                'currency_symbol' => \App\CentralLogics\Helpers::selected_currency_symbol()
+            ]
         ], 200);
     }
 
@@ -360,6 +471,7 @@ class DashboardController extends Controller
     {
         $params = session('dash_params');
         $module_type = Config::get('module.current_module_type');
+        $country_code = $params['country_code'] ?? 'all';
 
         if ($module_id && $params['statistics_type'] == 'today') {
             $searching_for_dm = Order::SearchingForDeliveryman()->where('module_id', $module_id)->whereDate('created_at', Carbon::now());
@@ -383,7 +495,6 @@ class DashboardController extends Controller
             $total_stores = Store::where('module_id', $module_id);
             $total_customers = User::all();
         } elseif($module_id && $params['statistics_type'] == 'this_year'){
-            $searching_for_dm = Order::SearchingForDeliveryman()->where('module_id', $module_id)->whereYear('created_at', now()->format('Y'));
             $accepted_by_dm = Order::AccepteByDeliveryman()->where('module_id', $module_id)->whereYear('accepted', now()->format('Y'));
             $preparing_in_rs = Order::Preparing()->where('module_id', $module_id)->whereYear('processing', now()->format('Y'));
             $picked_up = Order::ItemOnTheWay()->where('module_id', $module_id)->whereYear('picked_up', now()->format('Y'));
@@ -629,6 +740,8 @@ class DashboardController extends Controller
     public function dashboard_data($request)
     {
         $params = session('dash_params');
+        $country_code = $params['country_code'] ?? 'all';
+
         if (!url()->current() == $request->is('admin/users')) {
         $data_os = self::order_stats_calc($params['zone_id'], $params['module_id']);
         $data_uo = self::user_overview_calc($params['zone_id'], $params['module_id']);
@@ -643,6 +756,11 @@ class DashboardController extends Controller
             ->when(is_numeric($params['zone_id']), function ($q) use ($params) {
                 return $q->whereHas('store', function ($query) use ($params) {
                     return $query->where('zone_id', $params['zone_id']);
+                });
+            })
+            ->when($country_code != 'all', function ($q) use ($country_code) {
+                return $q->whereHas('store', function ($query) use ($country_code) {
+                    return $query->where('country_code', $country_code);
                 });
             })
             ->select('store_id', DB::raw('COUNT(store_id) as count'))->groupBy('store_id')
@@ -660,6 +778,11 @@ class DashboardController extends Controller
                     return $query->where('module_id', $params['module_id'])->where('zone_id', $params['zone_id']);
                 });
             })
+            ->when($country_code != 'all', function ($q) use ($country_code) {
+                return $q->whereHas('store', function ($query) use ($country_code) {
+                    return $query->where('country_code', $country_code);
+                });
+            })
             ->having("order_count" , '>', 0)
             ->orderBy("order_count", 'desc')
             ->take(6)
@@ -673,6 +796,11 @@ class DashboardController extends Controller
             ->when(is_numeric($params['zone_id']), function ($q) use ($params) {
                 return $q->whereHas('store', function ($query) use ($params) {
                     return $query->where('zone_id', $params['zone_id']);
+                });
+            })
+            ->when($country_code != 'all', function ($q) use ($country_code) {
+                return $q->whereHas('store', function ($query) use ($country_code) {
+                    return $query->where('country_code', $country_code);
                 });
             })
             ->having("rating_count" , '>', 0)
@@ -692,6 +820,11 @@ class DashboardController extends Controller
         $top_customers = User::when(is_numeric($params['zone_id']), function ($q) use ($params) {
                 return $q->where('zone_id', $params['zone_id']);
             })
+            ->when($country_code != 'all', function ($q) use ($country_code) {
+                return $q->whereHas('addresses', function ($query) use ($country_code) {
+                    $query->where('country_code', $country_code);
+                });
+            })
             ->having("order_count" , '>', 0)
             ->orderBy("order_count", 'desc')
             ->take(6)
@@ -702,6 +835,9 @@ class DashboardController extends Controller
             })
             ->when(is_numeric($params['zone_id']), function ($q) use ($params) {
                 return $q->where('zone_id', $params['zone_id']);
+            })
+            ->when($country_code != 'all', function ($q) use ($country_code) {
+                return $q->where('country_code', $country_code);
             })
             ->having("order_count" , '>', 0)
             ->orderBy("order_count", 'desc')
@@ -742,6 +878,14 @@ class DashboardController extends Controller
         })
         ->when(is_numeric($params['zone_id']), function ($q) use ($params) {
             return $q->where('zone_id', $params['zone_id']);
+        })
+        ->when($country_code != 'all', function ($q) use ($country_code) {
+            return $q->where('currency_code', function($subQuery) use ($country_code) {
+                $subQuery->select('currency_code')
+                        ->from('countries')
+                        ->where('iso2', $country_code)
+                        ->limit(1);
+            });
         });
         switch ($params['commission_overview']) {
             case "this_year":
@@ -753,6 +897,14 @@ class DashboardController extends Controller
                         ->when(is_numeric($params['zone_id']), function ($q) use ($params) {
                             return $q->where('zone_id', $params['zone_id']);
                         })
+                        ->when($country_code != 'all', function ($q) use ($country_code) {
+                            return $q->where('currency_code', function($subQuery) use ($country_code) {
+                                $subQuery->select('currency_code')
+                                        ->from('countries')
+                                        ->where('iso2', $country_code)
+                                        ->limit(1);
+                            });
+                        })
                         ->whereMonth('created_at', $i)->whereYear('created_at', now()->format('Y'))
                         ->sum('order_amount');
 
@@ -762,6 +914,14 @@ class DashboardController extends Controller
                         })
                         ->when(is_numeric($params['zone_id']), function ($q) use ($params) {
                             return $q->where('zone_id', $params['zone_id']);
+                        })
+                        ->when($country_code != 'all', function ($q) use ($country_code) {
+                            return $q->where('currency_code', function($subQuery) use ($country_code) {
+                                $subQuery->select('currency_code')
+                                        ->from('countries')
+                                        ->where('iso2', $country_code)
+                                        ->limit(1);
+                            });
                         })
                         ->whereMonth('created_at', $i)->whereYear('created_at', now()->format('Y'))
                         ->sum(DB::raw('admin_commission + admin_expense - delivery_fee_comission'));

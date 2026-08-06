@@ -15,7 +15,7 @@ class AddRenameDeliveryChargeColumnToStoresTable extends Migration
     {
         Schema::table('stores', function (Blueprint $table) {
             $table->renameColumn('delivery_charge', 'minimum_shipping_charge');
-            $table->double('per_km_shipping_charge',16, 3, true)->default('0');
+            $table->decimal('per_km_shipping_charge', 16, 3)->unsigned()->default('0');
         });
     }
 
