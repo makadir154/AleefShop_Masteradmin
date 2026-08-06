@@ -1,0 +1,88 @@
+<?php
+
+namespace App\Models\StorePanel;
+
+use Illuminate\Database\Eloquent\Model;
+
+class RestaurantOrder extends StoreScopedModel
+{
+    protected $fillable = [
+        'order_no',
+        'restaurant_table_id',
+        'waiter_id',
+        'customer_id',
+        'order_type',
+        'status',
+        'kitchen_status',
+        'customer_name',
+        'customer_phone',
+        'delivery_address',
+        'subtotal',
+        'discount',
+        'service_charge',
+        'vat',
+        'total',
+        'paid_amount',
+        'due_amount',
+        'payment_method',
+        'payment_reference',
+        'point_earned',
+        'point_redeemed',
+        'point_discount_amount',
+        'point_exchange_rate',
+        'points_awarded_at',
+        'paid_at',
+        'note',
+        'created_by',
+    ];
+
+    protected $casts = [
+        'subtotal' => 'decimal:2',
+        'discount' => 'decimal:2',
+        'service_charge' => 'decimal:2',
+        'vat' => 'decimal:2',
+        'total' => 'decimal:2',
+        'paid_amount' => 'decimal:2',
+        'due_amount' => 'decimal:2',
+        'point_earned' => 'decimal:3',
+        'point_redeemed' => 'decimal:3',
+        'point_discount_amount' => 'decimal:2',
+        'point_exchange_rate' => 'decimal:6',
+        'points_awarded_at' => 'datetime',
+        'paid_at' => 'datetime',
+    ];
+
+    public function items()
+    {
+        return $this->hasMany(RestaurantOrderItem::class);
+    }
+
+    public function table()
+    {
+        return $this->belongsTo(RestaurantTable::class, 'restaurant_table_id');
+    }
+
+    public function waiter()
+    {
+        return $this->belongsTo(VendorEmployee::class, 'waiter_id');
+    }
+
+    public function customer()
+    {
+        return $this->belongsTo(User::class);
+    }
+
+    public function getStatusLabelAttribute(): string
+    {
+        return match ($this->status) {
+            'running' => 'Running',
+            'sent_to_kitchen' => 'Sent to Kitchen',
+            'preparing' => 'Preparing',
+            'ready' => 'Ready',
+            'served' => 'Served',
+            'paid' => 'Paid',
+            'cancelled' => 'Cancelled',
+            default => ucfirst((string) $this->status),
+        };
+    }
+}

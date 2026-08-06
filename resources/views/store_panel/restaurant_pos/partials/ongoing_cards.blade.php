@@ -1,0 +1,9 @@
+@forelse($orders as $order)
+@php $statusLabel = strtoupper(str_replace('_',' ', $order->status)); @endphp
+<div class="r-card p-4">
+    <div class="flex justify-between gap-3"><div><div class="text-xl font-black">{{ $order->order_no }}</div><div class="r-sub">{{ strtoupper(str_replace('_',' ', $order->order_type)) }} • {{ $order->table->name ?? 'No table' }}</div><div class="r-sub">Waiter: {{ trim(($order->waiter->first_name ?? '').' '.($order->waiter->last_name ?? '')) ?: '-' }} • Customer: {{ $order->customer_name ?: '-' }}</div></div><span class="badge {{ $order->status === 'ready' || $order->status === 'served' ? 'b-green' : ($order->status === 'preparing' ? 'b-blue' : 'b-warn') }}">{{ $statusLabel }}</span></div>
+    <div class="mt-3 text-sm">@foreach($order->items->take(4) as $it)<div class="flex justify-between border-b py-1"><span>{{ number_format((float)$it->qty,2) }} × {{ $it->product_name }}</span><b>@storeCurrency(){{ number_format((float)$it->total,2) }}</b></div>@endforeach @if($order->items->count() > 4)<div class="r-sub pt-1">+{{ $order->items->count()-4 }} more items</div>@endif</div>
+    <div class="grand mt-3"><span>Due</span><span>@storeCurrency(){{ number_format((float)$order->due_amount,2) }}</span></div>
+    <div class="grid grid-cols-3 gap-2 mt-3"><button class="r-btn" data-edit-order="{{ $order->id }}">Edit</button><button class="r-btn r-btn-d" data-delete-order="{{ $order->id }}">Delete</button><button class="r-btn r-btn-p" data-pay-order="{{ $order->id }}" data-total="{{ $order->due_amount }}">Payment</button></div>
+</div>
+@empty<div class="text-center text-gray-500 py-10">No ongoing orders.</div>@endforelse
