@@ -4,6 +4,9 @@ namespace App\Http\Controllers\StorePanel;
 
 use App\StorePanel\Helpers\storeConfigHelper;
 use App\Models\StorePanel\AccountTransaction;
+use App\Models\StorePanel\Account;
+use App\Models\StorePanel\PaymentMethod;
+use App\Models\StorePanel\Warehouse;
 use App\Models\StorePanel\User;
 use App\Models\StorePanel\Product;
 use App\Models\StorePanel\ProductUnit;
@@ -15,6 +18,8 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
 use App\StorePanel\Services\SaleInvoiceService;
+use App\StorePanel\Services\InventoryService;
+use Illuminate\Validation\ValidationException;
 
 class SaleController extends Controller
 {
@@ -46,6 +51,7 @@ class SaleController extends Controller
                 'items:id,sale_id,product_id,qty,unit_price,line_total',
             ])
             ->withSum('salePayments as paid_from_sale_payments', 'amount')
+            ->withSum('customerPaymentAllocations as allocated_discount', 'discount')
             ->when($q, fn($qr) => $qr->where('invoice_no', 'like', "%{$q}%"))
             ->when($customerId, fn($qr) => $qr->where('customer_id', $customerId))
             ->when($from, fn($qr) => $qr->whereDate('sale_date', '>=', $from))
@@ -73,14 +79,16 @@ class SaleController extends Controller
         $sale->load([
             'customer:id,name,phone,email,address',
             'items.product:id,name,sku',
-            'items.unit:id,name,short_name',
+            'items.unit:id,unit',
             'payments:id,sale_id,payment_method_id,account_id,amount,reference',
             'payments.paymentMethod:id,name',
             'payments.account:id,name',
+            'customerPaymentAllocations:id,sale_id,discount',
         ]);
 
         $paid = round((float) $sale->payments->sum('amount'), 2);
-        $due  = max(0, round((float) $sale->total - $paid, 2));
+        $discount = round((float) $sale->customerPaymentAllocations->sum('discount'), 2);
+        $due  = max(0, round((float) $sale->total - $paid - $discount, 2));
 
         $sale->paid_amount = $paid;
         $sale->due_amount  = $due;
@@ -112,14 +120,7 @@ class SaleController extends Controller
             });
         }
 
-        $units = ProductUnit::orderBy('name')->get([
-            'id',
-            'name',
-            'short_name',
-            'base_name',
-            'base_value',
-            'status',
-        ]);
+        $units = ProductUnit::orderBy('unit')->get(['id', 'unit']);
 
         return view('store-panel::sales.create', compact('customers', 'products', 'units'));
     }
@@ -134,7 +135,7 @@ class SaleController extends Controller
             [$subtotal, $total, $itemsPrepared] = $this->prepareItemsAndTotals($validated['items']);
 
             $paymentType = $validated['payment_type'];
-            $paid = ($paymentType === 'cash') ? $total : 0;
+            $paid = ($paymentType === 'cash' && $validated['status'] === 'confirmed') ? $total : 0;
             $due  = max(0, round($total - $paid, 2));
 
             $sale = Sale::create([
@@ -154,10 +155,13 @@ class SaleController extends Controller
                 $sale->items()->create($it);
             }
 
-            $this->updateProductSellPriceFromSaleItems($itemsPrepared);
-
+            // A one-off sale price must never mutate the product master price.
             if ($sale->status === 'confirmed') {
                 $this->applyStockForSale($sale->id, -1);
+
+                if ($paymentType === 'cash' && $total > 0) {
+                    $this->recordCashPayment($sale, $total);
+                }
             }
 
             return response()->json([
@@ -178,7 +182,7 @@ class SaleController extends Controller
 
         $sale->load([
             'items.product:id,name,sku,price,b2b_price,buy_price,unit_id',
-            'items.unit:id,name,short_name,base_value',
+            'items.unit:id,unit',
             'customer:id,name,phone,email,address',
         ]);
 
@@ -201,14 +205,7 @@ class SaleController extends Controller
             });
         }
 
-        $units = ProductUnit::orderBy('name')->get([
-            'id',
-            'name',
-            'short_name',
-            'base_name',
-            'base_value',
-            'status',
-        ]);
+        $units = ProductUnit::orderBy('unit')->get(['id', 'unit']);
 
         return view('store-panel::sales.edit', compact('sale', 'customers', 'products', 'units'));
     }
@@ -250,7 +247,8 @@ class SaleController extends Controller
 
             $paymentType = 'credit';
             $paid = (float) SalePayment::where('sale_id', $sale->id)->sum('amount');
-            $due  = max(0, round($total - $paid, 2));
+            $discount = (float) $sale->customerPaymentAllocations()->sum('discount');
+            $due  = max(0, round($total - $paid - $discount, 2));
 
             $sale->update([
                 'sale_date'    => $validated['sale_date'],
@@ -267,8 +265,6 @@ class SaleController extends Controller
             foreach ($itemsPrepared as $it) {
                 $sale->items()->create($it);
             }
-
-            $this->updateProductSellPriceFromSaleItems($itemsPrepared);
 
             if ($sale->status === 'confirmed') {
                 $this->applyStockForSale($sale->id, -1);
@@ -317,10 +313,12 @@ class SaleController extends Controller
             'user',
             'payments.paymentMethod',
             'payments.account',
+            'customerPaymentAllocations',
         ]);
 
         $sale->paid_amount = round((float) $sale->payments->sum('amount'), 2);
-        $sale->due_amount  = max(0, round((float) $sale->total - (float) $sale->paid_amount, 2));
+        $allocatedDiscount = round((float) $sale->customerPaymentAllocations->sum('discount'), 2);
+        $sale->due_amount  = max(0, round((float) $sale->total - (float) $sale->paid_amount - $allocatedDiscount, 2));
 
         return view('store-panel::pos.receipt_80mm', compact('sale'));
     }
@@ -335,7 +333,7 @@ class SaleController extends Controller
             'remark'       => ['nullable', 'string', 'max:255'],
 
             'items'                   => ['required', 'array', 'min:1'],
-            'items.*.product_id'      => ['required', 'exists:items,id'],
+            'items.*.product_id'      => ['required', Product::existsRuleForCurrentStore()],
             'items.*.product_unit_id' => ['nullable', 'exists:units,id'],
             'items.*.unit_price'      => ['required', 'numeric', 'min:0'],
             'items.*.qty'             => ['required', 'numeric', 'min:0.001'],
@@ -359,7 +357,7 @@ class SaleController extends Controller
         $unitIds = collect($items)->pluck('product_unit_id')->filter()->unique()->values();
         $unitMap = $unitIds->isEmpty()
             ? collect()
-            : ProductUnit::whereIn('id', $unitIds)->get(['id', 'base_value'])->keyBy('id');
+            : ProductUnit::whereIn('id', $unitIds)->get(['id', 'unit'])->keyBy('id');
 
         $productIds = collect($items)->pluck('product_id')->filter()->unique()->values();
 
@@ -432,57 +430,138 @@ class SaleController extends Controller
         return [$subtotal, $total, $prepared];
     }
 
-    private function updateProductSellPriceFromSaleItems(array $itemsPrepared): void
+    /**
+     * Post a manual cash sale to the same payment/account ledger used by POS.
+     */
+    private function recordCashPayment(Sale $sale, float $amount): void
     {
-        $map = [];
+        $cashMethod = PaymentMethod::query()
+            ->where('is_active', 1)
+            ->where(function ($q) {
+                $q->where('type', 'cash')->orWhere('code', 'cash');
+            })
+            ->orderBy('id')
+            ->first();
 
-        foreach ($itemsPrepared as $it) {
-            $pid = (int) $it['product_id'];
-            $priceBase = (float) ($it['unit_price'] ?? 0);
-
-            if ($priceBase > 0) {
-                $map[$pid] = $priceBase;
-            }
-        }
-
-        foreach ($map as $pid => $priceBase) {
-            if (storeConfigHelper::isB2b()) {
-                Product::where('id', $pid)->update([
-                    'b2b_price' => round($priceBase, 2),
-                ]);
-                continue;
-            }
-
-            Product::where('id', $pid)->update([
-                'price' => round($priceBase, 2),
-                'retail_price' => round($priceBase, 2),
+        if (! $cashMethod) {
+            throw ValidationException::withMessages([
+                'payment_type' => ['No active Cash payment method is configured.'],
             ]);
         }
+
+        $account = Account::query()
+            ->where('payment_method_id', $cashMethod->id)
+            ->where('is_active', 1)
+            ->orderByDesc('is_primary')
+            ->orderBy('id')
+            ->lockForUpdate()
+            ->first();
+
+        if (! $account) {
+            throw ValidationException::withMessages([
+                'payment_type' => ['Create an active Cash account before saving a cash sale.'],
+            ]);
+        }
+
+        SalePayment::create([
+            'sale_id' => $sale->id,
+            'payment_method_id' => $cashMethod->id,
+            'account_id' => $account->id,
+            'amount' => round($amount, 2),
+            'reference' => $sale->invoice_no,
+            'source_type' => 'manual_sale',
+            'source_id' => $sale->id,
+        ]);
+
+        AccountTransaction::create([
+            'account_id' => $account->id,
+            'dc' => 'credit',
+            'amount' => round($amount, 2),
+            'type' => 'sale',
+            'reference_no' => $sale->invoice_no,
+            'reference_id' => $sale->id,
+            'reference_table' => 'sales',
+            'tx_date' => $sale->sale_date->toDateString(),
+            'remark' => 'Manual cash sale',
+            'created_by' => storeConfigHelper::actorId(),
+        ]);
     }
 
+    /**
+     * Reverse/reapply inventory through InventoryService whenever a warehouse is
+     * configured. This keeps warehouse_stocks and stock_movements synchronized
+     * and rejects negative stock. Legacy installations without a warehouse use
+     * the product movement balance with the same negative-stock protection.
+     */
     private function applyStockForSale(int $saleId, int $direction): void
     {
-        StockMovement::where('source', 'sale')
-            ->where('source_id', $saleId)
-            ->delete();
+        $storeId = (int) storeConfigHelper::storeId();
 
         if ($direction === +1) {
+            InventoryService::reverseSource('sale', $saleId, $storeId);
             return;
         }
 
-        $sale  = Sale::select('id', 'sale_date')->findOrFail($saleId);
-        $items = SaleItem::where('sale_id', $saleId)->get(['product_id', 'qty_base', 'product_unit_id']);
+        // Ensure a previous source movement is never duplicated.
+        InventoryService::reverseSource('sale', $saleId, $storeId);
+
+        $sale = Sale::select('id', 'sale_date', 'invoice_no')->findOrFail($saleId);
+        $items = SaleItem::where('sale_id', $saleId)->get([
+            'product_id', 'qty_base', 'product_unit_id', 'buy_price_base', 'buy_price'
+        ]);
+
+        $warehouse = Warehouse::query()
+            ->active()
+            ->orderByDesc('is_default')
+            ->orderBy('id')
+            ->first();
+
+        if ($warehouse) {
+            foreach ($items as $it) {
+                InventoryService::move([
+                    'warehouse_id' => $warehouse->id,
+                    'product_id' => (int) $it->product_id,
+                    'movement_type' => 'sale',
+                    'qty' => (float) $it->qty_base,
+                    'cost' => (float) ($it->buy_price_base ?: $it->buy_price ?: 0),
+                    'date' => $sale->sale_date->toDateString(),
+                    'product_unit_id' => $it->product_unit_id,
+                    'source' => 'sale',
+                    'source_id' => $sale->id,
+                    'reference_type' => Sale::class,
+                    'reference_id' => $sale->id,
+                    'note' => 'Sale ' . $sale->invoice_no,
+                ]);
+            }
+            return;
+        }
 
         foreach ($items as $it) {
+            $product = Product::query()->whereKey($it->product_id)->lockForUpdate()->firstOrFail();
+            $qty = (float) $it->qty_base;
+
+            if ((bool) $product->track_stock && (float) $product->current_stock + 0.000001 < $qty) {
+                throw ValidationException::withMessages([
+                    'items' => ["Insufficient stock for {$product->name}. Available: "
+                        . number_format((float) $product->current_stock, 3)
+                        . ', requested: ' . number_format($qty, 3) . '.'],
+                ]);
+            }
+
             StockMovement::create([
-                'product_id'      => (int) $it->product_id,
+                'product_id' => (int) $it->product_id,
                 'product_unit_id' => $it->product_unit_id,
-                'date'            => $sale->sale_date,
-                'type'            => 'out',
-                'quantity'        => (float) $it->qty_base,
-                'source'          => 'sale',
-                'source_id'       => (int) $saleId,
-                'note'            => 'Sale confirmed stock out',
+                'date' => $sale->sale_date,
+                'type' => 'out',
+                'movement_type' => 'sale',
+                'quantity' => $qty,
+                'signed_qty' => -$qty,
+                'cost' => (float) ($it->buy_price_base ?: $it->buy_price ?: 0),
+                'source' => 'sale',
+                'source_id' => $sale->id,
+                'reference_type' => Sale::class,
+                'reference_id' => $sale->id,
+                'note' => 'Sale ' . $sale->invoice_no,
             ]);
         }
     }

@@ -7,7 +7,8 @@
         $mobile = $s->customer?->phone ?? '';
 
         $paid = round((float) ($s->paid_from_sale_payments ?? 0), 2);
-        $due  = max(0, round((float) $s->total - $paid, 2));
+        $allocatedDiscount = round((float) ($s->allocated_discount ?? 0), 2);
+        $due  = max(0, round((float) $s->total - $paid - $allocatedDiscount, 2));
     @endphp
 
     <tr class="hover:bg-gray-50 align-top">
@@ -81,7 +82,7 @@
             {{ number_format($paid, 2) }}
         </td>
 
-        {{-- Due = total - sale_payments --}}
+        {{-- Due = total - cash payments - allocated settlement discounts --}}
         <td class="px-4 py-3 text-right font-mono font-bold">
             <span class="{{ $due > 0 ? 'text-red-700' : 'text-green-700' }}">
                 {{ number_format($due, 2) }}
@@ -107,7 +108,7 @@
                 </a>
 
                 @php
-                    $canEdit = in_array($s->payment_type, ['credit', 'mixed'], true);
+                    $canEdit = $s->payment_type === 'credit';
                 @endphp
 
                 @if ($canEdit)
@@ -121,7 +122,7 @@
                     <button
                         type="button"
                         class="p-2 rounded border border-gray-200 bg-gray-50 text-gray-400 cursor-not-allowed"
-                        title="Only credit/mixed sales are editable"
+                        title="Only credit sales are editable"
                         disabled>
                         🔒
                     </button>

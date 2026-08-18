@@ -616,9 +616,9 @@
             products: "{{ route('store-panel.restaurant.pos.products') }}",
             customers: "{{ route('store-panel.restaurant.pos.customers.search') }}",
             store: "{{ route('store-panel.restaurant.pos.store') }}",
-            send: "{{ url('/restaurant-pos/orders') }}/",
-            show: "{{ url('/restaurant-pos/orders') }}/",
-            pay: "{{ url('/restaurant-pos/orders') }}/"
+            send: "{{ url('/store-erp/restaurant-pos/orders') }}/",
+            show: "{{ url('/store-erp/restaurant-pos/orders') }}/",
+            pay: "{{ url('/store-erp/restaurant-pos/orders') }}/"
         };
 
         function money(n) { return Number(n || 0).toFixed(2); }

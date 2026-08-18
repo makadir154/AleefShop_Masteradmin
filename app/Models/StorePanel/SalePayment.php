@@ -14,6 +14,8 @@ class SalePayment extends StoreScopedModel
         'account_id',
         'amount',
         'reference',
+        'source_type',
+        'source_id',
         'store_id'
     ];
 

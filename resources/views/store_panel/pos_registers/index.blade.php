@@ -316,7 +316,7 @@
             $(document).on('click', '[data-toggle]', function () {
                 const id = $(this).data('toggle');
 
-                $.post("{{ url('/pos-registers') }}/" + id + "/toggle-status")
+                $.post("{{ url('/store-erp/pos-registers') }}/" + id + "/toggle-status")
                     .done(res => {
                         toast(res.message || 'Status updated');
                         fetchRows(currentPage);
@@ -332,7 +332,7 @@
                 if (!confirm('Delete this register?')) return;
 
                 $.ajax({
-                    url: "{{ url('/pos-registers') }}/" + id,
+                    url: "{{ url('/store-erp/pos-registers') }}/" + id,
                     type: "DELETE"
                 })
                     .done(res => {
@@ -359,7 +359,7 @@
 
                 $.ajax({
                     url: isEdit
-                        ? "{{ url('/pos-registers') }}/" + id
+                        ? "{{ url('/store-erp/pos-registers') }}/" + id
                         : "{{ route('store-panel.pos-registers.store') }}",
                     type: isEdit ? "PUT" : "POST",
                     data: {

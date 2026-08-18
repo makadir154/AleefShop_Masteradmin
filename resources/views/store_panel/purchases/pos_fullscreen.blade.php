@@ -575,7 +575,7 @@
             {{-- TITLE BAR --}}
             <header class="pos-titlebar">
                 <div>
-                    <div class="brand">{{ restaurant('name', 'My Shop') }} • Purchase POS</div>
+                    <div class="brand">{{ restaurant('name', 'My Shop') }} • Purchase POS <span id="modeLabel">{{ !empty($initialPoNumber) ? '• EDIT' : '' }}</span></div>
                     <div class="subtitle">
                         Scan/Search product • Supplier purchase • Receive stock • <span class="mono">F2</span> search • <span class="mono">F4</span> save
                     </div>
@@ -1568,6 +1568,11 @@
             });
 
             // init
+            const INITIAL_PO = @json($initialPoNumber ?? null);
+            if (INITIAL_PO) {
+                $('#poInputTop').val(INITIAL_PO);
+                loadPO(INITIAL_PO);
+            }
             setHeader();
             renderCart();
             $("#quickProduct").focus();

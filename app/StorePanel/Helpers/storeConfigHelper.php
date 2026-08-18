@@ -309,7 +309,7 @@ class storeConfigHelper
         return match (self::moduleType()) {
             'pharmacy' => 'store-panel.pharmacy.pos',
             'restaurant' => 'store-panel.restaurant.pos.order',
-            'grocery', 'food', 'b2b' => 'store-panel.pos.index',
+            'grocery', 'food', 'b2b', 'ecommerce' => 'store-panel.pos.index',
             default => null,
         };
     }
@@ -319,7 +319,7 @@ class storeConfigHelper
         $type = self::moduleType();
 
         $map = [
-            'general_pos' => ['grocery', 'food', 'b2b'],
+            'general_pos' => ['grocery', 'food', 'b2b', 'ecommerce'],
             'b2b' => ['b2b'],
             'pharmacy' => ['pharmacy'],
             'restaurant' => ['restaurant'],

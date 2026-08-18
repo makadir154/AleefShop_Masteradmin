@@ -10,10 +10,13 @@ use App\Models\StorePanel\CustomerPayment;
 use App\Models\StorePanel\CustomerPaymentAllocation;
 use App\Models\StorePanel\Account;
 use App\Models\StorePanel\AccountTransaction;
+use App\Models\StorePanel\PaymentMethod;
 use App\StorePanel\Services\StoreDocumentNumberService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
+use Illuminate\Support\Facades\Schema;
 
 class CustomerPaymentController extends Controller
 {
@@ -29,8 +32,9 @@ class CustomerPaymentController extends Controller
         ]);
 
         $selectedCustomerId = $request->get('customer_id');
+        $paymentMethods = PaymentMethod::where('is_active', 1)->orderBy('name')->get(['id', 'name']);
 
-        return view('store-panel::customer_payments.index', compact('customers', 'selectedCustomerId'));
+        return view('store-panel::customer_payments.index', compact('customers', 'selectedCustomerId', 'paymentMethods'));
     }
 
     /**
@@ -49,15 +53,17 @@ class CustomerPaymentController extends Controller
             ->where('customer_id', $customerId)
             ->where('status', '!=', 'cancelled')
             ->withSum('salePayments as sale_paid', 'amount')
+            ->withSum('customerPaymentAllocations as allocated_discount', 'discount')
             ->orderBy('sale_date')
             ->orderBy('id')
             ->get(['id', 'invoice_no', 'sale_date', 'total'])
             ->filter(function ($sale) {
-                return ((float) $sale->total - (float) ($sale->sale_paid ?? 0)) > 0;
+                return ((float) $sale->total - (float) ($sale->sale_paid ?? 0) - (float) ($sale->allocated_discount ?? 0)) > 0;
             })
             ->map(function ($sale) {
                 $paid = (float) ($sale->sale_paid ?? 0);
-                $due  = (float) $sale->total - $paid;
+                $discount = (float) ($sale->allocated_discount ?? 0);
+                $due  = max(0, (float) $sale->total - $paid - $discount);
 
                 return [
                     'id' => $sale->id,
@@ -154,7 +160,7 @@ class CustomerPaymentController extends Controller
             $openingPaidTotal = (float) CustomerPaymentAllocation::query()
                 ->where('customer_id', $customerId)
                 ->where('kind', 'opening')
-                ->selectRaw('COALESCE(SUM(amount + discount),0) as total')
+                ->selectRaw('COALESCE(SUM(amount),0) as total')
                 ->value('total');
 
             // All discounts
@@ -201,12 +207,12 @@ class CustomerPaymentController extends Controller
         $data = $request->validate([
             'customer_id'        => ['required', User::existsRuleForCurrentStore()],
             'apply_mode'         => ['required', Rule::in(['invoice', 'fifo'])],
-            'sale_id'            => ['nullable', 'exists:sales,id'],
+            'sale_id'            => ['nullable', Sale::existsRuleForCurrentStore()],
             'payment_date'       => ['required', 'date'],
             'amount'             => ['required', 'numeric', 'min:0.01'],
             'discount'           => ['nullable', 'numeric', 'min:0'],
             'payment_method_id'  => ['required', 'exists:payment_methods,id'],
-            'account_id'         => ['required', 'exists:accounts,id'],
+            'account_id'         => ['required', Account::existsRuleForCurrentStore()],
             'reference'          => ['nullable', 'string', 'max:120'],
             'notes'              => ['nullable', 'string', 'max:255'],
         ]);
@@ -219,18 +225,12 @@ class CustomerPaymentController extends Controller
                 ->exists();
 
             if (!$accountOk) {
-                return response()->json([
-                    'ok' => false,
-                    'message' => 'Invalid account for selected method.'
-                ], 422);
+                throw ValidationException::withMessages(['account_id' => 'Invalid account for selected payment method.']);
             }
 
             if ($data['apply_mode'] === 'invoice') {
                 if (empty($data['sale_id'])) {
-                    return response()->json([
-                        'ok' => false,
-                        'message' => 'Invoice is required in invoice mode.'
-                    ], 422);
+                    throw ValidationException::withMessages(['sale_id' => 'Invoice is required in invoice mode.']);
                 }
 
                 $sale = Sale::query()
@@ -240,20 +240,15 @@ class CustomerPaymentController extends Controller
                     ->first();
 
                 if (!$sale) {
-                    return response()->json([
-                        'ok' => false,
-                        'message' => 'Invalid invoice for this customer.'
-                    ], 422);
+                    throw ValidationException::withMessages(['sale_id' => 'Invalid invoice for this customer.']);
                 }
 
                 $salePaid = (float) SalePayment::where('sale_id', $sale->id)->sum('amount');
-                $saleDue  = max(0, round((float) $sale->total - $salePaid, 2));
+                $saleDiscount = (float) CustomerPaymentAllocation::where('sale_id', $sale->id)->where('kind', 'sale')->sum('discount');
+                $saleDue  = max(0, round((float) $sale->total - $salePaid - $saleDiscount, 2));
 
                 if ($saleDue <= 0) {
-                    return response()->json([
-                        'ok' => false,
-                        'message' => 'Selected invoice has no due.'
-                    ], 422);
+                    throw ValidationException::withMessages(['sale_id' => 'Selected invoice has no due.']);
                 }
             }
 
@@ -261,10 +256,7 @@ class CustomerPaymentController extends Controller
             $discount = round((float) ($data['discount'] ?? 0), 2);
 
             if ($amount <= 0 && $discount <= 0) {
-                return response()->json([
-                    'ok' => false,
-                    'message' => 'Amount or discount must be greater than zero.'
-                ], 422);
+                throw ValidationException::withMessages(['amount' => 'Amount or discount must be greater than zero.']);
             }
 
             $paymentNo = $this->generatePaymentNo();
@@ -292,12 +284,7 @@ class CustomerPaymentController extends Controller
             );
 
             if ($allocatedAmount <= 0 && $allocatedDiscount <= 0) {
-                $customerPayment->delete();
-
-                return response()->json([
-                    'ok' => false,
-                    'message' => 'No due found to allocate this payment.'
-                ], 422);
+                throw ValidationException::withMessages(['amount' => 'No due found to allocate this payment.']);
             }
 
             $customerPayment->update([
@@ -340,12 +327,12 @@ class CustomerPaymentController extends Controller
         $data = $request->validate([
             'customer_id'        => ['required', User::existsRuleForCurrentStore()],
             'apply_mode'         => ['required', Rule::in(['invoice', 'fifo'])],
-            'sale_id'            => ['nullable', 'exists:sales,id'],
+            'sale_id'            => ['nullable', Sale::existsRuleForCurrentStore()],
             'payment_date'       => ['required', 'date'],
             'amount'             => ['required', 'numeric', 'min:0.01'],
             'discount'           => ['nullable', 'numeric', 'min:0'],
             'payment_method_id'  => ['required', 'exists:payment_methods,id'],
-            'account_id'         => ['required', 'exists:accounts,id'],
+            'account_id'         => ['required', Account::existsRuleForCurrentStore()],
             'reference'          => ['nullable', 'string', 'max:120'],
             'notes'              => ['nullable', 'string', 'max:255'],
         ]);
@@ -358,18 +345,12 @@ class CustomerPaymentController extends Controller
                 ->exists();
 
             if (!$accountOk) {
-                return response()->json([
-                    'ok' => false,
-                    'message' => 'Invalid account for selected method.'
-                ], 422);
+                throw ValidationException::withMessages(['account_id' => 'Invalid account for selected payment method.']);
             }
 
             if ($data['apply_mode'] === 'invoice') {
                 if (empty($data['sale_id'])) {
-                    return response()->json([
-                        'ok' => false,
-                        'message' => 'Invoice is required in invoice mode.'
-                    ], 422);
+                    throw ValidationException::withMessages(['sale_id' => 'Invoice is required in invoice mode.']);
                 }
 
                 $validSale = Sale::query()
@@ -379,10 +360,7 @@ class CustomerPaymentController extends Controller
                     ->exists();
 
                 if (!$validSale) {
-                    return response()->json([
-                        'ok' => false,
-                        'message' => 'Invalid invoice for this customer.'
-                    ], 422);
+                    throw ValidationException::withMessages(['sale_id' => 'Invalid invoice for this customer.']);
                 }
             }
 
@@ -417,10 +395,7 @@ class CustomerPaymentController extends Controller
             );
 
             if ($allocatedAmount <= 0 && $allocatedDiscount <= 0) {
-                return response()->json([
-                    'ok' => false,
-                    'message' => 'No due found to allocate this payment.'
-                ], 422);
+                throw ValidationException::withMessages(['amount' => 'No due found to allocate this payment.']);
             }
 
             $customerPayment->update([
@@ -511,9 +486,11 @@ class CustomerPaymentController extends Controller
 
         $paidSum = (float) CustomerPayment::where('customer_id', $customer->id)->sum('amount');
         $discSum = (float) CustomerPayment::where('customer_id', $customer->id)->sum('discount');
+        $openingPaid = (float) CustomerPaymentAllocation::where('customer_id', $customer->id)
+            ->where('kind', 'opening')->sum('amount');
 
         $bill = $salesTotal + $opening;
-        $due = max(0, $bill - $salePaidSum);
+        $due = max(0, $bill - $salePaidSum - $openingPaid - $discSum);
 
         return view('store-panel::customer_payments.print', compact(
             'customerPayment',
@@ -528,7 +505,7 @@ class CustomerPaymentController extends Controller
 
     private function allocatePayment(
         CustomerPayment $payment,
-        Customer $customer,
+        User $customer,
         float $amount,
         float $discount,
         array $data
@@ -597,8 +574,12 @@ class CustomerPaymentController extends Controller
             $salePaid = (float) SalePayment::query()
                 ->where('sale_id', $sale->id)
                 ->sum('amount');
+            $saleDiscount = (float) CustomerPaymentAllocation::query()
+                ->where('sale_id', $sale->id)
+                ->where('kind', 'sale')
+                ->sum('discount');
 
-            $due = max(0, (float) $sale->total - $salePaid);
+            $due = max(0, (float) $sale->total - $salePaid - $saleDiscount);
 
             if ($due <= 0) {
                 continue;
@@ -664,6 +645,8 @@ class CustomerPaymentController extends Controller
                 'account_id'        => $customerPayment->account_id,
                 'amount'            => (float) $alloc->amount,
                 'reference'         => $customerPayment->reference ?: $customerPayment->payment_no,
+                'source_type'       => Schema::hasColumn('sale_payments', 'source_type') ? 'customer_payment' : null,
+                'source_id'         => Schema::hasColumn('sale_payments', 'source_id') ? $customerPayment->id : null,
             ]);
         }
     }
@@ -673,18 +656,42 @@ class CustomerPaymentController extends Controller
      */
     private function deleteMirroredSalePayments(CustomerPayment $customerPayment): void
     {
-        SalePayment::query()
-            ->where('payment_method_id', $customerPayment->payment_method_id)
-            ->where('account_id', $customerPayment->account_id)
-            ->where('reference', $customerPayment->reference ?: $customerPayment->payment_no)
-            ->whereIn('sale_id', function ($q) use ($customerPayment) {
-                $q->select('sale_id')
-                    ->from('customer_payment_allocations')
-                    ->where('customer_payment_id', $customerPayment->id)
-                    ->where('kind', 'sale')
-                    ->whereNotNull('sale_id');
-            })
-            ->delete();
+        $query = SalePayment::query();
+
+        $saleIds = CustomerPaymentAllocation::query()
+            ->where('customer_payment_id', $customerPayment->id)
+            ->where('kind', 'sale')
+            ->whereNotNull('sale_id')
+            ->pluck('sale_id');
+
+        if (Schema::hasColumn('sale_payments', 'source_type') && Schema::hasColumn('sale_payments', 'source_id')) {
+            SalePayment::query()
+                ->where('source_type', 'customer_payment')
+                ->where('source_id', $customerPayment->id)
+                ->delete();
+
+            // Remove untagged mirror rows created before source tagging was introduced.
+            if ($saleIds->isNotEmpty()) {
+                SalePayment::query()
+                    ->whereNull('source_type')
+                    ->where('payment_method_id', $customerPayment->payment_method_id)
+                    ->where('account_id', $customerPayment->account_id)
+                    ->where('reference', $customerPayment->reference ?: $customerPayment->payment_no)
+                    ->whereIn('sale_id', $saleIds)
+                    ->delete();
+            }
+
+            return;
+        }
+
+        // Legacy fallback for databases before source tagging was introduced.
+        if ($saleIds->isNotEmpty()) {
+            $query->where('payment_method_id', $customerPayment->payment_method_id)
+                ->where('account_id', $customerPayment->account_id)
+                ->where('reference', $customerPayment->reference ?: $customerPayment->payment_no)
+                ->whereIn('sale_id', $saleIds)
+                ->delete();
+        }
     }
 
     private function generatePaymentNo(): string

@@ -2,12 +2,15 @@
 
 namespace App\Http\Controllers\StorePanel;
 
+use App\StorePanel\Helpers\storeConfigHelper;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 
 class IncomeReportController extends Controller
 {
+    private const CASH_IN_TYPES = ['sale', 'sale_payment', 'customer_payment', 'courier_payment', 'income'];
+
     private function filters(Request $request): array
     {
         $from = $request->get('from_date');
@@ -20,83 +23,37 @@ class IncomeReportController extends Controller
     }
 
     /**
-     * Daily income (cash-in) grouped by payment day
-     * income = sale_payments (created_at day) + customer_payments (payment_date)
+     * Cash-in must have one accounting source of truth. Sale payments created by
+     * CustomerPayment are mirrored into sale_payments, so summing both payment
+     * tables double-counts collections. The account ledger records the actual
+     * movement once and is therefore the canonical source for this report.
      */
     private function baseQuery(Carbon $fromDate, Carbon $toDate)
     {
         $from = $fromDate->toDateString();
         $to   = $toDate->toDateString();
 
-        // ✅ Sale payments daily (POS cash/mixed etc) by created_at date
-        $sp = DB::table('sale_payments')
-            ->join('sales', 'sales.id', '=', 'sale_payments.sale_id')
-            ->whereBetween(DB::raw('DATE(sale_payments.created_at)'), [$from, $to])
-            ->selectRaw("
-                DATE(sale_payments.created_at) as day,
-                COUNT(DISTINCT sale_payments.sale_id) as invoices_count,
-                SUM(sale_payments.amount) as amount
-            ")
-            ->groupBy('day');
-
-        // ✅ Customer payments daily (credit collection) by payment_date
-        $cp = DB::table('customer_payments')
-            ->join('sales', 'sales.id', '=', 'customer_payments.sale_id')
-            ->whereBetween('customer_payments.payment_date', [$from, $to])
-            ->selectRaw("
-                customer_payments.payment_date as day,
-                COUNT(DISTINCT customer_payments.sale_id) as invoices_count,
-                SUM(customer_payments.amount) as amount
-            ")
-            ->groupBy('day');
-
-        // union and regroup
-        return DB::query()
-            ->fromSub($sp->unionAll($cp), 'u')
-            ->selectRaw('
-                u.day as report_date,
-                SUM(u.invoices_count) as invoices_count,
-                SUM(u.amount) as total_amount
-            ')
-            ->groupBy('u.day')
-            ->orderByDesc('u.day');
+        return DB::table('store_account_transactions as t')
+            ->where('t.store_id', storeConfigHelper::storeId())
+            ->where('t.dc', 'credit')
+            ->whereIn('t.type', self::CASH_IN_TYPES)
+            ->whereBetween('t.tx_date', [$from, $to])
+            ->selectRaw("\n                t.tx_date as report_date,\n                COUNT(DISTINCT CASE\n                    WHEN t.reference_id IS NOT NULL THEN CONCAT(COALESCE(t.reference_table, t.type), ':', t.reference_id)\n                    ELSE CONCAT('tx:', t.id)\n                END) as invoices_count,\n                COALESCE(SUM(t.amount), 0) as total_amount\n            ")
+            ->groupBy('t.tx_date')
+            ->orderByDesc('t.tx_date');
     }
 
-    /**
-     * Totals for the same dataset (NO alias re-aggregation)
-     */
     private function totals(Carbon $fromDate, Carbon $toDate): array
     {
         $from = $fromDate->toDateString();
         $to   = $toDate->toDateString();
 
-        $sp = DB::table('sale_payments')
-            ->join('sales', 'sales.id', '=', 'sale_payments.sale_id')
-            ->whereBetween(DB::raw('DATE(sale_payments.created_at)'), [$from, $to])
-            ->selectRaw("
-                DATE(sale_payments.created_at) as day,
-                COUNT(DISTINCT sale_payments.sale_id) as invoices_count,
-                SUM(sale_payments.amount) as amount
-            ")
-            ->groupBy('day');
-
-        $cp = DB::table('customer_payments')
-            ->join('sales', 'sales.id', '=', 'customer_payments.sale_id')
-            ->whereBetween('customer_payments.payment_date', [$from, $to])
-            ->selectRaw("
-                customer_payments.payment_date as day,
-                COUNT(DISTINCT customer_payments.sale_id) as invoices_count,
-                SUM(customer_payments.amount) as amount
-            ")
-            ->groupBy('day');
-
-        // ✅ compute totals from union source directly
-        $row = DB::query()
-            ->fromSub($sp->unionAll($cp), 'u')
-            ->selectRaw('
-                COALESCE(SUM(u.amount),0) as totalIncome,
-                COUNT(DISTINCT u.day) as totalDays
-            ')
+        $row = DB::table('store_account_transactions as t')
+            ->where('t.store_id', storeConfigHelper::storeId())
+            ->where('t.dc', 'credit')
+            ->whereIn('t.type', self::CASH_IN_TYPES)
+            ->whereBetween('t.tx_date', [$from, $to])
+            ->selectRaw('COALESCE(SUM(t.amount),0) as totalIncome, COUNT(DISTINCT t.tx_date) as totalDays')
             ->first();
 
         $totalIncome = (float) ($row->totalIncome ?? 0);
@@ -109,11 +66,7 @@ class IncomeReportController extends Controller
     public function index(Request $request)
     {
         [$fromDate, $toDate] = $this->filters($request);
-
-        $rows = $this->baseQuery($fromDate, $toDate)
-            ->paginate(30)
-            ->withQueryString();
-
+        $rows = $this->baseQuery($fromDate, $toDate)->paginate(30)->withQueryString();
         $totals = $this->totals($fromDate, $toDate);
 
         return view('store-panel::reports.income.index', array_merge(compact('fromDate', 'toDate', 'rows'), $totals));
@@ -122,7 +75,6 @@ class IncomeReportController extends Controller
     public function print(Request $request)
     {
         [$fromDate, $toDate] = $this->filters($request);
-
         $rows = $this->baseQuery($fromDate, $toDate)->get();
         $totals = $this->totals($fromDate, $toDate);
 
@@ -132,13 +84,12 @@ class IncomeReportController extends Controller
     public function export(Request $request)
     {
         [$fromDate, $toDate] = $this->filters($request);
-
         $rows = $this->baseQuery($fromDate, $toDate)->get();
         $filename = "income-report-{$fromDate->format('Ymd')}-{$toDate->format('Ymd')}.csv";
 
         return response()->streamDownload(function () use ($rows) {
             $out = fopen('php://output', 'w');
-            fputcsv($out, ['Date', 'Invoices', 'Income']);
+            fputcsv($out, ['Date', 'References', 'Income']);
 
             foreach ($rows as $r) {
                 fputcsv($out, [

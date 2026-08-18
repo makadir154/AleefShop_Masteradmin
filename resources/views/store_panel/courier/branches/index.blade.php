@@ -190,7 +190,7 @@
                 e.preventDefault();
                 clearErrors();
                 const id = $("#branch_id").val();
-                const url = id ? `{{ url('/courier/branches') }}/${id}` :
+                const url = id ? `{{ url('/store-erp/courier/branches') }}/${id}` :
                     "{{ route('store-panel.courier.branches.store') }}";
                 const data = id ? {
                     ...payload(),
@@ -224,7 +224,7 @@
             $(document).on("click", "[data-delete]", function() {
                 const id = $(this).data("id");
                 confirmToast(`Delete branch "${$(this).data("name")}"?`, function() {
-                    $.post(`{{ url('/courier/branches') }}/${id}`, {
+                    $.post(`{{ url('/store-erp/courier/branches') }}/${id}`, {
                             _method: "DELETE"
                         })
                         .done(res => {

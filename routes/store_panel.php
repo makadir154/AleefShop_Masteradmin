@@ -77,11 +77,15 @@ use App\Http\Controllers\StorePanel\Inventory\WarehouseController as InventoryWa
 use App\Http\Controllers\StorePanel\Inventory\InventoryController;
 use App\Http\Controllers\StorePanel\Inventory\StockTransferController as InventoryStockTransferController;
 use App\Http\Controllers\StorePanel\Vendor\StoreContextController;
+use App\Http\Controllers\StorePanel\ActivityLogController;
+use App\Http\Controllers\StorePanel\OnlineOrderController;
+use App\Http\Controllers\StorePanel\SubscriptionController as StorePanelSubscriptionController;
+use App\Http\Middleware\StorePanel\TrackStoreActivity;
 
 
-Route::middleware(['store-panel.auth', 'store-panel.context', 'store-panel.module'])->name('store-panel.')->group(function () {
+Route::middleware(['store-panel.auth', 'store-panel.context', 'store-panel.module', TrackStoreActivity::class])->name('store-panel.')->group(function () {
     Route::get('/', [HomeController::class, 'index'])->middleware(CheckPermission::class . ':dashboard.view')->name('home');
-    Route::get('/point-wallet', [StorePointWalletController::class, 'index'])->name('point-wallet.index');
+    Route::get('/point-wallet', [StorePointWalletController::class, 'index'])->middleware(CheckPermission::class . ':points.view')->name('point-wallet.index');
     Route::prefix('store-context')->name('store-context.')->group(function () {
         Route::get('/', [StoreContextController::class, 'index'])->name('index');
         Route::post('/switch', [StoreContextController::class, 'switch'])->name('switch');
@@ -180,7 +184,7 @@ Route::middleware(['store-panel.auth', 'store-panel.context', 'store-panel.modul
         Route::get('/fetch', [PurchaseController::class, 'fetch'])->name('fetch');
         Route::get('/create', [PurchaseController::class, 'create'])->name('create');
         Route::post('/', [PurchaseController::class, 'store'])->name('store');
-        Route::get('/{purchase}/edit', [PurchaseController::class, 'edit'])->name('edit');
+        Route::get('/{purchase}/edit', [PurchaseController::class, 'edit'])->name('edit'); // legacy redirect to Purchase POS
         Route::put('/{purchase}', [PurchaseController::class, 'update'])->name('update');
         Route::delete('/{purchase}', [PurchaseController::class, 'destroy'])->name('destroy');
         Route::get('/{purchase}/print', [PurchaseController::class, 'print'])->name('print');
@@ -194,10 +198,9 @@ Route::middleware(['store-panel.auth', 'store-panel.context', 'store-panel.modul
         Route::delete('/{kitchenProduction}', [KitchenProductionController::class, 'destroy'])->name('destroy');
     });
 
-    // Kept as compatibility routes so old links do not fail. The middleware
-    // prevents customer management from being exposed inside StorePanel.
+    // Store-scoped customer management is available inside StorePanel.
     Route::prefix('customers')->name('customers.')
-        ->middleware([CheckPermission::class . ':customers.view', \App\Http\Middleware\StorePanel\DisableCustomerManagement::class])
+        ->middleware(CheckPermission::class . ':customers.view')
         ->group(function () {
             Route::get('/', [CustomerController::class, 'index'])->name('index');
             Route::get('/fetch', [CustomerController::class, 'fetch'])->name('fetch');
@@ -212,7 +215,7 @@ Route::middleware(['store-panel.auth', 'store-panel.context', 'store-panel.modul
         });
 
     Route::prefix('customer-payments')->name('customer_payments.')
-        ->middleware([CheckPermission::class . ':customer_payments.view', \App\Http\Middleware\StorePanel\DisableCustomerManagement::class])
+        ->middleware(CheckPermission::class . ':customer_payments.view')
         ->group(function () {
             Route::get('/', [CustomerPaymentController::class, 'index'])->name('index');
             Route::get('/fetch', [CustomerPaymentController::class, 'fetch'])->name('fetch');
@@ -223,6 +226,12 @@ Route::middleware(['store-panel.auth', 'store-panel.context', 'store-panel.modul
             Route::delete('/{customerPayment}', [CustomerPaymentController::class, 'destroy'])->name('destroy');
             Route::get('/{customerPayment}/print', [CustomerPaymentController::class, 'print'])->name('print');
         });
+
+    Route::prefix('online-orders')->name('online-orders.')->middleware(CheckPermission::class . ':sales.view')->group(function () {
+        Route::get('/', [OnlineOrderController::class, 'index'])->name('index');
+        Route::get('/{order}', [OnlineOrderController::class, 'show'])->name('show');
+        Route::get('/{order}/sale', [OnlineOrderController::class, 'sale'])->name('sale');
+    });
 
     Route::prefix('sales')->name('sales.')->middleware(CheckPermission::class . ':sales.view')->group(function () {
         Route::get('/', [SaleController::class, 'index'])->name('index');
@@ -363,13 +372,13 @@ Route::middleware(['store-panel.auth', 'store-panel.context', 'store-panel.modul
 
 
     Route::prefix('reports')->name('reports.')
-        ->middleware([CheckPermission::class . ':reports.customer_statement', \App\Http\Middleware\StorePanel\DisableCustomerManagement::class])
+        ->middleware(CheckPermission::class . ':reports.customer_statement')
         ->group(function () {
             Route::get('/customer-statement', [CustomerStatementController::class, 'index'])->name('customer_statement.index');
             Route::get('/customer-statement/print', [CustomerStatementController::class, 'print'])->name('customer_statement.print');
         });
 
-    Route::prefix('reports')->middleware([CheckPermission::class . ':reports.customer_profit', \App\Http\Middleware\StorePanel\DisableCustomerManagement::class])->group(function () {
+    Route::prefix('reports')->middleware(CheckPermission::class . ':reports.customer_profit')->group(function () {
         Route::get('/customer-profit', [CustomerProfitReportController::class, 'index'])->name('customer-profit.index');
         Route::get('/customer-profit/print', [CustomerProfitReportController::class, 'print'])->name('customer-profit.print');
     });
@@ -429,6 +438,8 @@ Route::middleware(['store-panel.auth', 'store-panel.context', 'store-panel.modul
         Route::post('/register/open', [POSController::class, 'openRegister'])->name('pos.register.open');
         Route::post('/register/close', [POSController::class, 'closeRegister'])->name('pos.register.close');
         Route::get('/register/status', [POSController::class, 'registerStatus'])->name('pos.register.status');
+        Route::get('/online-order/{order}', [POSController::class, 'onlineOrder'])->name('pos.online-order');
+        Route::get('/core-online-order/{order}', [POSController::class, 'coreOnlineOrder'])->name('pos.core-online-order');
 
         // product search
         Route::get('/products/search', [POSController::class, 'searchProducts'])->name('pos.products.search');
@@ -486,6 +497,7 @@ Route::middleware(['store-panel.auth', 'store-panel.context', 'store-panel.modul
 
     Route::prefix('purchase')->middleware(CheckPermission::class . ':purchases.view')->group(function () {
         Route::get('/pos', [PurchasePosController::class, 'screen'])->name('purchase.pos');
+        Route::get('/pos/{purchase}/edit', [PurchasePosController::class, 'screen'])->name('purchase.pos.edit');
         Route::get('/find', [PurchasePosController::class, 'find'])->name('purchase.find'); // ✅ THIS ONE
         Route::get('/products/search', [PurchasePosController::class, 'searchProducts'])->name('purchase.products.search');
         Route::get('/suppliers/search', [PurchasePosController::class, 'searchSuppliers'])->name('purchase.suppliers.search');
@@ -775,10 +787,8 @@ Route::middleware(['store-panel.auth', 'store-panel.context', 'store-panel.modul
         Route::get('products/fetch', [EcommerceAdminController::class, 'productFetch'])->name('products.fetch');
 
         Route::get('customers', [EcommerceAdminController::class, 'customers'])
-            ->middleware(\App\Http\Middleware\StorePanel\DisableCustomerManagement::class)
             ->name('customers.index');
         Route::get('customers/fetch', [EcommerceAdminController::class, 'customerFetch'])
-            ->middleware(\App\Http\Middleware\StorePanel\DisableCustomerManagement::class)
             ->name('customers.fetch');
 
         Route::get('orders', [EcommerceAdminController::class, 'orders'])->name('orders.index');
@@ -853,6 +863,8 @@ Route::middleware(['store-panel.auth', 'store-panel.context', 'store-panel.modul
         Route::put('/{posRegister}', [PosRegisterController::class, 'update'])->name('update');
         Route::delete('/{posRegister}', [PosRegisterController::class, 'destroy'])->name('destroy');
         Route::post('/{posRegister}/toggle-status', [PosRegisterController::class, 'toggleStatus'])->name('toggle_status');
+        Route::get('/sessions/history', [PosRegisterController::class, 'sessions'])->name('sessions');
+        Route::get('/sessions/{session}', [PosRegisterController::class, 'session'])->name('sessions.show');
     });
 
     /*
@@ -860,6 +872,10 @@ Route::middleware(['store-panel.auth', 'store-panel.context', 'store-panel.modul
     | Advanced Inventory / Warehouse Module
     |--------------------------------------------------------------------------
     */
+    Route::get('/activity-log', [ActivityLogController::class, 'index'])->middleware(CheckPermission::class . ':reports.view')->name('activity.index');
+    Route::get('/subscription', [StorePanelSubscriptionController::class, 'index'])->name('subscription.index');
+    Route::post('/subscription/request-change', [StorePanelSubscriptionController::class, 'requestChange'])->name('subscription.request');
+
     Route::prefix('inventory')->name('inventory.')->group(function () {
         Route::get('/stocks', [InventoryController::class, 'stocks'])->middleware(CheckPermission::class . ':warehouse_stocks.view')->name('stocks.index');
         Route::get('/stock-movements', [InventoryController::class, 'movements'])->middleware(CheckPermission::class . ':stock_movements.view')->name('movements.index');

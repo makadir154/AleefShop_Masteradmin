@@ -52,45 +52,32 @@ class SaleReportController extends Controller
             });
     }
 
-    /** Rows query with calculated paid/due using subqueries (no alias dependency) */
+    /** Rows query. CustomerPayment cash is mirrored into sale_payments; only
+     * sale_payments is counted as cash paid. Allocation discounts reduce due but
+     * are not cash and therefore are tracked separately.
+     */
     private function rowsQuery($filtered)
     {
         $salePaymentsSub = DB::table('sale_payments')
             ->selectRaw('COALESCE(SUM(amount),0)')
             ->whereColumn('sale_payments.sale_id', 'sales.id');
 
-        $customerPaymentsSub = DB::table('customer_payments')
-            ->selectRaw('COALESCE(SUM(amount),0)')
-            ->whereColumn('customer_payments.sale_id', 'sales.id');
+        $discountSub = DB::table('customer_payment_allocations')
+            ->selectRaw('COALESCE(SUM(discount),0)')
+            ->where('kind', 'sale')
+            ->whereColumn('customer_payment_allocations.sale_id', 'sales.id');
 
         return $filtered
             ->with(['customer:id,name,code,phone'])
             ->select('sales.*')
             ->selectSub($salePaymentsSub, 'paid_sale_payments')
-            ->selectSub($customerPaymentsSub, 'paid_customer_payments')
-            ->selectRaw('
-                (COALESCE((
-                    SELECT SUM(amount) FROM sale_payments sp
-                    WHERE sp.sale_id = sales.id
-                ),0) + COALESCE((
-                    SELECT SUM(amount) FROM customer_payments cp
-                    WHERE cp.sale_id = sales.id
-                ),0)) as paid_calc
-            ')
-            ->selectRaw('
-                GREATEST(
-                    (COALESCE(sales.total,0) - (
-                        COALESCE((SELECT SUM(amount) FROM sale_payments sp WHERE sp.sale_id = sales.id),0)
-                      + COALESCE((SELECT SUM(amount) FROM customer_payments cp WHERE cp.sale_id = sales.id),0)
-                    )),
-                    0
-                ) as due_calc
-            ')
+            ->selectSub($discountSub, 'allocated_discount')
+            ->selectRaw('COALESCE((SELECT SUM(amount) FROM sale_payments sp WHERE sp.sale_id = sales.id),0) as paid_calc')
+            ->selectRaw("\n                GREATEST(\n                    COALESCE(sales.total,0)\n                    - COALESCE((SELECT SUM(amount) FROM sale_payments sp WHERE sp.sale_id = sales.id),0)\n                    - COALESCE((SELECT SUM(discount) FROM customer_payment_allocations cpa WHERE cpa.sale_id = sales.id AND cpa.kind = 'sale'),0),\n                    0\n                ) as due_calc\n            ")
             ->orderByDesc('sale_date')
             ->orderByDesc('id');
     }
 
-    /** Totals using leftJoinSub aggregates (accurate even for mixed payments) */
     private function totals(
         Carbon $fromDate,
         Carbon $toDate,
@@ -105,23 +92,23 @@ class SaleReportController extends Controller
             ->selectRaw('sale_id, SUM(amount) as paid')
             ->groupBy('sale_id');
 
-        $cp = DB::table('customer_payments')
-            ->selectRaw('sale_id, SUM(amount) as paid')
+        $disc = DB::table('customer_payment_allocations')
+            ->where('kind', 'sale')
+            ->selectRaw('sale_id, SUM(discount) as discount')
             ->groupBy('sale_id');
 
-        $row = $salesBase
-            ->clone() // Laravel 10+ supports clone(), otherwise use (clone $salesBase)
+        $row = (clone $salesBase)
             ->from('sales')
             ->leftJoinSub($sp, 'sp', fn($j) => $j->on('sp.sale_id', '=', 'sales.id'))
-            ->leftJoinSub($cp, 'cp', fn($j) => $j->on('cp.sale_id', '=', 'sales.id'))
+            ->leftJoinSub($disc, 'disc', fn($j) => $j->on('disc.sale_id', '=', 'sales.id'))
             ->reorder()
-            ->selectRaw('
-                COALESCE(SUM(sales.subtotal),0) as totalSub,
-                COALESCE(SUM(sales.total),0) as totalSales,
-                COUNT(*) as countSales,
-                COALESCE(SUM(COALESCE(sp.paid,0) + COALESCE(cp.paid,0)),0) as totalPaid,
-                COALESCE(SUM(GREATEST(sales.total - (COALESCE(sp.paid,0) + COALESCE(cp.paid,0)), 0)),0) as totalDue
-            ')
+            ->selectRaw(''
+                . 'COALESCE(SUM(sales.subtotal),0) as totalSub, '
+                . 'COALESCE(SUM(sales.total),0) as totalSales, '
+                . 'COUNT(*) as countSales, '
+                . 'COALESCE(SUM(COALESCE(sp.paid,0)),0) as totalPaid, '
+                . 'COALESCE(SUM(GREATEST(sales.total - COALESCE(sp.paid,0) - COALESCE(disc.discount,0), 0)),0) as totalDue'
+            )
             ->first();
 
         return [
@@ -129,7 +116,7 @@ class SaleReportController extends Controller
             'totalPaid'  => (float) ($row->totalPaid ?? 0),
             'totalDue'   => (float) ($row->totalDue ?? 0),
             'totalSub'   => (float) ($row->totalSub ?? 0),
-            'countSales' => (int)   ($row->countSales ?? 0),
+            'countSales' => (int) ($row->countSales ?? 0),
         ];
     }
 

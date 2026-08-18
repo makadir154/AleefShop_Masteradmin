@@ -90,6 +90,7 @@ class HomeController extends Controller
 
         $saleReturnMTD = $this->tableExists('sale_returns')
             ? (float) DB::table('sale_returns')
+                ->where('sale_returns.store_id', $storeId)
                 ->whereBetween('return_date', [$from, $to])
                 ->whereNotIn('status', ['cancelled'])
                 ->sum('total')
@@ -100,6 +101,7 @@ class HomeController extends Controller
         $cogsMTD = $this->tableExists('sale_items')
             ? (float) DB::table('sale_items')
                 ->join('sales', 'sale_items.sale_id', '=', 'sales.id')
+                ->where('sales.store_id',$storeId)
                 ->whereBetween('sales.sale_date', [$from, $to])
                 ->whereNotIn('sales.status', ['cancelled'])
                 ->sum('sale_items.buy_total')
@@ -108,6 +110,7 @@ class HomeController extends Controller
         $returnCogsMTD = ($this->tableExists('sale_return_items') && $this->tableExists('sale_returns'))
             ? (float) DB::table('sale_return_items')
                 ->join('sale_returns', 'sale_return_items.sale_return_id', '=', 'sale_returns.id')
+                ->where('sale_returns.store_id', $storeId)
                 ->whereBetween('sale_returns.return_date', [$from, $to])
                 ->whereNotIn('sale_returns.status', ['cancelled'])
                 ->sum('sale_return_items.buy_total')
@@ -125,6 +128,7 @@ class HomeController extends Controller
 
         $purchaseReturnMTD = $this->tableExists('purchase_returns')
             ? (float) DB::table('purchase_returns')
+                ->where('purchase_returns.store_id', $storeId)
                 ->whereBetween('return_date', [$from, $to])
                 ->whereNotIn('status', ['cancelled'])
                 ->sum('total')
@@ -144,22 +148,26 @@ class HomeController extends Controller
 
         if ($this->tableExists('salary_payments')) {
             $salaryPaidMTD = (float) DB::table('salary_payments')
+                ->where('salary_payments.store_id', $storeId)
                 ->whereBetween('payment_date', [$from, $to])
                 ->sum('total_amount');
         } elseif ($this->tableExists('salary_sheet_items') && $this->tableExists('salary_sheets')) {
             $salaryPaidMTD = (float) DB::table('salary_sheet_items as ssi')
                 ->join('salary_sheets as ss', 'ssi.salary_sheet_id', '=', 'ss.id')
+                ->where('ss.store_id', $storeId)
                 ->whereBetween('ss.sheet_date', [$from, $to])
                 ->sum('ssi.paid_amount');
         }
 
         if ($this->tableExists('staff_advances')) {
             $salaryAdvanceMTD = (float) DB::table('staff_advances')
+                ->where('staff_advances.store_id', $storeId)
                 ->whereBetween('advance_date', [$from, $to])
                 ->sum('amount');
         } elseif ($this->tableExists('salary_sheet_items') && $this->tableExists('salary_sheets')) {
             $salaryAdvanceMTD = (float) DB::table('salary_sheet_items as ssi')
                 ->join('salary_sheets as ss', 'ssi.salary_sheet_id', '=', 'ss.id')
+                ->where('ss.store_id', $storeId)
                 ->whereBetween('ss.sheet_date', [$from, $to])
                 ->sum('ssi.advance_amount');
         }
@@ -187,6 +195,7 @@ class HomeController extends Controller
 
         $purchaseReturnAll = $this->tableExists('purchase_returns')
             ? (float) DB::table('purchase_returns')
+                ->where('purchase_returns.store_id', $storeId)
                 ->whereNotIn('status', ['cancelled'])
                 ->sum('total')
             : 0.0;
@@ -220,9 +229,9 @@ class HomeController extends Controller
                 && $this->columnExists('warehouse_stocks', 'product_id')
                 && $this->columnExists('warehouse_stocks', 'qty');
 
-            $totalProducts = (int) DB::table('items')->count();
+            $totalProducts = (int) DB::table('items')->where('store_id',$storeId)->count();
 
-            $activeProducts = (int) DB::table('items')
+            $activeProducts = (int) DB::table('items')->where('items.store_id',$storeId)
                 ->when($this->columnExists('items', 'status'), fn ($q) => $q->where('status', 1))
                 ->count();
 
@@ -249,19 +258,19 @@ class HomeController extends Controller
                     ? 'COALESCE(' . implode(', ', $itemCostColumns) . ', 0)'
                     : '0';
 
-                $totalStockQty = (float) DB::table('items as i')
+                $totalStockQty = (float) DB::table('items as i')->where('i.store_id',$storeId)
                     ->leftJoin('warehouse_stocks as ws', 'ws.product_id', '=', 'i.id')
                     ->when($hasTrackStock, fn ($q) => $q->where('i.track_stock', 1))
                     ->selectRaw('COALESCE(SUM(COALESCE(ws.qty, 0)), 0) as qty')
                     ->value('qty');
 
-                $inventoryValue = (float) DB::table('items as i')
+                $inventoryValue = (float) DB::table('items as i')->where('i.store_id',$storeId)
                     ->leftJoin('warehouse_stocks as ws', 'ws.product_id', '=', 'i.id')
                     ->when($hasTrackStock, fn ($q) => $q->where('i.track_stock', 1))
                     ->selectRaw("COALESCE(SUM(COALESCE(ws.qty, 0) * {$costExpression}), 0) as value")
                     ->value('value');
 
-                $stockSummaryBase = DB::table('items as i')
+                $stockSummaryBase = DB::table('items as i')->where('i.store_id',$storeId)
                     ->leftJoin('warehouse_stocks as ws', 'ws.product_id', '=', 'i.id')
                     ->when($hasTrackStock, fn ($q) => $q->where('i.track_stock', 1))
                     ->selectRaw('
@@ -288,7 +297,7 @@ class HomeController extends Controller
                     ->get()
                     ->count();
 
-                $lowStockItems = DB::table('items as i')
+                $lowStockItems = DB::table('items as i')->where('i.store_id',$storeId)
                     ->leftJoin('warehouse_stocks as ws', 'ws.product_id', '=', 'i.id')
                     ->selectRaw('
                         i.id,
@@ -328,29 +337,29 @@ class HomeController extends Controller
                     $itemCostColumn = '0';
                 }
 
-                $totalStockQty = (float) DB::table('items')
+                $totalStockQty = (float) DB::table('items')->where('items.store_id',$storeId)
                     ->when($hasTrackStock, fn ($q) => $q->where('track_stock', 1))
                     ->selectRaw("COALESCE(SUM(COALESCE({$stockColumn}, 0)), 0) as qty")
                     ->value('qty');
 
-                $inventoryValue = (float) DB::table('items')
+                $inventoryValue = (float) DB::table('items')->where('items.store_id',$storeId)
                     ->when($hasTrackStock, fn ($q) => $q->where('track_stock', 1))
                     ->selectRaw("COALESCE(SUM(COALESCE({$stockColumn}, 0) * COALESCE({$itemCostColumn}, 0)), 0) as value")
                     ->value('value');
 
                 $lowStockRaw = "COALESCE({$stockColumn}, 0) <= CASE WHEN COALESCE({$minStockColumn}, 0) > 0 THEN COALESCE({$minStockColumn}, 0) ELSE ? END";
 
-                $lowStockCount = (int) DB::table('items')
+                $lowStockCount = (int) DB::table('items')->where('items.store_id',$storeId)
                     ->when($hasTrackStock, fn ($q) => $q->where('track_stock', 1))
                     ->whereRaw($lowStockRaw, [$threshold])
                     ->count();
 
-                $outOfStockCount = (int) DB::table('items')
+                $outOfStockCount = (int) DB::table('items')->where('items.store_id',$storeId)
                     ->when($hasTrackStock, fn ($q) => $q->where('track_stock', 1))
                     ->whereRaw("COALESCE({$stockColumn}, 0) <= 0")
                     ->count();
 
-                $lowStockItems = DB::table('items')
+                $lowStockItems = DB::table('items')->where('items.store_id',$storeId)
                     ->selectRaw('
                         id,
                         name,
@@ -371,6 +380,7 @@ class HomeController extends Controller
 
         $stockInMTD = $this->tableExists('stock_movements')
             ? (float) DB::table('stock_movements')
+                ->whereIn('product_id', DB::table('items')->where('store_id',$storeId)->select('id'))
                 ->whereBetween('date', [$from, $to])
                 ->where('type', 'in')
                 ->sum('quantity')
@@ -378,6 +388,7 @@ class HomeController extends Controller
 
         $stockOutMTD = $this->tableExists('stock_movements')
             ? (float) DB::table('stock_movements')
+                ->whereIn('product_id', DB::table('items')->where('store_id',$storeId)->select('id'))
                 ->whereBetween('date', [$from, $to])
                 ->where('type', 'out')
                 ->sum('quantity')
@@ -386,7 +397,7 @@ class HomeController extends Controller
         // =========================
         // Chart data: sales
         // =========================
-        $salesDaily = DB::table('sales')
+        $salesDaily = DB::table('sales')->where('sales.store_id',$storeId)
             ->selectRaw('sale_date as d, COALESCE(SUM(total),0) as sales, COALESCE(SUM(due_amount),0) as due, COUNT(*) as orders')
             ->whereBetween('sale_date', [$chartFrom->toDateString(), $chartTo->toDateString()])
             ->whereNotIn('status', ['cancelled'])
@@ -413,6 +424,7 @@ class HomeController extends Controller
 
         if ($this->tableExists('stock_movements')) {
             $stockDaily = DB::table('stock_movements')
+                ->whereIn('product_id', DB::table('items')->where('store_id',$storeId)->select('id'))
                 ->selectRaw("
                     date as d,
                     COALESCE(SUM(CASE WHEN type = 'in' THEN quantity ELSE 0 END),0) as stock_in,
@@ -553,6 +565,7 @@ class HomeController extends Controller
         if ($this->tableExists('sale_items')) {
             $topSellingProducts = DB::table('sale_items as si')
                 ->join('sales as s', 'si.sale_id', '=', 's.id')
+                ->where('s.store_id',$storeId)
                 ->selectRaw("
                     COALESCE(si.product_name, 'Unknown') as product_name,
                     COALESCE(si.sku, '-') as sku,

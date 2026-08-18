@@ -28,7 +28,7 @@ class PaymentMethodController extends Controller
                       ->orWhere('code', 'like', "%{$q}%");
                 });
             })
-            ->when($status, fn($qr) => $qr->where('status', $status))
+            ->when($status, fn($qr) => $qr->where('is_active', $status === 'active' ? 1 : 0))
             ->when($type, fn($qr) => $qr->where('type', $type))
             ->orderByDesc('id')
             ->paginate(10)
@@ -53,12 +53,14 @@ class PaymentMethodController extends Controller
     {
         $v = $request->validate([
             'name'   => ['required','string','max:120','unique:payment_methods,name'],
-            'code'   => ['nullable','string','max:50','unique:payment_methods,code'],
+            'code'   => ['nullable','string','max:40','unique:payment_methods,code'],
             'type'   => ['required', Rule::in(['cash','bank','mobile','card','other'])],
             'status' => ['required', Rule::in(['active','inactive'])],
         ]);
 
         $v['code'] = $v['code'] ? Str::slug($v['code']) : Str::slug($v['name']);
+        $v['is_active'] = $v['status'] === 'active';
+        unset($v['status']);
 
         PaymentMethod::create($v);
 
@@ -72,12 +74,14 @@ class PaymentMethodController extends Controller
     {
         $v = $request->validate([
             'name'   => ['required','string','max:120', Rule::unique('payment_methods','name')->ignore($paymentMethod->id)],
-            'code'   => ['nullable','string','max:50', Rule::unique('payment_methods','code')->ignore($paymentMethod->id)],
+            'code'   => ['nullable','string','max:40', Rule::unique('payment_methods','code')->ignore($paymentMethod->id)],
             'type'   => ['required', Rule::in(['cash','bank','mobile','card','other'])],
             'status' => ['required', Rule::in(['active','inactive'])],
         ]);
 
         $v['code'] = $v['code'] ? Str::slug($v['code']) : Str::slug($v['name']);
+        $v['is_active'] = $v['status'] === 'active';
+        unset($v['status']);
 
         $paymentMethod->update($v);
 
@@ -89,6 +93,13 @@ class PaymentMethodController extends Controller
 
     public function destroy(PaymentMethod $paymentMethod)
     {
+        if ($paymentMethod->accounts()->exists()
+            || \Illuminate\Support\Facades\DB::table('sale_payments')->where('payment_method_id', $paymentMethod->id)->exists()
+            || \Illuminate\Support\Facades\DB::table('customer_payments')->where('payment_method_id', $paymentMethod->id)->exists()
+            || \Illuminate\Support\Facades\DB::table('supplier_payments')->where('payment_method_id', $paymentMethod->id)->exists()) {
+            return response()->json(['ok' => false, 'message' => 'This payment method is already used. Deactivate it instead of deleting it.'], 422);
+        }
+
         $paymentMethod->delete();
 
         return response()->json([

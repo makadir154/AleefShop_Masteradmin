@@ -320,7 +320,7 @@
 
                 confirmToast(`Delete product "${name}"? This action cannot be undone.`, function() {
                     $.ajax({
-                            url: `{{ url('/products') }}/${id}`,
+                            url: `{{ route('store-panel.products.index') }}/${id}`,
                             method: "POST",
                             data: {
                                 _method: "DELETE"

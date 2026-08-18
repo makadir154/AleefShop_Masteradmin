@@ -2,9 +2,7 @@
 
 namespace App\Models\StorePanel;
 
-use Illuminate\Database\Eloquent\Model;
-
-class CourierCargo extends Model
+class CourierCargo extends StoreScopedModel
 {
     protected $guarded = [];
 

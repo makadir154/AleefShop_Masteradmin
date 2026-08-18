@@ -462,7 +462,7 @@
                 store: "{{ route('store-panel.pharmacy.store') }}",
                 hold: "{{ route('store-panel.pharmacy.hold') }}",
                 holds: "{{ route('store-panel.pharmacy.holds') }}",
-                resumeHoldBase: "{{ url('/pharmacy/hold') }}"
+                resumeHoldBase: "{{ url('/store-erp/pharmacy/hold') }}"
             };
             let cart = [],
                 selectedSuggest = null,

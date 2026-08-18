@@ -7,6 +7,7 @@ use App\Models\StorePanel\Expense;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
+use App\StorePanel\Helpers\storeConfigHelper;
 
 class ProfitReportController extends Controller
 {
@@ -38,6 +39,7 @@ class ProfitReportController extends Controller
     private function salarySums(Carbon $fromDate, Carbon $toDate): array
     {
         $salaryPaid = (float) DB::table('salary_payments')
+            ->where('store_id', (int) storeConfigHelper::storeId())
             ->whereBetween('payment_date', [$fromDate->toDateString(), $toDate->toDateString()])
             ->sum('total_amount');
 
@@ -60,6 +62,7 @@ class ProfitReportController extends Controller
         // ✅ COGS = sum of buy_total of items for confirmed sales in date range
         $cogs = (float) DB::table('sale_items')
             ->join('sales', 'sale_items.sale_id', '=', 'sales.id')
+            ->where('sales.store_id', (int) storeConfigHelper::storeId())
             ->whereBetween('sales.sale_date', [$from, $to])
             ->where('sales.status', 'confirmed')
             ->sum('sale_items.buy_total');

@@ -15,17 +15,16 @@ class Sale extends StoreScopedModel
         'customer_id',
         'delivery_man_id',
         'payment_type',
-        'payment_method',
         'pos_register_id',
         'pos_register_session_id',
         'user_id',
-        'cashier_id',
 
         'subtotal',
         'discount',
         'discount_type',
         'discount_percent',
         'vat',
+        'shipping_charge',
         'vat_type',
         'vat_percent',
         'rounding',
@@ -50,6 +49,10 @@ class Sale extends StoreScopedModel
         'reference_no',
         'source',
         'device_name',
+        'ecommerce_order_id',
+        'online_order_id',
+        'checkout_started_at',
+        'checkout_duration_seconds',
     ];
 
     protected $casts = [
@@ -63,6 +66,7 @@ class Sale extends StoreScopedModel
         'discount'     => 'decimal:2',
         'discount_percent' => 'decimal:2',
         'vat'          => 'decimal:2',
+        'shipping_charge' => 'decimal:2',
         'vat_percent'  => 'decimal:2',
         'rounding'     => 'decimal:2',
         'total'        => 'decimal:2',
@@ -76,6 +80,8 @@ class Sale extends StoreScopedModel
         'point_minimum_redeem' => 'decimal:3',
         'points_awarded_at' => 'datetime',
         'print_count'  => 'integer',
+        'checkout_started_at' => 'datetime',
+        'checkout_duration_seconds' => 'integer',
     ];
 
     // ---------------- Relationships ----------------
@@ -122,4 +128,9 @@ class Sale extends StoreScopedModel
     {
         return $this->hasMany(\App\Models\StorePanel\CustomerPayment::class);
     }
+    public function customerPaymentAllocations()
+    {
+        return $this->hasMany(CustomerPaymentAllocation::class, 'sale_id')->where('kind', 'sale');
+    }
+
 }

@@ -5,6 +5,7 @@ namespace App\Http\Controllers\StorePanel;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
+use App\StorePanel\Helpers\storeConfigHelper;
 
 class SalaryReportController extends Controller
 {
@@ -27,6 +28,7 @@ class SalaryReportController extends Controller
             ->join('salary_sheets as ss', 'ssi.salary_sheet_id', '=', 'ss.id')
             ->join($this->staffTable . ' as st', 'ssi.staff_id', '=', 'st.id')
             ->leftJoin('designations as d', 'st.designation_id', '=', 'd.id')
+            ->where('ss.store_id', (int) storeConfigHelper::storeId())
             ->whereBetween('ss.sheet_date', [
                 $fromDate->toDateString(),
                 $toDate->toDateString(),

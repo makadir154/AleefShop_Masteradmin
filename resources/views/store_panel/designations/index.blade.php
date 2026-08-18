@@ -215,7 +215,7 @@
                     name: $("#role_name").val().trim(),
                     status: $("#role_status").val()
                 };
-                const url = isEdit ? `{{ url('/designations') }}/${id}` : `{{ route('store-panel.designations.store') }}`;
+                const url = isEdit ? `{{ url('/store-erp/designations') }}/${id}` : `{{ route('store-panel.designations.store') }}`;
                 const data = isEdit ? {
                     ...payload,
                     _method: "PUT"
@@ -256,7 +256,7 @@
                 const name = $(this).data("name");
                 confirmToast(`Delete role "${name}"?`, function() {
                     $.ajax({
-                            url: `{{ url('/designations') }}/${id}`,
+                            url: `{{ url('/store-erp/designations') }}/${id}`,
                             method: "POST",
                             data: {
                                 _method: "DELETE"

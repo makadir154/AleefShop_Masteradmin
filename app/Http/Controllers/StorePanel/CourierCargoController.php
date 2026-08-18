@@ -68,6 +68,7 @@ class CourierCargoController extends Controller
 
         $alreadyLoaded = DB::table('courier_cargo_items')
             ->join('courier_cargos', 'courier_cargos.id', '=', 'courier_cargo_items.courier_cargo_id')
+            ->where('courier_cargos.store_id', storeConfigHelper::storeId())
             ->whereIn('courier_cargos.status', ['loaded', 'in_transit'])
             ->select('courier_cargo_items.courier_shipment_id');
 
@@ -110,14 +111,14 @@ class CourierCargoController extends Controller
     {
         $data = $request->validate([
             'cargo_date' => ['required', 'date'],
-            'source_branch_id' => ['required', 'exists:courier_branches,id'],
-            'destination_branch_id' => ['required', 'exists:courier_branches,id', 'different:source_branch_id'],
+            'source_branch_id' => ['required', Rule::exists('courier_branches', 'id')->where(fn ($q) => $q->where('store_id', storeConfigHelper::storeId()))],
+            'destination_branch_id' => ['required', Rule::exists('courier_branches', 'id')->where(fn ($q) => $q->where('store_id', storeConfigHelper::storeId())), 'different:source_branch_id'],
             'vehicle_no' => ['nullable', 'string', 'max:80'],
             'driver_name' => ['nullable', 'string', 'max:120'],
             'driver_phone' => ['nullable', 'string', 'max:40'],
             'note' => ['nullable', 'string', 'max:1000'],
             'shipment_ids' => ['required', 'array', 'min:1'],
-            'shipment_ids.*' => ['required', 'integer', 'exists:courier_shipments,id'],
+            'shipment_ids.*' => ['required', 'integer', Rule::exists('courier_shipments', 'id')->where(fn ($q) => $q->where('store_id', storeConfigHelper::storeId()))],
         ]);
 
         return DB::transaction(function () use ($data) {
@@ -311,7 +312,7 @@ class CourierCargoController extends Controller
 
     private function storeId(): ?int
     {
-        return \App\StorePanel\Helpers\storeConfigHelper::actor()->store_id ?? \App\StorePanel\Helpers\storeConfigHelper::actorId();
+        return storeConfigHelper::storeId();
     }
 
     private function updateShipmentColumns(CourierShipment $shipment, array $payload): void

@@ -283,6 +283,40 @@ class ProductController extends Controller
         $netMove = (float) $totalIn - (float) $totalOut;
         $currentStock = $openingStock + $netMove;
 
+        $extractIds = static function ($value) {
+            if (is_string($value)) {
+                $decoded = json_decode($value, true);
+                $value = json_last_error() === JSON_ERROR_NONE ? $decoded : [];
+            }
+
+            return collect(is_array($value) ? $value : [])
+                ->map(fn ($row) => is_array($row) ? ($row['id'] ?? null) : $row)
+                ->filter(fn ($id) => is_numeric($id))
+                ->map(fn ($id) => (int) $id)
+                ->unique()
+                ->values();
+        };
+
+        $categoryIds = $extractIds($product->category_ids);
+        if ($product->category_id) {
+            $categoryIds->push((int) $product->category_id);
+            $categoryIds = $categoryIds->unique()->values();
+        }
+        $addOnIds = $extractIds($product->add_ons);
+        $attributeIds = $extractIds($product->attributes);
+
+        $categoryNames = $categoryIds->isNotEmpty()
+            ? Category::query()->whereIn('id', $categoryIds)->pluck('name', 'id')
+            : collect();
+
+        $addOnModels = $addOnIds->isNotEmpty()
+            ? AddOn::query()->whereIn('id', $addOnIds)->get()->keyBy('id')
+            : collect();
+
+        $attributeNames = $attributeIds->isNotEmpty()
+            ? ProductAttribute::query()->whereIn('id', $attributeIds)->pluck('name', 'id')
+            : collect();
+
         return view('store-panel::products.show', compact(
             'product',
             'history',
@@ -290,7 +324,10 @@ class ProductController extends Controller
             'totalOut',
             'netMove',
             'currentStock',
-            'openingStock'
+            'openingStock',
+            'categoryNames',
+            'addOnModels',
+            'attributeNames'
         ));
     }
 

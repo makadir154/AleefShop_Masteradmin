@@ -4,6 +4,7 @@ namespace App\Http\Controllers\StorePanel;
 
 use App\Models\StorePanel\ProductUnit;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
 
 class ProductUnitController extends Controller
@@ -75,6 +76,19 @@ class ProductUnitController extends Controller
 
     public function destroy(ProductUnit $product_unit)
     {
+        $unitId = $product_unit->id;
+        $isUsed = DB::table('items')->where('unit_id', $unitId)->exists()
+            || DB::table('sale_items')->where('product_unit_id', $unitId)->exists()
+            || DB::table('purchase_items')->where('unit_id', $unitId)->exists()
+            || DB::table('stock_movements')->where('product_unit_id', $unitId)->exists();
+
+        if ($isUsed) {
+            return response()->json([
+                'ok' => false,
+                'message' => 'This unit is already used in inventory or transaction history and cannot be deleted.',
+            ], 422);
+        }
+
         $product_unit->delete();
 
         return response()->json([

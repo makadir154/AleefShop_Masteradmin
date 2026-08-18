@@ -606,11 +606,11 @@
             const POINT_RATE = Number('{{ $pos['sales']['point_rate'] ?? 100 }}' || 100);
             const routes = {
                 suggest: "{{ route('store-panel.pharmacy.suggest') }}",
-                customers: "{{ url('/pharmacy/customers') }}",
+                customers: "{{ url('/store-erp/pharmacy/customers') }}",
                 store: "{{ route('store-panel.pharmacy.store') }}",
                 hold: "{{ route('store-panel.pharmacy.hold') }}",
                 holds: "{{ route('store-panel.pharmacy.holds') }}",
-                resumeHoldBase: "{{ url('/pharmacy/hold') }}"
+                resumeHoldBase: "{{ url('/store-erp/pharmacy/hold') }}"
             };
 
             let cart = [],

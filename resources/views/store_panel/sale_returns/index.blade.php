@@ -309,7 +309,7 @@
 
                 confirmToast(`Delete return "${no}"?`, function() {
                     $.ajax({
-                            url: `{{ url('/sale-returns') }}/${id}`,
+                            url: `{{ url('/store-erp/sale-returns') }}/${id}`,
                             method: "POST",
                             data: {
                                 _method: "DELETE"

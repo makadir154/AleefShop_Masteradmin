@@ -256,6 +256,8 @@ class LoginController extends Controller
                 $employee->save();
             }
             \App\StorePanel\Helpers\storeConfigHelper::clear();
+            // Set actor-derived context on the first Store Panel request; login is logged now.
+            \App\StorePanel\Services\StoreActivityService::log('login','auth','Store Panel login successful',['role'=>$request->role,'email'=>$request->email]);
             return redirect()->route('store-panel.home');
         }
 

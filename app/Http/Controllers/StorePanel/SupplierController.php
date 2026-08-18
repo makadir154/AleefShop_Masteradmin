@@ -162,6 +162,27 @@ class SupplierController extends Controller
     {
         $this->checkSupplierStore($supplier);
 
+        $storeId = $this->storeId();
+        $isUsed = DB::table('store_purchases')
+            ->where('store_id', $storeId)
+            ->where('supplier_id', $supplier->id)
+            ->exists()
+            || DB::table('supplier_payments')
+                ->where('store_id', $storeId)
+                ->where('supplier_id', $supplier->id)
+                ->exists()
+            || DB::table('purchase_returns')
+                ->where('store_id', $storeId)
+                ->where('supplier_id', $supplier->id)
+                ->exists();
+
+        if ($isUsed) {
+            return response()->json([
+                'ok' => false,
+                'message' => 'This supplier has purchase/payment history and cannot be deleted. Deactivate the supplier instead.',
+            ], 422);
+        }
+
         $supplier->delete();
 
         return response()->json([

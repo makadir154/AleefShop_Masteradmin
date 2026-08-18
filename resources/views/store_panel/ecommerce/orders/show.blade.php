@@ -1,6 +1,11 @@
 @extends('store-panel::layouts.app')
 
 @section('content')
+@if(!$order->sale_id && $order->order_status !== 'cancelled')
+<div class="mb-3 text-end"><a class="btn btn-primary" href="{{ route('store-panel.pos.index', ['ecommerce_order' => $order->id]) }}">Convert to POS Sale</a></div>
+@elseif($order->sale_id)
+<div class="mb-3 text-end"><a class="btn btn-success" href="{{ route('store-panel.sales.show', $order->sale_id) }}">View Sale</a></div>
+@endif
 @php
     $fmt = fn($n) => number_format((float) ($n ?? 0), 2);
     $pointRedeemed = (float) ($order->point_redeemed ?? 0);

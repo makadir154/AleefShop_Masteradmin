@@ -72,7 +72,7 @@
                 </a>
 
                 @if ($editable)
-                    <a href="{{ route('store-panel.purchases.edit', $p) }}"
+                    <a href="{{ route('store-panel.purchase.pos.edit', $p) }}"
                         class="inline-flex h-9 w-9 items-center justify-center border-2 border-blue-500 text-blue-700 hover:bg-blue-50"
                         title="Update Purchase" aria-label="Update purchase">
                         <svg viewBox="0 0 24 24" class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>

@@ -548,11 +548,19 @@ class PharmacyPosController extends Controller
 
     public function accounts()
     {
-        return response()->json(
-            Account::query()
-                ->orderBy('name')
-                ->get(['id', 'name', 'type'])
-        );
+        $items = Account::query()
+            ->with('paymentMethod:id,type')
+            ->where('is_active', 1)
+            ->orderBy('name')
+            ->get(['id', 'name', 'payment_method_id'])
+            ->map(fn ($account) => [
+                'id' => $account->id,
+                'name' => $account->name,
+                'type' => $account->paymentMethod?->type ?? 'other',
+            ])
+            ->values();
+
+        return response()->json($items);
     }
 
     public function hold(Request $request)

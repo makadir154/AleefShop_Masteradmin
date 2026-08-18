@@ -255,7 +255,7 @@
                 };
 
                 const isEdit = !!id;
-                const url = isEdit ? `{{ url('/product-units') }}/${id}` : `{{ route('store-panel.product_units.store') }}`;
+                const url = isEdit ? `{{ url('/store-erp/product-units') }}/${id}` : `{{ route('store-panel.product_units.store') }}`;
 
                 $("#btnSave").prop("disabled", true).addClass("opacity-60");
 
@@ -305,7 +305,7 @@
 
                 confirmToast(`Delete unit "${unit}"?`, function() {
                     $.ajax({
-                            url: `{{ url('/product-units') }}/${id}`,
+                            url: `{{ url('/store-erp/product-units') }}/${id}`,
                             method: "POST",
                             data: {
                                 _method: "DELETE"

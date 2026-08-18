@@ -156,7 +156,7 @@
 
                 confirmToast(`Delete supplier "${name}"?`, function() {
                     $.ajax({
-                            url: `{{ url('/suppliers') }}/${id}`,
+                            url: `{{ url('/store-erp/suppliers') }}/${id}`,
                             method: "POST",
                             data: {
                                 _method: "DELETE"

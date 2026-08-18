@@ -284,7 +284,7 @@
                 confirmToast(`Delete return "${no}"? If status is Returned, stock will be reverted.`,
                     function() {
                         $.ajax({
-                                url: `{{ url('/purchase-returns') }}/${id}`,
+                                url: `{{ url('/store-erp/purchase-returns') }}/${id}`,
                                 method: "POST",
                                 data: {
                                     _method: "DELETE"

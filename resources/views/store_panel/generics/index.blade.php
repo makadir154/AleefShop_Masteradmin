@@ -106,8 +106,8 @@
             const routes = {
                 fetch: "{{ route('store-panel.generics.fetch') }}",
                 store: "{{ route('store-panel.generics.store') }}",
-                update: "{{ url('/generics') }}/",
-                destroy: "{{ url('/generics') }}/",
+                update: "{{ url('/store-erp/generics') }}/",
+                destroy: "{{ url('/store-erp/generics') }}/",
             };
 
             let currentPage = 1,

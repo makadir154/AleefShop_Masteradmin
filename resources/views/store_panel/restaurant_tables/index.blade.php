@@ -59,7 +59,7 @@
 <script>
 (function(){
 $.ajaxSetup({headers:{"X-CSRF-TOKEN":$('meta[name="csrf-token"]').attr('content')}});
-const routes={fetch:"{{ route('store-panel.restaurant.tables.fetch') }}",store:"{{ route('store-panel.restaurant.tables.store') }}",base:"{{ url('/restaurant-tables') }}/"};
+const routes={fetch:"{{ route('store-panel.restaurant.tables.fetch') }}",store:"{{ route('store-panel.restaurant.tables.store') }}",base:"{{ url('/store-erp/restaurant-tables') }}/"};
 function toast(msg,type='success'){const c=type==='error'?'border-red-200 text-red-700':'border-green-200 text-green-700';const t=$(`<div class="px-4 py-3 border-2 ${c} bg-white shadow rounded-xl">${msg}</div>`);$('#toastContainer').append(t);setTimeout(()=>t.fadeOut(200,()=>t.remove()),2500)}
 function clearErrors(){$('[id^="err_"]').addClass('hidden').text('')}
 function showErrors(e){clearErrors();Object.keys(e||{}).forEach(k=>$(`#err_${k}`).removeClass('hidden').text(e[k][0]))}

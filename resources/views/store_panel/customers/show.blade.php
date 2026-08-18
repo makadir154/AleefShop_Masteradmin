@@ -22,21 +22,8 @@
         $isActive = in_array($customer->status, [1, '1', true, 'active'], true);
         $statusClass = $isActive ? 'bg-green-600 text-white' : 'bg-gray-200 text-gray-700';
 
-        $currencyWallets = collect();
-        $currencyPreference = null;
-
-        if (\Illuminate\Support\Facades\Schema::hasTable('customer_currency_wallets')) {
-            $currencyWallets = \Illuminate\Support\Facades\DB::table('customer_currency_wallets')
-                ->where('customer_id', $customer->id)
-                ->orderBy('currency_code')
-                ->get();
-        }
-
-        if (\Illuminate\Support\Facades\Schema::hasTable('customer_currency_preferences')) {
-            $currencyPreference = \Illuminate\Support\Facades\DB::table('customer_currency_preferences')
-                ->where('customer_id', $customer->id)
-                ->first();
-        }
+        $currencyWallets = $currencyWallets ?? collect();
+        $currencyPreference = $currencyPreference ?? null;
 
         $fullName = trim(($customer->f_name ?? '') . ' ' . ($customer->l_name ?? ''));
         $displayName = $fullName !== '' ? $fullName : ($customer->name ?? 'Customer');

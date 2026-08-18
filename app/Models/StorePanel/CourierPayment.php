@@ -18,6 +18,7 @@ class CourierPayment extends StoreScopedModel
         'amount',
         'discount',
         'payment_method',
+        'account_id',
         'reference',
         'notes',
     ];
@@ -36,6 +37,11 @@ class CourierPayment extends StoreScopedModel
     public function shipment()
     {
         return $this->belongsTo(CourierShipment::class, 'courier_shipment_id');
+    }
+
+    public function account()
+    {
+        return $this->belongsTo(Account::class, 'account_id');
     }
 
     public function allocations()

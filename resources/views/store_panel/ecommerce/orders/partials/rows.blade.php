@@ -22,6 +22,11 @@
         @endif
     </td>
     <td class="p-3 text-right whitespace-nowrap">
+        @if(empty($o->sale_id) && !in_array($o->order_status,['cancelled','returned']))
+        <a class="inline-flex h-9 items-center rounded-lg bg-emerald-600 px-3 text-xs font-black text-white hover:bg-emerald-700" href="{{ route('store-panel.pos.index', ['ecommerce_order'=>$o->id]) }}">Sale</a>
+        @elseif(!empty($o->sale_id))
+        <a class="inline-flex h-9 items-center rounded-lg bg-slate-900 px-3 text-xs font-black text-white" href="{{ route('store-panel.sales.show',$o->sale_id) }}">Sold</a>
+        @endif
         <a class="inline-flex h-9 items-center rounded-lg border px-3 text-xs font-black hover:bg-slate-50" href="{{ route('store-panel.ecommerce.orders.show', $o) }}">View</a>
         <a target="_blank" class="inline-flex h-9 items-center rounded-lg border px-3 text-xs font-black hover:bg-slate-50" href="{{ route('store-panel.ecommerce.orders.print', $o) }}">Print</a>
         <a class="inline-flex h-9 items-center rounded-lg border px-3 text-xs font-black text-[#00645f] hover:bg-slate-50" href="{{ route('store-panel.ecommerce.delivery_assignments.index', ['q' => $o->order_no]) }}">Assign</a>

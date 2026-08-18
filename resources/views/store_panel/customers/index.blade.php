@@ -286,7 +286,7 @@
 
                 confirmToast(`Delete customer "${name}"? This action cannot be undone.`, function() {
                     $.ajax({
-                        url: `{{ url('/customers') }}/${id}`,
+                        url: `{{ url('/store-erp/customers') }}/${id}`,
                         method: "POST",
                         data: {
                             _method: "DELETE"

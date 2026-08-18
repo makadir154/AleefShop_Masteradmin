@@ -166,6 +166,14 @@
                                 </span>
                                     </a>
                                 </li>
+                                <li class="navbar-vertical-aside-has-menu {{ Request::is('admin/business-settings/subscription/store-panel-requests*') ? 'active' : '' }}">
+                                    <a class="js-navbar-vertical-aside-menu-link nav-link"
+                                       href="{{ route('admin.business-settings.subscriptionackage.store-panel-requests.index') }}"
+                                       title="Store Panel Requests">
+                                        <span class="tio-circle nav-indicator-icon"></span>
+                                        <span class="text-truncate">Store Panel Requests</span>
+                                    </a>
+                                </li>
                                 <li class="navbar-vertical-aside-has-menu  @yield('subscription_settings')">
                                     <a class="js-navbar-vertical-aside-menu-link nav-link"
                                        href="{{ route('admin.business-settings.subscriptionackage.settings') }}"

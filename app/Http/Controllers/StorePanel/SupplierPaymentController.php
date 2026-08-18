@@ -8,9 +8,11 @@ use App\Models\StorePanel\Supplier;
 use App\Models\StorePanel\SupplierPayment;
 use App\Models\StorePanel\Account;
 use App\Models\StorePanel\AccountTransaction;
+use App\Models\StorePanel\PaymentMethod;
 use App\StorePanel\Services\StoreDocumentNumberService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
 
 
 class SupplierPaymentController extends Controller
@@ -19,8 +21,9 @@ class SupplierPaymentController extends Controller
     {
         $suppliers = Supplier::orderBy('name')->get(['id','name','code','opening_balance']);
         $selectedSupplierId = $request->get('supplier_id');
+        $paymentMethods = PaymentMethod::where('is_active', 1)->orderBy('name')->get(['id', 'name']);
 
-        return view('store-panel::supplier_payments.index', compact('suppliers', 'selectedSupplierId'));
+        return view('store-panel::supplier_payments.index', compact('suppliers', 'selectedSupplierId', 'paymentMethods'));
     }
 
     // ✅ NEW: accounts list by payment method
@@ -57,7 +60,7 @@ class SupplierPaymentController extends Controller
                     ->orWhereHas('supplier', fn($s) => $s->where('name','like',"%{$q}%")->orWhere('code','like',"%{$q}%"));
             });
 
-        $totalPaid = (clone $base)->sum('amount');
+        $totalPaid = $supplierId ? (float) SupplierPayment::where('supplier_id', $supplierId)->sum('amount') : 0.0;
 
         $items = (clone $base)
             ->orderByDesc('id')
@@ -68,9 +71,10 @@ class SupplierPaymentController extends Controller
         if ($supplierId) {
             $sup = Supplier::find($supplierId);
             $opening = (float)($sup->opening_balance ?? 0);
-            $purchases = (float) Purchase::where('supplier_id', $supplierId)->sum('total');
-            $bill = $opening + $purchases;
-            $balance = $bill - (float)$totalPaid;
+            $purchases = (float) Purchase::where('supplier_id', $supplierId)->where('status', '!=', 'cancelled')->sum('total');
+            $returns = (float) DB::table('purchase_returns')->where('store_id', storeConfigHelper::storeId())->where('supplier_id', $supplierId)->where('status', '!=', 'cancelled')->sum('total');
+            $bill = $opening + $purchases - $returns;
+            $balance = max(0, $bill - (float)$totalPaid);
         }
 
         return response()->json([
@@ -91,11 +95,11 @@ class SupplierPaymentController extends Controller
     public function store(Request $request)
     {
         $data = $request->validate([
-            'supplier_id'  => ['required','exists:suppliers,id'],
+            'supplier_id'  => ['required', Supplier::existsRuleForCurrentStore()],
             'payment_date' => ['required','date'],
             'amount'       => ['required','numeric','min:0.01'],
             'payment_method_id' => ['required','exists:payment_methods,id'],
-            'account_id'        => ['required','exists:accounts,id'],
+            'account_id'        => ['required', Account::existsRuleForCurrentStore()],
             'reference'    => ['nullable','string','max:120'],
             'notes'        => ['nullable','string','max:255'],
         ]);
@@ -106,7 +110,12 @@ class SupplierPaymentController extends Controller
             ->exists();
 
         if (!$accountOk) {
-            return response()->json(['ok'=>false, 'message'=>'Invalid account for selected method.'], 422);
+            throw ValidationException::withMessages(['account_id' => 'Invalid account for selected payment method.']);
+        }
+
+        $outstanding = $this->supplierOutstanding((int) $data['supplier_id']);
+        if (round((float) $data['amount'], 2) > round($outstanding, 2)) {
+            throw ValidationException::withMessages(['amount' => 'Payment exceeds supplier outstanding balance of ' . number_format($outstanding, 2) . '.']);
         }
 
         return DB::transaction(function () use ($data) {
@@ -153,13 +162,13 @@ class SupplierPaymentController extends Controller
     public function update(Request $request, SupplierPayment $supplierPayment)
     {
         $data = $request->validate([
-            'supplier_id'  => ['required','exists:suppliers,id'],
+            'supplier_id'  => ['required', Supplier::existsRuleForCurrentStore()],
             'payment_date' => ['required','date'],
             'amount'       => ['required','numeric','min:0.01'],
 
             // ✅ NEW
             'payment_method_id' => ['required','exists:payment_methods,id'],
-            'account_id'        => ['required','exists:accounts,id'],
+            'account_id'        => ['required', Account::existsRuleForCurrentStore()],
             'reference'    => ['nullable','string','max:120'],
             'notes'        => ['nullable','string','max:255'],
         ]);
@@ -169,7 +178,12 @@ class SupplierPaymentController extends Controller
             ->exists();
 
         if (!$accountOk) {
-            return response()->json(['ok'=>false, 'message'=>'Invalid account for selected method.'], 422);
+            throw ValidationException::withMessages(['account_id' => 'Invalid account for selected payment method.']);
+        }
+
+        $outstanding = $this->supplierOutstanding((int) $data['supplier_id'], (int) $supplierPayment->id);
+        if (round((float) $data['amount'], 2) > round($outstanding, 2)) {
+            throw ValidationException::withMessages(['amount' => 'Payment exceeds supplier outstanding balance of ' . number_format($outstanding, 2) . '.']);
         }
 
         return DB::transaction(function () use ($data, $supplierPayment) {
@@ -233,6 +247,25 @@ class SupplierPaymentController extends Controller
                 'message' => 'Payment deleted successfully.',
             ]);
         });
+    }
+
+    private function supplierOutstanding(int $supplierId, ?int $ignorePaymentId = null): float
+    {
+        $supplier = Supplier::findOrFail($supplierId);
+        $opening = (float) ($supplier->opening_balance ?? 0);
+        $purchases = (float) Purchase::where('supplier_id', $supplierId)
+            ->where('status', '!=', 'cancelled')
+            ->sum('total');
+        $returns = (float) DB::table('purchase_returns')
+            ->where('store_id', storeConfigHelper::storeId())
+            ->where('supplier_id', $supplierId)
+            ->where('status', '!=', 'cancelled')
+            ->sum('total');
+        $paid = (float) SupplierPayment::where('supplier_id', $supplierId)
+            ->when($ignorePaymentId, fn ($q) => $q->where('id', '!=', $ignorePaymentId))
+            ->sum('amount');
+
+        return max(0, round($opening + $purchases - $returns - $paid, 2));
     }
 
     private function generatePaymentNo(): string

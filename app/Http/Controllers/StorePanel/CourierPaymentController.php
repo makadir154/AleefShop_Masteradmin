@@ -7,11 +7,15 @@ use App\StorePanel\Helpers\storeConfigHelper;
 use App\Models\StorePanel\CourierPayment;
 use App\Models\StorePanel\CourierPaymentAllocation;
 use App\Models\StorePanel\CourierShipment;
+use App\Models\StorePanel\Account;
+use App\Models\StorePanel\AccountTransaction;
+use App\Models\StorePanel\PaymentMethod;
 use App\Models\StorePanel\User;
 use App\StorePanel\Services\StoreDocumentNumberService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 
 class CourierPaymentController extends Controller
 {
@@ -37,7 +41,7 @@ class CourierPaymentController extends Controller
         }
 
         $items = CourierShipment::query()
-            ->where('sender_id', $senderId)
+            ->where('sender_user_id', $senderId)
             ->where('status', '!=', 'cancelled')
             ->where('due_amount', '>', 0)
             ->orderBy('booking_date')
@@ -67,7 +71,7 @@ class CourierPaymentController extends Controller
         $base = CourierPayment::query()
             ->with([
                 'sender:id,name,phone,email,address,city,area',
-                'shipment:id,tracking_no,booking_date,total_charge,sender_id',
+                'shipment:id,tracking_no,booking_date,total_charge,sender_user_id',
                 'allocations:id,courier_payment_id,courier_shipment_id,amount,discount',
             ])
             ->when($senderId, fn($qr) => $qr->where('sender_id', $senderId))
@@ -97,13 +101,13 @@ class CourierPaymentController extends Controller
         ];
 
         if ($senderId) {
-            $shipments = CourierShipment::where('sender_id', $senderId)->where('status', '!=', 'cancelled');
+            $shipments = CourierShipment::where('sender_user_id', $senderId)->where('status', '!=', 'cancelled');
 
             $summary['bill'] = round((float) (clone $shipments)->sum('total_charge'), 2);
             $summary['paid'] = round((float) (clone $shipments)->sum('paid_amount'), 2);
             $summary['due'] = round((float) (clone $shipments)->sum('due_amount'), 2);
             $summary['shipments'] = (clone $shipments)->count();
-            $summary['discount'] = round((float) CourierPaymentAllocation::where('sender_id', $senderId)->sum('discount'), 2);
+            $summary['discount'] = round((float) CourierPaymentAllocation::where('sender_id', $senderId)->whereHas('payment')->sum('discount'), 2);
         }
 
         return response()->json([
@@ -121,6 +125,7 @@ class CourierPaymentController extends Controller
 
         return DB::transaction(function () use ($data) {
             $this->validateMode($data);
+            $account = (float) $data['amount'] > 0 ? $this->resolveAccount($data['payment_method']) : null;
 
             $payment = CourierPayment::create([
                 'payment_no' => $this->generatePaymentNo(),
@@ -131,6 +136,7 @@ class CourierPaymentController extends Controller
                 'amount' => round((float) $data['amount'], 2),
                 'discount' => round((float) ($data['discount'] ?? 0), 2),
                 'payment_method' => $data['payment_method'],
+                'account_id' => $account?->id,
                 'reference' => $data['reference'] ?? null,
                 'notes' => $data['notes'] ?? null,
             ]);
@@ -138,12 +144,9 @@ class CourierPaymentController extends Controller
             [$allocatedAmount, $allocatedDiscount, $shipmentIds] = $this->allocatePayment($payment, $data);
 
             if ($allocatedAmount <= 0 && $allocatedDiscount <= 0) {
-                $payment->delete();
-
-                return response()->json([
-                    'ok' => false,
-                    'message' => 'No due shipment found for this payment.',
-                ], 422);
+                throw ValidationException::withMessages([
+                    'amount' => ['No due shipment found for this payment.'],
+                ]);
             }
 
             $payment->update([
@@ -154,6 +157,7 @@ class CourierPaymentController extends Controller
             foreach ($shipmentIds as $shipmentId) {
                 $this->recalculateShipmentPayment((int) $shipmentId);
             }
+            $this->syncAccountTransaction($payment);
 
             return response()->json([
                 'ok' => true,
@@ -169,6 +173,10 @@ class CourierPaymentController extends Controller
 
         return DB::transaction(function () use ($data, $payment) {
             $this->validateMode($data);
+            $account = (float) $data['amount'] > 0 ? $this->resolveAccount($data['payment_method']) : null;
+            AccountTransaction::where('reference_table', 'courier_payments')
+                ->where('reference_id', $payment->id)
+                ->delete();
 
             $oldShipmentIds = $payment->allocations()->pluck('courier_shipment_id')->all();
 
@@ -186,6 +194,7 @@ class CourierPaymentController extends Controller
                 'amount' => round((float) $data['amount'], 2),
                 'discount' => round((float) ($data['discount'] ?? 0), 2),
                 'payment_method' => $data['payment_method'],
+                'account_id' => $account?->id,
                 'reference' => $data['reference'] ?? null,
                 'notes' => $data['notes'] ?? null,
             ]);
@@ -193,10 +202,9 @@ class CourierPaymentController extends Controller
             [$allocatedAmount, $allocatedDiscount, $newShipmentIds] = $this->allocatePayment($payment, $data);
 
             if ($allocatedAmount <= 0 && $allocatedDiscount <= 0) {
-                return response()->json([
-                    'ok' => false,
-                    'message' => 'No due shipment found for this payment.',
-                ], 422);
+                throw ValidationException::withMessages([
+                    'amount' => ['No due shipment found for this payment.'],
+                ]);
             }
 
             $payment->update([
@@ -207,6 +215,7 @@ class CourierPaymentController extends Controller
             foreach (array_unique(array_merge($oldShipmentIds, $newShipmentIds)) as $shipmentId) {
                 $this->recalculateShipmentPayment((int) $shipmentId);
             }
+            $this->syncAccountTransaction($payment);
 
             return response()->json([
                 'ok' => true,
@@ -222,6 +231,9 @@ class CourierPaymentController extends Controller
             $shipmentIds = $payment->allocations()->pluck('courier_shipment_id')->all();
 
             CourierPaymentAllocation::where('courier_payment_id', $payment->id)->delete();
+            AccountTransaction::where('reference_table', 'courier_payments')
+                ->where('reference_id', $payment->id)
+                ->delete();
             $payment->delete();
 
             foreach ($shipmentIds as $shipmentId) {
@@ -239,19 +251,19 @@ class CourierPaymentController extends Controller
     {
         $payment->load(['sender', 'shipment', 'allocations.shipment']);
 
-        $bill = (float) CourierShipment::where('sender_id', $payment->sender_id)
+        $bill = (float) CourierShipment::where('sender_user_id', $payment->sender_id)
             ->where('status', '!=', 'cancelled')
             ->sum('total_charge');
 
-        $paid = (float) CourierShipment::where('sender_id', $payment->sender_id)
+        $paid = (float) CourierShipment::where('sender_user_id', $payment->sender_id)
             ->where('status', '!=', 'cancelled')
             ->sum('paid_amount');
 
-        $due = (float) CourierShipment::where('sender_id', $payment->sender_id)
+        $due = (float) CourierShipment::where('sender_user_id', $payment->sender_id)
             ->where('status', '!=', 'cancelled')
             ->sum('due_amount');
 
-        $discount = (float) CourierPaymentAllocation::where('sender_id', $payment->sender_id)->sum('discount');
+        $discount = (float) CourierPaymentAllocation::where('sender_id', $payment->sender_id)->whereHas('payment')->sum('discount');
 
         return view('store-panel::courier.payments.print', compact('payment', 'bill', 'paid', 'due', 'discount'));
     }
@@ -261,7 +273,7 @@ class CourierPaymentController extends Controller
         $data = $request->validate([
             'sender_id' => ['required', User::existsRuleForCurrentStore()],
             'apply_mode' => ['required', Rule::in(['shipment', 'fifo'])],
-            'courier_shipment_id' => ['nullable', 'exists:courier_shipments,id'],
+            'courier_shipment_id' => ['nullable', Rule::exists('courier_shipments', 'id')->where(fn ($q) => $q->where('store_id', storeConfigHelper::storeId()))],
             'payment_date' => ['required', 'date'],
             'amount' => ['required', 'numeric', 'min:0'],
             'discount' => ['nullable', 'numeric', 'min:0'],
@@ -274,11 +286,9 @@ class CourierPaymentController extends Controller
         $discount = round((float) ($data['discount'] ?? 0), 2);
 
         if ($amount <= 0 && $discount <= 0) {
-            abort(response()->json([
-                'ok' => false,
-                'message' => 'Amount or discount must be greater than zero.',
-                'errors' => ['amount' => ['Amount or discount must be greater than zero.']],
-            ], 422));
+            throw ValidationException::withMessages([
+                'amount' => ['Amount or discount must be greater than zero.'],
+            ]);
         }
 
         return $data;
@@ -288,25 +298,21 @@ class CourierPaymentController extends Controller
     {
         if ($data['apply_mode'] === 'shipment') {
             if (empty($data['courier_shipment_id'])) {
-                abort(response()->json([
-                    'ok' => false,
-                    'message' => 'Shipment is required in shipment mode.',
-                    'errors' => ['courier_shipment_id' => ['Please select a shipment.']],
-                ], 422));
+                throw ValidationException::withMessages([
+                    'courier_shipment_id' => ['Please select a shipment.'],
+                ]);
             }
 
             $exists = CourierShipment::query()
                 ->where('id', $data['courier_shipment_id'])
-                ->where('sender_id', $data['sender_id'])
+                ->where('sender_user_id', $data['sender_id'])
                 ->where('status', '!=', 'cancelled')
                 ->exists();
 
             if (!$exists) {
-                abort(response()->json([
-                    'ok' => false,
-                    'message' => 'Invalid shipment for this sender.',
-                    'errors' => ['courier_shipment_id' => ['Invalid shipment for this sender.']],
-                ], 422));
+                throw ValidationException::withMessages([
+                    'courier_shipment_id' => ['Invalid shipment for this sender.'],
+                ]);
             }
         }
     }
@@ -321,7 +327,7 @@ class CourierPaymentController extends Controller
         $shipmentIds = [];
 
         $shipments = CourierShipment::query()
-            ->where('sender_id', $data['sender_id'])
+            ->where('sender_user_id', $data['sender_id'])
             ->where('status', '!=', 'cancelled')
             ->where('due_amount', '>', 0)
             ->when(
@@ -388,12 +394,81 @@ class CourierPaymentController extends Controller
         $paid = (float) CourierPaymentAllocation::where('courier_shipment_id', $shipmentId)->sum('amount');
         $discount = (float) CourierPaymentAllocation::where('courier_shipment_id', $shipmentId)->sum('discount');
 
-        $due = max(0, round((float) $shipment->total_charge - $paid - $discount, 2));
+        $pointDiscount = (float) ($shipment->point_discount_amount ?? 0);
+        $due = max(0, round((float) $shipment->total_charge - $pointDiscount - $paid - $discount, 2));
 
         $shipment->update([
             'paid_amount' => round($paid, 2),
             'due_amount' => $due,
-            'payment_status' => $due <= 0 ? 'paid' : ($paid > 0 || $discount > 0 ? 'partial' : 'unpaid'),
+            'payment_status' => $due <= 0 ? 'paid' : ($paid > 0 || $discount > 0 || $pointDiscount > 0 ? 'partial' : 'unpaid'),
+        ]);
+    }
+
+    private function resolveAccount(string $method): Account
+    {
+        $normalized = strtolower(trim($method));
+        $type = match ($normalized) {
+            'cash' => 'cash',
+            'bank' => 'bank',
+            'card' => 'card',
+            'bkash', 'nagad' => 'mobile',
+            default => 'other',
+        };
+
+        $methodIds = PaymentMethod::query()
+            ->where('is_active', 1)
+            ->where(function ($q) use ($normalized, $type) {
+                $q->whereRaw('LOWER(code) = ?', [$normalized])
+                    ->orWhere('type', $type);
+            })
+            ->pluck('id');
+
+        $query = Account::query()
+            ->where('is_active', 1)
+            ->whereIn('payment_method_id', $methodIds)
+            ->orderByDesc('is_primary');
+
+        if (in_array($normalized, ['bkash', 'nagad'], true)) {
+            $query->orderByRaw('CASE WHEN LOWER(COALESCE(provider, name)) LIKE ? THEN 0 ELSE 1 END', ['%' . $normalized . '%']);
+        }
+
+        $account = $query->orderBy('id')->lockForUpdate()->first();
+        if (! $account) {
+            throw ValidationException::withMessages([
+                'payment_method' => ["No active account is configured for {$method}."],
+            ]);
+        }
+
+        return $account;
+    }
+
+    private function syncAccountTransaction(CourierPayment $payment): void
+    {
+        AccountTransaction::where('reference_table', 'courier_payments')
+            ->where('reference_id', $payment->id)
+            ->delete();
+
+        if ((float) $payment->amount <= 0) {
+            return;
+        }
+
+        if (! $payment->account_id) {
+            throw ValidationException::withMessages([
+                'payment_method' => ['Courier cash collection requires an account.'],
+            ]);
+        }
+
+        AccountTransaction::create([
+            'account_id' => $payment->account_id,
+            'dc' => 'credit',
+            'amount' => round((float) $payment->amount, 2),
+            'type' => 'courier_payment',
+            'reference_no' => $payment->payment_no,
+            'reference_id' => $payment->id,
+            'reference_table' => 'courier_payments',
+            'tx_date' => $payment->payment_date->toDateString(),
+            'remark' => 'Courier payment ' . $payment->payment_no,
+            'created_by' => storeConfigHelper::actorId(),
         ]);
     }
 

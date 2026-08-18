@@ -4,6 +4,11 @@ namespace App\Http\Controllers\StorePanel;
 
 use App\StorePanel\Helpers\storeConfigHelper;
 use App\Models\StorePanel\PosRegister;
+use App\Models\StorePanel\PosRegisterSession;
+use App\Models\StorePanel\RegisterCashTransaction;
+use App\Models\StorePanel\Sale;
+use App\StorePanel\Services\StoreActivityService;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
 
@@ -141,6 +146,24 @@ class PosRegisterController extends Controller
             'message' => 'Register status updated.',
             'status' => $posRegister->status,
         ]);
+    }
+
+
+    public function sessions(Request $request)
+    {
+        $storeId=$this->currentStoreId();
+        $sessions=PosRegisterSession::query()->where('store_id',$storeId)->with('register')
+            ->when($request->get('status'),fn($q,$v)=>$q->where('status',$v))->latest('id')->paginate(30)->withQueryString();
+        return view('store-panel::pos_registers.sessions', compact('sessions'));
+    }
+
+    public function session(PosRegisterSession $session)
+    {
+        abort_unless((int)$session->store_id===$this->currentStoreId(),404);
+        $session->load('register');
+        $transactions=RegisterCashTransaction::where('pos_register_session_id',$session->id)->orderBy('at')->get();
+        $sales=Sale::where('pos_register_session_id',$session->id)->where('status','confirmed')->latest('id')->get(['id','invoice_no','total','paid_amount','sale_time','created_at']);
+        return view('store-panel::pos_registers.session',compact('session','transactions','sales'));
     }
 
     private function validatedData(Request $request, int $storeId, ?int $ignoreId = null): array

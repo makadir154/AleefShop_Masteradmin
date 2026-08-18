@@ -9,6 +9,7 @@ use App\Models\StorePanel\Product;
 use App\Models\StorePanel\Purchase;
 use App\Models\StorePanel\Sale;
 use App\Models\StorePanel\Supplier;
+use App\Models\StorePanel\User;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
@@ -112,56 +113,64 @@ class BalanceSheetController extends Controller
         $sales = Sale::query()
             ->whereDate('sale_date', '<=', $to)
             ->where('status', '!=', 'cancelled');
-
-        $this->applyStore($sales, 'sales');
-
         $salesTotal = (float) $sales->sum('total');
 
+        // CustomerPayment allocations are mirrored into sale_payments. Counting
+        // customer_payments again would count the same cash twice.
         $salePaid = 0.0;
-
         if ($this->hasTable('sale_payments')) {
-            $q = DB::table('sale_payments')
-                ->whereDate('created_at', '<=', $to);
-
-            $this->applyStore($q, 'sale_payments');
-
-            $salePaid = (float) $q->sum('amount');
+            $q = DB::table('sale_payments as sp')
+                ->join('sales as s', 's.id', '=', 'sp.sale_id')
+                ->where('s.store_id', $this->storeId())
+                ->whereDate('sp.created_at', '<=', $to)
+                ->where('s.status', '!=', 'cancelled');
+            $salePaid = (float) $q->sum('sp.amount');
         }
 
-        $custPaid = 0.0;
-        $custDiscount = 0.0;
-
-        if ($this->hasTable('customer_payments')) {
-            $q = DB::table('customer_payments')
-                ->whereDate('payment_date', '<=', $to);
-
-            $this->applyStore($q, 'customer_payments');
-
-            $custPaid = (float) (clone $q)->sum('amount');
-            $custDiscount = (float) (clone $q)->sum('discount');
+        $allocatedDiscount = 0.0;
+        if ($this->hasTable('customer_payment_allocations')) {
+            $q = DB::table('customer_payment_allocations as cpa')
+                ->join('customer_payments as cp', 'cp.id', '=', 'cpa.customer_payment_id')
+                ->where('cp.store_id', $this->storeId())
+                ->where('cpa.kind', 'sale')
+                ->whereDate('cp.payment_date', '<=', $to);
+            $allocatedDiscount = (float) $q->sum('cpa.discount');
         }
 
         $returnsReduce = 0.0;
-
         if ($this->hasTable('sale_returns')) {
             $q = DB::table('sale_returns')
+                ->where('store_id', $this->storeId())
                 ->whereDate('return_date', '<=', $to)
                 ->where('status', '!=', 'cancelled');
-
-            $this->applyStore($q, 'sale_returns');
-
-            $returnsReduce = (float) $q->sum(DB::raw('COALESCE(refund_amount, 0) + COALESCE(adjustment_amount, 0)'));
+            // A return reduces the customer's invoice liability by the returned
+            // sale value, not merely by the amount immediately refunded in cash.
+            $returnsReduce = (float) $q->sum('total');
         }
 
         $opening = 0.0;
-
         if ($this->hasTable('users') && $this->hasCol('users', 'opening_balance')) {
-            $q = DB::table('users');
-
-            $opening = (float) $q->sum('opening_balance');
+            $opening = (float) User::forCurrentStore()->sum('opening_balance');
         }
 
-        return max(0.0, $opening + $salesTotal - ($salePaid + $custPaid + $custDiscount) - $returnsReduce);
+        // Opening-balance payments are not attached to a sale, so subtract them
+        // separately. Sale-linked collections are already represented above.
+        $openingPaid = 0.0;
+        $openingDiscount = 0.0;
+        if ($this->hasTable('customer_payment_allocations')) {
+            $q = DB::table('customer_payment_allocations as cpa')
+                ->join('customer_payments as cp', 'cp.id', '=', 'cpa.customer_payment_id')
+                ->where('cp.store_id', $this->storeId())
+                ->where('cpa.kind', 'opening')
+                ->whereDate('cp.payment_date', '<=', $to);
+            $openingPaid = (float) (clone $q)->sum('cpa.amount');
+            $openingDiscount = (float) (clone $q)->sum('cpa.discount');
+        }
+
+        return max(0.0,
+            ($opening - $openingPaid - $openingDiscount)
+            + $salesTotal - $salePaid - $allocatedDiscount - $returnsReduce
+        );
     }
 
     private function accountsPayable(Carbon $asOf): float
@@ -214,65 +223,84 @@ class BalanceSheetController extends Controller
 
     private function inventoryValue(): float
     {
-        if (! $this->hasTable('items') || ! $this->hasCol('items', 'stock')) {
-            return 0.0;
+        // Warehouse stock is the preferred inventory source when the warehouse
+        // module exists. Scope it through warehouses.store_id because
+        // warehouse_stocks itself intentionally has no store_id column.
+        if ($this->hasTable('warehouse_stocks') && $this->hasTable('warehouses')) {
+            return (float) (DB::table('warehouse_stocks as ws')
+                ->join('warehouses as w', 'w.id', '=', 'ws.warehouse_id')
+                ->where('w.store_id', $this->storeId())
+                ->selectRaw('COALESCE(SUM(ws.qty * ws.avg_cost),0) as total')
+                ->value('total') ?? 0);
         }
 
-        $q = Product::query();
+        // Compatibility fallback for installations not yet using warehouses.
+        if ($this->hasTable('items') && $this->hasCol('items', 'stock')) {
+            $costCol = $this->hasCol('items', 'buy_price') ? 'buy_price'
+                : ($this->hasCol('items', 'purchase_price') ? 'purchase_price' : null);
 
-        $this->applyStore($q, 'items');
+            if ($costCol) {
+                $q = DB::table('items')->where('store_id', $this->storeId());
+                return (float) ($q->selectRaw("COALESCE(SUM(stock * {$costCol}),0) as total")->value('total') ?? 0);
+            }
+        }
 
-        return (float) ($q
-            ->selectRaw('SUM(COALESCE(warehouse_stocks.qty, 0) * COALESCE(warehouse_stocks.avg_cost, 0)) as total')
-            ->value('total') ?? 0);
+        return 0.0;
     }
 
     private function retainedEarnings(Carbon $asOf): float
     {
         $to = $this->asOfDate($asOf);
 
-        $salesQuery = Sale::query()
+        $sales = (float) Sale::query()
             ->whereDate('sale_date', '<=', $to)
-            ->where('status', '!=', 'cancelled');
-
-        $this->applyStore($salesQuery, 'sales');
-
-        $sales = (float) $salesQuery->sum('total');
+            ->where('status', '!=', 'cancelled')
+            ->sum('total');
 
         $cogs = 0.0;
-
         if ($this->hasTable('sale_items')) {
             $q = DB::table('sale_items as si')
                 ->join('sales as s', 's.id', '=', 'si.sale_id')
+                ->where('s.store_id', $this->storeId())
                 ->whereDate('s.sale_date', '<=', $to)
                 ->where('s.status', '!=', 'cancelled');
-
-            $this->applyStore($q, 'sales', 's');
-
             $cogs = (float) $q->sum(DB::raw('COALESCE(si.buy_total, 0)'));
         }
 
-        $expenseQuery = Expense::query()
-            ->whereDate('expense_date', '<=', $to);
+        $returnedSales = 0.0;
+        $returnedCogs = 0.0;
+        if ($this->hasTable('sale_returns')) {
+            $rq = DB::table('sale_returns as sr')
+                ->where('sr.store_id', $this->storeId())
+                ->whereDate('sr.return_date', '<=', $to)
+                ->where('sr.status', '!=', 'cancelled');
+            $returnedSales = (float) (clone $rq)->sum('sr.total');
 
-        $this->applyStore($expenseQuery, 'expenses');
+            if ($this->hasTable('sale_return_items')) {
+                $returnedCogs = (float) DB::table('sale_return_items as sri')
+                    ->join('sale_returns as sr', 'sr.id', '=', 'sri.sale_return_id')
+                    ->where('sr.store_id', $this->storeId())
+                    ->whereDate('sr.return_date', '<=', $to)
+                    ->where('sr.status', '!=', 'cancelled')
+                    ->sum(DB::raw('COALESCE(sri.buy_total, 0)'));
+            }
+        }
 
+        $expenseQuery = Expense::query()->whereDate('expense_date', '<=', $to);
         $expenses = (float) $expenseQuery->sum('amount');
 
         $salary = 0.0;
-
         if ($this->hasTable('salary_payments')) {
             $amountCol = $this->hasCol('salary_payments', 'total_amount') ? 'total_amount' : 'amount';
-
-            $q = DB::table('salary_payments')
-                ->whereDate('payment_date', '<=', $to);
-
+            $q = DB::table('salary_payments')->whereDate('payment_date', '<=', $to);
             $this->applyStore($q, 'salary_payments');
-
             $salary = (float) $q->sum($amountCol);
         }
 
-        return $sales - $cogs - $expenses - $salary;
+        $netSales = $sales - $returnedSales;
+        $netCogs = max(0.0, $cogs - $returnedCogs);
+
+        return $netSales - $netCogs - $expenses - $salary;
     }
 
     private function build(Request $request): array
@@ -300,14 +328,16 @@ class BalanceSheetController extends Controller
         $totalLiabilities = array_sum(array_column($liabilities, 'amount'));
 
         $retained = $this->retainedEarnings($asOf);
-        $balancingEquity = $totalAssets - $totalLiabilities;
+        $totalEquity = $totalAssets - $totalLiabilities;
+        // Retained earnings is a component of equity, not an amount to add on top
+        // of Assets - Liabilities. The remainder is presented as contributed /
+        // prior-period equity so the statement always balances.
+        $balancingEquity = $totalEquity - $retained;
 
         $equity = [
-            ['key' => 'Retained Earnings (Sales − COGS − Expense − Salary)', 'amount' => $retained],
-            ['key' => 'Equity (Assets − Liabilities)', 'amount' => $balancingEquity],
+            ['key' => 'Retained Earnings (Net Sales − Net COGS − Expense − Salary)', 'amount' => $retained],
+            ['key' => 'Contributed / Other Equity', 'amount' => $balancingEquity],
         ];
-
-        $totalEquity = array_sum(array_column($equity, 'amount'));
 
         return compact(
             'asOf',

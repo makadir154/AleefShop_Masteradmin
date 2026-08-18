@@ -148,7 +148,7 @@
 
                 confirmToast(`Delete adjustment "${no}"?`, function() {
                     $.ajax({
-                        url: `{{ url('/stock-adjustments') }}/${id}`,
+                        url: `{{ url('/store-erp/stock-adjustments') }}/${id}`,
                         method: "POST",
                         data: {
                             _method: "DELETE"

@@ -93,7 +93,7 @@
     <script>
         const fetchUrl = '{{ route('store-panel.brands.fetch') }}';
         const storeUrl = '{{ route('store-panel.brands.store') }}';
-        const baseUrl = '{{ url('/brands') }}';
+        const baseUrl = '{{ url('/store-erp/brands') }}';
         const brandImageBase = '{{ asset('uploads/brands') }}';
     </script>
 

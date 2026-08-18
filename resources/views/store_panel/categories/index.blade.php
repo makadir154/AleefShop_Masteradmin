@@ -421,7 +421,7 @@
                     fd.append("_method", "PUT");
                 }
 
-                const url = isEdit ? `{{ url('/categories') }}/${id}` : `{{ route('store-panel.categories.store') }}`;
+                const url = isEdit ? `{{ route('store-panel.categories.index') }}/${id}` : `{{ route('store-panel.categories.store') }}`;
 
                 $("#btnSave").prop("disabled", true).addClass("opacity-60");
 
@@ -474,7 +474,7 @@
 
                 confirmToast(`Delete category "${name}"?`, function() {
                     $.ajax({
-                            url: `{{ url('/categories') }}/${id}`,
+                            url: `{{ route('store-panel.categories.index') }}/${id}`,
                             method: "POST",
                             data: {
                                 _method: "DELETE"

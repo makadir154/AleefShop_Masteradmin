@@ -430,7 +430,7 @@
                 e.preventDefault();
                 clearErrors();
                 const id = $("#pay_id").val();
-                const url = id ? `{{ url('/courier/payments') }}/${id}` :
+                const url = id ? `{{ url('/store-erp/courier/payments') }}/${id}` :
                     "{{ route('store-panel.courier.payments.store') }}";
                 const data = id ? {
                     ...payload(),
@@ -472,7 +472,7 @@
             $(document).on("click", "[data-delete]", function() {
                 const id = $(this).data("id");
                 confirmToast(`Delete payment "${$(this).data("no")}"?`, function() {
-                    $.post(`{{ url('/courier/payments') }}/${id}`, {
+                    $.post(`{{ url('/store-erp/courier/payments') }}/${id}`, {
                             _method: "DELETE"
                         })
                         .done(res => {

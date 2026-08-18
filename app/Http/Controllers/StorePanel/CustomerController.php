@@ -127,7 +127,9 @@ class CustomerController extends Controller
     public function edit(User $customer)
     {
         $this->ensureCurrentStoreCustomer($customer, true);
-        return view('store-panel::customers.edit', compact('customer'));
+        [$currencyWallet, $currencyPreference] = $this->currencyContext($customer, false);
+
+        return view('store-panel::customers.edit', compact('customer', 'currencyWallet', 'currencyPreference'));
     }
 
     public function update(Request $request, User $customer)
@@ -478,7 +480,32 @@ class CustomerController extends Controller
         $fromDate = $from ? Carbon::parse($from)->startOfDay() : now()->startOfMonth();
         $toDate = $to ? Carbon::parse($to)->endOfDay() : now()->endOfDay();
 
-        return view('store-panel::customers.show', compact('customer', 'fromDate', 'toDate'));
+        [$currencyWallets, $currencyPreference] = $this->currencyContext($customer, true);
+
+        return view('store-panel::customers.show', compact(
+            'customer', 'fromDate', 'toDate', 'currencyWallets', 'currencyPreference'
+        ));
+    }
+
+    private function currencyContext(User $customer, bool $allWallets): array
+    {
+        $wallets = $allWallets ? collect() : null;
+        $preference = null;
+
+        if (Schema::hasTable('customer_currency_wallets')) {
+            $query = DB::table('customer_currency_wallets')
+                ->where('customer_id', $customer->id)
+                ->orderBy('currency_code');
+            $wallets = $allWallets ? $query->get() : $query->first();
+        }
+
+        if (Schema::hasTable('customer_currency_preferences')) {
+            $preference = DB::table('customer_currency_preferences')
+                ->where('customer_id', $customer->id)
+                ->first();
+        }
+
+        return [$wallets, $preference];
     }
 
     private function ledgerBase(User $customer, ?string $fromDate, ?string $toDate)

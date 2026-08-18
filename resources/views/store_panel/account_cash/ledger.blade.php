@@ -1,23 +1,7 @@
 @extends('store-panel::layouts.app')
 
 @section('content')
-@php
-  // Map transfer pair rows for current page (group_uuid => {debit, credit})
-  $uuids = $q->pluck('group_uuid')->filter()->unique()->values();
 
-  $transferPairs = \App\Models\AccountTransaction::query()
-      ->with(['account:id,name'])
-      ->where('type','transfer')
-      ->whereIn('group_uuid', $uuids)
-      ->get()
-      ->groupBy('group_uuid')
-      ->map(function($rows){
-          return [
-              'debit'  => $rows->firstWhere('dc','debit'),
-              'credit' => $rows->firstWhere('dc','credit'),
-          ];
-      });
-@endphp
 
 <div class="flex-1 overflow-auto p-4 lg:p-8">
   <div class="max-w-7xl mx-auto space-y-6">

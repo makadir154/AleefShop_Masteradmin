@@ -225,7 +225,7 @@
                 e.preventDefault();
                 clearErrors();
                 const id = $("#service_id").val();
-                const url = id ? `{{ url('/courier/services') }}/${id}` :
+                const url = id ? `{{ url('/store-erp/courier/services') }}/${id}` :
                     "{{ route('store-panel.courier.services.store') }}";
                 const data = id ? {
                     ...payload(),
@@ -262,7 +262,7 @@
             $(document).on("click", "[data-delete]", function() {
                 const id = $(this).data("id");
                 confirmToast(`Delete service "${$(this).data("name")}"?`, function() {
-                    $.post(`{{ url('/courier/services') }}/${id}`, {
+                    $.post(`{{ url('/store-erp/courier/services') }}/${id}`, {
                             _method: "DELETE"
                         })
                         .done(res => {

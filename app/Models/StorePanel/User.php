@@ -229,19 +229,19 @@ class User extends Authenticatable
     |--------------------------------------------------------------------------
     | Courier Sender Relations
     |--------------------------------------------------------------------------
-    | courier_shipments.sender_id should reference users.id
+    | courier_shipments.sender_user_id references users.id
     | Receiver is manual: receiver_name, receiver_phone, receiver_address
     |--------------------------------------------------------------------------
     */
 
     public function courierShipments()
     {
-        return $this->hasMany(CourierShipment::class, 'sender_id');
+        return $this->hasMany(CourierShipment::class, 'sender_user_id');
     }
 
     public function courierShipmentsAsSender()
     {
-        return $this->hasMany(CourierShipment::class, 'sender_id');
+        return $this->hasMany(CourierShipment::class, 'sender_user_id');
     }
 
     /*

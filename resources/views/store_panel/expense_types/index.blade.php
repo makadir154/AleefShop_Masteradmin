@@ -216,7 +216,7 @@
                     name: $("#type_name").val().trim(),
                     status: $("#type_status").val()
                 };
-                const url = isEdit ? `{{ url('/expense-types') }}/${id}` : `{{ route('store-panel.expense_types.store') }}`;
+                const url = isEdit ? `{{ url('/store-erp/expense-types') }}/${id}` : `{{ route('store-panel.expense_types.store') }}`;
                 const data = isEdit ? {
                     ...payload,
                     _method: "PUT"
@@ -258,7 +258,7 @@
                 const name = $(this).data("name");
                 confirmToast(`Delete type "${name}"?`, function() {
                     $.ajax({
-                            url: `{{ url('/expense-types') }}/${id}`,
+                            url: `{{ url('/store-erp/expense-types') }}/${id}`,
                             method: "POST",
                             data: {
                                 _method: "DELETE"

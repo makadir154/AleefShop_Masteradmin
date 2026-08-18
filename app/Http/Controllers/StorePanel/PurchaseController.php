@@ -80,7 +80,7 @@ class PurchaseController extends Controller
 
         $suppliers = Supplier::query()
             ->where('store_id', $storeId)
-            ->where('status', 'active')
+            ->where('is_active', 1)
             ->orderBy('name')
             ->get(['id', 'name']);
 
@@ -164,43 +164,8 @@ class PurchaseController extends Controller
 
     public function edit(Purchase $purchase)
     {
-        $storeId = $this->currentStoreId();
-        $this->ensureOwnPurchase($purchase, $storeId);
-
-        $purchase->load([
-            'supplier:id,name',
-            'items.product:id,name,sku,product_code,barcode,unit_id,store_id',
-            'items.product.unit:id,unit',
-            'items.unit:id,unit',
-        ]);
-
-        $suppliers = Supplier::query()
-            ->where('store_id', $storeId)
-            ->where('status', 'active')
-            ->orderBy('name')
-            ->get(['id', 'name']);
-
-        $products = Product::query()
-            ->with(['unit:id,unit'])
-            ->where('store_id', $storeId)
-            ->orderBy('name')
-            ->get([
-                'id',
-                'name',
-                'buy_price',
-                'price',
-                'sku',
-                'product_code',
-                'barcode',
-                'stock',
-                'unit_id',
-                'store_id',
-            ]);
-
-        $units = $this->unitOptions();
-        $warehouses = Warehouse::query()->where('store_id', $storeId)->where('vendor_id', storeConfigHelper::vendorId())->where('is_active', true)->orderBy('name')->get(['id', 'name']);
-
-        return view('store-panel::purchases.edit', compact('purchase', 'suppliers', 'products', 'units', 'warehouses'));
+        // Legacy URL compatibility: Purchase editing now happens only in Purchase POS.
+        return redirect()->route('store-panel.purchase.pos.edit', $purchase);
     }
 
     public function update(Request $request, Purchase $purchase)

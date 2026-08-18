@@ -422,13 +422,13 @@
         document.addEventListener('click', e => {
             let pay = e.target.closest('[data-pay-order]');
             if (pay) {
-                fetch("{{ url('/restaurant-pos/orders') }}/" + pay.dataset.payOrder).then(r => r.json()).then(
+                fetch("{{ url('/store-erp/restaurant-pos/orders') }}/" + pay.dataset.payOrder).then(r => r.json()).then(
                 res => {
                     if (res.ok) openPayment(res.order)
                 })
             }
             let del = e.target.closest('[data-delete-order]');
-            if (del && confirm('Cancel this order?')) fetch("{{ url('/restaurant-pos/orders') }}/" + del.dataset
+            if (del && confirm('Cancel this order?')) fetch("{{ url('/store-erp/restaurant-pos/orders') }}/" + del.dataset
                 .deleteOrder, {
                     method: 'DELETE',
                     headers: {
@@ -487,7 +487,7 @@
         };
         confirmPay.onclick = () => {
             let p = pointCalc();
-            fetch("{{ url('/restaurant-pos/orders') }}/" + payOrderId.value + "/pay", {
+            fetch("{{ url('/store-erp/restaurant-pos/orders') }}/" + payOrderId.value + "/pay", {
                 method: 'POST',
                 headers: {
                     'Content-Type': 'application/json',

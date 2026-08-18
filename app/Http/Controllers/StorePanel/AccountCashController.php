@@ -91,7 +91,7 @@ class AccountCashController extends Controller
     public function depositStore(Request $request)
     {
         $v = $request->validate([
-            'account_id'   => ['required', 'exists:accounts,id'],
+            'account_id'   => ['required', Account::existsRuleForCurrentStore()],
             'source_account_id' => ['nullable', 'different:account_id', 'exists:accounts,id'],
             'amount'       => ['required', 'numeric', 'min:0.01'],
             'tx_date'      => ['required', 'date'],
@@ -252,7 +252,7 @@ class AccountCashController extends Controller
     public function withdrawStore(Request $request)
     {
         $v = $request->validate([
-            'account_id'   => ['required', 'exists:accounts,id'],
+            'account_id'   => ['required', Account::existsRuleForCurrentStore()],
             'amount'       => ['required', 'numeric', 'min:0.01'],
             'tx_date'      => ['required', 'date'],
             'reference_no' => ['nullable', 'string', 'max:80'],
@@ -306,7 +306,7 @@ class AccountCashController extends Controller
         abort_unless($tx->type === 'cash_withdraw', 404);
 
         $v = $request->validate([
-            'account_id'   => ['required', 'exists:accounts,id'],
+            'account_id'   => ['required', Account::existsRuleForCurrentStore()],
             'amount'       => ['required', 'numeric', 'min:0.01'],
             'tx_date'      => ['required', 'date'],
             'reference_no' => ['nullable', 'string', 'max:80'],
@@ -593,6 +593,20 @@ class AccountCashController extends Controller
             ->paginate(20)
             ->appends($request->all());
 
-        return view('store-panel::account_cash.ledger', compact('q', 'accounts', 'accountId', 'type', 'from', 'to'));
+        $uuids = $q->getCollection()->pluck('group_uuid')->filter()->unique()->values();
+        $transferPairs = $uuids->isEmpty()
+            ? collect()
+            : AccountTransaction::query()
+                ->with(['account:id,name'])
+                ->where('type', 'transfer')
+                ->whereIn('group_uuid', $uuids)
+                ->get()
+                ->groupBy('group_uuid')
+                ->map(fn ($rows) => [
+                    'debit' => $rows->firstWhere('dc', 'debit'),
+                    'credit' => $rows->firstWhere('dc', 'credit'),
+                ]);
+
+        return view('store-panel::account_cash.ledger', compact('q', 'accounts', 'accountId', 'type', 'from', 'to', 'transferPairs'));
     }
 }

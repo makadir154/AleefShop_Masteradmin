@@ -145,7 +145,7 @@
                 const text = $(this).data("text");
                 confirmToast(`Delete expense "${text}"?`, function() {
                     $.ajax({
-                            url: `{{ url('/expenses') }}/${id}`,
+                            url: `{{ route('store-panel.expenses.index') }}/${id}`,
                             method: "POST",
                             data: {
                                 _method: "DELETE"

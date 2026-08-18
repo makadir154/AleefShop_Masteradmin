@@ -284,7 +284,7 @@
                 }
 
                 const url = isEdit ?
-                    `{{ url('/attributes') }}/${id}` :
+                    `{{ url('/store-erp/attributes') }}/${id}` :
                     `{{ route('store-panel.attributes.store') }}`;
 
                 $("#btnSave").prop("disabled", true).addClass("opacity-60");
@@ -330,7 +330,7 @@
 
                 confirmToast(`Delete attribute "${name}"?`, function() {
                     $.ajax({
-                            url: `{{ url('/attributes') }}/${id}`,
+                            url: `{{ url('/store-erp/attributes') }}/${id}`,
                             method: "POST",
                             data: {
                                 _method: "DELETE"

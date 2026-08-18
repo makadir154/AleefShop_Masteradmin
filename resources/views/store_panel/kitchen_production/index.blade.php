@@ -247,7 +247,7 @@
                 const id = $("#prod_id").val();
                 const isEdit = !!id;
 
-                const url = isEdit ? `{{ url('/kitchen-production') }}/${id}` :
+                const url = isEdit ? `{{ url('/store-erp/kitchen-production') }}/${id}` :
                     `{{ route('store-panel.kitchen_production.store') }}`;
                 const data = isEdit ? {
                     ...getPayload(),
@@ -300,7 +300,7 @@
 
                 confirmToast(`Delete this production record?`, function() {
                     $.ajax({
-                            url: `{{ url('/kitchen-production') }}/${id}`,
+                            url: `{{ url('/store-erp/kitchen-production') }}/${id}`,
                             method: "POST",
                             data: {
                                 _method: "DELETE"

@@ -2,9 +2,7 @@
 
 namespace App\Models\StorePanel;
 
-use Illuminate\Database\Eloquent\Model;
-
-class CourierShipment extends Model
+class CourierShipment extends StoreScopedModel
 {
     protected $guarded = [];
 
@@ -19,6 +17,11 @@ class CourierShipment extends Model
         'point_exchange_rate' => 'decimal:6',
         'points_awarded_at' => 'datetime',
     ];
+
+    public function sender()
+    {
+        return $this->belongsTo(User::class, 'sender_user_id');
+    }
 
     public function pickupBranch()
     {

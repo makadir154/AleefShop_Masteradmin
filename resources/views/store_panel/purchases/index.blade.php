@@ -291,7 +291,7 @@
 
                 confirmToast(`Delete purchase "${po}"? This will revert stock if received.`, function() {
                     $.ajax({
-                            url: `{{ url('/purchases') }}/${id}`,
+                            url: `{{ url('/store-erp/purchases') }}/${id}`,
                             method: "POST",
                             data: {
                                 _method: "DELETE"

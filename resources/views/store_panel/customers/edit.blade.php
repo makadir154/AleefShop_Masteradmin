@@ -33,20 +33,8 @@
             ? old('status', ((bool) $customer->status ? 'active' : 'inactive'))
             : old('status', 'active');
 
-        $currencyWallet = null;
-        $currencyPreference = null;
-
-        if (isset($customer) && \Illuminate\Support\Facades\Schema::hasTable('customer_currency_wallets')) {
-            $currencyWallet = \Illuminate\Support\Facades\DB::table('customer_currency_wallets')
-                ->where('customer_id', $customer->id)
-                ->first();
-        }
-
-        if (isset($customer) && \Illuminate\Support\Facades\Schema::hasTable('customer_currency_preferences')) {
-            $currencyPreference = \Illuminate\Support\Facades\DB::table('customer_currency_preferences')
-                ->where('customer_id', $customer->id)
-                ->first();
-        }
+        $currencyWallet = $currencyWallet ?? null;
+        $currencyPreference = $currencyPreference ?? null;
 
         $imageUrl = isset($customer) && $customer->image ? asset($customer->image) : null;
     @endphp

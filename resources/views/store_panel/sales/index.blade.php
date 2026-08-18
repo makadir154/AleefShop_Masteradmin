@@ -283,7 +283,7 @@
 
                 confirmToast(`Delete sale "${inv}"?`, function() {
                     $.ajax({
-                            url: `{{ url('/sales') }}/${id}`,
+                            url: `{{ url('/store-erp/sales') }}/${id}`,
                             method: "POST",
                             data: {
                                 _method: "DELETE"
@@ -308,7 +308,7 @@
                 $("#viewModalBody").html(`<div class="text-center text-gray-500 py-10">Loading...</div>`);
 
                 try {
-                    const res = await $.get(`{{ url('/sales') }}/${id}`);
+                    const res = await $.get(`{{ url('/store-erp/sales') }}/${id}`);
                     if (!res.ok) {
                         throw new Error("bad");
                     }

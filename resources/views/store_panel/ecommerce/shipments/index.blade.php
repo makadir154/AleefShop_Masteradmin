@@ -188,7 +188,7 @@
                 fetch: "{{ route('store-panel.ecommerce.shipments.fetch') }}",
                 orderSearch: "{{ route('store-panel.ecommerce.shipments.orders_search') }}",
                 store: "{{ route('store-panel.ecommerce.shipments.store') }}",
-                base: "{{ url('/ecommerce/shipments') }}",
+                base: "{{ url('/store-erp/ecommerce/shipments') }}",
             };
 
             let currentPage = 1;

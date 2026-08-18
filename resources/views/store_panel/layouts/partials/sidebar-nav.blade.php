@@ -109,7 +109,9 @@
             'items' => [
                 ['label' => 'POS', 'route' => 'pos.index', 'active' => 'pos.*'],
                 ['label' => 'Sales List', 'route' => 'sales.index', 'active' => 'sales.*'],
-                ['label' => 'POS Registers', 'route' => 'pos-registers.index', 'active' => 'pos-registers.*'],
+                ['label' => 'Online Orders', 'route' => 'online-orders.index', 'active' => 'online-orders.*'],
+                ['label' => 'POS Registers', 'route' => 'pos-registers.index', 'active' => 'pos-registers.index'],
+                ['label' => 'Cash Register Sessions', 'route' => 'pos-registers.sessions', 'active' => 'pos-registers.sessions*'],
                 ['label' => 'POS Return', 'route' => 'pos_return.screen', 'active' => 'pos_return.*'],
                 ['label' => 'Sale Returns', 'route' => 'sale_returns.index', 'active' => 'sale_returns.*'],
             ],
@@ -218,6 +220,8 @@
             'label' => 'Administration',
             'icon' => 'shield',
             'items' => [
+                ['label' => 'My Subscription', 'route' => 'subscription.index', 'active' => 'subscription.*'],
+                ['label' => 'Activity Log', 'route' => 'activity.index', 'active' => 'activity.*'],
                 ['label' => 'Point Wallet', 'route' => 'point-wallet.index', 'active' => 'point-wallet.*'],
                 ['label' => 'Store Configuration', 'route' => 'store-settings.edit', 'active' => 'store-settings.*'],
                 ['label' => 'Switch Store', 'route' => 'store-context.index', 'active' => 'store-context.*'],
@@ -246,7 +250,7 @@
 
     $moduleType = \App\StorePanel\Helpers\storeConfigHelper::moduleType();
     $specialGroups = [
-        'Sales & POS' => ['grocery', 'food', 'b2b'],
+        'Sales & POS' => ['grocery', 'food', 'b2b', 'ecommerce'],
         'Restaurant' => ['restaurant'],
         'Pharmacy' => ['pharmacy'],
         'Courier Service' => ['courier'],

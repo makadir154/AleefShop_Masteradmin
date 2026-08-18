@@ -6702,3 +6702,8 @@ Stack trace:
 [2026-08-06 18:27:05] local.DEBUG: SetCountryCurrency middleware - Start {"session_country":"all","request_path":"admin/users"} 
 [2026-08-06 18:33:49] local.DEBUG: SetCountryCurrency middleware - Start {"session_country":"all","request_path":"admin/users"} 
 [2026-08-06 18:34:06] local.DEBUG: SetCountryCurrency middleware - Start {"session_country":"all","request_path":"admin/users"} 
+[2026-08-07 23:02:40] local.DEBUG: SetCountryCurrency middleware - Start {"session_country":"all","request_path":"admin"} 
+[2026-08-18 13:57:54] local.DEBUG: SetCountryCurrency middleware - Start {"session_country":"all","request_path":"admin"} 
+[2026-08-18 13:58:08] local.DEBUG: SetCountryCurrency middleware - Start {"session_country":"all","request_path":"admin/store/list"} 
+[2026-08-18 13:58:13] local.DEBUG: SetCountryCurrency middleware - Start {"session_country":"all","request_path":"admin/store/list"} 
+[2026-08-18 13:58:41] local.DEBUG: SetCountryCurrency middleware - Start {"session_country":"all","request_path":"admin/store/add"} 

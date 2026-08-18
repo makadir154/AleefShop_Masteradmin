@@ -6,6 +6,7 @@ use App\Models\StorePanel\Product;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
+use App\StorePanel\Helpers\storeConfigHelper;
 
 class StockReportController extends Controller
 {
@@ -24,11 +25,9 @@ class StockReportController extends Controller
 
     private function movementBaseQuery()
     {
-        return DB::table('stock_movements')
-            ->where(function ($q) {
-                $q->whereNull('stock_movements.source')
-                    ->orWhere('stock_movements.source', '!=', 'opening');
-            });
+        $storeId=(int) storeConfigHelper::storeId();
+        return DB::table('stock_movements')->join('items as smi','stock_movements.product_id','=','smi.id')->where('smi.store_id',$storeId)
+;
     }
 
     private function reportRows(Carbon $fromDate, Carbon $toDate, $productId = null)
@@ -36,17 +35,16 @@ class StockReportController extends Controller
         $fromStr = $fromDate->toDateString();
         $toStr   = $toDate->toDateString();
 
-        $netBeforeSub = $this->movementBaseQuery()
-            ->whereDate('stock_movements.date', '<', $fromStr)
+        // items.stock is the live/current quantity. Reconstruct opening stock by
+        // subtracting every movement from the requested start date through now.
+        $netSinceFromSub = $this->movementBaseQuery()
+            ->whereDate('stock_movements.date', '>=', $fromStr)
             ->selectRaw("
                 stock_movements.product_id,
-                COALESCE(SUM(
-                    CASE
-                        WHEN stock_movements.type = 'in' THEN stock_movements.quantity
-                        WHEN stock_movements.type = 'out' THEN -stock_movements.quantity
-                        ELSE 0
-                    END
-                ), 0) AS net_before
+                COALESCE(SUM(CASE
+                    WHEN stock_movements.type = 'in' THEN stock_movements.quantity
+                    WHEN stock_movements.type = 'out' THEN -stock_movements.quantity
+                    ELSE 0 END), 0) AS net_since_from
             ")
             ->groupBy('stock_movements.product_id');
 
@@ -68,10 +66,12 @@ class StockReportController extends Controller
             ')
             ->groupBy('stock_movements.product_id');
 
+        $storeId=(int) storeConfigHelper::storeId();
         return DB::table('items')
+            ->where('items.store_id',$storeId)
             ->leftJoin('units', 'items.unit_id', '=', 'units.id')
 
-            ->leftJoinSub($netBeforeSub, 'nb', fn ($j) => $j->on('items.id', '=', 'nb.product_id'))
+            ->leftJoinSub($netSinceFromSub, 'nsf', fn ($j) => $j->on('items.id', '=', 'nsf.product_id'))
             ->leftJoinSub($inSub, 'pin', fn ($j) => $j->on('items.id', '=', 'pin.product_id'))
             ->leftJoinSub($outSub, 'pout', fn ($j) => $j->on('items.id', '=', 'pout.product_id'))
 
@@ -86,22 +86,22 @@ class StockReportController extends Controller
                 items.barcode,
 
                 COALESCE(items.stock, 0) as base_opening,
-                COALESCE(nb.net_before, 0) as net_before,
+                COALESCE(nsf.net_since_from, 0) as net_since_from,
 
-                (COALESCE(items.stock, 0) + COALESCE(nb.net_before, 0)) as opening_balance,
+                (COALESCE(items.stock, 0) - COALESCE(nsf.net_since_from, 0)) as opening_balance,
 
                 COALESCE(pin.stock_in, 0) as stock_in,
                 COALESCE(pout.stock_out, 0) as stock_out,
 
                 (
-                    (COALESCE(items.stock, 0) + COALESCE(nb.net_before, 0))
+                    (COALESCE(items.stock, 0) - COALESCE(nsf.net_since_from, 0))
                     + COALESCE(pin.stock_in, 0)
                     - COALESCE(pout.stock_out, 0)
                 ) as closing_balance,
 
                 (
                     (
-                        (COALESCE(items.stock, 0) + COALESCE(nb.net_before, 0))
+                        (COALESCE(items.stock, 0) - COALESCE(nsf.net_since_from, 0))
                         + COALESCE(pin.stock_in, 0)
                         - COALESCE(pout.stock_out, 0)
                     ) * COALESCE(items.buy_price, 0)

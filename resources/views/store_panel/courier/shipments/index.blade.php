@@ -479,7 +479,7 @@
 
                 let del = e.target.closest('[data-delete]');
                 if (del && confirm('Delete ' + del.dataset.tracking + '?')) fetch(
-                    '{{ url('/courier/shipments') }}/' + del.dataset.delete, {
+                    '{{ url('/store-erp/courier/shipments') }}/' + del.dataset.delete, {
                         method: 'DELETE',
                         headers: {
                             'X-CSRF-TOKEN': CSRF,
@@ -518,7 +518,7 @@
             window.addEventListener('resize', closeActionMenus);
             window.addEventListener('scroll', closeActionMenus, true);
             async function openPay(id) {
-                const res = await fetch('{{ url('/courier/shipments') }}/' + id, {
+                const res = await fetch('{{ url('/store-erp/courier/shipments') }}/' + id, {
                     headers: {
                         Accept: 'application/json'
                     }
@@ -566,7 +566,7 @@
             };
             payConfirm.onclick = () => {
                 let p = payCalc();
-                fetch('{{ url('/courier/shipments') }}/' + payShipmentId.value + '/payment', {
+                fetch('{{ url('/store-erp/courier/shipments') }}/' + payShipmentId.value + '/payment', {
                     method: 'POST',
                     headers: {
                         'Content-Type': 'application/json',
@@ -589,7 +589,7 @@
                 })
             };
             statusConfirm.onclick = () => {
-                fetch('{{ url('/courier/shipments') }}/' + statusShipmentId.value + '/status', {
+                fetch('{{ url('/store-erp/courier/shipments') }}/' + statusShipmentId.value + '/status', {
                     method: 'POST',
                     headers: {
                         'Content-Type': 'application/json',
@@ -609,7 +609,7 @@
                 })
             };
             inqConfirm.onclick = () => {
-                fetch('{{ url('/courier/shipments') }}/' + inqShipmentId.value + '/inquiry', {
+                fetch('{{ url('/store-erp/courier/shipments') }}/' + inqShipmentId.value + '/inquiry', {
                     method: 'POST',
                     headers: {
                         'Content-Type': 'application/json',

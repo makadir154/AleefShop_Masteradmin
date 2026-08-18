@@ -15,7 +15,7 @@
     </td>
 
     <td class="py-3 px-4">
-        @if ($m->status === 'active')
+        @if ($m->is_active)
             <span class="inline-flex items-center px-2.5 py-0.5 text-xs font-medium bg-green-600 text-white">Active</span>
         @else
             <span class="inline-flex items-center px-2.5 py-0.5 text-xs font-medium bg-gray-200 text-gray-600">Inactive</span>
@@ -31,7 +31,7 @@
                     "name"=>$m->name,
                     "code"=>$m->code,
                     "type"=>$m->type,
-                    "status"=>$m->status,
+                    "status"=>($m->is_active ? "active" : "inactive"),
                 ])'>✎</button>
 
             <button class="p-2 text-red-600 hover:bg-red-50 rounded"

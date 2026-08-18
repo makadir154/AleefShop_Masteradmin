@@ -150,7 +150,7 @@
         const id = $(this).data('id');
         const name = $(this).data('name') || 'this bundle';
         confirmToast(`Delete bundle "${name}"?`, function () {
-            $.ajax({ url: `{{ url('/product-bundles') }}/${id}`, method: 'POST', data: { _method: 'DELETE' } })
+            $.ajax({ url: `{{ url('/store-erp/product-bundles') }}/${id}`, method: 'POST', data: { _method: 'DELETE' } })
                 .done(res => {
                     if (!res?.ok) return toast(res?.message || 'Delete failed', 'error');
                     toast(res.message || 'Bundle deleted');

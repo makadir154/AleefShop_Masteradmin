@@ -152,9 +152,7 @@
             ->unique()
             ->values();
 
-        $categoryNames = $categoryIds->isNotEmpty()
-            ? \App\Models\Category::query()->whereIn('id', $categoryIds)->pluck('name', 'id')
-            : collect();
+        $categoryNames = $categoryNames ?? collect();
 
         $addOnIds = collect($addOnArray)
             ->map(fn ($row) => is_array($row) ? ($row['id'] ?? null) : $row)
@@ -163,9 +161,7 @@
             ->unique()
             ->values();
 
-        $addOnModels = $addOnIds->isNotEmpty()
-            ? \App\Models\AddOn::query()->whereIn('id', $addOnIds)->get()->keyBy('id')
-            : collect();
+        $addOnModels = $addOnModels ?? collect();
 
         $attributeIds = collect($attributeArray)
             ->map(fn ($row) => is_array($row) ? ($row['id'] ?? null) : $row)
@@ -174,9 +170,7 @@
             ->unique()
             ->values();
 
-        $attributeNames = $attributeIds->isNotEmpty()
-            ? \App\Models\ProductAttribute::query()->whereIn('id', $attributeIds)->pluck('name', 'id')
-            : collect();
+        $attributeNames = $attributeNames ?? collect();
 
         $yesNo = function ($value) {
             return (int) $value === 1 || $value === true ? 'Yes' : 'No';

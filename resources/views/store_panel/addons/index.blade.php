@@ -85,7 +85,7 @@
     <script>
         const fetchUrl = '{{ route('store-panel.addons.fetch') }}';
         const storeUrl = '{{ route('store-panel.addons.store') }}';
-        const baseUrl = '{{ url('/addons') }}';
+        const baseUrl = '{{ url('/store-erp/addons') }}';
     </script>
 
     <script>

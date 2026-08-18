@@ -597,6 +597,7 @@ class EcommerceAdminController extends Controller
 
     public function couponUpdate(Request $request, EcommerceCoupon $coupon)
     {
+        $this->ensureOwnCoupon($coupon);
         $data = $request->validate([
             'title' => ['required', 'string', 'max:191'],
             'code' => [
@@ -659,12 +660,21 @@ class EcommerceAdminController extends Controller
 
     public function couponDestroy(EcommerceCoupon $coupon)
     {
+        $this->ensureOwnCoupon($coupon);
         $coupon->delete();
 
         return response()->json([
             'ok' => true,
             'message' => 'Coupon deleted successfully.',
         ]);
+    }
+
+    private function ensureOwnCoupon(EcommerceCoupon $coupon): void
+    {
+        abort_unless(
+            (int) $coupon->store_id === (int) storeConfigHelper::storeId(),
+            404
+        );
     }
 
     public function banners()

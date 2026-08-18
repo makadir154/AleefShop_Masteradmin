@@ -67,7 +67,7 @@
                                 <select id="payment_method_id"
                                     class="w-full h-10 border-2 border-gray-200 px-3 focus:outline-none focus:border-gray-900">
                                     <option value="" disabled selected>Select payment method</option>
-                                    @foreach (\App\Models\PaymentMethod::where('is_active', 1)->orderBy('name')->get(['id', 'name']) as $pm)
+                                    @foreach ($paymentMethods as $pm)
                                         <option value="{{ $pm->id }}">{{ $pm->name }}</option>
                                     @endforeach
                                 </select>
@@ -365,7 +365,7 @@
                 const id = $("#pay_id").val();
                 const isEdit = !!id;
 
-                const url = isEdit ? `{{ url('/supplier-payments') }}/${id}` :
+                const url = isEdit ? `{{ url('/store-erp/supplier-payments') }}/${id}` :
                     `{{ route('store-panel.supplier_payments.store') }}`;
                 const data = isEdit ? {
                     ...getPayload(),
@@ -429,7 +429,7 @@
 
                 confirmToast(`Delete payment "${no}"?`, function() {
                     $.ajax({
-                            url: `{{ url('/supplier-payments') }}/${id}`,
+                            url: `{{ url('/store-erp/supplier-payments') }}/${id}`,
                             method: "POST",
                             data: {
                                 _method: "DELETE"

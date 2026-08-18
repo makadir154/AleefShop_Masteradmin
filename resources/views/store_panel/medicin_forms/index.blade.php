@@ -106,8 +106,8 @@
             const routes = {
                 fetch: "{{ route('store-panel.medicin-forms.fetch') }}",
                 store: "{{ route('store-panel.medicin-forms.store') }}",
-                update: "{{ url('/medicin-forms') }}/",
-                destroy: "{{ url('/medicin-forms') }}/",
+                update: "{{ url('/store-erp/medicin-forms') }}/",
+                destroy: "{{ url('/store-erp/medicin-forms') }}/",
             };
 
             let currentPage = 1;

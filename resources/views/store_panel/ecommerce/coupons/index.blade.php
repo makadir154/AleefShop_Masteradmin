@@ -25,7 +25,7 @@
         </div>
     </div>
 </div></div>
-<script>const fetchUrl='{{ route('store-panel.ecommerce.coupons.fetch') }}', storeUrl='{{ route('store-panel.ecommerce.coupons.store') }}', baseUrl='{{ url('/ecommerce/coupons') }}';</script>
+<script>const fetchUrl='{{ route('store-panel.ecommerce.coupons.fetch') }}', storeUrl='{{ route('store-panel.ecommerce.coupons.store') }}', baseUrl='{{ url('/store-erp/ecommerce/coupons') }}';</script>
 
 <script>
 (function(){

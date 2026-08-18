@@ -108,7 +108,7 @@
 (() => {
     const fetchUrl = @json(route('store-panel.ecommerce.banners.fetch'));
     const storeUrl = @json(route('store-panel.ecommerce.banners.store'));
-    const baseUrl = @json(url('/ecommerce/banners'));
+    const baseUrl = @json(url('/store-erp/ecommerce/banners'));
     const form = document.getElementById('bannerForm');
     const tbody = document.getElementById('tbody');
     const pagination = document.getElementById('paginationWrap');

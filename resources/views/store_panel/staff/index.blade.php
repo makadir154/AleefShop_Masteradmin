@@ -150,7 +150,7 @@
                 const name = $(this).data("name");
                 confirmToast(`Delete staff "${name}"?`, function() {
                     $.ajax({
-                            url: `{{ url('/staff') }}/${id}`,
+                            url: `{{ url('/store-erp/staff') }}/${id}`,
                             method: "POST",
                             data: {
                                 _method: "DELETE"

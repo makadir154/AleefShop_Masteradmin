@@ -677,6 +677,7 @@
                         </div>
                         <input id="openingCash" type="hidden" value="0">
                         <button id="btnOpenRegister" type="button" class="d-none">Open</button>
+                        <button id="btnSubmitRegister" type="button" class="btn btn-outline-danger btn-sm w-100 mt-2">Submit / Close Cash Register</button>
                     </div>
 
                     <div class="info-box customer-card-box">
@@ -740,6 +741,7 @@
                             <div class="row-line"><span class="label">Discount</span><input id="discount"
                                     class="form-control mono text-end" type="number" min="0" step="0.01"
                                     value="0" style="width:120px"></div>
+                            <div class="row-line"><span class="label">Shipping</span><span class="value mono" id="shippingShow">0.00</span></div>
                             <div class="row-line"><span class="label">VAT <small>({{ number_format((float) ($storeSettings?->tax ?? 0), 2) }}%)</small></span><input id="vat"
                                     class="form-control mono text-end" type="number" min="0" step="0.01"
                                     value="0" style="width:120px"></div>
@@ -802,6 +804,7 @@
                                         class="mini-value mono" id="payDiscount">0.00</span></div>
                                 <div class="mini-line"><span class="mini-label">VAT</span><span
                                         class="mini-value mono" id="payVat">0.00</span></div>
+                                <div class="mini-line"><span class="mini-label">Shipping</span><span class="mini-value mono" id="payShipping">0.00</span></div>
                                 <div class="mini-line"><span class="mini-label">Point Discount</span><span
                                         class="mini-value mono" id="payPointDiscount">0.00</span></div>
                                 <hr class="my-2">
@@ -884,6 +887,19 @@
         </div>
     </div>
 
+
+    <div class="modal fade" id="registerCloseModal" tabindex="-1" aria-hidden="true">
+        <div class="modal-dialog modal-sm modal-dialog-centered"><div class="modal-content">
+            <div class="modal-header bg-dark text-white"><h5 class="modal-title">Submit Cash Register</h5><button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button></div>
+            <div class="modal-body">
+                <label class="form-label">Counted closing cash</label><input id="closingCash" type="number" min="0" step="0.01" class="form-control" value="0">
+                <label class="form-label mt-2">Closing note</label><textarea id="closingNote" class="form-control" rows="2" placeholder="Optional note"></textarea>
+                <div class="small text-muted mt-2">System will calculate expected cash and cash difference automatically.</div>
+            </div>
+            <div class="modal-footer"><button type="button" class="btn btn-soft" data-bs-dismiss="modal">Cancel</button><button id="btnConfirmRegisterClose" type="button" class="btn btn-danger">Submit & Close</button></div>
+        </div></div>
+    </div>
+
     <div id="toastWrap" class="toast-wrap"></div>
 
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
@@ -892,24 +908,27 @@
             products: @json(
                 \Illuminate\Support\Facades\Route::has('store-panel.pos.products.search')
                     ? route('store-panel.pos.products.search')
-                    : url('/pos/products/search')),
+                    : url('/store-erp/pos/products/search')),
             customers: @json(
                 \Illuminate\Support\Facades\Route::has('store-panel.pos.customers.search')
                     ? route('store-panel.pos.customers.search')
-                    : url('/pos/customers/search')),
+                    : url('/store-erp/pos/customers/search')),
             accountsByMethod: @json(
                 \Illuminate\Support\Facades\Route::has('store-panel.pos.accounts.by_method')
                     ? route('store-panel.pos.accounts.by_method', ':id')
-                    : url('/pos/accounts/by-method/:id')),
+                    : url('/store-erp/pos/accounts/by-method/:id')),
             registerStatus: @json(
                 \Illuminate\Support\Facades\Route::has('store-panel.pos.register.status')
                     ? route('store-panel.pos.register.status')
-                    : url('/pos/register/status')),
+                    : url('/store-erp/pos/register/status')),
             registerOpen: @json(
                 \Illuminate\Support\Facades\Route::has('store-panel.pos.register.open')
                     ? route('store-panel.pos.register.open')
-                    : url('/pos/register/open')),
-            saleStore: @json(\Illuminate\Support\Facades\Route::has('store-panel.pos.sale.store') ? route('store-panel.pos.sale.store') : url('/pos/sales/store'))
+                    : url('/store-erp/pos/register/open')),
+            registerClose: @json(route('store-panel.pos.register.close')),
+            onlineOrder: @json(route('store-panel.pos.online-order', ':id')),
+            coreOnlineOrder: @json(route('store-panel.pos.core-online-order', ':id')),
+            saleStore: @json(\Illuminate\Support\Facades\Route::has('store-panel.pos.sale.store') ? route('store-panel.pos.sale.store') : url('/store-erp/pos/sales/store'))
         };
 
         const PRIMARY_ACCOUNT_ID = @json(optional($primaryAccount)->id);
@@ -931,6 +950,12 @@
         let selectedCustomer = null;
         let openSession = @json($openSession ?? null);
         let paymentModal = null;
+        let registerCloseModal = null;
+        let sourceOnlineOrderId = null;
+        let sourceCoreOrderId = null;
+        let sourceShippingCharge = 0;
+        let sourcePreviousPaid = 0;
+        let checkoutStartedAt = new Date().toISOString();
 
         function money(v) {
             return Number(v || 0).toFixed(2);
@@ -1213,12 +1238,14 @@
                 $('vat').value = money(Math.max(0, sub - discount) * STORE_TAX_PERCENT / 100);
             }
             const vat = Math.max(0, Number($('vat').value || 0));
+            const shipping = Math.max(0, Number(sourceShippingCharge || 0));
             return {
                 sub,
                 count,
                 earned,
                 discount,
-                vat
+                vat,
+                shipping
             };
         }
 
@@ -1228,7 +1255,7 @@
 
         function sanitizePointByAmount(source = 'point') {
             const base = rawTotals();
-            const gross = Math.max(0, base.sub - base.discount + base.vat);
+            const gross = Math.max(0, base.sub - base.discount + base.vat + base.shipping);
             let points = Number($('redeemPoint').value || 0);
             let amount = Number($('redeemAmount').value || 0);
             const maxPoint = Math.min(availablePoint(), moneyToPoints(gross));
@@ -1255,26 +1282,29 @@
         function recalc() {
             const t = rawTotals();
             const point = sanitizePointByAmount();
-            const grand = Math.max(0, t.sub - t.discount + t.vat - point.amount);
+            const grand = Math.max(0, t.sub - t.discount + t.vat + t.shipping - point.amount);
             const paid = Math.max(0, Number($('paidAmount').value || 0));
-            const due = Math.max(0, grand - paid);
+            const paidTotal = Math.max(0, Number(sourcePreviousPaid || 0)) + paid;
+            const due = Math.max(0, grand - paidTotal);
 
             $('cartCount').textContent = cart.length;
             $('sumItems').textContent = qtyFmt(t.count);
             $('subTotal').textContent = money(t.sub);
+            $('shippingShow').textContent = money(t.shipping);
             $('pointEarned').textContent = pointFmt(t.earned);
             $('pointUsedShow').textContent = pointFmt(point.points);
             $('pointDiscount').textContent = money(point.amount);
             $('grandTotal').textContent = money(grand);
-            $('paidShow').textContent = money(paid);
+            $('paidShow').textContent = money(paidTotal);
             $('dueShow').textContent = money(due);
 
             $('paySubTotal').textContent = money(t.sub);
             $('payDiscount').textContent = money(t.discount);
             $('payVat').textContent = money(t.vat);
+            $('payShipping').textContent = money(t.shipping);
             $('payPointDiscount').textContent = money(point.amount);
             $('payGrand').textContent = money(grand);
-            $('payPaid').textContent = money(paid);
+            $('payPaid').textContent = money(paidTotal);
             $('payDue').textContent = money(due);
             $('payAvailablePoint').textContent = pointFmt(availablePoint());
 
@@ -1282,11 +1312,13 @@
                 subtotal: t.sub,
                 discount: t.discount,
                 vat: t.vat,
+                shipping: t.shipping,
                 pointEarned: t.earned,
                 pointRedeemPoints: point.points,
                 pointRedeemAmount: point.amount,
                 grand,
                 paid,
+                paidTotal,
                 due
             };
         }
@@ -1371,11 +1403,10 @@
             if (!cart.length) return toast('Cart is empty.', 'err');
             if ($('creditToggle').checked && !selectedCustomer) return toast('Credit sale requires customer.', 'err');
             const t = recalc();
-            if (STORE_MINIMUM_ORDER > 0 && Number(t.grand || 0) + 0.0001 < STORE_MINIMUM_ORDER) {
+            if (!sourceOnlineOrderId && !sourceCoreOrderId && STORE_MINIMUM_ORDER > 0 && Number(t.grand || 0) + 0.0001 < STORE_MINIMUM_ORDER) {
                 return toast('Minimum order amount is ' + money(STORE_MINIMUM_ORDER) + '.', 'err');
             }
-            if (!$('creditToggle').checked && Number($('paidAmount').value || 0) <= 0) $('paidAmount').value = money(t
-                .grand);
+            if (!$('creditToggle').checked && Number($('paidAmount').value || 0) <= 0) $('paidAmount').value = money(Math.max(0, t.grand - Number(sourcePreviousPaid || 0)));
             recalc();
             paymentModal.show();
             setTimeout(() => $('paidAmount').focus(), 150);
@@ -1417,12 +1448,16 @@
                 })),
                 discount: Number($('discount').value || 0),
                 vat: Number($('vat').value || 0),
+                shipping_charge: Number(sourceShippingCharge || 0),
                 notes: $('saleNote').value.trim() || null,
                 point_redeem_points: Number($('redeemPoint').value || 0),
                 point_redeem_amount: totals.pointRedeemAmount,
                 payments,
                 auto_print: $('autoPrint').checked ? 1 : 0,
                 delivery_man_id: $('deliveryManSelect') && $('deliveryManSelect').value ? Number($('deliveryManSelect').value) : null,
+                ecommerce_order_id: sourceOnlineOrderId,
+                online_order_id: sourceCoreOrderId,
+                checkout_started_at: checkoutStartedAt,
             };
 
             $('btnConfirmPayment').disabled = true;
@@ -1454,11 +1489,61 @@
             $('redeemPoint').value = 0;
             $('redeemAmount').value = 0;
             togglePointInputs();
+            sourceOnlineOrderId = null;
+            sourceCoreOrderId = null;
+            sourceShippingCharge = 0;
+            sourcePreviousPaid = 0;
+            checkoutStartedAt = new Date().toISOString();
             renderCart();
+        }
+
+        async function loadOnlineOrderFromUrl() {
+            const params = new URLSearchParams(location.search);
+            const ecommerceId = params.get('ecommerce_order');
+            const coreId = params.get('core_order');
+            if (!ecommerceId && !coreId) return;
+            try {
+                const isCore = !!coreId;
+                const id = coreId || ecommerceId;
+                const endpoint = isCore ? POS_ROUTES.coreOnlineOrder : POS_ROUTES.onlineOrder;
+                const data = await api(endpoint.replace(':id', id), {method:'GET', headers:{'Content-Type':'application/json'}});
+                const o = data.order;
+                sourceOnlineOrderId = isCore ? null : o.id;
+                sourceCoreOrderId = isCore ? o.id : null;
+                cart = (o.items || []);
+                if (o.customer) selectCustomer(o.customer);
+                $('discount').value = Number(o.discount || 0);
+                $('vat').value = Number(o.vat || 0);
+                sourceShippingCharge = Number(o.shipping_charge || 0);
+                sourcePreviousPaid = Number(o.paid_amount || 0);
+                vatTouched = true;
+                $('saleNote').value = o.note || '';
+                $('paidAmount').value = 0; // only collect the remaining amount at this counter
+                $('creditToggle').checked = false;
+                checkoutStartedAt = new Date().toISOString();
+                renderCart(); recalc();
+                toast('Online order '+o.order_no+' loaded. Complete payment to convert sale.');
+            } catch(e) { toast(e.message || 'Unable to load online order.', 'err'); }
+        }
+
+        async function submitRegisterClose() {
+            if (!openSession) return toast('No open register session.', 'err');
+            const btn = $('btnConfirmRegisterClose'); btn.disabled = true;
+            try {
+                const data = await api(POS_ROUTES.registerClose, {method:'POST', body: JSON.stringify({session_id: openSession.id, closing_cash: Number($('closingCash').value || 0), closing_note: $('closingNote').value.trim() || null})});
+                registerCloseModal.hide();
+                toast((data.message || 'Register closed.') + ' Difference: ' + money(data.session?.cash_difference || 0));
+                openSession = null;
+                await checkRegister();
+            } catch(e) { toast(e.message || 'Unable to submit register.', 'err'); }
+            finally { btn.disabled = false; }
         }
 
         function bindEvents() {
             paymentModal = new bootstrap.Modal($('paymentModal'));
+            registerCloseModal = new bootstrap.Modal($('registerCloseModal'));
+            $('btnSubmitRegister').addEventListener('click', () => { if (!openSession) return toast('No open register session.','err'); registerCloseModal.show(); });
+            $('btnConfirmRegisterClose').addEventListener('click', submitRegisterClose);
             $('productSearch').addEventListener('input', debounce(searchProducts, 180));
             $('customerSearch').addEventListener('input', debounce(searchCustomers, 200));
             $('btnFocusSearch').addEventListener('click', () => $('productSearch').focus());
@@ -1486,7 +1571,7 @@
             });
             $('btnUseMaxPoint').addEventListener('click', () => {
                 const base = rawTotals();
-                const gross = Math.max(0, base.sub - base.discount + base.vat);
+                const gross = Math.max(0, base.sub - base.discount + base.vat + base.shipping);
                 const maxPoint = Math.min(availablePoint(), moneyToPoints(gross));
                 $('redeemPoint').value = pointFmt(maxPoint);
                 sanitizePointByAmount('point');
@@ -1570,6 +1655,7 @@
             renderCart();
             await checkRegister();
             await loadAccounts();
+            await loadOnlineOrderFromUrl();
             $('productSearch').focus();
         });
     </script>

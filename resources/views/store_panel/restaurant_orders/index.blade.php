@@ -191,7 +191,7 @@
 
         confirmToast(`Delete order "${order}"?`, function () {
             $.ajax({
-                url: `{{ url('/restaurant-orders') }}/${id}`,
+                url: `{{ url('/store-erp/restaurant-orders') }}/${id}`,
                 method: "POST",
                 data: { _method: "DELETE" }
             })

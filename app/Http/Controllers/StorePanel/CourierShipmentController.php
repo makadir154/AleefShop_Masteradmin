@@ -10,6 +10,7 @@ use App\Models\StorePanel\User;
 use App\StorePanel\Helpers\storeConfigHelper;
 use App\StorePanel\Services\LoyaltyPointService;
 use App\StorePanel\Services\StoreDocumentNumberService;
+use App\StorePanel\Services\CourierPaymentPostingService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
@@ -290,9 +291,9 @@ class CourierShipmentController extends Controller
                 'delivery_charge' => $deliveryCharge,
                 'cod_charge' => $codCharge,
                 'total_charge' => $totalCharge,
-                'paid_amount' => round($paidAmount, 2),
-                'due_amount' => $dueAmount,
-                'payment_status' => $dueAmount <= 0 ? 'paid' : ($paidAmount > 0 || $pointDiscount > 0 ? 'partial' : 'unpaid'),
+                'paid_amount' => 0,
+                'due_amount' => max(0, round($totalCharge - $pointDiscount, 2)),
+                'payment_status' => ($totalCharge - $pointDiscount) <= 0 ? 'paid' : ($pointDiscount > 0 ? 'partial' : 'unpaid'),
                 'status' => 'booked',
                 'priority' => $data['priority'],
                 'payment_type' => $data['payment_type'],
@@ -308,6 +309,18 @@ class CourierShipmentController extends Controller
             ]);
 
             $shipment = CourierShipment::create($payload);
+
+            if ($paidAmount > 0) {
+                CourierPaymentPostingService::post(
+                    $shipment,
+                    $paidAmount,
+                    (string) ($data['payment_method'] ?? 'cash'),
+                    $data['payment_reference'] ?? null,
+                    $data['booking_date'],
+                    'Payment received at courier booking'
+                );
+                $shipment->refresh();
+            }
 
             if ($pointRedeemed > 0 && !empty($data['sender_user_id'])) {
                 LoyaltyPointService::debit(
@@ -456,10 +469,12 @@ class CourierShipmentController extends Controller
             if ($senderUserId) {
                 User::query()->whereKey($senderUserId)->lockForUpdate()->firstOrFail();
             }
+            CourierPaymentPostingService::recalculate($shipment);
+            $shipment->refresh();
+
             $totalCharge = (float) $shipment->total_charge;
-            $oldPaid = (float) $shipment->paid_amount;
             $oldPointDiscount = (float) ($shipment->point_discount_amount ?? 0);
-            $remaining = max(0, $totalCharge - $oldPointDiscount - $oldPaid);
+            $remaining = max(0, (float) $shipment->due_amount);
 
             $addPaid = min(max(0, (float) ($data['paid_amount'] ?? 0)), $remaining);
             $requestedPoints = max(0, (int) floor((float) ($data['point_redeemed'] ?? 0)));
@@ -467,21 +482,29 @@ class CourierShipmentController extends Controller
             $available = $senderUserId ? floor(LoyaltyPointService::balance($senderUserId)) : 0;
             $pointRedeemed = min($requestedPoints, $available, floor(max(0, $remaining - $addPaid) * $rate));
             $pointDiscount = round($pointRedeemed / $rate, 2);
-
-            $paid = round($oldPaid + $addPaid, 2);
             $totalPointDiscount = round($oldPointDiscount + $pointDiscount, 2);
-            $due = max(0, round($totalCharge - $paid - $totalPointDiscount, 2));
 
             $shipment->update($this->filterShipmentColumns([
-                'paid_amount' => $paid,
-                'due_amount' => $due,
-                'payment_status' => $due <= 0 ? 'paid' : ($paid > 0 || $totalPointDiscount > 0 ? 'partial' : 'unpaid'),
                 'payment_method' => $data['payment_method'] ?? $shipment->payment_method,
                 'payment_reference' => $data['payment_reference'] ?? $shipment->payment_reference,
                 'point_redeemed' => (int) floor((float) ($shipment->point_redeemed ?? 0) + $pointRedeemed),
                 'point_discount_amount' => $totalPointDiscount,
                 'point_exchange_rate' => $rate,
             ]));
+
+            if ($addPaid > 0) {
+                CourierPaymentPostingService::post(
+                    $shipment,
+                    $addPaid,
+                    (string) ($data['payment_method'] ?? $shipment->payment_method ?? 'cash'),
+                    $data['payment_reference'] ?? null,
+                    now()->toDateString(),
+                    'Payment received from shipment screen'
+                );
+            } else {
+                CourierPaymentPostingService::recalculate($shipment);
+            }
+            $shipment->refresh();
 
             if ($pointRedeemed > 0 && $senderUserId) {
                 LoyaltyPointService::debit(
