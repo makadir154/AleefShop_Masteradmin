@@ -2,8 +2,10 @@
 
 namespace App\Http\Controllers\StorePanel;
 
+use App\StorePanel\Helpers\storeConfigHelper;
 use App\Models\StorePanel\Designation;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
 
 class DesignationController extends Controller
@@ -34,7 +36,7 @@ class DesignationController extends Controller
     public function store(Request $request)
     {
         $data = $request->validate([
-            'name' => ['required','string','max:120','unique:designations,name'],
+            'name' => ['required','string','max:120',Rule::unique('designations','name')->where(fn ($q) => $q->where('store_id', (int) storeConfigHelper::storeId()))],
             'status' => ['required', Rule::in(['active','inactive'])],
         ]);
 
@@ -45,8 +47,9 @@ class DesignationController extends Controller
 
     public function update(Request $request, Designation $designation)
     {
+        if ((int) $designation->store_id === 0) return response()->json(['ok'=>false,'message'=>'Shared designations are read-only.'], 422);
         $data = $request->validate([
-            'name' => ['required','string','max:120', Rule::unique('designations','name')->ignore($designation->id)],
+            'name' => ['required','string','max:120', Rule::unique('designations','name')->where(fn ($q) => $q->where('store_id', (int) storeConfigHelper::storeId()))->ignore($designation->id)],
             'status' => ['required', Rule::in(['active','inactive'])],
         ]);
 
@@ -57,6 +60,10 @@ class DesignationController extends Controller
 
     public function destroy(Designation $designation)
     {
+        if ((int) $designation->store_id === 0) return response()->json(['ok'=>false,'message'=>'Shared designations cannot be deleted.'], 422);
+        if (DB::table('vendor_employees')->where('designation_id', $designation->id)->exists()) {
+            return response()->json(['ok'=>false,'message'=>'This designation is assigned to staff and cannot be deleted.'], 422);
+        }
         $designation->delete();
         return response()->json(['ok'=>true,'message'=>'Role deleted successfully.']);
     }

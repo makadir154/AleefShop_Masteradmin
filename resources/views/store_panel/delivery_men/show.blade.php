@@ -9,7 +9,7 @@
                 <p class="text-sm text-gray-500">Delivery man details</p>
             </div>
             <div class="flex gap-2">
-                <a href="{{ route('store-panel.delivery-men.edit', $deliveryMan) }}" class="px-4 py-2 bg-[#006a62] text-white rounded-lg font-bold hover:bg-[#00564f]">Edit</a>
+                <a href="{{ route('store-panel.delivery-men.edit', $deliveryMan) }}" class="px-4 py-2 bg-[#107980] text-white rounded-lg font-bold hover:bg-[#0d665d]">Edit</a>
                 <a href="{{ route('store-panel.delivery-men.index') }}" class="px-4 py-2 border rounded-lg font-bold hover:bg-gray-50">Back</a>
             </div>
         </div>

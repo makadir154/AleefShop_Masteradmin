@@ -200,13 +200,13 @@ class DashboardController extends Controller
 
         $deliveryMen = Helpers::deliverymen_list_formatting($deliveryMen);
 
-        $module_type = Config::get('module.current_module_type');
+        $module_type = $this->dashboardModuleType();
         return view("admin-views.dashboard-{$module_type}", compact('data','reviews','this_month','user_data','neutral_reviews','good_reviews','negative_reviews','positive_reviews','employees','active_deliveryman','deliveryMen','inactive_deliveryman','newly_joined_deliveryman','delivery_man', 'total_sell', 'commission', 'delivery_commission', 'params','module_type', 'customers','active_customers','blocked_customers', 'newly_joined','last_year_users', 'blocked_deliveryman'));
     }
 
     public function transaction_dashboard(Request $request)
     {
-        $module_type = Config::get('module.current_module_type');
+        $module_type = $this->dashboardModuleType();
         return view("admin-views.dashboard-{$module_type}");
     }
 
@@ -278,7 +278,7 @@ class DashboardController extends Controller
 
         $deliveryMen = Helpers::deliverymen_list_formatting($deliveryMen);
 
-        $module_type = Config::get('module.current_module_type');
+        $module_type = $this->dashboardModuleType();
         return view("admin-views.dashboard-{$module_type}", compact('data','active_deliveryman','deliveryMen','unavailable_deliveryman','available_deliveryman','inactive_deliveryman','newly_joined_deliveryman','delivery_man', 'total_sell', 'commission', 'delivery_commission','label', 'params','module_type','suspend_deliveryman'));
     }
 
@@ -299,7 +299,7 @@ class DashboardController extends Controller
         $commission = $data['commission'];
         $delivery_commission = $data['delivery_commission'];
         $label = $data['label'];
-        $module_type = Config::get('module.current_module_type');
+        $module_type = $this->dashboardModuleType();
         if($module_type == 'settings'){
             return redirect()->route('admin.business-settings.business-setup');
         }
@@ -323,7 +323,7 @@ class DashboardController extends Controller
             $store_ids = Store::where(['module_id' => $params['module_id']])->pluck('id')->toArray();
         }
         $data = self::order_stats_calc($params['zone_id'], $params['module_id']);
-        $module_type = Config::get('module.current_module_type');
+        $module_type = $this->dashboardModuleType();
         if ($module_type == 'parcel') {
             return response()->json([
                 'view' => view('admin-views.partials._dashboard-order-stats-parcel', compact('data'))->render()
@@ -358,7 +358,7 @@ class DashboardController extends Controller
         $top_customers = $data['top_customers'];
         $top_sell = $data['top_sell'];
         $delivery_commission = $data['delivery_commission'];
-        $module_type = Config::get('module.current_module_type');
+        $module_type = $this->dashboardModuleType();
 
         return response()->json([
             'popular_restaurants' => view('admin-views.partials._popular-restaurants', compact('popular'))->render(),
@@ -405,7 +405,7 @@ class DashboardController extends Controller
         $top_customers = $data['top_customers'];
         $top_sell = $data['top_sell'];
         $delivery_commission = $data['delivery_commission'];
-        $module_type = Config::get('module.current_module_type');
+        $module_type = $this->dashboardModuleType();
 
         return response()->json([
             'popular_restaurants' => view('admin-views.partials._popular-restaurants', compact('popular'))->render(),
@@ -438,7 +438,7 @@ class DashboardController extends Controller
         session()->put('dash_params', $params);
 
         $data = self::user_overview_calc($params['zone_id'], $params['module_id']);
-        $module_type = Config::get('module.current_module_type');
+        $module_type = $this->dashboardModuleType();
         if ($module_type == 'parcel') {
             return response()->json([
                 'view' => view('admin-views.partials._user-overview-chart-parcel', compact('data'))->render()
@@ -470,7 +470,7 @@ class DashboardController extends Controller
     public function order_stats_calc($zone_id, $module_id)
     {
         $params = session('dash_params');
-        $module_type = Config::get('module.current_module_type');
+        $module_type = $this->dashboardModuleType();
         $country_code = $params['country_code'] ?? 'all';
 
         if ($module_id && $params['statistics_type'] == 'today') {
@@ -1085,4 +1085,19 @@ class DashboardController extends Controller
         $dash_data['label'] = $label;
         return $dash_data;
     }
+
+    /**
+     * Normalize custom module aliases to the dashboard/view types shipped with
+     * the admin panel. Restaurant stores use the existing food dashboard.
+     */
+    private function dashboardModuleType(): string
+    {
+        $moduleType = (string) Config::get('module.current_module_type');
+
+        return match (strtolower($moduleType)) {
+            'restaurant' => 'food',
+            default => $moduleType,
+        };
+    }
+
 }

@@ -3,6 +3,9 @@
 namespace App\Http\Controllers\StorePanel;
 
 use App\Models\StorePanel\RestaurantOrder;
+use App\Models\StorePanel\User;
+use App\StorePanel\Services\LoyaltyPointService;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Http\Request;
 
 class ResturentOrderController extends Controller
@@ -23,7 +26,7 @@ class ResturentOrderController extends Controller
         $perPage = max(10, min($perPage, 100));
 
         $items = RestaurantOrder::query()
-            ->with(['table:id,name', 'waiter:id,name', 'items:id,restaurant_order_id,product_name,qty,total'])
+            ->with(['table:id,name', 'waiter:id,f_name,l_name', 'items:id,restaurant_order_id,product_name,qty,total'])
             ->when($q, function ($qr) use ($q) {
                 $qr->where(function ($w) use ($q) {
                     $w->where('order_no', 'like', "%{$q}%")
@@ -57,17 +60,52 @@ class ResturentOrderController extends Controller
         if ($order->status === 'paid') {
             return response()->json([
                 'ok' => false,
-                'message' => 'Paid order cannot be deleted.',
+                'message' => 'Paid order cannot be cancelled.',
             ], 422);
         }
 
-        $order->items()->delete();
-        $order->delete();
+        return DB::transaction(function () use ($order) {
+            $order = RestaurantOrder::query()->whereKey($order->id)->lockForUpdate()->firstOrFail();
+            $redeemed = max(0, (float) ($order->point_redeemed ?? 0));
 
-        return response()->json([
-            'ok' => true,
-            'message' => 'Restaurant order deleted successfully.',
-        ]);
+            if ($order->customer_id && $redeemed > 0) {
+                $customer = User::query()->whereKey($order->customer_id)->lockForUpdate()->first();
+                if ($customer) {
+                    LoyaltyPointService::credit(
+                        $customer,
+                        $redeemed,
+                        $order->order_no,
+                        'restaurant_cancel_redeem_refund',
+                        ['restaurant_order_id' => $order->id],
+                        'admin_adjustment'
+                    );
+                }
+            }
+
+            $tableId = $order->restaurant_table_id;
+            $order->update([
+                'status' => 'cancelled',
+                'point_redeemed' => 0,
+                'point_discount_amount' => 0,
+            ]);
+
+            if ($tableId) {
+                $amount = RestaurantOrder::query()
+                    ->where('restaurant_table_id', $tableId)
+                    ->whereNotIn('status', ['paid', 'cancelled'])
+                    ->sum('due_amount');
+
+                \App\Models\StorePanel\RestaurantTable::query()->whereKey($tableId)->update([
+                    'running_amount' => $amount,
+                    'status' => $amount > 0 ? 'occupied' : 'available',
+                ]);
+            }
+
+            return response()->json([
+                'ok' => true,
+                'message' => 'Restaurant order cancelled successfully.',
+            ]);
+        });
     }
 
     public function print(RestaurantOrder $order)

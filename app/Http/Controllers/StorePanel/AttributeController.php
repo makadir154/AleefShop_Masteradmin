@@ -4,6 +4,8 @@ namespace App\Http\Controllers\StorePanel;
 
 use App\Models\StorePanel\ProductAttribute;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+use App\StorePanel\Helpers\storeConfigHelper;
 
 class AttributeController extends Controller
 {
@@ -51,6 +53,7 @@ class AttributeController extends Controller
 
     public function update(Request $request, ProductAttribute $attribute)
     {
+        if ($this->attributeUsedByOtherStore($attribute->id)) return response()->json(['ok'=>false,'message'=>'This shared attribute is used by another store and cannot be renamed here.'], 422);
         $validated = $request->validate([
             'name' => ['required', 'string', 'max:100'],
         ]);
@@ -68,6 +71,9 @@ class AttributeController extends Controller
 
     public function destroy(ProductAttribute $attribute)
     {
+        if ($this->attributeUsed($attribute->id)) {
+            return response()->json(['ok'=>false,'message'=>'This attribute is used by products and cannot be deleted.'], 422);
+        }
         $attribute->delete();
 
         return response()->json([

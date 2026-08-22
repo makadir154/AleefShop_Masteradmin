@@ -12,10 +12,16 @@ class OrderDetailSeeder extends Seeder
      *
      * @return void
      */
-    public function run()
+    public function run(): void
     {
+        if (! app()->environment(['local', 'testing'])) {
+            $this->command?->warn('OrderDetailSeeder skipped outside local/testing.');
+
+            return;
+        }
+
         OrderDetail::factory()
-        ->count(10000)
-        ->create();
+            ->count(min(10000, max(0, (int) env('DEMO_ORDER_DETAIL_COUNT', 200))))
+            ->create();
     }
 }

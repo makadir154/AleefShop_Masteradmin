@@ -29,13 +29,14 @@
     </script>
 
     <style>
+        :root { --primary:#107980; --primary-dark:#0d665d; --primary-soft:rgba(16,121,128,.10); }
         html,
         body {
             height: 100%;
         }
 
         body {
-            font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif;
+            font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, Arial, sans-serif;
             background: #f1f5f9;
             color: #0f172a;
         }
@@ -205,7 +206,27 @@
                 align-items: stretch;
             }
         }
-    </style>
+    
+        /* Unified Store Panel action/control standard */
+        input:not([type="checkbox"]):not([type="radio"]):not([type="file"]), select, .form-control:not(textarea), .form-select, .search-input {
+            height:30px!important; min-height:30px!important; max-height:30px!important;
+        }
+        .btn:not(.search-select-toggle) {
+            height:30px!important; min-height:30px!important; max-height:30px!important;
+            background:var(--primary)!important; border-color:var(--primary)!important; color:#fff!important;
+            padding:2px 8px!important;
+        }
+        .btn:not(.search-select-toggle):hover { background:var(--primary-dark)!important; border-color:var(--primary-dark)!important; color:#fff!important; }
+</style>
+
+<style id="store-panel-unified-controls">
+body,button,input,select,textarea{font-family:Inter,ui-sans-serif,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif!important}
+button:not(.search-select-toggle),.btn:not(.search-select-toggle),a.btn,a[role="button"],input[type="button"],input[type="submit"]{height:30px!important;min-height:30px!important;max-height:30px!important;padding:3px 9px!important;background:#107980!important;border-color:#107980!important;color:#fff!important;border-radius:3px!important;box-shadow:none!important;display:inline-flex!important;align-items:center!important;justify-content:center!important;line-height:22px!important}
+button:not(.search-select-toggle):hover,.btn:not(.search-select-toggle):hover,a.btn:hover,a[role="button"]:hover,input[type="button"]:hover,input[type="submit"]:hover{background:#0d665d!important;border-color:#0d665d!important;color:#fff!important}
+input:not([type="checkbox"]):not([type="radio"]):not([type="file"]):not([type="hidden"]),select,.form-control:not(textarea),.form-select,.search-input{height:30px!important;min-height:30px!important;max-height:30px!important;border-radius:3px!important}
+table th,table td{padding-top:4px!important;padding-bottom:4px!important}
+</style>
+    <link rel="stylesheet" href="{{ asset('store-panel/assets/standalone-theme.css') }}">
 </head>
 
 <body class="h-full overflow-hidden">
@@ -672,6 +693,8 @@
             $("#productSearch").focus();
         })();
     </script>
+
+    @include('store-panel::layouts.partials.footer')
 </body>
 
 </html>

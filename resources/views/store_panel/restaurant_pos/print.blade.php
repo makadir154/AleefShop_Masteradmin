@@ -11,7 +11,7 @@
         }
 
         body {
-            font-family: Arial, sans-serif;
+            font-family: Inter, "Segoe UI", Arial, sans-serif;
             font-size: 12px;
             width: 280px;
             margin: 0 auto;

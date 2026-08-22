@@ -31,7 +31,7 @@
             padding: 0;
             background: #ffffff;
             color: #111111;
-            font-family: Arial, Helvetica, sans-serif;
+            font-family: Inter, "Segoe UI", Arial, Helvetica, sans-serif;
             font-size: 12px;
             line-height: 1.35;
         }

@@ -1,4 +1,14 @@
 <?php
+
 namespace App\Models\StorePanel;
-use Illuminate\Database\Eloquent\Model;
-class StoreActivityLog extends Model { protected $guarded=['id']; protected $casts=['meta'=>'array','occurred_at'=>'datetime']; }
+
+class StoreActivityLog extends StoreScopedModel
+{
+    protected $guarded = ['id'];
+
+    protected $casts = [
+        'request_data' => 'array',
+        'response_status' => 'integer',
+        'duration_ms' => 'integer',
+    ];
+}

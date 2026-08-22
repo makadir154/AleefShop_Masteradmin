@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\StorePanel;
 
 use App\Models\StorePanel\PaymentMethod;
+use App\StorePanel\Helpers\storeConfigHelper;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
 use Illuminate\Support\Str;
@@ -51,48 +52,49 @@ class PaymentMethodController extends Controller
 
     public function store(Request $request)
     {
+        $normalizedCode = Str::slug((string) ($request->input('code') ?: $request->input('name')));
+        $request->merge(['code' => $normalizedCode]);
+
         $v = $request->validate([
-            'name'   => ['required','string','max:120','unique:payment_methods,name'],
-            'code'   => ['nullable','string','max:40','unique:payment_methods,code'],
+            'name'   => ['required','string','max:120', Rule::unique('payment_methods','name')->where(fn ($q) => $q->where('store_id', storeConfigHelper::storeId()))],
+            'code'   => ['required','string','max:40', Rule::unique('payment_methods','code')->where(fn ($q) => $q->whereIn('store_id', [0, storeConfigHelper::storeId()]))],
             'type'   => ['required', Rule::in(['cash','bank','mobile','card','other'])],
             'status' => ['required', Rule::in(['active','inactive'])],
         ]);
 
-        $v['code'] = $v['code'] ? Str::slug($v['code']) : Str::slug($v['name']);
         $v['is_active'] = $v['status'] === 'active';
         unset($v['status']);
-
         PaymentMethod::create($v);
 
-        return response()->json([
-            'ok' => true,
-            'message' => 'Payment method created successfully.',
-        ]);
+        return response()->json(['ok' => true, 'message' => 'Payment method created successfully.']);
     }
 
     public function update(Request $request, PaymentMethod $paymentMethod)
     {
+        if ((int) $paymentMethod->store_id === 0) {
+            return response()->json(['ok' => false, 'message' => 'Shared payment methods are read-only. Create a store-specific method instead.'], 422);
+        }
+
+        $normalizedCode = Str::slug((string) ($request->input('code') ?: $request->input('name')));
+        $request->merge(['code' => $normalizedCode]);
+
         $v = $request->validate([
-            'name'   => ['required','string','max:120', Rule::unique('payment_methods','name')->ignore($paymentMethod->id)],
-            'code'   => ['nullable','string','max:40', Rule::unique('payment_methods','code')->ignore($paymentMethod->id)],
+            'name'   => ['required','string','max:120', Rule::unique('payment_methods','name')->where(fn ($q) => $q->where('store_id', storeConfigHelper::storeId()))->ignore($paymentMethod->id)],
+            'code'   => ['required','string','max:40', Rule::unique('payment_methods','code')->where(fn ($q) => $q->whereIn('store_id', [0, storeConfigHelper::storeId()]))->ignore($paymentMethod->id)],
             'type'   => ['required', Rule::in(['cash','bank','mobile','card','other'])],
             'status' => ['required', Rule::in(['active','inactive'])],
         ]);
 
-        $v['code'] = $v['code'] ? Str::slug($v['code']) : Str::slug($v['name']);
         $v['is_active'] = $v['status'] === 'active';
         unset($v['status']);
-
         $paymentMethod->update($v);
 
-        return response()->json([
-            'ok' => true,
-            'message' => 'Payment method updated successfully.',
-        ]);
+        return response()->json(['ok' => true, 'message' => 'Payment method updated successfully.']);
     }
 
     public function destroy(PaymentMethod $paymentMethod)
     {
+        if ((int) $paymentMethod->store_id === 0) return response()->json(['ok'=>false,'message'=>'Shared payment methods cannot be deleted.'], 422);
         if ($paymentMethod->accounts()->exists()
             || \Illuminate\Support\Facades\DB::table('sale_payments')->where('payment_method_id', $paymentMethod->id)->exists()
             || \Illuminate\Support\Facades\DB::table('customer_payments')->where('payment_method_id', $paymentMethod->id)->exists()

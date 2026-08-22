@@ -8,6 +8,7 @@ use App\Models\AddOn;
 use App\Models\Order;
 use App\Models\Store;
 use App\Models\Module;
+use App\Models\Currency;
 use App\Models\Vendor;
 use App\Models\Message;
 use App\Models\UserInfo;
@@ -40,6 +41,7 @@ use Maatwebsite\Excel\Facades\Excel;
 use Rap2hpoutre\FastExcel\FastExcel;
 use Illuminate\Support\Facades\Config;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\Rules\Password;
 use App\Exports\DisbursementHistoryExport;
@@ -53,6 +55,7 @@ use App\Mail\Store\StoreBuyCoinMail;
 use App\Services\StoreCoinService;
 use App\Services\StoreDefaultSetupService;
 use App\Http\Requests\Admin\StoreAddRequest;
+use App\Http\Requests\Admin\StoreUpdateRequest;
 
 class VendorController extends Controller
 {
@@ -75,6 +78,12 @@ class VendorController extends Controller
 
         $zones = $zonesQuery->get(['id', 'name', 'display_name']);
         $currentModule = Module::query()->find(Config::get('module.current_module_id'));
+        $modules = Module::query()->active()->orderBy('module_name')->get(['id', 'module_name', 'module_type', 'description']);
+        $currencies = Currency::query()->active()->orderByDesc('is_default')->orderBy('currency_code')->get();
+        $defaultCurrency = $currencies->firstWhere('is_default', true)?->currency_code
+            ?: \App\Models\Country::query()->where('is_default', true)->value('currency_code')
+            ?: session('selected_currency')
+            ?: 'BDT';
 
         $defaultLocationValue = BusinessSetting::where('key', 'default_location')->value('value');
         $defaultLocation = json_decode((string) $defaultLocationValue, true);
@@ -90,6 +99,9 @@ class VendorController extends Controller
             'languages',
             'zones',
             'currentModule',
+            'modules',
+            'currencies',
+            'defaultCurrency',
             'defaultLocation',
             'mapApiKey'
         ));
@@ -98,10 +110,10 @@ class VendorController extends Controller
     public function store(StoreAddRequest $request)
     {
         $validated = $request->validated();
-        $module = Module::query()->find(Config::get('module.current_module_id'));
+        $module = Module::query()->active()->find((int) $validated['module_id']);
 
         if (!$module) {
-            Toastr::error(translate('Please select a valid module before adding a store.'));
+            Toastr::error(translate('Please select a valid active module before adding a store.'));
             return back()->withInput();
         }
 
@@ -125,12 +137,13 @@ class VendorController extends Controller
 
         $logoName = null;
         $coverName = 'def.png';
+        $publicAssetFolder = $this->uniqueStorePublicFolder($storeName);
 
         try {
-            $logoName = $this->uploadStoreAsset($request->file('logo'), 'store/');
+            $logoName = $this->uploadPublicStoreAsset($request->file('logo'), $publicAssetFolder, 'logo');
 
             if ($request->hasFile('cover_photo')) {
-                $coverName = $this->uploadStoreAsset($request->file('cover_photo'), 'store/cover/');
+                $coverName = $this->uploadPublicStoreAsset($request->file('cover_photo'), $publicAssetFolder, 'cover');
             }
 
             $store = DB::transaction(function () use (
@@ -183,7 +196,9 @@ class VendorController extends Controller
                     $validated['delivery_time_type']
                 );
                 $store->module_id = $module->id;
+                $store->store_category = $module->module_type;
                 $store->country_code = strtoupper((string) $countryCode);
+                $store->currency_code = strtoupper((string) $validated['currency_code']);
                 $store->status = 1;
                 $store->active = 1;
                 $store->saveOrFail();
@@ -252,10 +267,10 @@ class VendorController extends Controller
             }, 3);
         } catch (\Throwable $exception) {
             if ($logoName) {
-                Helpers::check_and_delete('store/', $logoName);
+                $this->deletePublicStoreAsset($logoName);
             }
             if ($coverName && $coverName !== 'def.png') {
-                Helpers::check_and_delete('store/cover/', $coverName);
+                $this->deletePublicStoreAsset($coverName);
             }
 
             report($exception);
@@ -269,7 +284,20 @@ class VendorController extends Controller
         return redirect()->route('admin.store.view', ['store' => $store->id]);
     }
 
-    private function uploadStoreAsset($file, string $directory): string
+    private function uniqueStorePublicFolder(string $storeName): string
+    {
+        $base = Str::slug($storeName) ?: 'store';
+        $folder = $base;
+        $counter = 2;
+
+        while (File::isDirectory(public_path('store/' . $folder))) {
+            $folder = $base . '-' . $counter++;
+        }
+
+        return $folder;
+    }
+
+    private function uploadPublicStoreAsset($file, string $storeFolder, string $type): string
     {
         if (!$file || !$file->isValid()) {
             throw new \RuntimeException('The uploaded store image is invalid.');
@@ -278,189 +306,457 @@ class VendorController extends Controller
         $extension = strtolower((string) $file->getClientOriginalExtension());
         $extension = $extension === 'jpeg' ? 'jpg' : $extension;
         $allowedExtensions = ['jpg', 'png', 'webp'];
-
         if (!in_array($extension, $allowedExtensions, true)) {
             throw new \RuntimeException('Unsupported store image format.');
         }
 
-        $fileName = now()->format('Y-m-d') . '-' . Str::uuid() . '.' . $extension;
-        $disk = Storage::disk(Helpers::getDisk());
+        $type = in_array($type, ['logo', 'cover'], true) ? $type : 'other';
+        $relativeDirectory = trim($storeFolder, '/') . '/' . $type;
+        $absoluteDirectory = public_path('store/' . $relativeDirectory);
+        File::ensureDirectoryExists($absoluteDirectory, 0755, true);
 
-        if (!$disk->exists($directory)) {
-            $disk->makeDirectory($directory);
-        }
-
-        $stored = $disk->putFileAs($directory, $file, $fileName);
-
-        if (!$stored) {
+        $fileName = now()->format('YmdHis') . '-' . Str::lower(Str::random(10)) . '.' . $extension;
+        if (!$file->move($absoluteDirectory, $fileName)) {
             throw new \RuntimeException('Store image upload failed.');
         }
 
-        return $fileName;
+        return $relativeDirectory . '/' . $fileName;
+    }
+
+    private function deletePublicStoreAsset(?string $relativePath): void
+    {
+        if (!$relativePath || !str_contains($relativePath, '/')) {
+            return;
+        }
+
+        $path = public_path('store/' . ltrim($relativePath, '/'));
+        if (File::isFile($path)) {
+            File::delete($path);
+        }
+    }
+
+
+    private function deleteStoreAsset(?string $relativePath, string $legacyDirectory): void
+    {
+        if (!$relativePath || $relativePath === 'def.png') {
+            return;
+        }
+
+        if (str_contains((string) $relativePath, '/')) {
+            $this->deletePublicStoreAsset($relativePath);
+            return;
+        }
+
+        Helpers::check_and_delete($legacyDirectory, $relativePath);
+    }
+
+    public function loginToStorePanel(Store $store)
+    {
+        abort_unless(auth('admin')->check(), 403);
+        abort_unless((int) $store->status === 1 && (int) $store->active === 1, 422, 'Store is not active.');
+
+        \App\StorePanel\Helpers\storeConfigHelper::setStore($store);
+        session()->put('selected_currency', strtoupper((string) ($store->currency_code ?: session('selected_currency', 'BDT'))));
+        session()->put('current_module', (int) $store->module_id);
+        session()->put('current_module_id', (int) $store->module_id);
+
+        return redirect()->route('store-panel.home');
     }
 
     public function edit($id)
     {
-        if(env('APP_MODE')=='demo' && $id == 2)
-        {
+        if (env('APP_MODE') === 'demo' && (int) $id === 2) {
             Toastr::warning(translate('messages.you_can_not_edit_this_store_please_add_a_new_store_to_edit'));
             return back();
         }
-        $store = Store::withoutGlobalScope('translate')->findOrFail($id);
-        return view('admin-views.vendor.edit', compact('store'));
+
+        $store = Store::withoutGlobalScope('translate')
+            ->with(['translations', 'vendor.userinfo'])
+            ->findOrFail($id);
+
+        $languageSetting = BusinessSetting::where('key', 'language')->value('value');
+        $languages = json_decode((string) $languageSetting, true);
+        $languages = is_array($languages)
+            ? array_values(array_unique(array_filter(
+                $languages,
+                static fn ($lang) => is_string($lang) && $lang !== 'default'
+            )))
+            : [];
+
+        $zonesQuery = Zone::query()->active()->orderBy('name');
+
+        if (auth('admin')->user()?->zone_id) {
+            $zonesQuery->whereKey(auth('admin')->user()->zone_id);
+        }
+
+        $zones = $zonesQuery->get(['id', 'name', 'display_name']);
+
+        $modules = Module::query()
+            ->where(function ($query) use ($store) {
+                $query->where('status', 1)->orWhere('id', $store->module_id);
+            })
+            ->orderBy('module_name')
+            ->get(['id', 'module_name', 'module_type', 'description', 'status']);
+
+        $currentModule = $modules->firstWhere('id', (int) $store->module_id);
+        $currencies = Currency::query()
+            ->active()
+            ->orderByDesc('is_default')
+            ->orderBy('currency_code')
+            ->get();
+
+        $defaultCurrency = strtoupper((string) (
+            $store->currency_code
+            ?: $currencies->firstWhere('is_default', true)?->currency_code
+            ?: session('selected_currency')
+            ?: 'BDT'
+        ));
+
+        $defaultLocation = [
+            'lat' => (float) ($store->latitude ?: 23.757989),
+            'lng' => (float) ($store->longitude ?: 90.360587),
+        ];
+
+        $mapApiKey = (string) (BusinessSetting::where('key', 'map_api_key')->value('value') ?? '');
+
+        return view('admin-views.vendor.edit', compact(
+            'store',
+            'languages',
+            'zones',
+            'currentModule',
+            'modules',
+            'currencies',
+            'defaultCurrency',
+            'defaultLocation',
+            'mapApiKey'
+        ));
     }
 
-    public function update(Request $request, Store $store)
+    public function update(StoreUpdateRequest $request, Store $store)
     {
-        $validator = Validator::make($request->all(), [
-            'f_name' => 'required|max:100',
-            'l_name' => 'nullable|max:100',
-            'name' => 'required|max:191',
-            'email' => 'required|unique:vendors,email,'.$store->vendor->id,
-            'phone' => 'required|regex:/^([0-9\s\-\+\(\)]*)$/|min:10|max:20|unique:vendors,phone,'.$store->vendor->id,
-            'zone_id'=>'required',
-            'latitude' => 'required',
-            'longitude' => 'required',
-            'tax' => 'required',
-            'password' => ['nullable', Password::min(8)->mixedCase()->letters()->numbers()->symbols()->uncompromised(),function ($attribute, $value, $fail) {
-                if (strpos($value, ' ') !== false) {
-                    $fail('The :attribute cannot contain white spaces.');
-                }
-            },],
-            'minimum_delivery_time' => 'required',
-            'maximum_delivery_time' => 'required',
-            'delivery_time_type'=>'required'
-        ], [
-            'f_name.required' => translate('messages.first_name_is_required')
-        ]);
+        $validated = $request->validated();
 
-        if($request->zone_id)
-        {
-            $zone = Zone::query()
-            ->whereContains('coordinates', new Point($request->latitude, $request->longitude, POINT_SRID))
-            ->where('id',$request->zone_id)
-            ->first();
-            if(!$zone){
-                $validator->getMessageBag()->add('latitude', translate('messages.coordinates_out_of_zone'));
-                return back()->withErrors($validator)
-                        ->withInput();
-            }
-        }
-        if ($request->delivery_time_type == 'min') {
-            $minimum_delivery_time = (int) $request->input('minimum_delivery_time');
-            if ($minimum_delivery_time < 10) {
-                $validator->getMessageBag()->add('minimum_delivery_time', translate('messages.minimum_delivery_time_should_be_more_than_10_min'));
-                return back()->withErrors($validator)
-                        ->withInput();
-            }
+        $targetModule = Module::query()->active()->find((int) $validated['module_id']);
+
+        if (!$targetModule) {
+            Toastr::error(translate('Please select a valid active module.'));
+            return back()->withInput();
         }
 
-        if ($validator->fails()) {
-            return back()
-                    ->withErrors($validator)
-                    ->withInput();
-        }
-        $vendor = Vendor::findOrFail($store->vendor->id);
-        $vendor->f_name = $request->f_name;
-        $vendor->l_name = $request->l_name;
-        $vendor->email = $request->email;
-        $vendor->phone = $request->phone;
-        $vendor->password = strlen($request->password)>1?bcrypt($request->password):$store->vendor->password;
-        $vendor->save();
+        $zone = Zone::query()
+            ->with('countryRelation')
+            ->findOrFail((int) $validated['zone_id']);
 
-        $slug = Str::slug($request->name[array_search('default', $request->lang)]);
-        $store->slug = $store->slug? $store->slug :"{$slug}{$store->id}";
-        $store->email = $request->email;
-        $store->phone = $request->phone;
-        $store->logo = $request->has('logo') ? Helpers::update('store/', $store->logo, 'png', $request->file('logo')) : $store->logo;
-        $store->cover_photo = $request->has('cover_photo') ? Helpers::update('store/cover/', $store->cover_photo, 'png', $request->file('cover_photo')) : $store->cover_photo;
-        $store->name = $request->name[array_search('default', $request->lang)];
-        $store->address = $request->address[array_search('default', $request->lang)];
-        $store->latitude = $request->latitude;
-        $store->longitude = $request->longitude;
-        $store->zone_id = $request->zone_id;
-        
-        // Update country_code with fallback logic
-        if ($request->has('country_code') && $request->country_code) {
-            $store->country_code = $request->country_code;
-        } elseif (!$store->country_code) {
-            // If country_code is not set, try to get from session
-            if (session('selected_country') && session('selected_country') !== 'all') {
-                $store->country_code = session('selected_country');
-            } else {
-                // Fallback to default country
-                $defaultCountry = \App\Models\Country::where('is_default', true)->first();
-                $store->country_code = $defaultCountry ? $defaultCountry->iso2 : 'AE';
-            }
-        }
-        
-        $store->currency_code = $request->currency_code;
-        $store->tax = $request->tax;
-        $store->is_affiliate_enable = $request->is_affiliate_enable ? true : false;
-        $store->delivery_time = $request->minimum_delivery_time .'-'. $request->maximum_delivery_time.' '.$request->delivery_time_type;
-        $store->save();
-        $default_lang = str_replace('_', '-', app()->getLocale());
-        foreach($request->lang as $index=>$key)
-        {
-            if($default_lang == $key && !($request->name[$index])){
-                if ($key != 'default') {
-                    Translation::updateOrInsert(
-                        [
-                            'translationable_type' => 'App\Models\Store',
-                            'translationable_id' => $store->id,
-                            'locale' => $key,
-                            'key' => 'name'
-                        ],
-                        ['value' => $store->name]
-                    );
-                }
-            }else{
+        $defaultIndex = array_search('default', $validated['lang'], true);
+        $defaultIndex = $defaultIndex === false ? 0 : $defaultIndex;
 
-                if ($request->name[$index] && $key != 'default') {
-                    Translation::updateOrInsert(
-                        ['translationable_type'  => 'App\Models\Store',
-                            'translationable_id'    => $store->id,
-                            'locale'                => $key,
-                            'key'                   => 'name'],
-                        ['value'                 => $request->name[$index]]
-                    );
-                }
-            }
-            if($default_lang == $key && !($request->address[$index])){
-                if ($key != 'default') {
-                    Translation::updateOrInsert(
-                        [
-                            'translationable_type' => 'App\Models\Store',
-                            'translationable_id' => $store->id,
-                            'locale' => $key,
-                            'key' => 'address'
-                        ],
-                        ['value' => $store->address]
-                    );
-                }
-            }else{
+        $storeName = trim((string) ($validated['name'][$defaultIndex] ?? $validated['name'][0] ?? ''));
+        $storeAddress = trim((string) ($validated['address'][$defaultIndex] ?? $validated['address'][0] ?? ''));
+        $newCurrency = strtoupper((string) $validated['currency_code']);
+        $oldCurrency = strtoupper((string) ($store->currency_code ?: $newCurrency));
+        $moduleChanged = (int) $store->module_id !== (int) $targetModule->id;
 
-                if ($request->address[$index] && $key != 'default') {
-                    Translation::updateOrInsert(
-                        ['translationable_type'  => 'App\Models\Store',
-                            'translationable_id'    => $store->id,
-                            'locale'                => $key,
-                            'key'                   => 'address'],
-                        ['value'                 => $request->address[$index]]
-                    );
-                }
+        if ($newCurrency !== $oldCurrency && $this->storeHasFinancialActivity($store->id)) {
+            return back()->withErrors([
+                'currency_code' => translate(
+                    'Store currency cannot be changed after financial transactions exist. '
+                    . 'This protects historical sale, purchase and accounting values.'
+                ),
+            ])->withInput();
+        }
+
+        $assetFolder = Str::slug($storeName) ?: ('store-' . $store->id);
+        $newLogo = null;
+        $newCover = null;
+
+        try {
+            if ($request->hasFile('logo')) {
+                $newLogo = $this->uploadPublicStoreAsset($request->file('logo'), $assetFolder, 'logo');
             }
+
+            if ($request->hasFile('cover_photo')) {
+                $newCover = $this->uploadPublicStoreAsset($request->file('cover_photo'), $assetFolder, 'cover');
+            }
+        } catch (\Throwable $exception) {
+            report($exception);
+            Toastr::error(translate('Store image upload failed. Please try again.'));
+            return back()->withInput();
         }
-        if ($vendor->userinfo) {
-            $userinfo = $vendor->userinfo;
-            $userinfo->f_name = $store->name;
-            $userinfo->l_name = '';
-            $userinfo->email = $store->email;
-            $userinfo->image = $store->logo;
-            $userinfo->save();
+
+        $oldLogo = $store->logo;
+        $oldCover = $store->cover_photo;
+
+        try {
+            DB::transaction(function () use (
+                $validated,
+                $request,
+                $store,
+                $targetModule,
+                $zone,
+                $storeName,
+                $storeAddress,
+                $newCurrency,
+                $oldCurrency,
+                $moduleChanged,
+                $newLogo,
+                $newCover
+            ) {
+                $lockedStore = Store::query()
+                    ->withoutGlobalScope('translate')
+                    ->lockForUpdate()
+                    ->findOrFail($store->id);
+
+                $vendor = Vendor::query()
+                    ->lockForUpdate()
+                    ->findOrFail($lockedStore->vendor_id);
+
+                if ($newCurrency !== $oldCurrency) {
+                    DB::table('items')
+                        ->where('store_id', $lockedStore->id)
+                        ->update(['currency_code' => $newCurrency]);
+
+                    if (\Illuminate\Support\Facades\Schema::hasTable('warehouses')) {
+                        DB::table('warehouses')
+                            ->where('store_id', $lockedStore->id)
+                            ->update(['currency_code' => $newCurrency]);
+                    }
+                }
+
+                if ($moduleChanged) {
+                    $this->synchronizeStoreModule($lockedStore, $targetModule);
+                } else {
+                    $lockedStore->module_id = $targetModule->id;
+                    $lockedStore->store_category = $targetModule->module_type;
+                }
+
+                $vendor->f_name = $validated['f_name'];
+                $vendor->l_name = $validated['l_name'] ?: null;
+                $vendor->email = $validated['email'];
+                $vendor->phone = $validated['phone'];
+
+                if (!empty($validated['password'])) {
+                    $vendor->password = bcrypt($validated['password']);
+                }
+
+                $vendor->saveOrFail();
+
+                $countryCode = $zone->countryRelation?->iso2;
+                if (!$countryCode && session('selected_country') && session('selected_country') !== 'all') {
+                    $countryCode = session('selected_country');
+                }
+                if (!$countryCode) {
+                    $countryCode = \App\Models\Country::query()
+                        ->where('is_default', true)
+                        ->value('iso2') ?: ($lockedStore->country_code ?: 'AE');
+                }
+
+                $slug = Str::slug($storeName);
+                $lockedStore->slug = $lockedStore->slug ?: "{$slug}{$lockedStore->id}";
+                $lockedStore->name = $storeName;
+                $lockedStore->address = $storeAddress;
+                $lockedStore->email = $validated['email'];
+                $lockedStore->phone = $validated['phone'];
+                $lockedStore->latitude = (string) $validated['latitude'];
+                $lockedStore->longitude = (string) $validated['longitude'];
+                $lockedStore->zone_id = (int) $validated['zone_id'];
+                $lockedStore->country_code = strtoupper((string) $countryCode);
+                $lockedStore->currency_code = $newCurrency;
+                $lockedStore->tax = (float) $validated['tax'];
+                $lockedStore->is_affiliate_enable = $request->boolean('is_affiliate_enable');
+                $lockedStore->delivery_time = sprintf(
+                    '%d-%d %s',
+                    (int) $validated['minimum_delivery_time'],
+                    (int) $validated['maximum_delivery_time'],
+                    $validated['delivery_time_type']
+                );
+
+                if ($newLogo !== null) {
+                    $lockedStore->logo = $newLogo;
+                }
+                if ($newCover !== null) {
+                    $lockedStore->cover_photo = $newCover;
+                }
+
+                $lockedStore->saveOrFail();
+
+                $defaultLanguage = str_replace('_', '-', app()->getLocale());
+
+                foreach ($validated['lang'] as $index => $language) {
+                    if ($language === 'default') {
+                        continue;
+                    }
+
+                    $translatedName = trim((string) ($validated['name'][$index] ?? ''));
+                    $translatedAddress = trim((string) ($validated['address'][$index] ?? ''));
+
+                    if ($translatedName === '' && $defaultLanguage === $language) {
+                        $translatedName = $storeName;
+                    }
+
+                    if ($translatedAddress === '' && $defaultLanguage === $language) {
+                        $translatedAddress = $storeAddress;
+                    }
+
+                    if ($translatedName !== '') {
+                        Translation::updateOrInsert(
+                            [
+                                'translationable_type' => Store::class,
+                                'translationable_id' => $lockedStore->id,
+                                'locale' => $language,
+                                'key' => 'name',
+                            ],
+                            ['value' => $translatedName]
+                        );
+                    }
+
+                    if ($translatedAddress !== '') {
+                        Translation::updateOrInsert(
+                            [
+                                'translationable_type' => Store::class,
+                                'translationable_id' => $lockedStore->id,
+                                'locale' => $language,
+                                'key' => 'address',
+                            ],
+                            ['value' => $translatedAddress]
+                        );
+                    }
+                }
+
+                if ($vendor->userinfo) {
+                    $userinfo = $vendor->userinfo;
+                    $userinfo->f_name = $lockedStore->name;
+                    $userinfo->l_name = '';
+                    $userinfo->email = $lockedStore->email;
+                    $userinfo->image = $lockedStore->logo;
+                    $userinfo->save();
+                }
+            }, 3);
+        } catch (\Throwable $exception) {
+            if ($newLogo !== null) {
+                $this->deletePublicStoreAsset($newLogo);
+            }
+            if ($newCover !== null) {
+                $this->deletePublicStoreAsset($newCover);
+            }
+
+            report($exception);
+            Toastr::error(translate('Store update failed. Please review the information and try again.'));
+            return back()->withInput();
         }
+
+        if ($newLogo !== null) {
+            $this->deleteStoreAsset($oldLogo, 'store/');
+        }
+        if ($newCover !== null) {
+            $this->deleteStoreAsset($oldCover, 'store/cover/');
+        }
+
+        if (
+            $moduleChanged
+            && (bool) data_get(config('module.' . $targetModule->module_type, []), 'always_open', false)
+            && !StoreSchedule::query()->where('store_id', $store->id)->exists()
+        ) {
+            StoreLogic::insert_schedule($store->id);
+        }
+
         Toastr::success(translate('messages.store_updated_successfully'));
-        return redirect('admin/store/list');
+        return redirect()->route('admin.store.edit', $store->id);
+    }
+
+    private function storeHasFinancialActivity(int $storeId): bool
+    {
+        $schema = \Illuminate\Support\Facades\Schema::class;
+
+        return ($schema::hasTable('sales') && DB::table('sales')->where('store_id', $storeId)->exists())
+            || ($schema::hasTable('store_purchases') && DB::table('store_purchases')->where('store_id', $storeId)->exists())
+            || ($schema::hasTable('purchase_orders') && DB::table('purchase_orders')->where('store_id', $storeId)->exists())
+            || ($schema::hasTable('orders') && DB::table('orders')->where('store_id', $storeId)->exists())
+            || ($schema::hasTable('expenses') && DB::table('expenses')->where('store_id', $storeId)->exists())
+            || ($schema::hasTable('store_journals') && DB::table('store_journals')->where('store_id', $storeId)->exists());
+    }
+
+    private function synchronizeStoreModule(Store $store, Module $targetModule): void
+    {
+        $oldModuleId = (int) $store->module_id;
+        $newModuleId = (int) $targetModule->id;
+
+        if ($oldModuleId === $newModuleId) {
+            $store->store_category = $targetModule->module_type;
+            return;
+        }
+
+        $oldModule = Module::query()->lockForUpdate()->find($oldModuleId);
+        $newModule = Module::query()->lockForUpdate()->findOrFail($newModuleId);
+
+        if ($oldModule && (int) $oldModule->stores_count > 0) {
+            $oldModule->decrement('stores_count');
+        }
+        $newModule->increment('stores_count');
+
+        $store->module_id = $newModuleId;
+        $store->store_category = $newModule->module_type;
+
+        $schema = \Illuminate\Support\Facades\Schema::class;
+        $moduleTables = ['items', 'temp_products', 'coupons', 'item_campaigns', 'reviews'];
+
+        foreach ($moduleTables as $table) {
+            if ($schema::hasTable($table)
+                && $schema::hasColumn($table, 'store_id')
+                && $schema::hasColumn($table, 'module_id')) {
+                DB::table($table)
+                    ->where('store_id', $store->id)
+                    ->update(['module_id' => $newModuleId]);
+            }
+        }
+
+        if ($schema::hasTable('advertisements')) {
+            $updates = ['module_id' => $newModuleId];
+            if ($schema::hasColumn('advertisements', 'module_type')) {
+                $updates['module_type'] = $newModule->module_type;
+            }
+            DB::table('advertisements')
+                ->where('store_id', $store->id)
+                ->update($updates);
+        }
+
+        if ($schema::hasTable('orders')
+            && $schema::hasColumn('orders', 'store_id')
+            && $schema::hasColumn('orders', 'module_id')
+            && $schema::hasColumn('orders', 'order_status')) {
+            DB::table('orders')
+                ->where('store_id', $store->id)
+                ->whereNotIn('order_status', ['delivered', 'canceled', 'refunded', 'failed'])
+                ->update(['module_id' => $newModuleId]);
+        }
+
+        if ($schema::hasTable('categories')) {
+            $validCategoryIds = DB::table('categories')
+                ->where('module_id', $newModuleId)
+                ->pluck('id')
+                ->all();
+
+            foreach (['items', 'temp_products', 'item_campaigns'] as $table) {
+                if (!$schema::hasTable($table)
+                    || !$schema::hasColumn($table, 'store_id')
+                    || !$schema::hasColumn($table, 'category_id')) {
+                    continue;
+                }
+
+                $query = DB::table($table)
+                    ->where('store_id', $store->id)
+                    ->whereNotNull('category_id');
+
+                if ($validCategoryIds !== []) {
+                    $query->whereNotIn('category_id', $validCategoryIds);
+                }
+
+                $updates = ['category_id' => null];
+                if ($schema::hasColumn($table, 'category_ids')) {
+                    $updates['category_ids'] = '[]';
+                }
+                $query->update($updates);
+            }
+        }
     }
 
     public function destroy(Request $request, Store $store)
@@ -480,10 +776,8 @@ class VendorController extends Controller
         Helpers::check_and_delete('vendor/' , $store->vendor['image']);
 
 
-        Helpers::check_and_delete('store/' , $store->logo);
-
-
-        Helpers::check_and_delete('store/cover/' , $store->cover_photo);
+        $this->deleteStoreAsset($store->logo, 'store/');
+        $this->deleteStoreAsset($store->cover_photo, 'store/cover/');
 
         foreach($store->deliverymen as $dm) {
 

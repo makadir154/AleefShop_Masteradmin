@@ -13,14 +13,13 @@ use App\Models\StorePanel\Warehouse;
 use App\Models\StorePanel\WarehouseStock;
 use App\StorePanel\Services\InventoryService;
 use App\StorePanel\Services\StoreDocumentNumberService;
-use App\StorePanel\Services\StoreActivityService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
 
 class PurchasePosController extends Controller
 {
-    public function screen(?Purchase $purchase = null)
+    public function screen(Request $request)
     {
         $storeId = $this->currentStoreId();
 
@@ -43,11 +42,13 @@ class PurchasePosController extends Controller
             ->orderBy('name')
             ->get(['id', 'name']);
 
-        $initialPoNumber = null;
-        if ($purchase) {
-            abort_unless((int) $purchase->store_id === (int) $storeId, 404);
-            abort_unless(in_array($purchase->status, ['draft', 'ordered'], true), 422, 'Only draft or ordered purchases can be edited.');
-            $initialPoNumber = $purchase->po_number;
+        $initialPoNumber = trim((string) $request->query('po_number', ''));
+        if ($initialPoNumber !== '') {
+            $valid = Purchase::query()
+                ->where('store_id', $storeId)
+                ->where('po_number', $initialPoNumber)
+                ->exists();
+            abort_unless($valid, 404, 'Purchase not found.');
         }
 
         return view('store-panel::purchases.pos_fullscreen', compact('units', 'warehouses', 'initialPoNumber'));
@@ -164,7 +165,6 @@ class PurchasePosController extends Controller
         $data = $this->recalculateTotals($this->validateData($request, $storeId));
 
         $purchase = null;
-        $isUpdate = ! empty($data['purchase_id']);
 
         DB::transaction(function () use ($data, $storeId, &$purchase) {
             $status = $this->normalizeStatus($data['status']);
@@ -284,14 +284,6 @@ class PurchasePosController extends Controller
         });
 
         $editable = in_array($purchase->status, ['draft', 'ordered'], true);
-        StoreActivityService::log(
-            $isUpdate ? 'purchase_updated' : 'purchase_created',
-            'purchase',
-            ($isUpdate ? 'Purchase updated: ' : 'Purchase created: ') . $purchase->po_number,
-            ['total' => (float) $purchase->total, 'status' => $purchase->status],
-            (int) $purchase->id,
-            (string) $purchase->po_number
-        );
 
         return response()->json([
             'ok' => true,

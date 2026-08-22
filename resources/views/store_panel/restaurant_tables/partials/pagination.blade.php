@@ -6,7 +6,7 @@
                 <a href="#" data-page="{{ $items->currentPage() - 1 }}" class="px-3 h-10 inline-flex items-center border-2 border-gray-200 rounded-xl">Prev</a>
             @endif
             @foreach ($items->getUrlRange(1, $items->lastPage()) as $page => $url)
-                <a href="#" data-page="{{ $page }}" class="px-4 h-10 inline-flex items-center border-2 rounded-xl {{ $page == $items->currentPage() ? 'bg-[#00645f] text-white border-[#00645f]' : 'border-gray-200' }}">{{ $page }}</a>
+                <a href="#" data-page="{{ $page }}" class="px-4 h-10 inline-flex items-center border-2 rounded-xl {{ $page == $items->currentPage() ? 'bg-[#107980] text-white border-[#107980]' : 'border-gray-200' }}">{{ $page }}</a>
             @endforeach
             @if ($items->hasMorePages())
                 <a href="#" data-page="{{ $items->currentPage() + 1 }}" class="px-3 h-10 inline-flex items-center border-2 border-gray-200 rounded-xl">Next</a>

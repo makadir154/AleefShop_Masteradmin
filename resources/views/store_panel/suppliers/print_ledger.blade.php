@@ -15,7 +15,7 @@
             --paper: #ffffff;
         }
         * { box-sizing: border-box; }
-        body { margin:0; font-family: system-ui,-apple-system,Segoe UI,Roboto,Arial; color:var(--ink); background:#fff; }
+        body { margin:0; font-family: system-ui,-apple-system,Segoe UI,Inter,Arial; color:var(--ink); background:#fff; }
 
         .bar { display:flex; justify-content:flex-end; gap:8px; margin:10px auto; padding:0 12mm; }
         .btn { height:38px; padding:0 14px; border:2px solid var(--ink); background:#fff; cursor:pointer; font-weight:900; font-size:12px; }

@@ -2,7 +2,9 @@
 
 namespace App\Http\Controllers\StorePanel;
 
+use App\StorePanel\Helpers\storeConfigHelper;
 use App\Models\StorePanel\ExpenseType;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
 
@@ -34,7 +36,7 @@ class ExpenseTypeController extends Controller
     public function store(Request $request)
     {
         $data = $request->validate([
-            'name' => ['required','string','max:120','unique:expense_types,name'],
+            'name' => ['required','string','max:120',Rule::unique('expense_types','name')->where(fn ($q) => $q->where('store_id', (int) storeConfigHelper::storeId()))],
             'status' => ['required', Rule::in(['active','inactive'])],
         ]);
 
@@ -45,8 +47,9 @@ class ExpenseTypeController extends Controller
 
     public function update(Request $request, ExpenseType $expenseType)
     {
+        if ((int) $expenseType->store_id === 0) return response()->json(['ok'=>false,'message'=>'Shared expense types are read-only.'], 422);
         $data = $request->validate([
-            'name' => ['required','string','max:120', Rule::unique('expense_types','name')->ignore($expenseType->id)],
+            'name' => ['required','string','max:120', Rule::unique('expense_types','name')->where(fn ($q) => $q->where('store_id', (int) storeConfigHelper::storeId()))->ignore($expenseType->id)],
             'status' => ['required', Rule::in(['active','inactive'])],
         ]);
 
@@ -57,7 +60,10 @@ class ExpenseTypeController extends Controller
 
     public function destroy(ExpenseType $expenseType)
     {
-        // If you want to block delete when used by expenses, change FK to restrict and catch exception.
+        if ((int) $expenseType->store_id === 0) return response()->json(['ok'=>false,'message'=>'Shared expense types cannot be deleted.'], 422);
+        if (DB::table('expenses')->where('expense_type_id', $expenseType->id)->exists()) {
+            return response()->json(['ok'=>false,'message'=>'This expense type is already used and cannot be deleted.'], 422);
+        }
         $expenseType->delete();
 
         return response()->json(['ok'=>true,'message'=>'Expense type deleted.']);

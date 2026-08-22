@@ -15,7 +15,6 @@
     @endphp
 
     <div class="flex-1 overflow-auto bg-gray-50 p-4 lg:p-6">
-        <meta name="csrf-token" content="{{ csrf_token() }}">
         <div id="toastContainer" class="fixed top-4 right-4 z-[9999] space-y-2"></div>
 
         <div class="mx-auto max-w-4xl space-y-4">

@@ -2,7 +2,6 @@
 
 @section('content')
     <div class="flex-1 overflow-auto p-4 lg:p-8">
-        <meta name="csrf-token" content="{{ csrf_token() }}">
         <div id="toastContainer" class="fixed top-4 right-4 z-[9999] space-y-2"></div>
 
         <div class="mx-auto space-y-6">
@@ -127,17 +126,15 @@
                         </div>
 
                         <div class="space-y-2">
-                            <label class="text-sm font-medium">Payment Method</label>
-                            <select id="payment_method"
+                            <label class="text-sm font-medium">Payment Account</label>
+                            <select id="account_id"
                                 class="w-full h-10 border-2 border-gray-200 px-3 focus:outline-none focus:border-gray-900">
-                                <option value="cash">Cash</option>
-                                <option value="bank">Bank</option>
-                                <option value="bkash">bKash</option>
-                                <option value="nagad">Nagad</option>
-                                <option value="card">Card</option>
-                                <option value="other">Other</option>
+                                <option value="">Select cash / bank / mobile bank account</option>
+                                @foreach (($paymentAccounts ?? collect()) as $account)
+                                    <option value="{{ $account->id }}">{{ $account->name }}{{ $account->account_no ? ' · '.$account->account_no : '' }}{{ $account->provider ? ' · '.$account->provider : '' }}</option>
+                                @endforeach
                             </select>
-                            <p class="text-sm text-red-600 hidden" data-err="payment_method"></p>
+                            <p class="text-sm text-red-600 hidden" data-err="account_id"></p>
                         </div>
 
                         <div class="space-y-2">
@@ -351,7 +348,7 @@
                 $("#apply_mode").val("shipment");
                 $("#payment_date").val("{{ date('Y-m-d') }}");
                 $("#discount,#amount,#reference,#notes").val("");
-                $("#payment_method").val("cash");
+                $("#account_id").val("");
                 $("#btnSave").text("+ Save Payment");
                 clearErrors();
                 if (!keepSender) {
@@ -375,7 +372,7 @@
                     payment_date: $("#payment_date").val(),
                     amount: $("#amount").val(),
                     discount: $("#discount").val(),
-                    payment_method: $("#payment_method").val(),
+                    account_id: $("#account_id").val(),
                     reference: $("#reference").val(),
                     notes: $("#notes").val(),
                 };
@@ -462,7 +459,7 @@
                 $("#payment_date").val($(this).data("date"));
                 $("#amount").val($(this).data("amount"));
                 $("#discount").val($(this).data("discount"));
-                $("#payment_method").val($(this).data("payment_method"));
+                $("#account_id").val($(this).data("account_id") || "");
                 $("#reference").val($(this).data("reference"));
                 $("#notes").val($(this).data("notes"));
                 $("#btnSave").text("Update Payment");

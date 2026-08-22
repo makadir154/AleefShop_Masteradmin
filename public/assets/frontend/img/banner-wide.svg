@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1188 180" role="img" aria-label="Big Campaign Banner">
+  <defs><linearGradient id="g" x1="0" x2="1"><stop offset="0" stop-color="#003b95"/><stop offset="1" stop-color="#011f4e"/></linearGradient></defs>
+  <rect width="1188" height="180" rx="22" fill="url(#g)"/>
+  <circle cx="1025" cy="90" r="150" fill="#fdcc02" opacity=".22"/>
+  <circle cx="1110" cy="30" r="60" fill="#fff" opacity=".11"/>
+  <text x="52" y="76" font-family="Roboto,Arial" font-weight="800" font-size="38" fill="#fff">Big Campaign Banner</text>
+  <text x="52" y="116" font-family="Roboto,Arial" font-size="21" fill="#fff" opacity=".88">Extra voucher + free delivery on selected items</text>
+  <rect x="904" y="58" width="188" height="64" rx="32" fill="#fdcc02"/>
+  <text x="998" y="98" text-anchor="middle" font-family="Roboto,Arial" font-weight="800" font-size="20" fill="#003b95">Grab Now</text>
+</svg>

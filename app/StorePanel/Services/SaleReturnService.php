@@ -164,6 +164,7 @@ class SaleReturnService
                         'payment_method_id' => $p['payment_method_id'],
                         'amount' => round((float)$p['amount'], 2),
                         'reference' => $p['reference'] ?? null,
+                        'account_id' => $p['account_id'] ?? null,
                     ]);
                 }
 

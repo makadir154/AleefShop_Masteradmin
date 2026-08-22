@@ -58,7 +58,7 @@
                     title="Edit"
                     data-edit
                     data-id="{{ $s->id }}"
-                    data-order_id="{{ $s->ecommerce_order_id }}"
+                    data-order_id="{{ $s->order_id }}"
                     data-order_no="{{ e($s->order_no) }}"
                     data-customer_name="{{ e($s->customer_name) }}"
                     data-customer_phone="{{ e($s->customer_phone) }}"

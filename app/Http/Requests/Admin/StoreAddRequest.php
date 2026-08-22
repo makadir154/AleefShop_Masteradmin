@@ -5,6 +5,7 @@ namespace App\Http\Requests\Admin;
 use App\Models\Zone;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rules\Password;
+use Illuminate\Validation\Rule;
 use MatanYadaev\EloquentSpatial\Objects\Point;
 
 class StoreAddRequest extends FormRequest
@@ -59,6 +60,9 @@ class StoreAddRequest extends FormRequest
             'minimum_delivery_time' => ['required', 'integer', 'min:1', 'max:10080'],
             'maximum_delivery_time' => ['required', 'integer', 'gte:minimum_delivery_time', 'max:10080'],
             'delivery_time_type' => ['required', 'in:min,hours,days'],
+
+            'module_id' => ['required', 'integer', 'exists:modules,id'],
+            'currency_code' => ['required', 'string', 'size:3', Rule::exists('currencies', 'currency_code')->where('is_active', 1)],
 
             'zone_id' => ['required', 'integer', 'exists:zones,id'],
             'latitude' => ['required', 'numeric', 'between:-90,90'],
@@ -152,6 +156,9 @@ class StoreAddRequest extends FormRequest
             'cover_photo.image' => translate('Store cover must be a valid image.'),
             'tax.max' => translate('Tax cannot be greater than 100%.'),
             'maximum_delivery_time.gte' => translate('Maximum delivery time must be equal to or greater than minimum delivery time.'),
+            'module_id.required' => translate('Please select a store module.'),
+            'currency_code.required' => translate('Please select the store currency.'),
+            'currency_code.exists' => translate('The selected currency is not available.'),
             'zone_id.required' => translate('Please select a zone.'),
             'latitude.required' => translate('Please select the store location on the map or enter the latitude.'),
             'longitude.required' => translate('Please select the store location on the map or enter the longitude.'),
@@ -172,6 +179,8 @@ class StoreAddRequest extends FormRequest
             'address.0' => translate('default store address'),
             'f_name' => translate('owner first name'),
             'l_name' => translate('owner last name'),
+            'module_id' => translate('store module'),
+            'currency_code' => translate('store currency'),
             'zone_id' => translate('zone'),
             'minimum_delivery_time' => translate('minimum delivery time'),
             'maximum_delivery_time' => translate('maximum delivery time'),

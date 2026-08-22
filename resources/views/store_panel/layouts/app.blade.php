@@ -7,6 +7,22 @@
     $currencyCode = \App\StorePanel\Helpers\storeConfigHelper::currencyCode();
     $isAdminContext = \App\StorePanel\Helpers\storeConfigHelper::isAdmin();
     $storePointBalance = (float) ($currentStore?->coin ?? 0);
+    $moduleType = \App\StorePanel\Helpers\storeConfigHelper::moduleType();
+    $storeCategory = strtolower((string) ($currentStore?->store_category ?? ''));
+    $isRestaurantContext = in_array($moduleType, ['restaurant','food'], true) || str_contains($storeCategory, 'food');
+    if ($moduleType === 'ecommerce') {
+        $quickPosRoute = 'store-panel.ecommerce.orders.create';
+        $quickPosLabel = 'New Order';
+    } elseif ($moduleType === 'pharmacy') {
+        $quickPosRoute = 'store-panel.pharmacy.pos';
+        $quickPosLabel = 'Pharmacy POS';
+    } elseif ($isRestaurantContext) {
+        $quickPosRoute = 'store-panel.restaurant.pos.order';
+        $quickPosLabel = 'Order';
+    } else {
+        $quickPosRoute = \App\StorePanel\Helpers\storeConfigHelper::posRouteName() ?: 'store-panel.pos.index';
+        $quickPosLabel = 'POS';
+    }
 
     $countries = [
         ['name' => 'All Countries', 'code' => '', 'flag' => '🌐'],
@@ -32,6 +48,7 @@
 
     <script src="https://cdn.tailwindcss.com"></script>
     <link rel="stylesheet" href="{{ asset('store-panel/assets/style.css') }}">
+    <link rel="stylesheet" href="{{ asset('store-panel/assets/compact-theme.css') }}">
     <script src="https://unpkg.com/lucide@latest"></script>
     <script src="{{ asset('store-panel/assets/js/jquery.min.js') }}"></script>
 
@@ -167,6 +184,12 @@
                     </form>
                 @endif
 
+                @if($quickPosRoute && \Illuminate\Support\Facades\Route::has($quickPosRoute))
+                    <a href="{{ route($quickPosRoute) }}" @if($moduleType !== 'ecommerce') target="_blank" rel="noopener noreferrer" @endif class="sp-top-pos-btn" title="{{ $moduleType === 'ecommerce' ? 'Create a new order' : 'Open '.$quickPosLabel.' in new tab' }}">
+                        <i data-lucide="external-link" class="h-4 w-4"></i><span>{{ $quickPosLabel }}</span>
+                    </a>
+                @endif
+
                 {{-- User Info --}}
                 <div class="hidden md:flex top-user">
                     <div class="min-w-0 text-right">
@@ -187,14 +210,16 @@
         </header>
 
         {{-- ================= Page Content ================= --}}
-        <div class="flex-1 overflow-y-auto">
-            @yield('content')
+        <div class="flex-1 overflow-y-auto flex flex-col">
+            <div class="flex-1">@yield('content')</div>
+            @include('store-panel::layouts.partials.footer')
         </div>
 
     </main>
 
     {{-- Sidebar JS --}}
     <script src="{{ asset('store-panel/assets/menu.js') }}"></script>
+    <script src="{{ asset('store-panel/assets/compact-ui.js') }}"></script>
 
     <script>
         lucide.createIcons();

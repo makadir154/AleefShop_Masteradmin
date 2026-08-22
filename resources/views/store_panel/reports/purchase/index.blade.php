@@ -1,4 +1,5 @@
 @extends('store-panel::layouts.app')
+@include('store-panel::accounting.partials.report_style')
 
 @section('content')
     <div class="flex-1 overflow-auto p-4 lg:p-8">
@@ -25,18 +26,9 @@
             </div>
 
             {{-- Filters --}}
-            <form method="GET" class="border-2 border-gray-200 p-4 bg-white no-print">
-                <div class="grid grid-cols-1 md:grid-cols-4 gap-4">
-                    <div>
-                        <label class="block text-sm font-medium mb-2">From Date</label>
-                        <input type="date" name="from_date" value="{{ $fromDate->format('Y-m-d') }}"
-                            class="w-full h-10 px-3 border-2 border-gray-200 focus:border-gray-900 focus:outline-none">
-                    </div>
-                    <div>
-                        <label class="block text-sm font-medium mb-2">To Date</label>
-                        <input type="date" name="to_date" value="{{ $toDate->format('Y-m-d') }}"
-                            class="w-full h-10 px-3 border-2 border-gray-200 focus:border-gray-900 focus:outline-none">
-                    </div>
+            <form method="GET" class="rs-report-toolbar border-2 border-gray-200 p-4 bg-white no-print">
+                <div class="grid grid-cols-1 md:grid-cols-6 gap-4">
+                    @include('store-panel::accounting.partials.date_fields')
                     <div>
                         <label class="block text-sm font-medium mb-2">Supplier</label>
                         <select name="supplier_id"
@@ -98,7 +90,7 @@
             </div>
 
             {{-- Purchases by Supplier --}}
-            <div class="border-2 border-gray-200 bg-white">
+            <div class="rs-report-frame border-2 border-gray-200 bg-white">
                 <div class="p-6 border-b border-gray-200">
                     <h3 class="text-lg font-bold">Purchases by Supplier</h3>
                 </div>
@@ -152,7 +144,7 @@
             </div>
 
             {{-- Recent Purchase Orders --}}
-            <div class="border-2 border-gray-200 bg-white">
+            <div class="rs-report-frame border-2 border-gray-200 bg-white">
                 <div class="p-6 border-b border-gray-200">
                     <h3 class="text-lg font-bold">Recent Purchase Orders</h3>
                 </div>

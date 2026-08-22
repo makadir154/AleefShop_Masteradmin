@@ -6,7 +6,7 @@
         $customer = $order->customer_name ?: 'Walk-in';
         $phone = $order->customer_phone ?: '';
         $table = $order->table?->name ?? '-';
-        $waiter = $order->waiter?->name ?? '-';
+        $waiter = $order->waiter?->full_name ?: '-';
         $due = max(0, (float) $order->due_amount);
 
         $statusClass = match ($order->status) {
@@ -74,7 +74,7 @@
                 </a>
 
                 @if ($order->status !== 'paid')
-                    <button class="p-2 text-red-700 hover:bg-red-50 rounded border border-red-200" title="Delete"
+                    <button class="p-2 text-red-700 hover:bg-red-50 rounded border border-red-200" title="Cancel"
                         data-delete-order data-id="{{ $order->id }}" data-order="{{ e($order->order_no) }}">
                         🗑
                     </button>

@@ -11,6 +11,9 @@
     $deliveryTimeType = old('delivery_time_type', 'min');
     $createDefaultWarehouse = (bool) old('create_default_warehouse', 1);
     $createDefaultCashAccount = (bool) old('create_default_cash_account', 1);
+    $selectedModuleId = (int) old('module_id', $currentModule?->id ?? $modules->first()?->id ?? 0);
+    $selectedCurrencyCode = strtoupper((string) old('currency_code', $defaultCurrency ?? 'BDT'));
+    $selectedModule = $modules->firstWhere('id', $selectedModuleId);
 ?>
 
 <?php $__env->startPush('css_or_js'); ?>
@@ -194,7 +197,7 @@
 
             <div class="module-badge">
                 <i class="tio-apps"></i>
-                <span><?php echo e($currentModule?->module_name ?? translate('No module selected')); ?></span>
+                <span id="selected-module-badge"><?php echo e($selectedModule?->module_name ?? translate('Choose a module')); ?></span>
             </div>
         </div>
 
@@ -778,6 +781,73 @@ unset($__errorArgs, $__bag); ?>
                         <div class="card-header">
                             <div>
                                 <h4 class="card-title mb-1">
+                                    <i class="tio-apps mr-1"></i>
+                                    <?php echo e(translate('Store Module & Currency')); ?>
+
+                                </h4>
+                                <p class="section-note mb-0">
+                                    <?php echo e(translate('Choose exactly which business module this store will use. The Store Panel will automatically open the matching Grocery, Pharmacy, Restaurant, Ecommerce, Courier or other workflow.')); ?>
+
+                                </p>
+                            </div>
+                        </div>
+                        <div class="card-body">
+                            <div class="form-group">
+                                <label class="input-label"><?php echo e(translate('Store Module')); ?> <span class="required-mark">*</span></label>
+                                <div class="row mx-n1">
+                                    <?php $__empty_1 = true; $__currentLoopData = $modules; $__env->addLoop($__currentLoopData); foreach($__currentLoopData as $moduleOption): $__env->incrementLoopIndices(); $loop = $__env->getLastLoop(); $__empty_1 = false; ?>
+                                        <div class="col-6 px-1 mb-2">
+                                            <label class="module-choice w-100 h-100 mb-0 p-2 border rounded" style="cursor:pointer;">
+                                                <div class="d-flex align-items-start">
+                                                    <input type="radio" name="module_id" value="<?php echo e($moduleOption->id); ?>" class="mt-1 mr-2 store-module-radio" data-module-name="<?php echo e($moduleOption->module_name); ?>" <?php if($selectedModuleId === (int)$moduleOption->id): echo 'checked'; endif; ?> required>
+                                                    <span>
+                                                        <strong class="d-block"><?php echo e($moduleOption->module_name); ?></strong>
+                                                        <small class="text-muted text-uppercase"><?php echo e($moduleOption->module_type); ?></small>
+                                                    </span>
+                                                </div>
+                                            </label>
+                                        </div>
+                                    <?php endforeach; $__env->popLoop(); $loop = $__env->getLastLoop(); if ($__empty_1): ?>
+                                        <div class="col-12"><div class="alert alert-danger mb-0"><?php echo e(translate('No active modules are available. Create or activate a module first.')); ?></div></div>
+                                    <?php endif; ?>
+                                </div>
+                                <?php $__errorArgs = ['module_id'];
+$__bag = $errors->getBag($__errorArgs[1] ?? 'default');
+if ($__bag->has($__errorArgs[0])) :
+if (isset($message)) { $__messageOriginal = $message; }
+$message = $__bag->first($__errorArgs[0]); ?><div class="text-danger small mt-1"><?php echo e($message); ?></div><?php unset($message);
+if (isset($__messageOriginal)) { $message = $__messageOriginal; }
+endif;
+unset($__errorArgs, $__bag); ?>
+                            </div>
+
+                            <div class="form-group mb-0">
+                                <label class="input-label" for="store_currency_code"><?php echo e(translate('Store Currency')); ?> <span class="required-mark">*</span></label>
+                                <select name="currency_code" id="store_currency_code" class="form-control" required>
+                                    <?php $__currentLoopData = $currencies; $__env->addLoop($__currentLoopData); foreach($__currentLoopData as $currency): $__env->incrementLoopIndices(); $loop = $__env->getLastLoop(); ?>
+                                        <option value="<?php echo e($currency->currency_code); ?>" <?php if($selectedCurrencyCode === strtoupper((string)$currency->currency_code)): echo 'selected'; endif; ?>>
+                                            <?php echo e($currency->currency_code); ?> <?php if($currency->currency_symbol): ?> - <?php echo e($currency->currency_symbol); ?> <?php endif; ?> <?php echo e($currency->country ? '(' . $currency->country . ')' : ''); ?>
+
+                                        </option>
+                                    <?php endforeach; $__env->popLoop(); $loop = $__env->getLastLoop(); ?>
+                                </select>
+                                <small class="text-muted d-block mt-1"><?php echo e(translate('All Store Panel prices, POS sales, purchases, accounts and reports use this store currency.')); ?></small>
+                                <?php $__errorArgs = ['currency_code'];
+$__bag = $errors->getBag($__errorArgs[1] ?? 'default');
+if ($__bag->has($__errorArgs[0])) :
+if (isset($message)) { $__messageOriginal = $message; }
+$message = $__bag->first($__errorArgs[0]); ?><div class="text-danger small mt-1"><?php echo e($message); ?></div><?php unset($message);
+if (isset($__messageOriginal)) { $message = $__messageOriginal; }
+endif;
+unset($__errorArgs, $__bag); ?>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="card mb-3">
+                        <div class="card-header">
+                            <div>
+                                <h4 class="card-title mb-1">
                                     <i class="tio-tune mr-1"></i>
                                     <?php echo e(translate('Initial Store Setup')); ?>
 
@@ -1102,7 +1172,7 @@ unset($__errorArgs, $__bag); ?>
                         <i class="tio-refresh mr-1"></i><?php echo e(translate('messages.reset')); ?>
 
                     </button>
-                    <button type="submit" id="save-store-button" class="btn btn--primary px-4" <?php if(!$currentModule): echo 'disabled'; endif; ?>>
+                    <button type="submit" id="save-store-button" class="btn btn--primary px-4" <?php if($modules->isEmpty() || $currencies->isEmpty()): echo 'disabled'; endif; ?>>
                         <span class="save-button-text">
                             <i class="tio-save mr-1"></i><?php echo e(translate('Save Store')); ?>
 
@@ -1447,6 +1517,17 @@ unset($__errorArgs, $__bag); ?>
                 src="https://maps.googleapis.com/maps/api/js?key=<?php echo e(urlencode($mapApiKey)); ?>&libraries=places&callback=initStoreMap&v=weekly&loading=async">
         </script>
     <?php endif; ?>
+<?php $__env->stopPush(); ?>
+
+<?php $__env->startPush('script_2'); ?>
+<script>
+    document.addEventListener('change', function (event) {
+        if (event.target.classList.contains('store-module-radio')) {
+            const badge = document.getElementById('selected-module-badge');
+            if (badge) badge.textContent = event.target.dataset.moduleName || 'Selected Module';
+        }
+    });
+</script>
 <?php $__env->stopPush(); ?>
 
 <?php echo $__env->make('layouts.admin.app', array_diff_key(get_defined_vars(), ['__data' => 1, '__path' => 1]))->render(); ?><?php /**PATH C:\xampp\htdocs\aleefmart\alefmart_main\resources\views/admin-views/vendor/index.blade.php ENDPATH**/ ?>

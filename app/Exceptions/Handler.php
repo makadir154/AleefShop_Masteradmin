@@ -34,6 +34,15 @@ class Handler extends ExceptionHandler
      */
     public function render($request, Throwable $e)
     {
+        // On the local development server show Laravel's real exception page
+        // instead of the opaque StorePanel request-ID page. Production remains
+        // protected by the generic 500 response below.
+        if ($request instanceof Request
+            && in_array($request->getHost(), ['127.0.0.1', 'localhost'], true)
+            && config('app.debug')) {
+            return parent::render($request, $e);
+        }
+
         $isStorePanel = $request instanceof Request
             && ($request->is('store-erp') || $request->is('store-erp/*'));
 

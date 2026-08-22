@@ -2,148 +2,104 @@
 
 namespace App\Http\Controllers\StorePanel;
 
+use App\Models\StorePanel\Account;
 use App\Models\StorePanel\Expense;
-use App\Models\StorePanel\ExpenseType;
+use App\StorePanel\Support\DateRangeFilter;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
-use Illuminate\Support\Facades\DB;
 
 class ExpenseReportController extends Controller
 {
     private function filters(Request $request): array
     {
-        $from = $request->get('from_date');
-        $to   = $request->get('to_date');
-
-        $fromDate = $from ? Carbon::parse($from)->startOfDay() : now()->startOfMonth();
-        $toDate   = $to ? Carbon::parse($to)->endOfDay() : now()->endOfDay();
-
-        $typeId = $request->get('expense_type_id');
-
-        return [$fromDate, $toDate, $typeId];
+        $range = DateRangeFilter::from($request);
+        return [$range['from'], $range['to'], $request->get('ledger_account_id'), $range];
     }
 
-    private function baseQuery(Carbon $fromDate, Carbon $toDate, $typeId)
+    private function baseQuery(Carbon $fromDate, Carbon $toDate, $ledgerId)
     {
         return Expense::query()
-            ->with('type')
+            ->with(['ledgerAccount:id,name,code', 'account:id,name'])
             ->whereBetween('expense_date', [$fromDate->toDateString(), $toDate->toDateString()])
-            ->when($typeId, fn($q) => $q->where('expense_type_id', $typeId));
+            ->when($ledgerId, fn ($q) => $q->where('ledger_account_id', $ledgerId));
     }
 
     private function buildReportData(Request $request): array
     {
-        [$fromDate, $toDate, $typeId] = $this->filters($request);
+        [$fromDate, $toDate, $ledgerId, $range] = $this->filters($request);
 
-        $types = ExpenseType::orderBy('name')->get(['id', 'name', 'status']);
+        $expenseAccounts = Account::query()
+            ->where('allow_posting', 1)->where('status', 'active')->where('type', 'expense')
+            ->orderBy('code')->orderBy('name')->get(['id','code','name']);
 
-        $q = $this->baseQuery($fromDate, $toDate, $typeId);
-
+        $q = $this->baseQuery($fromDate, $toDate, $ledgerId);
         $totalAmount = (clone $q)->sum('amount');
-        $totalRows   = (clone $q)->count();
+        $totalRows = (clone $q)->count();
+        $rows = (clone $q)->orderBy('expense_date')->orderBy('id')->get();
 
-        // ✅ Details (normal list)
-        $rows = (clone $q)
-            ->select('expenses.*')
-            ->orderBy('expense_date')
-            ->orderBy('id')
-            ->get();
+        $grouped = $rows->groupBy(fn ($e) => $e->ledgerAccount?->name ?? 'Unassigned Expense Account')
+            ->map(fn ($items, $name) => [
+                'type_name' => $name,
+                'items' => $items,
+                'subtotal' => $items->sum('amount'),
+            ])->values();
 
-        // ✅ Grouped by Category (for professional print)
-        $grouped = $rows
-            ->groupBy(fn($e) => $e->type?->name ?? 'Uncategorized')
-            ->map(function ($items, $typeName) {
-                return [
-                    'type_name' => $typeName,
-                    'items'     => $items,
-                    'subtotal'  => $items->sum('amount'),
-                ];
-            })
-            ->values();
+        $byTypeSimple = $grouped->map(fn ($g) => (object) [
+            'type_name' => $g['type_name'],
+            'total_amount' => $g['subtotal'],
+            'entries' => $g['items']->count(),
+        ])->sortByDesc('total_amount')->values();
 
-        // ✅ Optional: only category totals list (no percent/entries)
-        $byTypeSimple = (clone $q)
-            ->join('expense_types', 'expenses.expense_type_id', '=', 'expense_types.id')
-            ->select(
-                'expense_types.name as type_name',
-                DB::raw('SUM(expenses.amount) as total_amount')
-            )
-            ->groupBy('expense_types.name')
-            ->orderByDesc(DB::raw('SUM(expenses.amount)'))
-            ->get();
+        // Keep old variable aliases for print templates while the filter now uses COA ledgers.
+        $types = $expenseAccounts;
+        $typeId = $ledgerId;
 
-        return compact(
-            'fromDate',
-            'toDate',
-            'typeId',
-            'types',
-            'totalAmount',
-            'totalRows',
-            'rows',
-            'grouped',
-            'byTypeSimple'
-        );
+        return compact('fromDate','toDate','ledgerId','expenseAccounts','typeId','types','totalAmount','totalRows','rows','grouped','byTypeSimple','range')
+            + ['dateModes' => DateRangeFilter::modes()];
     }
-
 
     public function index(Request $request)
     {
-        $data = $this->buildReportData($request);
-        return view('store-panel::reports.expense.index', $data);
+        return view('store-panel::reports.expense.index', $this->buildReportData($request));
     }
 
     public function print(Request $request)
     {
-        $data = $this->buildReportData($request);
-        return view('store-panel::reports.expense.print', $data);
+        return view('store-panel::reports.expense.print', $this->buildReportData($request));
     }
 
     public function export(Request $request)
     {
         $data = $this->buildReportData($request);
-
-        $fromDate = $data['fromDate'];
-        $toDate   = $data['toDate'];
-
-        $filename = "expense-report-{$fromDate->format('Ymd')}-{$toDate->format('Ymd')}.csv";
+        $filename = 'expense-report-'.$data['fromDate']->format('Ymd').'-'.$data['toDate']->format('Ymd').'.csv';
 
         return response()->streamDownload(function () use ($data) {
             $out = fopen('php://output', 'w');
-
-            // Summary header
             fputcsv($out, ['Expense Report']);
-            fputcsv($out, ['From', $data['fromDate']->format('Y-m-d'), 'To', $data['toDate']->format('Y-m-d')]);
-            fputcsv($out, ['Total Amount', (string) number_format($data['totalAmount'], 2, '.', '')]);
+            fputcsv($out, ['From',$data['fromDate']->format('Y-m-d'),'To',$data['toDate']->format('Y-m-d')]);
+            fputcsv($out, ['Total Amount', number_format($data['totalAmount'],2,'.','')]);
             fputcsv($out, []);
-            fputcsv($out, ['Expenses by Category']);
-            fputcsv($out, ['Category', 'Entries', 'Amount', 'Percent']);
-
-            foreach ($data['byType'] as $r) {
-                fputcsv($out, [
-                    $r->type_name,
-                    (string)$r->entries,
-                    (string) number_format($r->total_amount, 2, '.', ''),
-                    (string) number_format($r->percent, 2, '.', '') . '%',
-                ]);
+            fputcsv($out, ['Expenses by Account']);
+            fputcsv($out, ['Expense Account','Entries','Amount']);
+            foreach ($data['byTypeSimple'] as $r) {
+                fputcsv($out, [$r->type_name, $r->entries, number_format($r->total_amount,2,'.','')]);
             }
-
             fputcsv($out, []);
             fputcsv($out, ['Expense Details']);
-            fputcsv($out, ['Date', 'Type', 'Description', 'Paid To', 'Payment Method', 'Amount', 'Receipt']);
-
+            fputcsv($out, ['Date','Expense Account','Description','Paid To','Payment Account','Payment Method','Amount','Receipt']);
             foreach ($data['rows'] as $e) {
                 fputcsv($out, [
                     optional($e->expense_date)->format('Y-m-d'),
-                    $e->type?->name,
+                    $e->ledgerAccount?->name ?? 'Unassigned',
                     $e->description,
                     $e->paid_to,
+                    $e->account?->name,
                     $e->payment_method,
-                    (string) number_format($e->amount, 2, '.', ''),
-                    $e->receipt_path ? ('/storage/' . $e->receipt_path) : '',
+                    number_format($e->amount,2,'.',''),
+                    $e->receipt_path ?: '',
                 ]);
             }
-
             fclose($out);
-        }, $filename, ['Content-Type' => 'text/csv; charset=UTF-8']);
+        }, $filename, ['Content-Type'=>'text/csv; charset=UTF-8']);
     }
 }

@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 180" role="img" aria-label="Health">
+  <rect width="240" height="180" rx="26" fill="#ecfeff"/>
+  <circle cx="120" cy="76" r="42" fill="#003b95" opacity=".13"/>
+  <rect x="76" y="44" width="88" height="70" rx="18" fill="#003b95" opacity=".88"/>
+  <circle cx="120" cy="78" r="22" fill="#fdcc02"/>
+  <text x="120" y="148" text-anchor="middle" font-family="Roboto,Arial" font-size="22" font-weight="700" fill="#003b95">Health</text>
+</svg>

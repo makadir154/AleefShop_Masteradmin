@@ -1,6 +1,6 @@
 @forelse($items as $r)
     <tr class="hover:bg-gray-50">
-        <td class="px-4 py-3 font-medium">{{ $r->name }}</td>
+        <td class="px-4 py-3 font-medium">{{ $r->name }} @if((int)($r->store_id ?? 0) === 0)<span class="ml-2 text-[10px] font-black uppercase text-gray-400">Shared</span>@endif</td>
         <td class="px-4 py-3">
             @if ($r->status === 'active')
                 <span
@@ -12,10 +12,14 @@
         </td>
         <td class="px-4 py-3 text-right">
             <div class="flex justify-end gap-2">
-                <button class="p-2 hover:bg-gray-100 rounded" data-edit data-id="{{ $r->id }}"
-                    data-name="{{ e($r->name) }}" data-status="{{ $r->status }}">✎</button>
-                <button class="p-2 text-red-600 hover:bg-red-50 rounded" data-delete data-id="{{ $r->id }}"
-                    data-name="{{ e($r->name) }}">🗑</button>
+                @if((int)($r->store_id ?? 0) === 0)
+                    <span class="text-xs font-bold text-gray-400">Read only</span>
+                @else
+                    <button class="p-2 hover:bg-gray-100 rounded" data-edit data-id="{{ $r->id }}"
+                        data-name="{{ e($r->name) }}" data-status="{{ $r->status }}" aria-label="Edit {{ $r->name }}">Edit</button>
+                    <button class="p-2 text-red-600 hover:bg-red-50 rounded" data-delete data-id="{{ $r->id }}"
+                        data-name="{{ e($r->name) }}" aria-label="Delete {{ $r->name }}">Delete</button>
+                @endif
             </div>
         </td>
     </tr>

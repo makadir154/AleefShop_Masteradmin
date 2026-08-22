@@ -2,7 +2,6 @@
 
 @section('content')
     <div class="flex-1 overflow-auto p-4 lg:p-8">
-        <meta name="csrf-token" content="{{ csrf_token() }}">
         <div id="toastContainer" class="fixed top-4 right-4 z-[9999] space-y-2"></div>
 
         <div class="max-w-7xl mx-auto space-y-6">
@@ -23,10 +22,9 @@
             <div class="border-2 border-gray-200 bg-white">
                 <div class="p-6 border-b border-gray-200 flex items-center justify-between">
                     <h3 class="text-lg font-bold">Expense Log</h3>
-                    <div class="relative w-64">
-                        <span class="absolute left-2 top-2.5 h-4 w-4 text-gray-500">🔍</span>
+                    <div class="w-64">
                         <input id="searchInput" type="text" placeholder="Search expenses..."
-                            class="w-full h-10 pl-8 border-2 border-gray-200 focus:outline-none focus:border-gray-900">
+                            class="w-full h-10 border-2 border-gray-200 focus:outline-none focus:border-gray-900">
                     </div>
                 </div>
 
@@ -37,8 +35,8 @@
                                 <tr>
                                     <th class="px-4 py-3 font-bold">#</th>
                                     <th class="px-4 py-3 font-bold">Date</th>
-                                    <th class="px-4 py-3 font-bold">Expense Type</th>
-                                    <th class="px-4 py-3 font-bold">Account</th>
+                                    <th class="px-4 py-3 font-bold">Paid From</th>
+                                    <th class="px-4 py-3 font-bold">Expense Ledger</th>
                                     <th class="px-4 py-3 font-bold">Description</th>
                                     <th class="px-4 py-3 font-bold">Paid To</th>
                                     <th class="px-4 py-3 font-bold text-right">Amount</th>
@@ -109,7 +107,7 @@
                 if (req) req.abort();
 
                 $("#expenseTbody").html(
-                    `<tr><td colspan="6" class="px-4 py-6 text-center text-gray-500">Loading...</td></tr>`);
+                    `<tr><td colspan="8" class="px-4 py-6 text-center text-gray-500">Loading...</td></tr>`);
 
                 req = $.get("{{ route('store-panel.expenses.fetch') }}", {
                         page: currentPage,

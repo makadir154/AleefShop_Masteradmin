@@ -9,7 +9,7 @@
         </div>
         <div class="flex gap-2">
             <a href="{{ route('store-panel.vehicles.index') }}" class="px-4 py-2 rounded-lg border bg-white font-semibold">Back</a>
-            <a href="{{ route('store-panel.vehicles.edit', $vehicle) }}" class="px-4 py-2 rounded-lg bg-[#006a62] text-white font-bold">Edit</a>
+            <a href="{{ route('store-panel.vehicles.edit', $vehicle) }}" class="px-4 py-2 rounded-lg bg-[#107980] text-white font-bold">Edit</a>
         </div>
     </div>
 

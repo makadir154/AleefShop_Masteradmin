@@ -2,7 +2,6 @@
 
 @section('content')
     <div class="flex-1 overflow-auto p-4 lg:p-6">
-        <meta name="csrf-token" content="{{ csrf_token() }}">
 
         <div id="toastContainer" class="fixed top-4 right-4 z-[9999] grid gap-2"></div>
 
@@ -17,10 +16,16 @@
                     </p>
                 </div>
 
-                <button id="btnOpenCreate"
-                    class="h-10 px-4 bg-green-900 hover:bg-gray-800 text-white font-black text-sm inline-flex items-center justify-center gap-2">
-                    + Add Register
-                </button>
+                <div class="flex gap-2">
+                    <a href="{{ route('store-panel.pos-registers.sessions') }}"
+                       class="h-10 px-4 border border-gray-200 bg-white hover:bg-gray-50 text-gray-900 font-black text-sm inline-flex items-center justify-center">
+                        Register Sessions
+                    </a>
+                    <button id="btnOpenCreate"
+                        class="h-10 px-4 bg-green-900 hover:bg-gray-800 text-white font-black text-sm inline-flex items-center justify-center gap-2">
+                        + Add Register
+                    </button>
+                </div>
             </div>
 
             {{-- Filter --}}
@@ -84,20 +89,11 @@
 
                 <div class="overflow-x-auto">
                     <table class="w-full text-sm">
-                        <thead class="bg-gray-50 border-b border-gray-200">
-                            <tr>
-                                <th class="px-4 py-3 text-left font-black text-gray-700 w-[70px]">SL</th>
-                                <th class="px-4 py-3 text-left font-black text-gray-700">Register Name</th>
-                                <th class="px-4 py-3 text-left font-black text-gray-700">Location</th>
-                                <th class="px-4 py-3 text-left font-black text-gray-700 w-[130px]">Status</th>
-                                <th class="px-4 py-3 text-left font-black text-gray-700 w-[170px]">Created</th>
-                                <th class="px-4 py-3 text-right font-black text-gray-700 w-[220px]">Action</th>
-                            </tr>
-                        </thead>
+                        <thead><tr><th>SL</th><th>Register</th><th>Current Status</th><th>Sales Count</th><th>Total Sale</th><th>Sessions</th><th>Register Status</th><th>Action</th></tr></thead>
 
                         <tbody id="rowsWrap" class="divide-y divide-gray-100">
                             <tr>
-                                <td colspan="6" class="px-4 py-8 text-center text-gray-500">Loading...</td>
+                                <td colspan="8" class="px-4 py-8 text-center text-gray-500">Loading...</td>
                             </tr>
                         </tbody>
                     </table>
@@ -234,7 +230,7 @@
 
                 $('#rowsWrap').html(`
                     <tr>
-                        <td colspan="6" class="px-4 py-8 text-center text-gray-500">Loading...</td>
+                        <td colspan="8" class="px-4 py-8 text-center text-gray-500">Loading...</td>
                     </tr>
                 `);
 

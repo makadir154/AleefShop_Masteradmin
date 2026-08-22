@@ -1,7 +1,6 @@
 @extends('store-panel::layouts.app')
 @section('content')
     <div class="flex-1 overflow-auto p-4 lg:p-8">
-        <meta name="csrf-token" content="{{ csrf_token() }}">
         <div id="toastContainer" class="fixed top-4 right-4 z-[9999] space-y-2"></div>
         <div class="mx-auto space-y-6">
             {{-- Header --}}

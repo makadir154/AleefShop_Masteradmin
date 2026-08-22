@@ -4,6 +4,8 @@ namespace App\Http\Controllers\StorePanel;
 
 use Illuminate\Http\Request;
 use App\Models\StorePanel\RestaurantTable;
+use App\Models\StorePanel\RestaurantOrder;
+use App\StorePanel\Helpers\storeConfigHelper;
 use Illuminate\Validation\Rule;
 
 
@@ -61,6 +63,18 @@ class ResturentTableController extends Controller
 
     public function destroyTable(RestaurantTable $restaurant_table)
     {
+        $hasOpenOrder = RestaurantOrder::query()
+            ->where('restaurant_table_id', $restaurant_table->id)
+            ->whereNotIn('status', ['paid', 'cancelled'])
+            ->exists();
+
+        if ($hasOpenOrder) {
+            return response()->json([
+                'ok' => false,
+                'message' => 'This table has an active restaurant order and cannot be deleted.',
+            ], 422);
+        }
+
         $restaurant_table->delete();
         return response()->json(['ok' => true, 'message' => 'Restaurant table deleted successfully.']);
     }
@@ -74,7 +88,9 @@ class ResturentTableController extends Controller
                 'max:80',
                 Rule::unique('restaurant_tables', 'name')
                     ->ignore($ignoreId)
-                    ->where(fn($q) => $q->where('floor', $request->floor)),
+                    ->where(fn($q) => $q
+                        ->where('store_id', storeConfigHelper::storeId())
+                        ->where('floor', $request->floor)),
             ],
             'floor' => ['nullable', 'string', 'max:80'],
             'seats' => ['required', 'integer', 'min:1', 'max:100'],

@@ -7,6 +7,7 @@ use App\Models\StorePanel\Product;
 use App\Models\StorePanel\ProductUnit;
 use App\Models\StorePanel\StockAdjustment;
 use App\Models\StorePanel\StockMovement;
+use App\StorePanel\Services\InventoryService;
 use App\StorePanel\Services\StoreDocumentNumberService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -123,7 +124,10 @@ class StockAdjustmentController extends Controller
             'note'            => ['nullable','string','max:500'],
 
             'items'                 => ['required','array','min:1'],
-            'items.*.product_id'    => ['required','exists:items,id'],
+            'items.*.product_id'    => [
+                'required',
+                Rule::exists('items', 'id')->where(fn ($query) => $query->where('store_id', $this->currentStoreId())),
+            ],
             'items.*.product_unit_id'=> ['nullable','exists:units,id'],
             'items.*.direction'     => ['required', Rule::in(['in','out'])],
             'items.*.qty'           => ['required','numeric','min:0.000001'],
@@ -179,9 +183,7 @@ class StockAdjustmentController extends Controller
 
     private function applyStock(int $adjId): void
     {
-        StockMovement::where('source', 'adjustment')
-            ->where('source_id', $adjId)
-            ->delete();
+        InventoryService::reverseSource('adjustment', $adjId, storeConfigHelper::storeId());
 
         $adj = StockAdjustment::select('id','adjustment_date','type')->findOrFail($adjId);
 
@@ -189,17 +191,19 @@ class StockAdjustmentController extends Controller
             ->where('stock_adjustment_id', $adjId)
             ->get(['product_id','qty_base','direction']);
 
+        $warehouseId = InventoryService::defaultWarehouseId(storeConfigHelper::storeId());
         foreach ($items as $it) {
             $isIn = $it->direction === 'in';
-
-            StockMovement::create([
+            InventoryService::move([
+                'warehouse_id' => $warehouseId,
                 'product_id' => (int) $it->product_id,
-                'date'       => $adj->adjustment_date,
-                'type'       => $isIn ? 'in' : 'out',
-                'quantity'   => (float) $it->qty_base,
-                'source'     => 'adjustment',
-                'source_id'  => (int) $adjId,
-                'note'       => 'Stock adjustment: ' . $adj->type,
+                'date' => $adj->adjustment_date,
+                'movement_type' => $isIn ? 'adjustment_in' : 'adjustment_out',
+                'qty' => (float) $it->qty_base,
+                'source' => 'adjustment',
+                'source_id' => (int) $adjId,
+                'user_id' => storeConfigHelper::actorId(),
+                'note' => 'Stock adjustment: ' . $adj->type,
             ]);
         }
     }

@@ -41,6 +41,8 @@ use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\Rules\Password;
 use MatanYadaev\EloquentSpatial\Objects\Point;
 use App\Models\Currency; // Added missing import
+use App\StorePanel\Services\InventoryService;
+use Illuminate\Support\Facades\Schema;
 
 class OrderController extends Controller
 {
@@ -1030,6 +1032,24 @@ class OrderController extends Controller
                     foreach ($product_data as $item) {
                         ProductLogic::update_stock($item['item'], $item['quantity'], $item['variant'])->save();
                         ProductLogic::update_flash_stock($item['item'], $item['quantity'])?->save();
+
+                        // Keep StorePanel warehouse ledger aligned with the storefront stock change.
+                        // ProductLogic already changed items.stock, therefore this is ledger-only.
+                        if ($item['item'] instanceof \App\Models\Item
+                            && Schema::hasTable('warehouses')
+                            && Schema::hasTable('warehouse_stocks')
+                            && Schema::hasTable('stock_movements')) {
+                            InventoryService::mirrorAlreadyApplied(
+                                storeId: (int) $order->store_id,
+                                productId: (int) $item['item']->id,
+                                qty: (float) $item['quantity'],
+                                direction: 'out',
+                                source: 'online_order',
+                                sourceId: (int) $order->id,
+                                vendorId: (int) ($store->vendor_id ?? 0) ?: null,
+                                note: 'Online order #' . $order->id
+                            );
+                        }
                     }
                 }
                 $store->increment('total_order');
@@ -1741,6 +1761,11 @@ class OrderController extends Controller
                         $item = $detail->campaign;
                     }
                     ProductLogic::update_stock($item, -$detail->quantity, count($variant) ? $variant[0]['type'] : null)->save();
+                    if ($item instanceof \App\Models\Item
+                        && Schema::hasTable('stock_movements')) {
+                        // Reverse only the ERP ledger mirror. Aggregate stock was restored above.
+                        InventoryService::reverseSource('online_order', (int) $order->id, (int) $order->store_id);
+                    }
                 }
             }
             $order->order_status = 'canceled';

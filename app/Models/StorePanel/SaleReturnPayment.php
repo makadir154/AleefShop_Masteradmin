@@ -6,7 +6,7 @@ use Illuminate\Database\Eloquent\Model;
 
 class SaleReturnPayment extends StoreScopedModel
 {
-    protected $fillable = ['sale_return_id', 'payment_method_id', 'amount', 'reference'];
+    protected $fillable = ['sale_return_id', 'payment_method_id', 'amount', 'reference', 'account_id', 'transaction_id'];
 
     public function saleReturn()
     {

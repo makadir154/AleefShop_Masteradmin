@@ -181,7 +181,7 @@ class StaffController extends Controller
             'f_name' => ['required', 'string', 'max:100'],
             'l_name' => ['nullable', 'string', 'max:100'],
 
-            'designation_id' => ['required', 'exists:designations,id'],
+            'designation_id' => ['required', Designation::existsRuleForCurrentOrGlobalStore()],
             'monthly_salary' => ['required', 'numeric', 'min:0'],
 
             'phone' => ['nullable', 'string', 'max:40'],

@@ -9,10 +9,10 @@
 
     <style>
         :root {
-            --primary: #00645f;
-            --primary-dark: #004e4a;
-            --primary-soft: rgba(0, 100, 95, .08);
-            --primary-border: rgba(0, 100, 95, .22);
+            --primary: #107980;
+            --primary-dark: #0d665d;
+            --primary-soft: rgba(0, 134, 143, .08);
+            --primary-border: rgba(0, 134, 143, .22);
             --bg: #f4f7fb;
             --card: #ffffff;
             --line: #e2e8f0;
@@ -435,6 +435,15 @@
             .product-grid { height: 420px; max-height: 420px; overflow-y: auto; }
         }
     </style>
+
+<style id="store-panel-unified-controls">
+body,button,input,select,textarea{font-family:Inter,ui-sans-serif,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif!important}
+button:not(.search-select-toggle),.btn:not(.search-select-toggle),a.btn,a[role="button"],input[type="button"],input[type="submit"]{height:30px!important;min-height:30px!important;max-height:30px!important;padding:3px 9px!important;background:#107980!important;border-color:#107980!important;color:#fff!important;border-radius:3px!important;box-shadow:none!important;display:inline-flex!important;align-items:center!important;justify-content:center!important;line-height:22px!important}
+button:not(.search-select-toggle):hover,.btn:not(.search-select-toggle):hover,a.btn:hover,a[role="button"]:hover,input[type="button"]:hover,input[type="submit"]:hover{background:#0d665d!important;border-color:#0d665d!important;color:#fff!important}
+input:not([type="checkbox"]):not([type="radio"]):not([type="file"]):not([type="hidden"]),select,.form-control:not(textarea),.form-select,.search-input{height:30px!important;min-height:30px!important;max-height:30px!important;border-radius:3px!important}
+table th,table td{padding-top:4px!important;padding-bottom:4px!important}
+</style>
+    <link rel="stylesheet" href="{{ asset('store-panel/assets/standalone-theme.css') }}">
 </head>
 
 <body>
@@ -709,13 +718,14 @@
                 pdisc = +(pts / EC.pointRate).toFixed(2);
             }
 
-            const total = Math.max(0, before - pdisc);
+            const total = before;
             const paidRaw = Math.max(0, Number($('paid').value || 0));
-            const paid = Math.min(paidRaw, total);
+            const cashPaid = Math.min(paidRaw, total);
+            const paid = Math.min(total, cashPaid + pdisc);
             const due = Math.max(0, total - paid);
-            const change = Math.max(0, paidRaw - total);
+            const change = Math.max(0, paidRaw - Math.max(0, total - pdisc));
 
-            return { sub, dis, vat, ship, before, pts, pdisc, total, paid, due, change };
+            return { sub, dis, vat, ship, before, pts, pdisc, total, cashPaid, paid, due, change };
         }
 
         function renderTotals() {
@@ -926,7 +936,7 @@
                 vat: Number($('vat').value || 0),
                 shipping_charge: Number($('shipping').value || 0),
                 payment_method: $('payment_method').value,
-                paid_amount: t.paid,
+                paid_amount: t.cashPaid,
                 point_redeemed: t.pts,
                 point_discount_amount: t.pdisc,
                 transaction_no: $('transaction_no').value,
@@ -1014,6 +1024,8 @@
         renderCart();
         loadProducts();
     </script>
+
+    @include('store-panel::layouts.partials.footer')
 </body>
 
 </html>

@@ -9,9 +9,9 @@
 
     <style>
         :root {
-            --c-p: #00645f;
-            --c-pd: #004e4a;
-            --c-soft: rgba(0, 100, 95, .08);
+            --c-p: #107980;
+            --c-pd: #0d665d;
+            --c-soft: rgba(0, 134, 143, .08);
             --c-line: #dbe3ea;
             --c-text: #0f172a;
             --c-muted: #64748b
@@ -156,11 +156,11 @@
         }
 
         .money-card {
-            background: linear-gradient(135deg, #064e3b, #00645f);
+            background: linear-gradient(135deg, #064e3b, #107980);
             color: #fff;
             border-radius: 22px;
             padding: 16px;
-            box-shadow: 0 16px 36px rgba(0, 100, 95, .22)
+            box-shadow: 0 16px 36px rgba(0, 134, 143, .22)
         }
 
         .step-card {
@@ -196,11 +196,11 @@
         }
 
         .summary-panel {
-            background: linear-gradient(135deg, #064e3b, #00645f);
+            background: linear-gradient(135deg, #064e3b, #107980);
             color: #fff;
             border-radius: 24px;
             padding: 18px;
-            box-shadow: 0 18px 38px rgba(0, 100, 95, .22)
+            box-shadow: 0 18px 38px rgba(0, 134, 143, .22)
         }
 
         .charge-help-box {
@@ -290,11 +290,11 @@
                     <div class="grid gap-3 sm:grid-cols-2 mt-4">
                         <div class="rounded-2xl border border-emerald-100 bg-emerald-50 p-3">
                             <div class="c-sub">Sender Point Balance</div>
-                            <div class="text-2xl font-black text-[#00645f]" id="senderPointBalance">0</div>
+                            <div class="text-2xl font-black text-[#107980]" id="senderPointBalance">0</div>
                         </div>
                         <div class="rounded-2xl border border-emerald-100 bg-emerald-50 p-3">
                             <div class="c-sub">Point Value</div>
-                            <div class="text-2xl font-black text-[#00645f]" id="senderPointValue">@storeCurrency()0.00</div>
+                            <div class="text-2xl font-black text-[#107980]" id="senderPointValue">@storeCurrency()0.00</div>
                         </div>
                     </div>
                 </div>
@@ -423,13 +423,13 @@
             </div>
 
             <aside class="xl:col-span-4 space-y-5">
-                <div class="c-card p-5 sticky-summary border-t-4 border-t-[#00645f]">
+                <div class="c-card p-5 sticky-summary border-t-4 border-t-[#107980]">
                     <div class="flex items-start justify-between gap-3">
                         <div>
                             <div class="section-title">Charge & Bill Summary</div>
                             <div class="c-sub">Auto calculate by service rate or enter custom/random charge manually.</div>
                         </div>
-                        <span class="c-pill bg-emerald-50 text-[#00645f]">Editable</span>
+                        <span class="c-pill bg-emerald-50 text-[#107980]">Editable</span>
                     </div>
 
                     <div class="mt-4 grid grid-cols-2 gap-2 rounded-2xl bg-slate-100 p-1">
@@ -441,7 +441,7 @@
                         value="{{ old('charge_mode', $mode === 'edit' ? 'manual' : 'auto') }}">
 
                     <div id="autoRateBox" class="charge-help-box mt-4">
-                        <div class="text-xs font-black text-[#00645f]">Auto calculation</div>
+                        <div class="text-xs font-black text-[#107980]">Auto calculation</div>
                         <div id="rateFormula" class="mt-1 text-xs font-bold text-slate-600">
                             Select service and weight to calculate base + per kg charge.
                         </div>
@@ -495,7 +495,7 @@
                 <div class="c-card p-5">
                     <div class="section-title">Payment</div>
                     <div class="c-sub mb-3">Use sender point wallet or receive cash/online payment.</div>
-                    <label class="flex items-center gap-2 font-black text-[#00645f]"><input type="checkbox"
+                    <label class="flex items-center gap-2 font-black text-[#107980]"><input type="checkbox"
                             id="usePoints"> Use sender point wallet</label>
                     <div class="grid grid-cols-12 gap-2 mt-3">
                         <div class="col-span-8"><label class="c-label">Redeem Points</label><input
@@ -517,13 +517,14 @@
                                 class="c-in text-right font-mono">
                             <div class="c-err" data-err="paid_amount"></div>
                         </div>
-                        <div><label class="c-label">Payment Method</label><select id="payment_method" class="c-sel">
-                                <option value="cash">Cash</option>
-                                <option value="bkash">bKash</option>
-                                <option value="nagad">Nagad</option>
-                                <option value="card">Card</option>
-                                <option value="bank">Bank</option>
-                            </select></div>
+                        <div><label class="c-label">Payment Account</label><select id="payment_account_id" class="c-sel">
+                                <option value="">Select cash / bank / mobile bank account</option>
+                                @foreach (($paymentAccounts ?? collect()) as $account)
+                                    <option value="{{ $account->id }}" @selected((string) old('payment_account_id', $s->payment_account_id ?? '') === (string) $account->id)>
+                                        {{ $account->name }}{{ $account->account_no ? ' · '.$account->account_no : '' }}{{ $account->provider ? ' · '.$account->provider : '' }}
+                                    </option>
+                                @endforeach
+                            </select><div class="c-err" data-err="payment_account_id"></div></div>
                     </div>
                     <div class="mt-3"><label class="c-label">Payment Reference</label><input id="payment_reference"
                             class="c-in" value="{{ old('payment_reference', $s->payment_reference ?? '') }}"
@@ -807,7 +808,7 @@
                     priority: $('priority').value,
                     payment_type: $('payment_type').value,
                     paid_amount: $('paid_amount').value,
-                    payment_method: $('payment_method').value,
+                    payment_account_id: $('payment_account_id').value || null,
                     payment_reference: $('payment_reference').value,
                     point_redeemed: p.pts,
                     point_discount_amount: p.pointDiscount,

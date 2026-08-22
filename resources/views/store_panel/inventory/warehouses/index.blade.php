@@ -1,63 +1,12 @@
 @extends('store-panel::layouts.app')
-
 @section('content')
-<div class="p-6 space-y-6">
-    <div>
-        <h1 class="text-2xl font-black text-slate-900">Warehouses</h1>
-        <p class="text-slate-500">Store-wise warehouse/branch stock locations.</p>
-    </div>
-
+<div class="sp-compact-page">
+    <div class="sp-page-head flex items-center justify-between gap-2"><div><h1 class="font-black">Warehouses</h1><p class="text-gray-500">Store stock locations and branches.</p></div><a href="{{ route('store-panel.inventory.warehouses.create') }}" class="sp-btn">+ New Warehouse</a></div>
     @include('store-panel::inventory._flash')
-
-    <div class="bg-white rounded-2xl shadow p-5">
-        <h2 class="font-black mb-4">Create Warehouse</h2>
-        <form method="POST" action="{{ route('store-panel.inventory.warehouses.store') }}" class="grid md:grid-cols-4 gap-3">
-            @csrf
-            <input name="name" required placeholder="Warehouse name" class="border rounded-xl px-3 py-2">
-            <input name="code" placeholder="Auto code if blank" class="border rounded-xl px-3 py-2">
-            <select name="type" class="border rounded-xl px-3 py-2">
-                <option value="main">Main</option>
-                <option value="branch">Branch</option>
-                <option value="vendor">Vendor</option>
-                <option value="3pl">3PL</option>
-            </select>
-            <input name="phone" placeholder="Phone" class="border rounded-xl px-3 py-2">
-            <input name="contact_person" placeholder="Contact person" class="border rounded-xl px-3 py-2">
-            <input name="email" placeholder="Email" class="border rounded-xl px-3 py-2">
-            <input name="country_code" placeholder="Country code" class="border rounded-xl px-3 py-2">
-            <input name="currency_code" placeholder="Currency code" class="border rounded-xl px-3 py-2">
-            <textarea name="address" placeholder="Address" class="border rounded-xl px-3 py-2 md:col-span-3"></textarea>
-            <label class="flex items-center gap-2 text-sm font-bold"><input type="checkbox" name="is_default" value="1"> Default</label>
-            <button class="bg-emerald-600 text-white font-black rounded-xl px-4 py-2">Save Warehouse</button>
-        </form>
-    </div>
-
-    <div class="bg-white rounded-2xl shadow overflow-hidden">
-        <table class="w-full text-sm">
-            <thead class="bg-slate-100 text-slate-700">
-                <tr><th class="p-3 text-left">Name</th><th class="p-3">Code</th><th class="p-3">Type</th><th class="p-3">Stocks</th><th class="p-3">Status</th><th class="p-3">Action</th></tr>
-            </thead>
-            <tbody>
-                @forelse($warehouses as $warehouse)
-                    <tr class="border-t">
-                        <td class="p-3 font-bold">{{ $warehouse->name }}</td>
-                        <td class="p-3 text-center">{{ $warehouse->code }}</td>
-                        <td class="p-3 text-center">{{ strtoupper($warehouse->type) }}</td>
-                        <td class="p-3 text-center">{{ $warehouse->stocks_count }}</td>
-                        <td class="p-3 text-center">{{ $warehouse->is_active ? 'Active' : 'Inactive' }}</td>
-                        <td class="p-3 text-center">
-                            <form method="POST" action="{{ route('store-panel.inventory.warehouses.destroy', $warehouse) }}" onsubmit="return confirm('Delete warehouse?')">
-                                @csrf @method('DELETE')
-                                <button class="text-red-600 font-bold">Delete</button>
-                            </form>
-                        </td>
-                    </tr>
-                @empty
-                    <tr><td colspan="6" class="p-6 text-center text-slate-500">No warehouse found.</td></tr>
-                @endforelse
-            </tbody>
-        </table>
-    </div>
-    {{ $warehouses->links() }}
+    <form method="GET" class="sp-filter-bar mb-2"><input name="q" value="{{ $q ?? '' }}" class="sp-input max-w-[320px]" placeholder="Search warehouse, code, phone"><button class="sp-btn">Search</button><a href="{{ route('store-panel.inventory.warehouses.index') }}" class="sp-btn sp-btn-secondary">Reset</a></form>
+    <div class="sp-table-card overflow-x-auto"><table class="w-full"><thead><tr><th>SL</th><th>Name</th><th>Code</th><th>Type</th><th>Stocks</th><th>Status</th><th>Default</th><th>Action</th></tr></thead><tbody>
+    @forelse($warehouses as $warehouse)<tr><td>{{ ($warehouses->currentPage()-1)*$warehouses->perPage()+$loop->iteration }}</td><td><b>{{ $warehouse->name }}</b><div class="text-gray-500">{{ $warehouse->location ?? $warehouse->address }}</div></td><td>{{ $warehouse->code }}</td><td>{{ strtoupper($warehouse->type) }}</td><td>{{ $warehouse->stocks_count }}</td><td>{{ $warehouse->is_active ? 'Active' : 'Inactive' }}</td><td>{{ $warehouse->is_default ? 'Yes' : 'No' }}</td><td><div class="flex gap-1"><a href="{{ route('store-panel.inventory.warehouses.show',$warehouse) }}" class="sp-btn sp-btn-secondary">View</a><a href="{{ route('store-panel.inventory.warehouses.edit',$warehouse) }}" class="sp-btn">Edit</a><form method="POST" action="{{ route('store-panel.inventory.warehouses.destroy',$warehouse) }}" onsubmit="return confirm('Delete warehouse?')">@csrf @method('DELETE')<button class="sp-btn sp-btn-danger">Delete</button></form></div></td></tr>
+    @empty<tr><td colspan="8" class="text-center text-gray-500">No warehouse found.</td></tr>@endforelse
+    </tbody></table></div><div class="mt-2">{{ $warehouses->links() }}</div>
 </div>
 @endsection

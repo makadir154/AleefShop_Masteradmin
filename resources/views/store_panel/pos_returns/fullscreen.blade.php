@@ -13,9 +13,9 @@
 
     <style>
         :root {
-            --primary: #006a62;
-            --primary-dark: #00564f;
-            --primary-soft: rgba(0, 106, 98, .10);
+            --primary: #107980;
+            --primary-dark: #0d665d;
+            --primary-soft: rgba(0, 134, 143, .10);
             --return: #dc2626;
             --return-dark: #b91c1c;
             --soft: #f5f8f7;
@@ -23,8 +23,8 @@
             --border-soft: #edf3f2;
             --text: #0f172a;
             --muted: #64748b;
-            --ring: rgba(0, 106, 98, .14);
-            --gradient: linear-gradient(135deg, #006a62 0%, #00564f 100%);
+            --ring: rgba(0, 134, 143, .14);
+            --gradient: linear-gradient(135deg, #107980 0%, #0d665d 100%);
         }
 
         * { box-sizing: border-box; }
@@ -526,7 +526,37 @@
                 overflow: visible;
             }
         }
-    </style>
+    
+        /* Compact Store Panel controls */
+        input:not([type="checkbox"]):not([type="radio"]):not([type="file"]),
+        select, .form-control:not(textarea), .form-select, .search-input {
+            height:30px!important; min-height:30px!important; max-height:30px!important;
+            padding-top:2px!important; padding-bottom:2px!important;
+        }
+        .btn:not(.search-select-toggle) {
+            min-height:30px!important; max-height:30px!important; height:30px!important;
+        }
+
+        /* Unified Store Panel action/control standard */
+        input:not([type="checkbox"]):not([type="radio"]):not([type="file"]), select, .form-control:not(textarea), .form-select, .search-input {
+            height:30px!important; min-height:30px!important; max-height:30px!important;
+        }
+        .btn:not(.search-select-toggle) {
+            height:30px!important; min-height:30px!important; max-height:30px!important;
+            background:var(--primary)!important; border-color:var(--primary)!important; color:#fff!important;
+            padding:2px 8px!important;
+        }
+        .btn:not(.search-select-toggle):hover { background:var(--primary-dark)!important; border-color:var(--primary-dark)!important; color:#fff!important; }
+</style>
+
+<style id="store-panel-unified-controls">
+body,button,input,select,textarea{font-family:Inter,ui-sans-serif,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif!important}
+button:not(.search-select-toggle),.btn:not(.search-select-toggle),a.btn,a[role="button"],input[type="button"],input[type="submit"]{height:30px!important;min-height:30px!important;max-height:30px!important;padding:3px 9px!important;background:#107980!important;border-color:#107980!important;color:#fff!important;border-radius:3px!important;box-shadow:none!important;display:inline-flex!important;align-items:center!important;justify-content:center!important;line-height:22px!important}
+button:not(.search-select-toggle):hover,.btn:not(.search-select-toggle):hover,a.btn:hover,a[role="button"]:hover,input[type="button"]:hover,input[type="submit"]:hover{background:#0d665d!important;border-color:#0d665d!important;color:#fff!important}
+input:not([type="checkbox"]):not([type="radio"]):not([type="file"]):not([type="hidden"]),select,.form-control:not(textarea),.form-select,.search-input{height:30px!important;min-height:30px!important;max-height:30px!important;border-radius:3px!important}
+table th,table td{padding-top:4px!important;padding-bottom:4px!important}
+</style>
+    <link rel="stylesheet" href="{{ asset('store-panel/assets/standalone-theme.css') }}">
 </head>
 
 <body>
@@ -783,7 +813,7 @@
                             <div class="flex items-center justify-between gap-3">
                                 <div>
                                     <div class="box-title !mb-0" id="payTitle">Refund / Settlement Payments</div>
-                                    <div class="box-subtitle !mb-0" id="payHint">Refund হলে multi-method possible</div>
+                                    <div class="box-subtitle !mb-0" id="payHint">Refund হলে multi-account possible</div>
                                 </div>
 
                                 <button id="btnAddRefundRow" class="btn btn-soft" type="button">+ Add</button>
@@ -820,10 +850,14 @@
             </div>
         </div>
 
-        {{-- pass methods + accounts --}}
+        {{-- payment transaction accounts only --}}
         <script>
-            window.__METHODS__ = @json($methods ?? []);
-            window.__ACCOUNTS__ = @json($accounts ?? []);
+            window.__ACCOUNTS__ = @json(($accounts ?? collect())->map(fn($a) => [
+                'id' => $a->id,
+                'name' => $a->name,
+                'account_no' => $a->account_no,
+                'provider' => $a->provider,
+            ])->values());
         </script>
 
         <script>
@@ -964,7 +998,7 @@
 
                     if (mode === "refund") {
                         $("#payTitle").text("Refund Payments");
-                        $("#payHint").text("Refund হলে multi-method possible");
+                        $("#payHint").text("Refund হলে multi-account possible");
                         $("#payNeedLabel").text("Refund Amount");
                         $("#payNeedAmount").text("@storeCurrency() " + money(rt));
                         $("#payNeedNote").text("Total refund amount = Return Total");
@@ -1300,29 +1334,25 @@
                     } catch (e) {}
                 }
 
-                // ----------------- refund rows (with account) -----------------
-                function methodOptions() {
-                    return (window.__METHODS__ || []).map(m => `<option value="${m.id}">${esc(m.name)}</option>`).join("");
-                }
-
+                // ----------------- refund rows (account only) -----------------
                 function accountOptions() {
-                    return (window.__ACCOUNTS__ || []).map(a => `<option value="${a.id}">${esc(a.name)}</option>`).join("");
+                    return (window.__ACCOUNTS__ || []).map(a => {
+                        const label = [a.name, a.account_no, a.provider].filter(Boolean).join(' • ');
+                        return `<option value="${a.id}">${esc(label)}</option>`;
+                    }).join("");
                 }
 
-                function addRefundRow(methodId = null, amount = "", reference = "", accountId = "") {
-                    const opts = methodOptions();
+                function addRefundRow(accountId = "", amount = "", reference = "") {
                     const acc = accountOptions();
 
                     const $row = $(`
                         <div class="grid grid-cols-12 gap-2 items-center rf-row">
-                            <select class="rf-method in col-span-12 md:col-span-3 bg-white">${opts}</select>
-
-                            <select class="rf-account in col-span-12 md:col-span-4 bg-white">
-                                <option value="">-- Select Account --</option>
+                            <select class="rf-account in col-span-12 md:col-span-6 bg-white">
+                                <option value="">-- Select Payment Account --</option>
                                 ${acc}
                             </select>
 
-                            <input class="rf-amount in col-span-6 md:col-span-2 text-right mono font-extrabold"
+                            <input class="rf-amount in col-span-6 md:col-span-3 text-right mono font-extrabold"
                                 type="number" step="0.01" min="0" placeholder="0.00">
 
                             <input class="rf-ref in col-span-5 md:col-span-2" type="text"
@@ -1333,9 +1363,7 @@
                         </div>
                     `);
 
-                    if (methodId) $row.find(".rf-method").val(methodId);
                     if (accountId) $row.find(".rf-account").val(accountId);
-
                     $row.find(".rf-amount").val(amount);
                     $row.find(".rf-ref").val(reference);
 
@@ -1344,23 +1372,20 @@
                         updatePaymentUI();
                     });
 
-                    $row.find(".rf-amount,.rf-method,.rf-account").on("input change", updatePaymentUI);
-
+                    $row.find(".rf-amount,.rf-account").on("input change", updatePaymentUI);
                     $("#refundRows").append($row);
                 }
 
                 function refundPayload() {
                     const pays = [];
                     $("#refundRows .rf-row").each(function() {
-                        const methodId = $(this).find(".rf-method").val();
                         const accountId = $(this).find(".rf-account").val() || null;
                         const amount = num($(this).find(".rf-amount").val());
                         const reference = ($(this).find(".rf-ref").val() || "").trim();
 
-                        if (!methodId || amount <= 0) return;
+                        if (amount <= 0) return;
 
                         pays.push({
-                            payment_method_id: methodId,
                             account_id: accountId,
                             amount,
                             reference: reference || null
@@ -1669,6 +1694,8 @@
         
         </script>
     </div>
+
+    @include('store-panel::layouts.partials.footer')
 </body>
 
 </html>

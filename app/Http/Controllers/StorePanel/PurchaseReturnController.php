@@ -9,6 +9,7 @@ use App\Models\StorePanel\Purchase;
 use App\Models\StorePanel\PurchaseItem;
 use App\Models\StorePanel\ProductUnit;
 use App\Models\StorePanel\StockMovement;
+use App\StorePanel\Services\InventoryService;
 use App\Models\StorePanel\PurchaseReturn;
 use App\Models\StorePanel\PurchaseReturnItem;
 use App\StorePanel\Services\StoreDocumentNumberService;
@@ -366,11 +367,7 @@ class PurchaseReturnController extends Controller
                     abort(400, 'This return is not editable.');
                 }
 
-                StockMovement::query()
-                    ->where('store_id', $storeId)
-                    ->where('source', 'purchase_return')
-                    ->where('source_id', $return->id)
-                    ->delete();
+                InventoryService::reverseSource('purchase_return', (int) $return->id, $storeId);
 
                 $return->update([
                     'supplier_id' => $data['supplier_id'],
@@ -428,27 +425,25 @@ class PurchaseReturnController extends Controller
 
             if ($data['status'] === 'returned') {
                 // Idempotent stock posting.
-                StockMovement::query()
-                    ->where('store_id', $storeId)
-                    ->where('source', 'purchase_return')
-                    ->where('source_id', $return->id)
-                    ->delete();
+                InventoryService::reverseSource('purchase_return', (int) $return->id, $storeId);
 
                 $items = PurchaseReturnItem::query()
                     ->where('purchase_return_id', $return->id)
                     ->get();
 
+                $warehouseId = (int) ($return->purchase?->warehouse_id ?: InventoryService::defaultWarehouseId($storeId));
                 foreach ($items as $item) {
-                    StockMovement::create([
+                    InventoryService::move([
+                        'warehouse_id' => $warehouseId,
                         'store_id' => $storeId,
                         'product_id' => (int) $item->product_id,
-                        'variant_id' => null,
+                        'movement_type' => 'sale',
+                        'qty' => (float) $item->qty,
                         'date' => $data['return_date'],
                         'product_unit_id' => (int) $item->unit_id,
-                        'type' => 'out',
-                        'quantity' => (float) $item->qty,
                         'source' => 'purchase_return',
                         'source_id' => (int) $return->id,
+                        'user_id' => storeConfigHelper::actorId(),
                         'note' => 'Returned to supplier: ' . $return->return_no,
                     ]);
                 }

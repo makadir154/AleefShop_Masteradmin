@@ -157,7 +157,7 @@
         Cancel
     </a>
 
-    <button type="submit" class="px-4 py-2 bg-[#006a62] text-white rounded-lg font-bold hover:bg-[#00564f]">
+    <button type="submit" class="px-4 py-2 bg-[#107980] text-white rounded-lg font-bold hover:bg-[#0d665d]">
         Save Delivery Man
     </button>
 </div>

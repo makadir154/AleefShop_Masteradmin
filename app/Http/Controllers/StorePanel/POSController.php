@@ -2,11 +2,7 @@
 
 namespace App\Http\Controllers\StorePanel;
 
-use App\Models\StorePanel\EcommerceOrder;
-use App\Models\Order;
-
 use App\StorePanel\Helpers\storeConfigHelper;
-use App\StorePanel\Services\StoreActivityService;
 use App\Models\StorePanel\Product;
 use App\Models\StorePanel\ProductVariant;
 use App\Models\StorePanel\Sale;
@@ -19,9 +15,10 @@ use App\Models\StorePanel\PosRegister;
 use App\Models\StorePanel\PosRegisterSession;
 use App\Models\StorePanel\PosHold;
 use App\Models\StorePanel\RegisterCashTransaction;
-use App\Models\StorePanel\StockMovement;
 use App\Models\StorePanel\User;
 use App\StorePanel\Services\StoreDocumentNumberService;
+use App\StorePanel\Services\InventoryService;
+use App\Models\Order;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
@@ -34,24 +31,25 @@ use App\StorePanel\Services\SaleInvoiceService;
 
 class POSController extends Controller
 {
-    public function index()
+    public function index(Request $request)
     {
         $storeId = storeConfigHelper::storeId();
         $zoneId = storeConfigHelper::zoneId();
         $storeSettings = storeConfigHelper::store();
 
-        // Always keep one usable register and an open session for the logged-in
-        // StorePanel actor. This removes the repeated register-selection step.
-        $openSession = $this->ensureOpenRegisterSession();
-        $registers = PosRegister::where('status', 'active')->orderBy('name')->get();
+        // Register sessions are explicitly opened/submitted by the cashier.
+        // Never auto-open a new session after a cashier has submitted one.
+        $openSession = $this->currentOpenRegisterSession();
+        $registers = PosRegister::query()->where('store_id', $storeId)->where('status', 'active')->orderBy('name')->get();
 
-        $methods = PaymentMethod::where('is_active', 1)
+        $accounts = Account::query()
+            ->paymentTransaction()
+            ->with('method:id,name,code,type')
+            ->orderByDesc('is_primary')
             ->orderBy('name')
-            ->get(['id', 'name', 'code', 'type']);
+            ->get(['id', 'name', 'account_no', 'provider', 'payment_method_id', 'is_primary', 'type', 'code']);
 
-        $primaryAccount = Account::query()
-            ->where('is_primary', 1)
-            ->first(['id', 'payment_method_id']);
+        $primaryAccount = $accounts->firstWhere('is_primary', true) ?: $accounts->first();
 
         $defaultCustomer = User::forCurrentStore()
             ->orderByDesc('id')
@@ -75,195 +73,250 @@ class POSController extends Controller
 
         return view('store-panel::pos.index', [
             'registers'       => $registers,
-            'methods'         => $methods,
+            'accounts'        => $accounts,
             'primaryAccount'  => $primaryAccount,
             'defaultCustomer' => $defaultCustomer ? $this->customerPayload($defaultCustomer) : null,
             'pointConfig'     => $pointConfig,
             'user'            => \App\StorePanel\Helpers\storeConfigHelper::actor(),
             'deliveryMen'       => $deliveryMen,
             'openSession'      => $openSession,
-            'defaultRegisterId'=> $openSession?->pos_register_id,
+            'defaultRegisterId'=> $openSession?->pos_register_id ?: optional($registers->first())->id,
+            'initialOnlineOrderId' => (int) $request->query('online_order_id', 0),
             'storeSettings'    => $storeSettings,
         ]);
     }
 
     public function registerStatus()
     {
-        $session = PosRegisterSession::query()
-            ->where('opened_by', storeConfigHelper::actorId())
-            ->where('status', 'open')
-            ->latest('id')
-            ->first();
-
-        return response()->json(['ok' => true, 'session' => $session]);
+        return response()->json([
+            'ok' => true,
+            'session' => $this->currentOpenRegisterSession(),
+        ]);
     }
 
     public function openRegister(Request $request)
     {
+        $storeId = $this->currentStoreId();
+        $actorId = (int) storeConfigHelper::actorId();
+        $actorType = (string) storeConfigHelper::authType();
         $v = $request->validate([
-            'pos_register_id' => ['required', 'exists:pos_registers,id'],
-            'opening_cash'    => ['nullable', 'numeric', 'min:0'],
+            'pos_register_id' => [
+                'required',
+                Rule::exists('pos_registers', 'id')->where(fn ($q) => $q->where('store_id', $storeId)->where('status', 'active')),
+            ],
+            'opening_cash' => ['required', 'numeric', 'min:0'],
         ]);
 
-        $already = PosRegisterSession::where('opened_by', \App\StorePanel\Helpers\storeConfigHelper::actorId())
-            ->where('status', 'open')
-            ->exists();
+        return DB::transaction(function () use ($v, $storeId, $actorId, $actorType) {
+            // Serialize register opening on the register row so two cashiers cannot
+            // race through an empty-session check and open the same till.
+            PosRegister::query()
+                ->where('store_id', $storeId)
+                ->whereKey((int) $v['pos_register_id'])
+                ->lockForUpdate()
+                ->firstOrFail();
 
-        if ($already) {
-            $session = PosRegisterSession::where('opened_by', \App\StorePanel\Helpers\storeConfigHelper::actorId())
+            $alreadyQuery = PosRegisterSession::query()
+                ->where('store_id', $storeId)
+                ->where('opened_by', $actorId);
+            if (Schema::hasColumn('pos_register_sessions', 'opened_by_type')) {
+                $alreadyQuery->where('opened_by_type', $actorType);
+            }
+            $already = $alreadyQuery
                 ->where('status', 'open')
-                ->latest('id')
-                ->first();
-
-            return response()->json([
-                'ok' => true,
-                'message' => 'Register is already open.',
-                'session' => $session,
-            ]);
-        }
-
-        $s = PosRegisterSession::create([
-            'pos_register_id' => $v['pos_register_id'],
-            'opened_by'       => \App\StorePanel\Helpers\storeConfigHelper::actorId(),
-            'opened_at'       => now(),
-            'opening_cash'    => $v['opening_cash'] ?? 0,
-            'status'          => 'open',
-        ]);
-
-        return response()->json([
-            'ok' => true,
-            'message' => 'Register opened.',
-            'session' => $s
-        ]);
-    }
-
-    private function ensureOpenRegisterSession(): PosRegisterSession
-    {
-        $actorId = (int) \App\StorePanel\Helpers\storeConfigHelper::actorId();
-
-        return DB::transaction(function () use ($actorId) {
-            $session = PosRegisterSession::where('opened_by', $actorId)
-                ->where('status', 'open')
-                ->latest('id')
                 ->lockForUpdate()
                 ->first();
 
-            if ($session) {
-                return $session;
-            }
-
-            $register = PosRegister::where('status', 'active')->orderBy('id')->lockForUpdate()->first();
-
-            if (! $register) {
-                $register = PosRegister::create([
-                    'name' => 'Main Register',
-                    'location' => 'Main Counter',
-                    'status' => 'active',
+            if ($already) {
+                return response()->json([
+                    'ok' => true,
+                    'message' => 'Your register session is already open.',
+                    'session' => $already,
                 ]);
             }
 
-            return PosRegisterSession::create([
-                'pos_register_id' => $register->id,
+            $occupied = PosRegisterSession::query()
+                ->where('store_id', $storeId)
+                ->where('pos_register_id', (int) $v['pos_register_id'])
+                ->where('status', 'open')
+                ->lockForUpdate()
+                ->exists();
+
+            if ($occupied) {
+                return response()->json([
+                    'ok' => false,
+                    'message' => 'This register is already open by another cashier.',
+                ], 422);
+            }
+
+            $sessionPayload = [
+                'store_id' => $storeId,
+                'pos_register_id' => (int) $v['pos_register_id'],
                 'opened_by' => $actorId,
                 'opened_at' => now(),
-                'opening_cash' => 0,
+                'opening_cash' => (float) $v['opening_cash'],
                 'status' => 'open',
+            ];
+            if (Schema::hasColumn('pos_register_sessions', 'opened_by_type')) {
+                $sessionPayload['opened_by_type'] = $actorType;
+            }
+            $session = PosRegisterSession::create($sessionPayload);
+
+            return response()->json([
+                'ok' => true,
+                'message' => 'POS register opened. Cash sales will now be tracked in this session.',
+                'session' => $session,
             ]);
         });
     }
 
-    public function closeRegister(Request $request)
+    private function currentOpenRegisterSession(): ?PosRegisterSession
     {
-        $v = $request->validate([
-            'session_id'   => ['required', 'exists:pos_register_sessions,id'],
-            'closing_cash' => ['required', 'numeric', 'min:0'],
-            'closing_note' => ['nullable','string','max:255'],
-        ]);
+        $query = PosRegisterSession::query()
+            ->where('store_id', $this->currentStoreId())
+            ->where('opened_by', (int) storeConfigHelper::actorId())
+            ->where('status', 'open');
 
-        $s = PosRegisterSession::where('id', $v['session_id'])
-            ->where('opened_by', storeConfigHelper::actorId())
-            ->where('status', 'open')
-            ->firstOrFail();
-
-        $salesTotal = Sale::where('pos_register_session_id', $s->id)->where('status', 'confirmed')->sum('total');
-        $cashSalesTotal = (float) DB::table('sale_payments as sp')
-            ->join('sales as sa','sp.sale_id','=','sa.id')
-            ->join('payment_methods as pm','sp.payment_method_id','=','pm.id')
-            ->where('sa.pos_register_session_id',$s->id)
-            ->where('sa.status','confirmed')
-            ->where('pm.type','cash')
-            ->sum('sp.amount');
-
-        $cashRefundTotal = 0.0;
-        if (Schema::hasTable('sale_return_payments') && Schema::hasTable('sale_returns')) {
-            $cashRefundTotal = (float) DB::table('sale_return_payments as srp')
-                ->join('sale_returns as sr', 'srp.sale_return_id', '=', 'sr.id')
-                ->join('payment_methods as rpm', 'srp.payment_method_id', '=', 'rpm.id')
-                ->where('sr.store_id', storeConfigHelper::storeId())
-                ->where('sr.pos_register_session_id', $s->id)
-                ->where('sr.status', 'confirmed')
-                ->where('rpm.type', 'cash')
-                ->sum('srp.amount');
+        if (Schema::hasColumn('pos_register_sessions', 'opened_by_type')) {
+            $query->where('opened_by_type', (string) storeConfigHelper::authType());
         }
 
-        $cashIn  = RegisterCashTransaction::where('pos_register_session_id', $s->id)->where('type', 'in')->sum('amount');
-        $cashOut = RegisterCashTransaction::where('pos_register_session_id', $s->id)->where('type', 'out')->sum('amount');
-        $expectedCash = round((float) $s->opening_cash + $cashSalesTotal + $cashIn - $cashOut - $cashRefundTotal, 2);
+        return $query->latest('id')->first();
+    }
 
-        $s->update([
-            'closed_by'    => \App\StorePanel\Helpers\storeConfigHelper::actorId(),
-            'closed_at'    => now(),
-            'closing_cash' => $v['closing_cash'],
-            'sales_total'  => $salesTotal,
-            'refund_total' => $cashRefundTotal,
-            'cash_in'      => $cashIn,
-            'cash_out'     => $cashOut,
-            'cash_sales_total' => $cashSalesTotal,
-            'expected_cash' => $expectedCash,
-            'cash_difference' => round((float) $v['closing_cash'] - $expectedCash, 2),
-            'closing_note' => $v['closing_note'] ?? null,
-            'submitted_at' => now(),
-            'status'       => 'closed',
+    public function closeRegister(Request $request)
+    {
+        $storeId = $this->currentStoreId();
+        $actorId = (int) storeConfigHelper::actorId();
+        $actorType = (string) storeConfigHelper::authType();
+        $v = $request->validate([
+            'session_id' => ['required', 'integer'],
+            'closing_cash' => ['required', 'numeric', 'min:0'],
+            'closing_note' => ['nullable', 'string', 'max:255'],
         ]);
 
-        StoreActivityService::log('cash_register_closed','pos','Cash register submitted',['session_id'=>$s->id,'expected_cash'=>$s->expected_cash,'closing_cash'=>$s->closing_cash,'difference'=>$s->cash_difference],$s->id,'REG-'.$s->id);
-        return response()->json(['ok' => true, 'message' => 'Register submitted and closed.', 'session'=>$s->fresh()]);
+        return DB::transaction(function () use ($v, $storeId, $actorId, $actorType) {
+            $sessionQuery = PosRegisterSession::query()
+                ->where('store_id', $storeId)
+                ->where('opened_by', $actorId);
+            if (Schema::hasColumn('pos_register_sessions', 'opened_by_type')) {
+                $sessionQuery->where('opened_by_type', $actorType);
+            }
+            $session = $sessionQuery
+                ->whereKey((int) $v['session_id'])
+                ->where('status', 'open')
+                ->lockForUpdate()
+                ->firstOrFail();
+
+            $salesTotal = (float) Sale::query()
+                ->where('store_id', $storeId)
+                ->where('pos_register_session_id', $session->id)
+                ->where('status', 'confirmed')
+                ->sum('total');
+
+            $cashSalesTotal = (float) DB::table('sale_payments as sp')
+                ->join('sales as s', 's.id', '=', 'sp.sale_id')
+                ->leftJoin('payment_methods as pm', 'pm.id', '=', 'sp.payment_method_id')
+                ->where('s.store_id', $storeId)
+                ->where('s.pos_register_session_id', $session->id)
+                ->where('s.status', 'confirmed')
+                ->where(function ($q) {
+                    $q->where('pm.type', 'cash')->orWhere('pm.code', 'cash')->orWhere('sp.method', 'cash');
+                })
+                ->sum('sp.amount');
+
+            $refundTotal = Schema::hasTable('sale_returns')
+                ? (float) DB::table('sale_returns')->where('store_id', $storeId)
+                    ->where('pos_register_session_id', $session->id)
+                    ->where('status', 'confirmed')->sum('refund_amount')
+                : 0.0;
+
+            $cashIn = (float) RegisterCashTransaction::query()
+                ->where('pos_register_session_id', $session->id)->where('type', 'in')->sum('amount');
+            $cashOut = (float) RegisterCashTransaction::query()
+                ->where('pos_register_session_id', $session->id)->where('type', 'out')->sum('amount');
+
+            $expectedCash = round((float) $session->opening_cash + $cashSalesTotal + $cashIn - $cashOut - $refundTotal, 2);
+            $closingCash = round((float) $v['closing_cash'], 2);
+
+            $session->update([
+                'closed_by' => $actorId,
+                ...(Schema::hasColumn('pos_register_sessions', 'closed_by_type') ? ['closed_by_type' => $actorType] : []),
+                'closed_at' => now(),
+                'closing_cash' => $closingCash,
+                'sales_total' => round($salesTotal, 2),
+                'cash_sales_total' => round($cashSalesTotal, 2),
+                'refund_total' => round($refundTotal, 2),
+                'cash_in' => round($cashIn, 2),
+                'cash_out' => round($cashOut, 2),
+                'expected_cash' => $expectedCash,
+                'cash_difference' => round($closingCash - $expectedCash, 2),
+                'closing_note' => $v['closing_note'] ?? null,
+                'submitted_at' => now(),
+                'status' => 'closed',
+            ]);
+
+            return response()->json([
+                'ok' => true,
+                'message' => 'Register submitted and closed. Open a new register session before the next sale.',
+                'summary' => [
+                    'sales_total' => round($salesTotal, 2),
+                    'cash_sales_total' => round($cashSalesTotal, 2),
+                    'refund_total' => round($refundTotal, 2),
+                    'cash_in' => round($cashIn, 2),
+                    'cash_out' => round($cashOut, 2),
+                    'expected_cash' => $expectedCash,
+                    'closing_cash' => $closingCash,
+                    'cash_difference' => round($closingCash - $expectedCash, 2),
+                ],
+            ]);
+        });
     }
 
     public function cashTransaction(Request $request)
     {
+        $storeId = $this->currentStoreId();
+        $actorId = (int) storeConfigHelper::actorId();
+        $actorType = (string) storeConfigHelper::authType();
         $v = $request->validate([
-            'session_id' => ['required', 'exists:pos_register_sessions,id'],
-            'type'       => ['required', Rule::in(['in', 'out'])],
-            'amount'     => ['required', 'numeric', 'min:0.01'],
-            'reason'     => ['nullable', 'string', 'max:120'],
-            'reference'  => ['nullable', 'string', 'max:120'],
-            'note'       => ['nullable', 'string', 'max:255'],
+            'session_id' => ['required', 'integer'],
+            'type' => ['required', Rule::in(['in', 'out'])],
+            'amount' => ['required', 'numeric', 'min:0.01'],
+            'reason' => ['nullable', 'string', 'max:120'],
+            'reference' => ['nullable', 'string', 'max:120'],
+            'note' => ['nullable', 'string', 'max:255'],
         ]);
 
-        $s = PosRegisterSession::where('id', $v['session_id'])
-            ->where('opened_by', storeConfigHelper::actorId())
+        $sessionQuery = PosRegisterSession::query()
+            ->where('store_id', $storeId)
+            ->where('opened_by', $actorId);
+        if (Schema::hasColumn('pos_register_sessions', 'opened_by_type')) {
+            $sessionQuery->where('opened_by_type', $actorType);
+        }
+        $session = $sessionQuery
+            ->whereKey((int) $v['session_id'])
             ->where('status', 'open')
             ->firstOrFail();
 
         RegisterCashTransaction::create([
-            'pos_register_session_id' => $s->id,
-            'type'       => $v['type'],
-            'amount'     => $v['amount'],
-            'reason'     => $v['reason'] ?? null,
-            'reference'  => $v['reference'] ?? null,
-            'note'       => $v['note'] ?? null,
-            'created_by' => \App\StorePanel\Helpers\storeConfigHelper::actorId(),
-            'at'         => now(),
+            'pos_register_session_id' => $session->id,
+            'type' => $v['type'],
+            'amount' => $v['amount'],
+            'reason' => $v['reason'] ?? null,
+            'reference' => $v['reference'] ?? null,
+            'note' => $v['note'] ?? null,
+            'created_by' => $actorId,
+            'at' => now(),
         ]);
 
-        return response()->json(['ok' => true, 'message' => 'Cash transaction saved.']);
+        return response()->json(['ok' => true, 'message' => 'Register cash transaction saved.']);
     }
 
     public function accountsByMethod(PaymentMethod $method)
     {
-        $items = Account::where('payment_method_id', $method->id)
-            ->where('is_active', 1)
+        $items = Account::query()
+            ->paymentTransaction()
+            ->where('payment_method_id', $method->id)
             ->orderBy('name')
             ->get(['id', 'name', 'account_no', 'provider']);
 
@@ -314,26 +367,6 @@ class POSController extends Controller
                 'item_units.unit as unit_name',
             ])
             ->selectRaw('COALESCE(items.stock, 0) as opening_stock')
-            ->selectSub(function ($sub) {
-                $sub->from('stock_movements')
-                    ->whereColumn('stock_movements.product_id', 'items.id')
-                    ->where('stock_movements.type', 'in')
-                    ->where(function ($q) {
-                        $q->whereNull('stock_movements.source')
-                            ->orWhere('stock_movements.source', '!=', 'opening');
-                    })
-                    ->selectRaw('COALESCE(SUM(stock_movements.quantity), 0)');
-            }, 'in_qty')
-            ->selectSub(function ($sub) {
-                $sub->from('stock_movements')
-                    ->whereColumn('stock_movements.product_id', 'items.id')
-                    ->where('stock_movements.type', 'out')
-                    ->where(function ($q) {
-                        $q->whereNull('stock_movements.source')
-                            ->orWhere('stock_movements.source', '!=', 'opening');
-                    })
-                    ->selectRaw('COALESCE(SUM(stock_movements.quantity), 0)');
-            }, 'out_qty')
             ->orderBy('items.name')
             ->limit(30)
             ->get();
@@ -349,7 +382,7 @@ class POSController extends Controller
             $profit = $sellPrice - $buyPrice;
             $margin = $sellPrice > 0 ? ($profit / $sellPrice) * 100 : 0;
 
-            $stock = (float) $p->opening_stock + (float) $p->in_qty - (float) $p->out_qty;
+            $stock = (float) ($p->stock ?? 0);
             $coin = LoyaltyPointService::productUnitPoints($p, $sellPrice);
 
             return [
@@ -429,12 +462,17 @@ class POSController extends Controller
     public function holdOrder(Request $request)
     {
         $v = $request->validate([
-            'session_id'   => ['required', 'exists:pos_register_sessions,id'],
+            'session_id'   => ['required', 'integer'],
             'customer_id'  => ['nullable', User::existsRuleForCurrentStore()],
             'note'         => ['nullable', 'string', 'max:255'],
             'cart'         => ['required', 'array', 'min:1'],
             'grand_total'  => ['required', 'numeric', 'min:0'],
         ]);
+
+        $session = $this->currentOpenRegisterSession();
+        if (! $session || (int) $session->id !== (int) $v['session_id']) {
+            return response()->json(['ok' => false, 'message' => 'Open your POS register before holding an order.'], 422);
+        }
 
         $holdNo = StoreDocumentNumberService::next(
             channel: 'HOLD', targetTable: 'pos_holds', targetColumn: 'hold_no', storeId: storeConfigHelper::storeId()
@@ -618,7 +656,8 @@ class POSController extends Controller
         $moduleId = $this->currentModuleId();
 
         $v = $request->validate([
-            'session_id'   => ['required', 'exists:pos_register_sessions,id'],
+            'session_id'   => ['required', 'integer'],
+            'online_order_id' => ['nullable', 'integer'],
             'sale_type'    => ['required', Rule::in(['cash', 'credit'])],
             'customer_id'  => ['nullable', User::existsRuleForCurrentStore()],
             'affects_stock'      => ['nullable', 'boolean'],
@@ -645,15 +684,11 @@ class POSController extends Controller
             'point_redeem_amount' => ['nullable', 'numeric', 'min:0'],
 
             'payments' => ['nullable', 'array'],
-            'payments.*.payment_method_id' => ['required', 'exists:payment_methods,id'],
-            'payments.*.account_id'        => ['nullable', 'exists:accounts,id'],
+            'payments.*.account_id'        => ['required', Account::existsRuleForCurrentStore()],
             'payments.*.amount'            => ['required', 'numeric', 'min:0.01'],
             'payments.*.reference'         => ['nullable', 'string', 'max:120'],
 
             'auto_print' => ['nullable', 'boolean'],
-            'ecommerce_order_id' => ['nullable','integer','exists:ecommerce_orders,id'],
-            'online_order_id' => ['nullable','integer','exists:orders,id'],
-            'checkout_started_at' => ['nullable','date'],
             'delivery_man_id' => [
                 'nullable',
                 Rule::exists('delivery_men', 'id')->where(function ($query) use ($storeId) {
@@ -672,48 +707,46 @@ class POSController extends Controller
         }
 
         return DB::transaction(function () use ($v, $storeId, $moduleId) {
-            $session = PosRegisterSession::where('id', $v['session_id'])
-                ->where('opened_by', storeConfigHelper::actorId())
+            $sessionQuery = PosRegisterSession::query()
+                ->where('store_id', $storeId)
+                ->where('opened_by', (int) storeConfigHelper::actorId());
+            if (Schema::hasColumn('pos_register_sessions', 'opened_by_type')) {
+                $sessionQuery->where('opened_by_type', (string) storeConfigHelper::authType());
+            }
+            $session = $sessionQuery
+                ->where('id', $v['session_id'])
                 ->where('status', 'open')
                 ->lockForUpdate()
                 ->firstOrFail();
 
-            $sourceOrder = null;
-            if (!empty($v['ecommerce_order_id'])) {
-                $sourceOrder = EcommerceOrder::query()
-                    ->where('store_id', $storeId)
-                    ->whereKey((int) $v['ecommerce_order_id'])
-                    ->lockForUpdate()
-                    ->firstOrFail();
-                if ($sourceOrder->sale_id) {
-                    throw ValidationException::withMessages(['ecommerce_order_id' => 'This online order is already converted to a sale.']);
-                }
-                if ($sourceOrder->order_status === 'cancelled') {
-                    throw ValidationException::withMessages(['ecommerce_order_id' => 'Cancelled online order cannot be converted to sale.']);
-                }
-                if ($sourceOrder->customer_id) {
-                    $v['customer_id'] = (int) $sourceOrder->customer_id;
-                }
-            }
-
-            $coreOrder = null;
-            if (!empty($v['online_order_id'])) {
-                if ($sourceOrder) {
-                    throw ValidationException::withMessages(['online_order_id' => 'Only one online order source can be converted at a time.']);
-                }
-                $coreOrder = Order::query()
+            $onlineOrder = null;
+            if (! empty($v['online_order_id'])) {
+                $onlineOrder = Order::query()
                     ->where('store_id', $storeId)
                     ->whereKey((int) $v['online_order_id'])
                     ->lockForUpdate()
                     ->firstOrFail();
-                if (in_array($coreOrder->order_status, ['canceled','cancelled','refunded','failed'], true)) {
-                    throw ValidationException::withMessages(['online_order_id' => 'Cancelled/refunded/failed online order cannot be converted.']);
+
+                if (in_array($onlineOrder->order_status, ['canceled', 'failed', 'refunded'], true)) {
+                    throw ValidationException::withMessages(['online_order_id' => 'This online order cannot be converted.']);
                 }
-                if (Sale::query()->where('store_id', $storeId)->where('online_order_id', $coreOrder->id)->exists()) {
-                    throw ValidationException::withMessages(['online_order_id' => 'This online order is already converted to a sale.']);
+
+                $storeCurrency = strtoupper((string) storeConfigHelper::currencyCode());
+                $orderCurrency = strtoupper((string) ($onlineOrder->currency_code ?: $storeCurrency));
+                if ($orderCurrency !== $storeCurrency) {
+                    throw ValidationException::withMessages([
+                        'online_order_id' => "Online order currency {$orderCurrency} does not match store currency {$storeCurrency}. Please correct the order/store currency before conversion.",
+                    ]);
                 }
-                if ($coreOrder->user_id && !$coreOrder->is_guest) {
-                    $v['customer_id'] = (int) $coreOrder->user_id;
+
+                if (Sale::query()->where('online_order_id', $onlineOrder->id)->exists()) {
+                    throw ValidationException::withMessages(['online_order_id' => 'This online order has already been converted to a sale.']);
+                }
+
+                // Storefront order placement already decreased items.stock.
+                $v['affects_stock'] = 0;
+                if (empty($v['customer_id']) && $onlineOrder->user_id && User::forCurrentStore()->whereKey($onlineOrder->user_id)->exists()) {
+                    $v['customer_id'] = (int) $onlineOrder->user_id;
                 }
             }
 
@@ -729,65 +762,52 @@ class POSController extends Controller
             }
             $sub = round($sub, 2);
 
-            if ($sourceOrder) {
-                $discount = (float) $sourceOrder->discount + (float) $sourceOrder->coupon_discount + (float) $sourceOrder->point_discount_amount;
-                $vat = (float) $sourceOrder->vat;
-                $shippingCharge = (float) $sourceOrder->shipping_charge;
-                $total = round((float) $sourceOrder->total, 2);
-            } elseif ($coreOrder) {
-                $total = round((float) $coreOrder->order_amount, 2);
-                // Preserve the authoritative website/app total while keeping POS item rows usable.
-                // Online checkout already includes item discounts/tax/delivery in order_amount.
-                $discount = max(0, round($sub - $total, 2));
-                $vat = 0.0;
-                $shippingCharge = max(0, round($total - $sub, 2));
-            } else {
-                $discount = (float) ($v['discount'] ?? 0);
-                $vat = (float) ($v['vat'] ?? 0);
-                $shippingCharge = (float) ($v['shipping_charge'] ?? 0);
-                $total = round(max(0, $sub - $discount + $vat + $shippingCharge), 2);
-            }
+            $discount = (float) ($v['discount'] ?? 0);
+            $vat      = (float) ($v['vat'] ?? 0);
+            $shippingCharge = (float) ($v['shipping_charge'] ?? 0);
+            $total    = round(max(0, $sub - $discount + $vat + $shippingCharge), 2);
 
             $minimumOrder = max(0, (float) (storeConfigHelper::store()?->minimum_order ?? 0));
-            if (!$sourceOrder && !$coreOrder && $minimumOrder > 0 && $total + 0.0001 < $minimumOrder) {
+            if ($minimumOrder > 0 && $total + 0.0001 < $minimumOrder) {
                 throw ValidationException::withMessages([
                     'cart' => 'Minimum order amount is ' . storeConfigHelper::formatAmount($minimumOrder) . '.',
                 ]);
             }
 
             $payments = $v['payments'] ?? [];
-            $cashPaid = 0;
+            $prepaidOnline = ($onlineOrder && $onlineOrder->payment_status === 'paid')
+                ? min($total, (float) $onlineOrder->order_amount)
+                : 0.0;
+
+            // Apply requested points before tendered cash. Older POS clients may still
+            // submit the pre-point full cash amount; cap account payments to the true
+            // remaining payable so point redemption works consistently.
+            $point = $this->preparePointPayment($v, $customer, max(0, $total - $prepaidOnline));
+            $cashCapacity = round(max(0, $total - $prepaidOnline - $point['amount']), 2);
+            $adjustedPayments = [];
+            $remainingCash = $cashCapacity;
             foreach ($payments as $pm) {
-                $cashPaid += (float) $pm['amount'];
+                if ($remainingCash <= 0) break;
+                $amount = min(max(0, (float) $pm['amount']), $remainingCash);
+                if ($amount <= 0) continue;
+                $pm['amount'] = round($amount, 2);
+                $adjustedPayments[] = $pm;
+                $remainingCash = round(max(0, $remainingCash - $amount), 2);
             }
-            $cashPaid = round($cashPaid, 2);
+            $payments = $adjustedPayments;
+            $cashPaid = round(collect($payments)->sum(fn ($pm) => (float) $pm['amount']), 2);
 
-            // Points may only cover the amount still due after cash/account payments.
-            // This prevents point redemption from producing cash change.
-            $point = ($sourceOrder || $coreOrder)
-                ? [
-                    'points' => $sourceOrder ? (float) ($sourceOrder->point_redeemed ?? 0) : 0.0,
-                    'amount' => 0.0, // already included in source order total
-                    'exchange_rate' => (float) ($sourceOrder?->point_exchange_rate ?? $this->pointConfig()['exchange_rate']),
-                    'minimum_point' => (float) $this->pointConfig()['minimum_point'],
-                ]
-                : $this->preparePointPayment($v, $customer, max(0, $total - $cashPaid));
-
-            $previousOnlinePaid = $sourceOrder ? (float) $sourceOrder->paid_amount : 0.0;
-            if ($coreOrder) {
-                $previousOnlinePaid = (float) $coreOrder->payments()->where('payment_status','paid')->sum('amount');
-            }
-            $paid = round($previousOnlinePaid + $cashPaid + $point['amount'], 2);
+            $paid = round($cashPaid + $prepaidOnline + $point['amount'], 2);
             $due = round(max(0, $total - $paid), 2);
 
             $paymentType = 'cash';
             if ($v['sale_type'] === 'credit') {
                 $paymentType = $paid > 0 ? 'mixed' : 'credit';
             } else {
-                $paymentType = $due > 0.0001 ? 'mixed' : 'cash';
+                $paymentType = $due > 0.0001 ? 'mixed' : (($prepaidOnline > 0 && $cashPaid <= 0) ? 'mixed' : 'cash');
             }
 
-            $affectsStock = (!empty($v['ecommerce_order_id']) || !empty($v['online_order_id'])) ? 0 : (int) ($v['affects_stock'] ?? 1);
+            $affectsStock = (int) ($v['affects_stock'] ?? 1);
             $allowOOS     = (int) ($v['allow_out_of_stock'] ?? 0);
 
             $sale = Sale::create($this->onlyExistingColumns('sales', [
@@ -817,17 +837,15 @@ class POSController extends Controller
 
                 'point_earned'            => 0,
                 'point_redeemed'          => $point['points'],
-                'point_discount_amount'   => $sourceOrder ? (float) ($sourceOrder->point_discount_amount ?? 0) : ($coreOrder ? 0 : $point['amount']),
+                'point_discount_amount'   => $point['amount'],
                 'point_exchange_rate'     => $point['exchange_rate'],
                 'point_minimum_redeem'    => $point['minimum_point'],
 
                 'status'                  => 'confirmed',
                 'note'                    => $v['notes'] ?? null,
-                'source'                  => !empty($v['ecommerce_order_id']) ? 'ecommerce_order' : (!empty($v['online_order_id']) ? 'online_order' : 'pos'),
-                'ecommerce_order_id'      => $v['ecommerce_order_id'] ?? null,
-                'online_order_id'         => $v['online_order_id'] ?? null,
-                'checkout_started_at'     => $v['checkout_started_at'] ?? null,
-                'checkout_duration_seconds' => !empty($v['checkout_started_at']) ? max(0, now()->diffInSeconds(\Illuminate\Support\Carbon::parse($v['checkout_started_at']))) : null,
+                'source'                  => $onlineOrder ? 'online_order' : 'pos',
+                'reference_no'            => $onlineOrder ? ('ONLINE-' . $onlineOrder->id) : null,
+                'online_order_id'         => $onlineOrder?->id,
 
             ]));
 
@@ -849,11 +867,9 @@ class POSController extends Controller
                 }
 
                 $qty   = (float) $it['qty'];
-                $price = ($sourceOrder || $coreOrder)
-                    ? (float) $it['price']
-                    : (storeConfigHelper::isB2b()
-                        ? (float) ($variant?->b2b_price ?? $product->b2b_price ?? $product->price ?? 0)
-                        : (float) $it['price']);
+                $price = storeConfigHelper::isB2b()
+                    ? (float) ($variant?->b2b_price ?? $product->b2b_price ?? $product->price ?? 0)
+                    : (float) $it['price'];
                 $lineTotal = round($qty * $price, 2);
                 $buy = $variant
                     ? (float) ($variant->buy_price ?? 0)
@@ -926,21 +942,27 @@ class POSController extends Controller
                 ]);
 
                 if ($affectsStock) {
-                    StockMovement::create([
-                        'product_id'      => $product->id,
-                        'variant_id'      => $variant?->id,
+                    InventoryService::move([
+                        'warehouse_id' => InventoryService::defaultWarehouseId($storeId),
+                        'store_id' => $storeId,
+                        'product_id' => $product->id,
+                        'product_variant_id' => $variant?->id,
                         'product_unit_id' => $item->product_unit_id ?: $this->resolveCartProductUnitId($it, $product),
-                        'date'            => now()->toDateString(),
-                        'type'            => 'out',
-                        'quantity'        => $qty,
-                        'source'          => 'sale',
-                        'source_id'       => $sale->id,
-                        'note'            => $invoiceNo,
+                        'movement_type' => 'sale',
+                        'qty' => $qty,
+                        'cost' => $buy,
+                        'date' => now()->toDateString(),
+                        'source' => 'sale',
+                        'source_id' => $sale->id,
+                        'reference_type' => Sale::class,
+                        'reference_id' => $sale->id,
+                        'user_id' => storeConfigHelper::actorId(),
+                        'note' => $invoiceNo,
                     ]);
                 }
             }
 
-            $earnedPoints = $coreOrder ? 0.0 : $this->capEarnedPoints($earnedPoints);
+            $earnedPoints = $this->capEarnedPoints($earnedPoints);
 
             $this->forceFillIfColumns($sale, [
                 'point_earned'          => $earnedPoints,
@@ -956,18 +978,8 @@ class POSController extends Controller
             }
 
             if ($customer) {
-                $this->applyCustomerPoints($customer, $sale, $earnedPoints, ($sourceOrder || $coreOrder) ? 0 : $point['points'], 'sale');
+                $this->applyCustomerPoints($customer, $sale, $earnedPoints, $point['points'], 'sale');
             }
-
-            if ($sourceOrder) {
-                $sourceOrder->update([
-                    'sale_id' => $sale->id,
-                    'converted_at' => now(),
-                    'converted_by' => storeConfigHelper::actorId(),
-                    'order_status' => 'confirmed',
-                ]);
-            }
-            StoreActivityService::log('sale_created','pos','POS sale completed',['total'=>$sale->total,'checkout_duration_seconds'=>$sale->checkout_duration_seconds,'ecommerce_order_id'=>$v['ecommerce_order_id'] ?? null,'online_order_id'=>$v['online_order_id'] ?? null],$sale->id,$sale->invoice_no);
 
             return response()->json([
                 'ok' => true,
@@ -975,6 +987,7 @@ class POSController extends Controller
                 'sale_id' => $sale->id,
                 'invoice_no' => $invoiceNo,
                 'receipt_url' => route('store-panel.pos.sale.receipt', $sale->id),
+                'online_order_id' => $onlineOrder?->id,
                 'point' => [
                     'earned' => round($earnedPoints, 3),
                     'redeemed' => round($point['points'], 3),
@@ -985,103 +998,17 @@ class POSController extends Controller
         });
     }
 
-    public function onlineOrder(EcommerceOrder $order)
-    {
-        abort_if($order->sale_id, 409, 'This online order is already converted to a sale.');
-        abort_if($order->order_status === 'cancelled', 422, 'Cancelled online order cannot be converted to sale.');
-
-        $order->load('items');
-        $items = $order->items->map(function ($item) {
-            $product = Product::query()->find($item->product_id);
-            $qty = max(0.001, (float) ($item->qty ?? $item->quantity ?? 0));
-            $lineTotal = (float) ($item->line_total ?? $item->total ?? ($qty * (float) ($item->unit_price ?? 0)));
-            $effectivePrice = round($lineTotal / $qty, 4);
-
-            return [
-                'product_id' => (int) $item->product_id,
-                'variant_id' => $item->product_variant_id ?? null,
-                'name' => $item->product_name ?? $product?->name,
-                'sku' => $item->sku ?? $product?->sku,
-                'barcode' => $item->barcode ?? $product?->barcode,
-                'product_code' => $item->product_code ?? $product?->product_code,
-                'qty' => $qty,
-                'price' => $effectivePrice,
-                'product_unit_id' => $product?->unit_id,
-                'stock' => (float) ($product?->stock ?? 0),
-                'coin' => (float) ($product?->coin ?? 0),
-            ];
-        })->values();
-
-        $customer = $order->customer_id ? User::forCurrentStore()->find($order->customer_id) : null;
-
-        return response()->json([
-            'ok' => true,
-            'order' => [
-                'id' => $order->id,
-                'order_no' => $order->order_no,
-                'customer' => $customer ? $this->customerPayload($customer) : null,
-                'discount' => (float) $order->discount + (float) $order->coupon_discount + (float) $order->point_discount_amount,
-                'vat' => (float) $order->vat,
-                'shipping_charge' => (float) $order->shipping_charge,
-                'total' => (float) $order->total,
-                'note' => 'Online order '.$order->order_no.' • '.($order->shipping_address ?? ''),
-                'paid_amount' => (float) $order->paid_amount,
-                'due_amount' => (float) $order->due_amount,
-                'items' => $items,
-            ],
-        ]);
-    }
-
-    public function coreOnlineOrder(Order $order)
-    {
-        abort_unless((int) $order->store_id === $this->currentStoreId(), 404);
-        abort_if(in_array($order->order_status, ['canceled','cancelled','refunded','failed'], true), 422, 'Cancelled/refunded/failed order cannot be converted.');
-        abort_if(Sale::query()->where('online_order_id', $order->id)->exists(), 409, 'This online order is already converted to a sale.');
-
-        $order->load(['details.item', 'payments']);
-        $items = $order->details->map(function ($detail) {
-            $product = Product::query()->find($detail->item_id);
-            return [
-                'product_id' => (int) $detail->item_id,
-                'variant_id' => null,
-                'name' => $detail->item?->name ?? $product?->name ?? ('Item #'.$detail->item_id),
-                'sku' => $product?->sku,
-                'barcode' => $product?->barcode,
-                'product_code' => $product?->product_code,
-                'qty' => (float) $detail->quantity,
-                'price' => (float) $detail->price,
-                'product_unit_id' => $product?->unit_id,
-                'stock' => (float) ($product?->stock ?? 0),
-                'coin' => (float) ($product?->coin ?? 0),
-            ];
-        })->filter(fn ($row) => $row['product_id'] > 0)->values();
-
-        $customer = (!$order->is_guest && $order->user_id) ? User::forCurrentStore()->find($order->user_id) : null;
-        $paid = (float) $order->payments->where('payment_status', 'paid')->sum('amount');
-        $cartSubtotal = (float) $items->sum(fn ($item) => (float) $item['qty'] * (float) $item['price']);
-        $targetTotal = round((float) $order->order_amount, 2);
-        $displayDiscount = max(0, round($cartSubtotal - $targetTotal, 2));
-        $displayShipping = max(0, round($targetTotal - $cartSubtotal, 2));
-
-        return response()->json(['ok' => true, 'order' => [
-            'id' => $order->id,
-            'order_no' => '#'.$order->id,
-            'customer' => $customer ? $this->customerPayload($customer) : null,
-            'discount' => $displayDiscount,
-            'vat' => 0,
-            'shipping_charge' => $displayShipping,
-            'total' => $targetTotal,
-            'note' => 'Website/App online order #'.$order->id,
-            'paid_amount' => $paid,
-            'due_amount' => max(0, (float) $order->order_amount - $paid),
-            'items' => $items,
-        ]]);
-    }
-
     public function updateSale(Request $request, Sale $sale)
     {
         $storeId = $this->currentStoreId();
         $moduleId = $this->currentModuleId();
+
+        if ($sale->online_order_id) {
+            return response()->json([
+                'ok' => false,
+                'message' => 'A converted online order cannot be edited as a normal POS sale. Void/reconcile the online order workflow instead.'
+            ], 422);
+        }
 
         if ($sale->status === 'cancelled') {
             return response()->json([
@@ -1091,7 +1018,7 @@ class POSController extends Controller
         }
 
         $v = $request->validate([
-            'session_id'   => ['required', 'exists:pos_register_sessions,id'],
+            'session_id'   => ['required', 'integer'],
             'sale_type'    => ['required', Rule::in(['cash', 'credit'])],
             'customer_id'  => ['nullable', User::existsRuleForCurrentStore()],
 
@@ -1112,20 +1039,19 @@ class POSController extends Controller
 
             'discount' => ['nullable', 'numeric', 'min:0'],
             'vat'      => ['nullable', 'numeric', 'min:0'],
+            'shipping_charge' => ['nullable', 'numeric', 'min:0'],
             'notes'    => ['nullable', 'string', 'max:255'],
 
             'point_redeem_points' => ['nullable', 'numeric', 'min:0'],
             'point_redeem_amount' => ['nullable', 'numeric', 'min:0'],
 
             'payments' => ['nullable', 'array'],
-            'payments.*.payment_method_id' => ['required', 'exists:payment_methods,id'],
-            'payments.*.account_id'        => ['nullable', 'exists:accounts,id'],
+            'payments.*.account_id'        => ['required', Account::existsRuleForCurrentStore()],
             'payments.*.amount'            => ['required', 'numeric', 'min:0.01'],
             'payments.*.reference'         => ['nullable', 'string', 'max:120'],
 
             'refund' => ['nullable', 'array'],
-            'refund.payment_method_id' => ['required_with:refund', 'exists:payment_methods,id'],
-            'refund.account_id'        => ['required_with:refund', 'exists:accounts,id'],
+            'refund.account_id'        => ['required_with:refund', Account::existsRuleForCurrentStore()],
             'refund.amount'            => ['required_with:refund', 'numeric', 'min:0.01'],
             'refund.reference'         => ['nullable', 'string', 'max:120'],
 
@@ -1140,8 +1066,14 @@ class POSController extends Controller
         }
 
         return DB::transaction(function () use ($v, $sale, $storeId, $moduleId) {
-            $session = PosRegisterSession::where('id', $v['session_id'])
-                ->where('opened_by', storeConfigHelper::actorId())
+            $sessionQuery = PosRegisterSession::query()
+                ->where('store_id', $storeId)
+                ->where('opened_by', (int) storeConfigHelper::actorId());
+            if (Schema::hasColumn('pos_register_sessions', 'opened_by_type')) {
+                $sessionQuery->where('opened_by_type', (string) storeConfigHelper::authType());
+            }
+            $session = $sessionQuery
+                ->where('id', $v['session_id'])
                 ->where('status', 'open')
                 ->lockForUpdate()
                 ->firstOrFail();
@@ -1175,7 +1107,8 @@ class POSController extends Controller
 
             $discount = (float) ($v['discount'] ?? 0);
             $vat      = (float) ($v['vat'] ?? 0);
-            $total    = round(max(0, $sub - $discount + $vat), 2);
+            $shippingCharge = (float) ($v['shipping_charge'] ?? 0);
+            $total    = round(max(0, $sub - $discount + $vat + $shippingCharge), 2);
 
             $payments = $v['payments'] ?? [];
             $refund   = $v['refund'] ?? null;
@@ -1237,33 +1170,7 @@ class POSController extends Controller
             $affectsStock = (int) ($v['affects_stock'] ?? 1);
             $allowOOS     = (int) ($v['allow_out_of_stock'] ?? 0);
 
-            foreach ($sale->items as $oldItem) {
-                $hasSaleMove = StockMovement::query()
-                    ->where('source', 'sale')
-                    ->where('source_id', $sale->id)
-                    ->where('product_id', $oldItem->product_id)
-                    ->when(
-                        $oldItem->variant_id,
-                        fn($q) => $q->where('variant_id', $oldItem->variant_id),
-                        fn($q) => $q->whereNull('variant_id')
-                    )
-                    ->where('type', 'out')
-                    ->exists();
-
-                if ($hasSaleMove) {
-                    StockMovement::create([
-                        'product_id'      => $oldItem->product_id,
-                        'variant_id'      => $oldItem->variant_id,
-                        'product_unit_id' => $oldItem->product_unit_id,
-                        'date'            => now()->toDateString(),
-                        'type'            => 'in',
-                        'quantity'        => (float) $oldItem->qty,
-                        'source'          => 'sale_edit_reverse',
-                        'source_id'       => $sale->id,
-                        'note'            => 'Reverse old ' . $sale->invoice_no,
-                    ]);
-                }
-            }
+            InventoryService::reverseSource('sale', (int) $sale->id, $storeId);
 
             foreach ($sale->payments as $p) {
                 if ($p->account_id) {
@@ -1298,6 +1205,7 @@ class POSController extends Controller
                 'subtotal'                => $sub,
                 'discount'                => $discount,
                 'vat'                     => $vat,
+                'shipping_charge'         => $shippingCharge,
                 'total'                   => $total,
                 'paid_amount'             => $finalPaid,
                 'due_amount'              => $due,
@@ -1405,16 +1313,22 @@ class POSController extends Controller
                 ]);
 
                 if ($affectsStock) {
-                    StockMovement::create([
-                        'product_id'      => $product->id,
-                        'variant_id'      => $variant?->id,
+                    InventoryService::move([
+                        'warehouse_id' => InventoryService::defaultWarehouseId($storeId),
+                        'store_id' => $storeId,
+                        'product_id' => $product->id,
+                        'product_variant_id' => $variant?->id,
                         'product_unit_id' => $item->product_unit_id ?: $this->resolveCartProductUnitId($it, $product),
-                        'date'            => now()->toDateString(),
-                        'type'            => 'out',
-                        'quantity'        => $qty,
-                        'source'          => 'sale',
-                        'source_id'       => $sale->id,
-                        'note'            => $sale->invoice_no . ' (updated)',
+                        'movement_type' => 'sale',
+                        'qty' => $qty,
+                        'cost' => $buy,
+                        'date' => now()->toDateString(),
+                        'source' => 'sale',
+                        'source_id' => $sale->id,
+                        'reference_type' => Sale::class,
+                        'reference_id' => $sale->id,
+                        'user_id' => storeConfigHelper::actorId(),
+                        'note' => $sale->invoice_no . ' (updated)',
                     ]);
                 }
             }
@@ -1435,16 +1349,16 @@ class POSController extends Controller
             }
 
             if (!empty($refund)) {
-                $refundMethodId  = (int) $refund['payment_method_id'];
                 $refundAccountId = (int) $refund['account_id'];
                 $refundAmt       = (float) $refund['amount'];
 
-                $ok = Account::where('id', $refundAccountId)
-                    ->where('payment_method_id', $refundMethodId)
-                    ->exists();
+                $refundAccount = Account::query()
+                    ->paymentTransaction()
+                    ->whereKey($refundAccountId)
+                    ->first();
 
-                if (!$ok) {
-                    throw new \Exception('Invalid refund account selection.');
+                if (! $refundAccount) {
+                    throw new \Exception('Invalid refund payment account selection.');
                 }
 
                 AccountTransaction::create([
@@ -1498,52 +1412,8 @@ class POSController extends Controller
         return DB::transaction(function () use ($sale) {
             $sale->load('items');
 
-            foreach ($sale->items as $it) {
-                $qty = (float) $it->qty;
-
-                $hasSaleMove = StockMovement::query()
-                    ->where('source', 'sale')
-                    ->where('source_id', $sale->id)
-                    ->where('product_id', $it->product_id)
-                    ->when(
-                        $it->variant_id,
-                        fn($q) => $q->where('variant_id', $it->variant_id),
-                        fn($q) => $q->whereNull('variant_id')
-                    )
-                    ->where('type', 'out')
-                    ->exists();
-
-                if (!$hasSaleMove) {
-                    continue;
-                }
-
-                $alreadyReversed = StockMovement::query()
-                    ->where('source', 'sale_void')
-                    ->where('source_id', $sale->id)
-                    ->where('product_id', $it->product_id)
-                    ->when(
-                        $it->variant_id,
-                        fn($q) => $q->where('variant_id', $it->variant_id),
-                        fn($q) => $q->whereNull('variant_id')
-                    )
-                    ->where('type', 'in')
-                    ->exists();
-
-                if ($alreadyReversed) {
-                    continue;
-                }
-
-                StockMovement::create([
-                    'product_id'      => $it->product_id,
-                    'variant_id'      => $it->variant_id ?? null,
-                    'product_unit_id' => $it->product_unit_id ?? null,
-                    'date'            => now()->toDateString(),
-                    'type'            => 'in',
-                    'quantity'        => $qty,
-                    'source'          => 'sale_void',
-                    'source_id'       => $sale->id,
-                    'note'            => 'Void ' . $sale->invoice_no,
-                ]);
+            if (! $sale->online_order_id) {
+                InventoryService::reverseSource('sale', (int) $sale->id, $this->currentStoreId());
             }
 
             $pays = SalePayment::where('sale_id', $sale->id)->get();
@@ -1712,29 +1582,11 @@ class POSController extends Controller
 
     private function currentStock(int $productId, ?int $variantId, float $openingStock): float
     {
-        $inQuery = StockMovement::query()
-            ->where('product_id', $productId)
-            ->where('type', 'in')
-            ->where(function ($q) {
-                $q->whereNull('source')->orWhere('source', '!=', 'opening');
-            });
-
-        $outQuery = StockMovement::query()
-            ->where('product_id', $productId)
-            ->where('type', 'out')
-            ->where(function ($q) {
-                $q->whereNull('source')->orWhere('source', '!=', 'opening');
-            });
-
         if ($variantId) {
-            $inQuery->where('variant_id', $variantId);
-            $outQuery->where('variant_id', $variantId);
-        } else {
-            $inQuery->whereNull('variant_id');
-            $outQuery->whereNull('variant_id');
+            return (float) (ProductVariant::query()->whereKey($variantId)->value('stock') ?? 0);
         }
 
-        return $openingStock + (float) $inQuery->sum('quantity') - (float) $outQuery->sum('quantity');
+        return (float) (Product::query()->whereKey($productId)->value('stock') ?? 0);
     }
 
     private function onlyExistingColumns(string $table, array $data): array
@@ -1758,43 +1610,41 @@ class POSController extends Controller
 
     private function saveSalePaymentAndAccountTransaction(Sale $sale, array $payment, string $type, string $remark): void
     {
-        $methodId  = (int) $payment['payment_method_id'];
-        $accountId = !empty($payment['account_id']) ? (int) $payment['account_id'] : null;
-        $amount    = (float) $payment['amount'];
+        $accountId = ! empty($payment['account_id']) ? (int) $payment['account_id'] : 0;
+        $amount = (float) $payment['amount'];
 
-        if ($accountId) {
-            $ok = Account::where('id', $accountId)
-                ->where('payment_method_id', $methodId)
-                ->exists();
+        $account = Account::query()
+            ->paymentTransaction()
+            ->with('method:id,name,code,type')
+            ->whereKey($accountId)
+            ->first();
 
-            if (!$ok) {
-                throw new \Exception('Invalid account selection.');
-            }
+        if (! $account) {
+            throw new \Exception('Select a valid cash, bank or mobile bank account.');
         }
 
-        SalePayment::create([
+        SalePayment::create($this->onlyExistingColumns('sale_payments', [
             'sale_id'           => $sale->id,
-            'payment_method_id' => $methodId,
-            'account_id'        => $accountId,
+            'payment_method_id' => $account->payment_method_id,
+            'account_id'        => $account->id,
+            'method'            => $account->method?->name ?: $account->provider ?: $account->name,
             'amount'            => $amount,
             'reference'         => $payment['reference'] ?? null,
-        ]);
+        ]));
 
-        if ($accountId) {
-            AccountTransaction::create([
-                'account_id'       => $accountId,
-                'dc'               => 'credit',
-                'amount'           => $amount,
-                'type'             => $type,
-                'reference_no'     => $sale->invoice_no,
-                'reference_id'     => $sale->id,
-                'reference_table'  => 'sales',
-                'tx_date'          => now()->toDateString(),
-                'remark'           => $remark,
-                'group_uuid'       => null,
-                'created_by'       => \App\StorePanel\Helpers\storeConfigHelper::actorId(),
-            ]);
-        }
+        AccountTransaction::create($this->onlyExistingColumns('store_account_transactions', [
+            'account_id'       => $account->id,
+            'dc'               => 'credit',
+            'amount'           => $amount,
+            'type'             => $type,
+            'reference_no'     => $sale->invoice_no,
+            'reference_id'     => $sale->id,
+            'reference_table'  => 'sales',
+            'tx_date'          => now()->toDateString(),
+            'remark'           => $remark,
+            'group_uuid'       => null,
+            'created_by'       => \App\StorePanel\Helpers\storeConfigHelper::actorId(),
+        ]));
     }
 
     private function applyCustomerPoints(User $customer, Sale $sale, float $earned, float $redeemed, string $source): void

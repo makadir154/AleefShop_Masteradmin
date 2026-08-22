@@ -324,6 +324,16 @@ class LoyaltyPointService
             return 0.0;
         }
 
+        // users.loyalty_point is the live wallet value used by the main application.
+        // Prefer it when available so legacy/imported transaction rows with a stale
+        // `balance` snapshot cannot make POS redemption fail for an otherwise valid wallet.
+        if (Schema::hasColumn('users', 'loyalty_point')) {
+            $wallet = User::query()->whereKey($userId)->value('loyalty_point');
+            if ($wallet !== null) {
+                return round(max(0, (float) $wallet), 3);
+            }
+        }
+
         if (Schema::hasTable('loyalty_point_transactions')) {
             $query = DB::table('loyalty_point_transactions')->where('user_id', $userId);
 
@@ -348,10 +358,6 @@ class LoyaltyPointService
             if ($credit > 0 || $debit > 0) {
                 return round(max(0, $credit - $debit), 3);
             }
-        }
-
-        if (Schema::hasColumn('users', 'loyalty_point')) {
-            return round(max(0, (float) User::query()->whereKey($userId)->value('loyalty_point')), 3);
         }
 
         return 0.0;

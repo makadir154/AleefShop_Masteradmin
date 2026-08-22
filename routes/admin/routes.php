@@ -38,7 +38,6 @@ use App\Http\Controllers\Admin\DeliveryMan\DeliveryManController;
 use App\Http\Controllers\Admin\Promotion\AdvertisementController;
 use App\Http\Controllers\Admin\Notification\NotificationController;
 use App\Http\Controllers\Admin\Subscription\SubscriptionController;
-use App\Http\Controllers\Admin\Subscription\StorePanelSubscriptionRequestController;
 
 Route::group(['namespace' => 'Admin', 'as' => 'admin.'], function () {
 
@@ -219,9 +218,6 @@ Route::group(['namespace' => 'Admin', 'as' => 'admin.'], function () {
                 Route::get('/subscriber-wallet-transactions/{id}',  [SubscriptionController::class, 'subscriberWalletTransactions'])->name('subscriptionackage.subscriberWalletTransactions');
 
                 Route::post('/package-buy',  [SubscriptionController::class, 'packageBuy'])->name('subscriptionackage.packageBuy');
-                Route::get('/store-panel-requests', [StorePanelSubscriptionRequestController::class, 'index'])->name('subscriptionackage.store-panel-requests.index');
-                Route::post('/store-panel-requests/{changeRequest}/approve', [StorePanelSubscriptionRequestController::class, 'approve'])->name('subscriptionackage.store-panel-requests.approve');
-                Route::post('/store-panel-requests/{changeRequest}/reject', [StorePanelSubscriptionRequestController::class, 'reject'])->name('subscriptionackage.store-panel-requests.reject');
             });
 
 

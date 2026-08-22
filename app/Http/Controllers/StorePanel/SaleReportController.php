@@ -8,16 +8,15 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use App\Models\StorePanel\User;
+use App\StorePanel\Support\DateRangeFilter;
 
 class SaleReportController extends Controller
 {
     private function filters(Request $request): array
     {
-        $from = $request->get('from_date');
-        $to   = $request->get('to_date');
-
-        $fromDate = $from ? Carbon::parse($from)->startOfDay() : now()->startOfMonth()->startOfDay();
-        $toDate   = $to ? Carbon::parse($to)->endOfDay() : now()->endOfDay();
+        $range = DateRangeFilter::from($request);
+        $fromDate = $range['from'];
+        $toDate = $range['to'];
         $customerId  = $request->filled('customer_id') ? (int) $request->get('customer_id') : null;
         $paymentType = $request->get('payment_type'); // cash | credit | mixed | null
         if (!in_array($paymentType, [null, '', 'cash', 'credit', 'mixed'], true)) $paymentType = null;
@@ -26,7 +25,7 @@ class SaleReportController extends Controller
 
         $q = trim((string) $request->get('q', ''));
 
-        return [$fromDate, $toDate, $customerId, $paymentType ?: null, $status ?: null, $q];
+        return [$fromDate, $toDate, $customerId, $paymentType ?: null, $status ?: null, $q, $range];
     }
 
     /** Only filters (no select/addSelect) so we can reuse it safely for totals */
@@ -122,7 +121,7 @@ class SaleReportController extends Controller
 
     public function index(Request $request)
     {
-        [$fromDate, $toDate, $customerId, $paymentType, $status, $q] = $this->filters($request);
+        [$fromDate, $toDate, $customerId, $paymentType, $status, $q, $range] = $this->filters($request);
 
         $customers = User::forCurrentStore()->orderBy('name')->get(['id', 'name', 'code']);
 
@@ -142,12 +141,14 @@ class SaleReportController extends Controller
             'status' => $status,
             'q' => $q,
             'rows' => $rows,
+            'range' => $range,
+            'dateModes' => DateRangeFilter::modes(),
         ], $totals));
     }
 
     public function print(Request $request)
     {
-        [$fromDate, $toDate, $customerId, $paymentType, $status, $q] = $this->filters($request);
+        [$fromDate, $toDate, $customerId, $paymentType, $status, $q, $range] = $this->filters($request);
 
         $customers = User::forCurrentStore()->orderBy('name')->get(['id', 'name', 'code']);
 
@@ -166,6 +167,8 @@ class SaleReportController extends Controller
             'status' => $status,
             'q' => $q,
             'rows' => $rows,
+            'range' => $range,
+            'dateModes' => DateRangeFilter::modes(),
         ], $totals));
     }
 

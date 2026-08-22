@@ -3,6 +3,8 @@
 namespace Database\Factories;
 
 use App\Models\Item;
+use App\Models\Category;
+use App\Models\Store;
 use Illuminate\Database\Eloquent\Factories\Factory;
 
 class FoodFactory extends Factory
@@ -19,26 +21,50 @@ class FoodFactory extends Factory
      *
      * @return array
      */
-    public function definition()
+    public function definition(): array
     {
-        $categoru_id = $this->faker->numberBetween(5,38);
+        $store = Store::query()->inRandomOrder()->first();
+
+        if (! $store) {
+            throw new \RuntimeException('FoodFactory requires at least one store.');
+        }
+
+        $category = Category::query()
+            ->where('module_id', $store->module_id)
+            ->where('position', 0)
+            ->inRandomOrder()
+            ->first();
+
+        if (! $category) {
+            throw new \RuntimeException("FoodFactory found no category for module {$store->module_id}.");
+        }
+
+        $price = $this->faker->randomFloat(2, 1, 1000);
+
         return [
-            'name' => $this->faker->name(),
+            'name' => $this->faker->words(3, true),
             'description' => $this->faker->text(),
             'image' => '2021-05-18-60a3e590d6811.png',
-            'category_ids' => '[{"id":"1","position":1},{"id":"'.$categoru_id.'","position":2}]',
-            'category_id'=>$categoru_id,
-            'variations'=> '[{"type":"Red-L","price":120},{"type":"Red-S","price":100},{"type":"White-L","price":120},{"type":"White-S","price":100}]',
-            'add_ons'=>'[]',
-            'attributes'=>'["2","1"]',
-            'choice_options'=> '[{"name":"choice_2","title":"Color","options":["Red","White"]},{"name":"choice_1","title":"Size","options":["L","S"]}]',
-            'price'=>$this->faker->randomNumber(2),
-            'available_time_starts'=> '10:00:00',
-            'available_time_ends'=> '22:00:00',
-            'store_id'=>$this->faker->randomElement([3,4,5]),
-            'discount'=>$this->faker->numberBetween(0,100),
-            'discount_type'=>$this->faker->randomElement(['percent','amount']),
-            'veg'=>$this->faker->randomElement([0,1]),
+            'category_ids' => json_encode([['id' => (string) $category->id, 'position' => 1]]),
+            'category_id' => $category->id,
+            'module_id' => $store->module_id,
+            'variations' => '[]',
+            'add_ons' => '[]',
+            'attributes' => '[]',
+            'choice_options' => '[]',
+            'price' => $price,
+            'retail_price' => $price,
+            'pro_user_price' => $price,
+            'reseller_price' => $price,
+            'b2b_price' => $price,
+            'noyyamulyo_price' => $price,
+            'available_time_starts' => '00:00:00',
+            'available_time_ends' => '23:59:59',
+            'store_id' => $store->id,
+            'currency_code' => $store->currency_code,
+            'discount' => 0,
+            'discount_type' => 'percent',
+            'veg' => $this->faker->boolean(),
         ];
     }
 }

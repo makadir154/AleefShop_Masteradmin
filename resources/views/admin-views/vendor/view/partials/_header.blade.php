@@ -12,6 +12,9 @@
             <div>
                 @if(Request::is("admin/store/view/{$store->id}"))
                     @if($store->vendor->status)
+                    <a href="{{ route('admin.store.login-panel', $store->id) }}" target="_blank" rel="noopener" class="btn btn--primary float-right mr-2">
+                        <i class="tio-launch"></i> {{ translate('Login to Store') }}
+                    </a>
                     <a href="{{route('admin.store.edit',[$store->id])}}" class="btn btn--primary float-right">
                         <i class="tio-edit"></i> {{translate('messages.edit_store')}}
                     </a>

@@ -1,4 +1,5 @@
 @extends('store-panel::layouts.app')
+@include('store-panel::accounting.partials.report_style')
 
 @section('content')
     <style>
@@ -84,21 +85,12 @@
             </div>
 
             {{-- Filters --}}
-            <form method="GET" class="border-2 border-gray-200 p-4 bg-white no-print">
-                <div class="grid grid-cols-1 md:grid-cols-4 gap-4">
+            <form method="GET" class="rs-report-toolbar border-2 border-gray-200 p-4 bg-white no-print">
+                <div class="grid grid-cols-1 md:grid-cols-6 gap-4">
+                    @include('store-panel::accounting.partials.date_fields')
                     <div>
-                        <label class="block text-sm font-medium mb-2">From Date</label>
-                        <input type="date" name="from_date" value="{{ $fromDate->format('Y-m-d') }}"
-                            class="w-full h-10 px-3 border-2 border-gray-200 focus:border-gray-900 focus:outline-none">
-                    </div>
-                    <div>
-                        <label class="block text-sm font-medium mb-2">To Date</label>
-                        <input type="date" name="to_date" value="{{ $toDate->format('Y-m-d') }}"
-                            class="w-full h-10 px-3 border-2 border-gray-200 focus:border-gray-900 focus:outline-none">
-                    </div>
-                    <div>
-                        <label class="block text-sm font-medium mb-2">Expense Type</label>
-                        <select name="expense_type_id"
+                        <label class="block text-sm font-medium mb-2">Expense Account</label>
+                        <select name="ledger_account_id"
                             class="w-full h-10 px-3 border-2 border-gray-200 focus:border-gray-900 focus:outline-none">
                             <option value="">All</option>
                             @foreach ($types as $t)
@@ -133,7 +125,7 @@
                 </div>
 
                 <div class="border-2 border-gray-200 p-6 bg-white">
-                    <h3 class="text-sm font-medium text-gray-500">Top Category</h3>
+                    <h3 class="text-sm font-medium text-gray-500">Top Expense Account</h3>
                     <div class="text-xl font-bold mt-2">{{ $topName }}</div>
                     <p class="text-xs text-gray-500 mt-1">{{ number_format($topAmount, 2) }}</p>
                 </div>
@@ -153,18 +145,18 @@
                 </div>
             </div>
 
-            {{-- ✅ Category Summary (No Entries/No Percentage) --}}
-            <div class="border-2 border-gray-200 bg-white">
+            {{-- ✅ Expense Account Summary (No Entries/No Percentage) --}}
+            <div class="rs-report-frame border-2 border-gray-200 bg-white">
                 <div class="p-6 border-b border-gray-200">
-                    <h3 class="text-lg font-bold">Category Summary</h3>
-                    <p class="text-sm text-gray-500 mt-1">Total amount by expense category</p>
+                    <h3 class="text-lg font-bold">Expense Account Summary</h3>
+                    <p class="text-sm text-gray-500 mt-1">Total amount by expense account</p>
                 </div>
 
                 <div class="table-wrapper">
                     <table class="w-full">
                         <thead class="bg-gray-50 border-b-2 border-gray-200">
                             <tr>
-                                <th class="text-left py-3 px-4 font-bold text-sm">Category</th>
+                                <th class="text-left py-3 px-4 font-bold text-sm">Expense Account</th>
                                 <th class="text-right py-3 px-4 font-bold text-sm">Amount</th>
                             </tr>
                         </thead>
@@ -195,10 +187,10 @@
             </div>
 
             {{-- ✅ Professional Details (Grouped by Category + Subtotal) --}}
-            <div class="border-2 border-gray-200 bg-white">
+            <div class="rs-report-frame border-2 border-gray-200 bg-white">
                 <div class="p-6 border-b border-gray-200">
                     <h3 class="text-lg font-bold">Expense Details</h3>
-                    <p class="text-sm text-gray-500 mt-1">Category-wise detailed list with subtotals</p>
+                    <p class="text-sm text-gray-500 mt-1">Account-wise detailed list with subtotals</p>
                 </div>
 
                 <div class="table-wrapper p-6 pt-0">
@@ -206,7 +198,7 @@
                         <thead>
                             <tr>
                                 <th style="width:70px;">SL</th>
-                                <th style="width:200px;">Category</th>
+                                <th style="width:200px;">Expense Account</th>
                                 <th>Description</th>
                                 <th style="width:160px;">Payment</th>
                                 <th style="width:140px; text-align:right;">Amount</th>
@@ -224,7 +216,7 @@
                                 @foreach ($g['items'] as $e)
                                     <tr>
                                         <td>{{ $sl++ }}</td>
-                                        <td>{{ $e->type?->name ?? '—' }}</td>
+                                        <td>{{ $e->ledgerAccount?->name ?? '—' }}</td>
                                         <td>
                                             <div class="font-medium">{{ $e->description }}</div>
 

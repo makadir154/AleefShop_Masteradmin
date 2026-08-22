@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\StorePanel;
 
+use App\Models\StorePanel\Account;
 use App\Models\StorePanel\CourierBranch;
 use App\Models\StorePanel\CourierService;
 use App\Models\StorePanel\CourierShipment;
@@ -40,6 +41,7 @@ class CourierShipmentController extends Controller
             'branches' => CourierBranch::where('is_active', 1)->orderBy('name')->get(),
             'services' => CourierService::where('is_active', 1)->orderBy('name')->get(),
             'pointRate' => (float) LoyaltyPointService::config()['exchange_rate'],
+            'paymentAccounts' => $this->paymentAccounts(),
         ]);
     }
 
@@ -68,6 +70,7 @@ class CourierShipmentController extends Controller
             'pointRate' => (float) $pointConfig['exchange_rate'],
             'courierPointApplicable' => (bool) $pointConfig['courier_point_applicable'],
             'courierPointPerCurrency' => (float) $pointConfig['courier_point_per_currency'],
+            'paymentAccounts' => $this->paymentAccounts(),
         ];
     }
 
@@ -254,6 +257,8 @@ class CourierShipmentController extends Controller
             [$pointRedeemed, $pointDiscount] = $this->preparePointRedeem($data, $totalCharge);
 
             $paidAmount = min(max(0, (float) ($data['paid_amount'] ?? 0)), max(0, $totalCharge - $pointDiscount));
+            $paymentAccount = $paidAmount > 0 ? $this->resolvePaymentAccount((int) ($data['payment_account_id'] ?? 0)) : null;
+            $paymentMethod = $paymentAccount ? $this->paymentMethodFromAccount($paymentAccount) : null;
             $dueAmount = max(0, round($totalCharge - $pointDiscount - $paidAmount, 2));
             $service = !empty($data['courier_service_id'])
                 ? CourierService::find($data['courier_service_id'])
@@ -297,7 +302,7 @@ class CourierShipmentController extends Controller
                 'status' => 'booked',
                 'priority' => $data['priority'],
                 'payment_type' => $data['payment_type'],
-                'payment_method' => $data['payment_method'] ?? null,
+                'payment_method' => $paymentMethod,
                 'payment_reference' => $data['payment_reference'] ?? null,
                 'point_redeemed' => $pointRedeemed,
                 'point_discount_amount' => $pointDiscount,
@@ -314,7 +319,7 @@ class CourierShipmentController extends Controller
                 CourierPaymentPostingService::post(
                     $shipment,
                     $paidAmount,
-                    (string) ($data['payment_method'] ?? 'cash'),
+                    (int) $paymentAccount->id,
                     $data['payment_reference'] ?? null,
                     $data['booking_date'],
                     'Payment received at courier booking'
@@ -455,7 +460,7 @@ class CourierShipmentController extends Controller
         $this->ensureOwnShipment($shipment);
         $data = $request->validate([
             'paid_amount' => ['nullable', 'numeric', 'min:0'],
-            'payment_method' => ['nullable', 'string', 'max:80'],
+            'payment_account_id' => ['nullable', Account::existsRuleForCurrentStore()],
             'payment_reference' => ['nullable', 'string', 'max:120'],
             'point_redeemed' => ['nullable', 'integer', 'min:0'],
         ]);
@@ -476,16 +481,19 @@ class CourierShipmentController extends Controller
             $oldPointDiscount = (float) ($shipment->point_discount_amount ?? 0);
             $remaining = max(0, (float) $shipment->due_amount);
 
-            $addPaid = min(max(0, (float) ($data['paid_amount'] ?? 0)), $remaining);
+            // Redeem points first, then cap the account payment to the remaining due.
             $requestedPoints = max(0, (int) floor((float) ($data['point_redeemed'] ?? 0)));
             $rate = max(0.000001, (float) LoyaltyPointService::config()['exchange_rate']);
             $available = $senderUserId ? floor(LoyaltyPointService::balance($senderUserId)) : 0;
-            $pointRedeemed = min($requestedPoints, $available, floor(max(0, $remaining - $addPaid) * $rate));
+            $pointRedeemed = min($requestedPoints, $available, floor($remaining * $rate));
             $pointDiscount = round($pointRedeemed / $rate, 2);
+            $addPaid = min(max(0, (float) ($data['paid_amount'] ?? 0)), max(0, $remaining - $pointDiscount));
+            $paymentAccount = $addPaid > 0 ? $this->resolvePaymentAccount((int) ($data['payment_account_id'] ?? 0)) : null;
+            $paymentMethod = $paymentAccount ? $this->paymentMethodFromAccount($paymentAccount) : ($shipment->payment_method ?? null);
             $totalPointDiscount = round($oldPointDiscount + $pointDiscount, 2);
 
             $shipment->update($this->filterShipmentColumns([
-                'payment_method' => $data['payment_method'] ?? $shipment->payment_method,
+                'payment_method' => $paymentMethod,
                 'payment_reference' => $data['payment_reference'] ?? $shipment->payment_reference,
                 'point_redeemed' => (int) floor((float) ($shipment->point_redeemed ?? 0) + $pointRedeemed),
                 'point_discount_amount' => $totalPointDiscount,
@@ -496,7 +504,7 @@ class CourierShipmentController extends Controller
                 CourierPaymentPostingService::post(
                     $shipment,
                     $addPaid,
-                    (string) ($data['payment_method'] ?? $shipment->payment_method ?? 'cash'),
+                    (int) $paymentAccount->id,
                     $data['payment_reference'] ?? null,
                     now()->toDateString(),
                     'Payment received from shipment screen'
@@ -671,12 +679,53 @@ class CourierShipmentController extends Controller
             'priority' => ['required', Rule::in(['normal', 'urgent'])],
             'payment_type' => ['required', Rule::in(['prepaid', 'cod', 'credit'])],
             'paid_amount' => ['nullable', 'numeric', 'min:0'],
-            'payment_method' => ['nullable', 'string', 'max:80'],
+            'payment_account_id' => ['nullable', Account::existsRuleForCurrentStore()],
             'payment_reference' => ['nullable', 'string', 'max:120'],
             'point_redeemed' => ['nullable', 'integer', 'min:0'],
             'point_discount_amount' => ['nullable', 'numeric', 'min:0'],
             'note' => ['nullable', 'string', 'max:500'],
         ]);
+    }
+
+    private function paymentAccounts()
+    {
+        return Account::query()
+            ->paymentTransaction()
+            ->with('method:id,name,code,type')
+            ->orderByDesc('is_primary')
+            ->orderBy('name')
+            ->get(['id', 'name', 'account_no', 'provider', 'payment_method_id', 'type', 'is_primary']);
+    }
+
+    private function resolvePaymentAccount(int $accountId): Account
+    {
+        $account = Account::query()
+            ->paymentTransaction()
+            ->with('method:id,name,code,type')
+            ->whereKey($accountId)
+            ->first();
+
+        if (! $account) {
+            throw ValidationException::withMessages([
+                'payment_account_id' => ['Select a valid cash, bank or mobile bank account.'],
+            ]);
+        }
+
+        return $account;
+    }
+
+    private function paymentMethodFromAccount(Account $account): string
+    {
+        $type = strtolower((string) ($account->method?->type ?: $account->type ?: ''));
+        $code = strtolower((string) ($account->method?->code ?: ''));
+        $provider = strtolower((string) ($account->provider ?: ''));
+        $haystack = trim($type.' '.$code.' '.$provider.' '.strtolower((string) $account->name));
+
+        if (str_contains($haystack, 'bkash')) return 'bkash';
+        if (str_contains($haystack, 'nagad')) return 'nagad';
+        if (str_contains($haystack, 'mobile') || str_contains($haystack, 'rocket')) return 'other';
+        if (str_contains($haystack, 'bank')) return 'bank';
+        return 'cash';
     }
 
     private function calculateCharge(array $data): array

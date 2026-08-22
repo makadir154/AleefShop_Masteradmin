@@ -7,19 +7,18 @@
     <meta name="csrf-token" content="{{ csrf_token() }}">
     <title>Restaurant Order POS</title>
     <script src="https://cdn.tailwindcss.com"></script>
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800;900&display=swap" rel="stylesheet">
 
     <style>
         :root {
-            --p: #00645f;
-            --pd: #004e4a;
+            --p: #107980;
+            --pd: #0d665d;
             --bg: #f4f7fb;
             --line: #e2e8f0;
             --line2: #cbd5e1;
             --text: #0f172a;
             --muted: #64748b;
-            --soft: rgba(0, 100, 95, .08);
-            --soft-border: rgba(0, 100, 95, .24);
+            --soft: rgba(0, 134, 143, .08);
+            --soft-border: rgba(0, 134, 143, .24);
         }
 
         * { box-sizing: border-box; }
@@ -145,7 +144,7 @@
 
         .r-in:focus {
             border-color: var(--p);
-            box-shadow: 0 0 0 3px rgba(0, 100, 95, .1);
+            box-shadow: 0 0 0 3px rgba(0, 134, 143, .1);
         }
 
         .r-label {
@@ -350,7 +349,7 @@
 
         .point-box {
             border: 1px solid var(--soft-border);
-            background: rgba(0, 100, 95, .06);
+            background: rgba(0, 134, 143, .06);
             border-radius: 14px;
             padding: 10px;
         }
@@ -382,6 +381,15 @@
             .r-panel, .food-grid, .cart-scroll, .right-scroll, .cat-list { overflow: visible; max-height: none; }
         }
     </style>
+
+<style id="store-panel-unified-controls">
+body,button,input,select,textarea{font-family:Inter,ui-sans-serif,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif!important}
+button:not(.search-select-toggle),.btn:not(.search-select-toggle),a.btn,a[role="button"],input[type="button"],input[type="submit"]{height:30px!important;min-height:30px!important;max-height:30px!important;padding:3px 9px!important;background:#107980!important;border-color:#107980!important;color:#fff!important;border-radius:3px!important;box-shadow:none!important;display:inline-flex!important;align-items:center!important;justify-content:center!important;line-height:22px!important}
+button:not(.search-select-toggle):hover,.btn:not(.search-select-toggle):hover,a.btn:hover,a[role="button"]:hover,input[type="button"]:hover,input[type="submit"]:hover{background:#0d665d!important;border-color:#0d665d!important;color:#fff!important}
+input:not([type="checkbox"]):not([type="radio"]):not([type="file"]):not([type="hidden"]),select,.form-control:not(textarea),.form-select,.search-input{height:30px!important;min-height:30px!important;max-height:30px!important;border-radius:3px!important}
+table th,table td{padding-top:4px!important;padding-bottom:4px!important}
+</style>
+    <link rel="stylesheet" href="{{ asset('store-panel/assets/standalone-theme.css') }}">
 </head>
 
 <body>
@@ -393,23 +401,28 @@
             <aside class="r-panel left-categories">
                 <div class="r-head">
                     <div class="r-title-sm">Categories</div>
-                    <div class="r-sub">Filter products like POS</div>
+                    <div class="r-sub">{{ $restaurantStore->name ?? 'Restaurant' }} menu categories only</div>
                 </div>
                 <div class="r-body cat-list slim">
                     <button class="cat-pill active" data-cat=""><span>All Items</span><span>›</span></button>
-                    @foreach ($categories as $cat)
+                    @forelse ($categories as $cat)
                         <button class="cat-pill" data-cat="{{ $cat->id }}"><span>{{ $cat->name }}</span><span>›</span></button>
-                    @endforeach
+                    @empty
+                        <div class="r-sub p-2 border rounded-lg bg-slate-50">
+                            No Restaurant category is linked to this store's menu yet.
+                            <a href="{{ route('store-panel.categories.index') }}" target="_blank" class="font-black text-[var(--p)] underline">Manage categories</a>
+                        </div>
+                    @endforelse
                 </div>
             </aside>
 
-            {{-- MIDDLE: Product + cart --}}
+            {{-- MIDDLE: Restaurant Menu + cart --}}
             <main class="center-workspace">
                 <div class="r-card p-3">
                     <div class="search-row">
                         <div>
-                            <label class="r-label">Search Product</label>
-                            <input id="productSearch" class="r-in" placeholder="Search food / product / barcode / SKU / item code" autofocus>
+                            <label class="r-label">Search Menu</label>
+                            <input id="productSearch" class="r-in" placeholder="Search menu / direct drink / code" autofocus>
                         </div>
                         <button id="btnProductSearch" type="button" class="r-btn r-btn-p h-[34px]">Search</button>
                     </div>
@@ -418,8 +431,8 @@
                 <section class="r-panel">
                     <div class="r-head flex justify-between items-start gap-2">
                         <div>
-                            <div class="r-title-sm">Products</div>
-                            <div class="r-sub">Click add to move item into cart</div>
+                            <div class="r-title-sm">Restaurant Menus</div>
+                            <div class="r-sub">Choose variation and add menu to cart</div>
                         </div>
                         <span class="r-sub font-black" id="productCountText">Loading...</span>
                     </div>
@@ -481,6 +494,14 @@
                     </div>
 
                     <div class="mini-card">
+                        <div class="flex justify-between items-start gap-2 mb-2">
+                            <div><div class="r-title-sm">Online Orders</div><div class="r-sub" id="activeOnlineOrderText">Only pending orders for this store</div></div>
+                            <a class="r-btn" href="{{ route('store-panel.online-orders.index') }}">Manage</a>
+                        </div>
+                        <button id="openOnlineOrders" type="button" class="r-btn r-btn-p w-full">Open Online Orders</button>
+                    </div>
+
+                    <div class="mini-card">
                         <div class="r-title-sm">Table & Order</div>
                         <div class="r-sub mb-2">Select dine-in table, waiter and order type</div>
 
@@ -500,7 +521,7 @@
                                     <option value="">Select waiter</option>
                                     @foreach ($waiters as $w)
                                         <option value="{{ $w->id }}">
-                                            {{ trim(($w->first_name ?? '') . ' ' . ($w->last_name ?? '')) ?: 'Staff #' . $w->id }}
+                                            {{ trim(($w->f_name ?? '') . ' ' . ($w->l_name ?? '')) ?: 'Staff #' . $w->id }}
                                         </option>
                                     @endforeach
                                 </select>
@@ -511,6 +532,7 @@
                                     <option value="dine_in">Dine In</option>
                                     <option value="takeaway">Takeaway</option>
                                     <option value="delivery">Delivery</option>
+                                    <option value="online_order">Online Order</option>
                                 </select>
                             </div>
                         </div>
@@ -539,8 +561,8 @@
                                 <input id="service_charge" class="r-in text-right" type="number" value="0" placeholder="0">
                             </div>
                             <div>
-                                <label class="r-label">VAT</label>
-                                <input id="vat" class="r-in text-right" type="number" value="0" placeholder="0">
+                                <label class="r-label">{{ $vatConfig['name'] ?? 'VAT' }} <span class="r-sub">({{ number_format((float)($vatConfig['rate'] ?? 0), 2) }}%)</span></label>
+                                <input id="vat" class="r-in text-right" type="number" value="0" placeholder="0" readonly data-default-rate="{{ $defaultVatRate ?? 0 }}">
                             </div>
                         </div>
                         <div class="grand"><span>Total</span><span id="grandTotal">0.00</span></div>
@@ -553,6 +575,17 @@
                     </div>
                 </div>
             </aside>
+        </div>
+    </div>
+
+    <div id="onlineOrderModal" class="modal">
+        <div class="modal-box" style="width:min(850px,96vw)">
+            <div class="flex justify-between items-center mb-3">
+                <div><div class="r-title">Online Orders</div><div class="r-sub">Unconverted storefront orders for this restaurant only</div></div>
+                <button type="button" class="r-btn" id="closeOnlineOrders">✕</button>
+            </div>
+            <div id="onlineOrderList" class="space-y-2"><div class="r-sub">Loading...</div></div>
+            <div class="flex justify-end mt-3"><a class="r-btn" href="{{ route('store-panel.online-orders.index') }}">Full Online Order List</a></div>
         </div>
     </div>
 
@@ -582,35 +615,44 @@
             </div>
             <label class="r-label">Paid Amount</label>
             <input id="paid_amount" class="r-in mb-2" type="number" min="0" step="0.01">
-            <label class="r-label">Account</label>
+            <label class="r-label">Payment Account</label>
+            <input id="accountSearch" class="r-in mb-2" placeholder="Search cash / bank / mobile bank account">
             <select id="account_id" class="r-in mb-2">
                 <option value="">Select account</option>
                 @foreach ($accounts as $a)
-                    <option value="{{ $a->id }}">{{ $a->name }}{{ $a->account_no ? ' — ' . $a->account_no : '' }}</option>
-                @endforeach
-            </select>
-            <label class="r-label">Payment Method</label>
-            <select id="payment_method" class="r-in mb-2">
-                @foreach ($methods as $m)
-                    <option value="{{ $m->name }}">{{ $m->name }}</option>
+                    <option value="{{ $a->id }}">{{ $a->name }}{{ $a->account_no ? ' — ' . $a->account_no : '' }}{{ $a->provider ? ' • ' . $a->provider : '' }}</option>
                 @endforeach
             </select>
             <label class="r-label">Reference</label>
-            <input id="payment_reference" class="r-in mb-4" placeholder="Txn/Card ref optional">
+            <input id="payment_reference" class="r-in mb-4" placeholder="Transaction reference optional">
             <button id="confirmPay" class="r-btn r-btn-p w-full">Confirm Payment & Print Slip</button>
         </div>
     </div>
 
+    @php
+        $restaurantVatConfigJs = json_encode(
+            $vatConfig ?? [
+                'enabled' => false,
+                'rate' => 0,
+                'mode' => 'exclusive',
+                'rounding' => 2,
+            ],
+            JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES
+        );
+    @endphp
     <script>
         const CSRF = document.querySelector('meta[name="csrf-token"]').content,
-            POINT_RATE = {{ $pointRate ?? 100 }};
+            POINT_RATE = {{ $pointRate ?? 100 }},
+            VAT_CONFIG = {!! $restaurantVatConfigJs !!};
         let cart = [],
             selectedTable = null,
             selectedCat = '',
             editOrderId = null,
             lastSavedOrderId = null,
+            onlineOrderId = null,
             selectedCustomer = null,
-            payOrder = null;
+            payOrder = null,
+            menuCatalog = [];
 
         const routes = {
             products: "{{ route('store-panel.restaurant.pos.products') }}",
@@ -618,7 +660,9 @@
             store: "{{ route('store-panel.restaurant.pos.store') }}",
             send: "{{ url('/store-erp/restaurant-pos/orders') }}/",
             show: "{{ url('/store-erp/restaurant-pos/orders') }}/",
-            pay: "{{ url('/store-erp/restaurant-pos/orders') }}/"
+            pay: "{{ url('/store-erp/restaurant-pos/orders') }}/",
+            onlineData: "{{ url('/store-erp/online-orders') }}/",
+            onlineRecent: "{{ route('store-panel.online-orders.recent') }}"
         };
 
         function money(n) { return Number(n || 0).toFixed(2); }
@@ -636,47 +680,35 @@
             } [m]));
         }
 
-        function loadProducts() {
-            productList.innerHTML = '<div class="text-gray-500">Loading menu...</div>';
-            fetch(routes.products + "?q=" + encodeURIComponent(productSearch.value) + "&category_id=" + selectedCat)
-                .then(r => r.json())
-                .then(res => {
-                    productList.innerHTML = '';
-                    productCountText.innerText = (res.items || []).length + ' item(s)';
-
-                    if (!res.items || !res.items.length) {
-                        productList.innerHTML = '<div class="text-gray-500">No product found</div>';
-                        return;
-                    }
-
-                    res.items.forEach(p => {
-                        let div = document.createElement('div');
-                        div.className = 'food';
-                        div.innerHTML =
-                            `<div class="food-img">${p.image_url ? `<img src="${esc(p.image_url)}">` : '🍽'}</div>
-                            <div class="p-3">
-                                <div class="food-name">${esc(p.name)}</div>
-                                <div class="r-sub mt-1">${esc(p.category_name || '')} ${p.barcode ? '• BC: ' + esc(p.barcode) : ''}</div>
-                                <div class="r-sub mb-2">@storeCurrency() ${money(p.price)} • Stock: ${money(p.stock)}</div>
-                                <button class="r-btn r-btn-p w-full">Add</button>
-                            </div>`;
-                        div.querySelector('button').onclick = () => addItem(p);
-                        productList.appendChild(div);
-                    });
+        async function loadProducts() {
+            productList.innerHTML = '<div class="text-gray-500">Loading restaurant menus...</div>';
+            try {
+                const response = await fetch(routes.products + "?q=" + encodeURIComponent(productSearch.value) + "&category_id=" + encodeURIComponent(selectedCat), {
+                    headers: {'Accept':'application/json','X-Requested-With':'XMLHttpRequest'}, credentials: 'same-origin'
                 });
+                const res = await response.json().catch(() => ({}));
+                if (!response.ok || !res.ok) throw new Error(res.message || 'Failed to load restaurant menus.');
+                menuCatalog = res.items || [];
+                productList.innerHTML = '';
+                productCountText.innerText = menuCatalog.length + ' menu(s)';
+                if (!menuCatalog.length) { productList.innerHTML = '<div class="text-gray-500">No restaurant menu found.</div>'; return menuCatalog; }
+                menuCatalog.forEach(p => {
+                    const out = p.track_stock && Number(p.stock || 0) <= 0;
+                    const vars = (p.variations || []).length ? p.variations : [{id:null,name:'Regular',price:p.price,is_default:true}];
+                    let div = document.createElement('div'); div.className = 'food';
+                    const options = vars.map(v => `<option value="${v.id || ''}" data-price="${Number(v.price||0)}">${esc(v.name)} — @storeCurrency()${money(v.price)}</option>`).join('');
+                    div.innerHTML = `<div class="food-img">${p.image_url ? `<img src="${esc(p.image_url)}">` : '🍽'}</div><div class="p-3"><div class="food-name">${esc(p.name)}</div><div class="r-sub mt-1">${esc(p.category_name || 'Uncategorized')} • ${p.direct_product ? 'Direct Product' : 'Prepared Menu'}</div><select class="r-in mt-2 menu-var">${options}</select><div class="r-sub mb-2 mt-1">${p.direct_product && p.track_stock ? 'Stock: '+money(p.stock) : (p.direct_product ? 'Direct item' : 'No finished-stock tracking')}</div><button class="r-btn r-btn-p w-full" ${out?'disabled':''}>${out?'Out of Stock':'Add Menu'}</button></div>`;
+                    const sel=div.querySelector('.menu-var'), btn=div.querySelector('button'); if(!out) btn.onclick=()=>addItem(p, sel.value || null); productList.appendChild(div);
+                });
+                return menuCatalog;
+            } catch (error) { productCountText.innerText='Load failed'; productList.innerHTML=`<div class="text-red-600">${esc(error.message || 'Failed to load restaurant menus.')}</div>`; return []; }
         }
 
-        function addItem(p) {
-            let row = cart.find(i => i.product_id == p.id && i.size == 'Regular');
-            if (row) row.qty++;
-            else cart.push({
-                product_id: p.id,
-                product_name: p.name,
-                size: 'Regular',
-                qty: 1,
-                unit_price: p.price,
-                note: ''
-            });
+        function addItem(p, variationId = null, qty = 1) {
+            const variation = (p.variations || []).find(v => String(v.id || '') === String(variationId || '')) || (p.variations || []).find(v=>v.is_default) || (p.variations || [])[0] || {id:null,name:'Regular',price:p.price};
+            let row = cart.find(i => String(i.menu_id) === String(p.menu_id) && String(i.variation_id || '') === String(variation.id || ''));
+            if (row) row.qty = Number(row.qty) + Number(qty || 1);
+            else cart.push({menu_id:p.menu_id, variation_id:variation.id || null, product_id:p.product_id || null, product_name:p.name, size:variation.name || 'Regular', qty:Number(qty||1), unit_price:Number(variation.price ?? p.price ?? 0), note:''});
             renderCart();
         }
 
@@ -710,14 +742,30 @@
         }
 
         function calc() {
-            let sub = cart.reduce((s, i) => s + (Number(i.qty) * Number(i.unit_price)), 0);
-            let total = Math.max(0, sub - Number(discount.value || 0) + Number(service_charge.value || 0) + Number(vat.value || 0));
+            const sub = cart.reduce((sum, item) => sum + (Number(item.qty) * Number(item.unit_price)), 0);
+            const base = Math.max(0, sub - Number(discount.value || 0) + Number(service_charge.value || 0));
+            const rate = VAT_CONFIG.enabled ? Number(VAT_CONFIG.rate || 0) : 0;
+            const precision = Math.max(0, Math.min(4, Number(VAT_CONFIG.rounding ?? 2)));
+            let vatAmount = 0;
+            let total = base;
+
+            if (rate > 0) {
+                if (VAT_CONFIG.mode === 'inclusive') {
+                    vatAmount = base - (base / (1 + (rate / 100)));
+                    total = base;
+                } else {
+                    vatAmount = base * rate / 100;
+                    total = base + vatAmount;
+                }
+            }
+
+            vat.value = Number(vatAmount).toFixed(precision);
             subtotal.innerText = money(sub);
             grandTotal.innerText = money(total);
-            return { sub, total };
+            return { sub, total, vat: vatAmount };
         }
 
-        [discount, service_charge, vat].forEach(el => el.oninput = calc);
+        [discount, service_charge].forEach(el => el.oninput = calc);
 
         document.querySelectorAll('[data-table]').forEach(b => b.onclick = () => {
             document.querySelectorAll('[data-table]').forEach(x => x.classList.remove('active'));
@@ -787,6 +835,7 @@
             cart = [];
             editOrderId = null;
             lastSavedOrderId = null;
+            onlineOrderId = null;
             editText.innerText = 'New order';
             renderCart();
         };
@@ -794,6 +843,7 @@
         function payload() {
             return {
                 order_id: editOrderId,
+                online_order_id: onlineOrderId,
                 restaurant_table_id: selectedTable,
                 waiter_id: waiter_id.value,
                 customer_id: customer_id.value || null,
@@ -857,7 +907,7 @@
             let payable = Math.max(0, due - disc);
             pointDiscountTxt.innerText = taka(disc);
             payableTxt.innerText = taka(payable);
-            if (Number(paid_amount.value) > payable) {} else paid_amount.value = payable.toFixed(2);
+            if (Number(paid_amount.value || 0) > payable) paid_amount.value = payable.toFixed(2);
             return { points: use, discount: disc, payable };
         }
 
@@ -898,6 +948,14 @@
             redeemPoints.value = Math.min(bal, Math.floor(due * POINT_RATE));
             pointCalc();
         };
+        accountSearch.oninput = () => {
+            const q = accountSearch.value.trim().toLowerCase();
+            Array.from(account_id.options).forEach((opt, index) => {
+                if (index === 0) return;
+                opt.hidden = q !== '' && !opt.textContent.toLowerCase().includes(q);
+            });
+        };
+
         confirmPay.onclick = () => {
             let p = pointCalc();
             fetch(routes.pay + payOrderId.value + '/pay', {
@@ -910,7 +968,6 @@
                 body: JSON.stringify({
                     paid_amount: paid_amount.value,
                     account_id: account_id.value || null,
-                    payment_method: payment_method.value,
                     payment_reference: payment_reference.value,
                     point_redeemed: p.points,
                     point_discount_amount: p.discount
@@ -926,9 +983,140 @@
             });
         };
 
-        loadProducts();
+        async function loadOnlineOrder(sourceId) {
+            if (!sourceId) return false;
+            try {
+                const response = await fetch(routes.onlineData + encodeURIComponent(sourceId) + '/pos-data', {
+                    headers: {'Accept':'application/json','X-Requested-With':'XMLHttpRequest'},
+                    credentials: 'same-origin'
+                });
+                const data = await response.json().catch(() => ({}));
+                if (!response.ok || !data.ok || !data.order) throw new Error(data.message || 'Could not load online order.');
+
+                const o = data.order;
+                onlineOrderId = o.id;
+                editOrderId = null;
+                lastSavedOrderId = null;
+                editText.innerText = 'Online #' + o.id;
+                cart = [];
+                for (const item of (o.cart || [])) {
+                    const pid = item.product_id || item.id;
+                    const menu = menuCatalog.find(m => String(m.product_id || '') === String(pid || ''));
+                    if (!menu) throw new Error('Online item "' + (item.product_name || item.name || pid) + '" is not mapped as a Direct Restaurant Menu. Enable “Use Directly as Restaurant Menu” on that product.');
+                    const variation = (menu.variations || []).find(v => v.is_default) || (menu.variations || [])[0];
+                    cart.push({menu_id:menu.menu_id,variation_id:variation?.id||null,product_id:menu.product_id||null,product_name:menu.name,size:variation?.name||'Regular',qty:Number(item.qty||item.quantity||0),unit_price:Number(variation?.price??menu.price??0),note:''});
+                }
+                order_type.value = o.restaurant_order_type || 'online_order';
+                delivery_address.value = o.delivery_address || '';
+                discount.value = Number(o.discount || 0).toFixed(2);
+                service_charge.value = Number(o.shipping_charge || o.delivery_charge || 0).toFixed(2);
+                note.value = o.note || ('Online order #' + o.id);
+
+                if (o.customer) {
+                    setCustomer(o.customer);
+                    customer_name.value = o.customer.name || o.customer.display_name || '';
+                    customer_phone.value = o.customer.phone || '';
+                } else {
+                    setCustomer(null);
+                }
+                selectedTable = null;
+                document.querySelectorAll('[data-table]').forEach(button => button.classList.remove('active'));
+                renderCart();
+                toast('Online order #' + o.id + ' loaded into Restaurant POS');
+                return true;
+            } catch (error) {
+                toast(error.message || 'Could not load online order');
+                return false;
+            }
+        }
+
+        async function loadOnlineOrderFromUrl() {
+            const sourceId = new URLSearchParams(window.location.search).get('online_order_id');
+            return sourceId ? loadOnlineOrder(sourceId) : false;
+        }
+
+        async function showOnlineOrders() {
+            onlineOrderModal.classList.add('show');
+            onlineOrderList.innerHTML = '<div class="r-sub">Loading...</div>';
+            try {
+                const response = await fetch(routes.onlineRecent, {headers:{'Accept':'application/json','X-Requested-With':'XMLHttpRequest'},credentials:'same-origin'});
+                const data = await response.json().catch(()=>({}));
+                if (!response.ok || !data.ok) throw new Error(data.message || 'Could not load online orders.');
+                const items = data.items || [];
+                if (!items.length) { onlineOrderList.innerHTML = '<div class="r-sub">No pending online orders for this restaurant.</div>'; return; }
+                onlineOrderList.innerHTML = items.map(o => `<div class="mini-card flex justify-between items-center gap-3"><div><b>Order #${esc(o.id)}</b><div class="r-sub">${esc(o.customer||'Guest')} ${o.phone?'• '+esc(o.phone):''} • ${esc(o.status||'')} • ${esc(o.payment_status||'')} • @storeCurrency()${money(o.amount)}</div></div><button type="button" class="r-btn r-btn-p" data-load-online="${o.id}">Load to POS</button></div>`).join('');
+                onlineOrderList.querySelectorAll('[data-load-online]').forEach(btn => btn.onclick = async () => {
+                    if (await loadOnlineOrder(btn.dataset.loadOnline)) {
+                        onlineOrderModal.classList.remove('show');
+                        activeOnlineOrderText.textContent = 'Loaded online order #' + btn.dataset.loadOnline;
+                    }
+                });
+            } catch (error) { onlineOrderList.innerHTML = `<div class="text-red-600">${esc(error.message||'Could not load online orders.')}</div>`; }
+        }
+
+        openOnlineOrders.onclick = showOnlineOrders;
+        closeOnlineOrders.onclick = () => onlineOrderModal.classList.remove('show');
+
+        async function loadEditOrderFromUrl() {
+            const editId = new URLSearchParams(window.location.search).get('edit');
+            if (!editId) return;
+            try {
+                const response = await fetch(routes.show + encodeURIComponent(editId), {
+                    headers: {'Accept':'application/json','X-Requested-With':'XMLHttpRequest'},
+                    credentials: 'same-origin'
+                });
+                const data = await response.json().catch(() => ({}));
+                if (!response.ok || !data.ok || !data.order) throw new Error(data.message || 'Could not load order.');
+
+                const o = data.order;
+                editOrderId = o.id;
+                lastSavedOrderId = o.id;
+                editText.innerText = o.order_no || ('Order #' + o.id);
+                cart = (o.items || []).map(item => ({
+                    menu_id: item.menu_id,
+                    variation_id: item.variation_id || null,
+                    product_id: item.product_id || null,
+                    product_name: item.product_name,
+                    size: item.size || 'Regular',
+                    qty: Number(item.qty || 0),
+                    unit_price: Number(item.unit_price || 0),
+                    note: item.note || ''
+                }));
+
+                order_type.value = o.order_type || 'dine_in';
+                waiter_id.value = o.waiter_id || '';
+                customer_id.value = o.customer_id || '';
+                customer_name.value = o.customer_name || '';
+                customer_phone.value = o.customer_phone || '';
+                delivery_address.value = o.delivery_address || '';
+                discount.value = Number(o.discount || 0).toFixed(2);
+                service_charge.value = Number(o.service_charge || 0).toFixed(2);
+                note.value = o.note || '';
+
+                selectedTable = o.restaurant_table_id || null;
+                document.querySelectorAll('[data-table]').forEach(button => {
+                    button.classList.toggle('active', String(button.dataset.table) === String(selectedTable));
+                });
+
+                if (o.customer) {
+                    setCustomer(o.customer);
+                } else {
+                    customerName.innerText = o.customer_name || 'Walk-in Customer';
+                    customerPhone.innerText = o.customer_phone || 'No user selected';
+                }
+
+                renderCart();
+                toast('Order loaded for editing');
+            } catch (error) {
+                toast(error.message || 'Could not load order for editing');
+            }
+        }
+
         renderCart();
+        loadProducts().then(() => loadOnlineOrderFromUrl()).then(loaded => { if (!loaded) loadEditOrderFromUrl(); });
     </script>
+
+    @include('store-panel::layouts.partials.footer')
 </body>
 
 </html>

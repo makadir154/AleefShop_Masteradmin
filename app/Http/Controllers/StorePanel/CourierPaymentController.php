@@ -9,7 +9,6 @@ use App\Models\StorePanel\CourierPaymentAllocation;
 use App\Models\StorePanel\CourierShipment;
 use App\Models\StorePanel\Account;
 use App\Models\StorePanel\AccountTransaction;
-use App\Models\StorePanel\PaymentMethod;
 use App\Models\StorePanel\User;
 use App\StorePanel\Services\StoreDocumentNumberService;
 use Illuminate\Http\Request;
@@ -29,7 +28,9 @@ class CourierPaymentController extends Controller
 
         $selectedSenderId = $request->get('sender_id');
 
-        return view('store-panel::courier.payments.index', compact('senders', 'selectedSenderId'));
+        $paymentAccounts = Account::query()->paymentTransaction()->with('method:id,name,code,type')->orderByDesc('is_primary')->orderBy('name')->get(['id','name','account_no','provider','payment_method_id','type','is_primary']);
+
+        return view('store-panel::courier.payments.index', compact('senders', 'selectedSenderId', 'paymentAccounts'));
     }
 
     public function shipments(Request $request)
@@ -73,6 +74,7 @@ class CourierPaymentController extends Controller
                 'sender:id,name,phone,email,address,city,area',
                 'shipment:id,tracking_no,booking_date,total_charge,sender_user_id',
                 'allocations:id,courier_payment_id,courier_shipment_id,amount,discount',
+                'account:id,name,account_no,provider,payment_method_id,type',
             ])
             ->when($senderId, fn($qr) => $qr->where('sender_id', $senderId))
             ->when($q, function ($qr) use ($q) {
@@ -125,7 +127,8 @@ class CourierPaymentController extends Controller
 
         return DB::transaction(function () use ($data) {
             $this->validateMode($data);
-            $account = (float) $data['amount'] > 0 ? $this->resolveAccount($data['payment_method']) : null;
+            $account = (float) $data['amount'] > 0 ? $this->resolveAccount((int) ($data['account_id'] ?? 0)) : null;
+            $paymentMethod = $account ? $this->paymentMethodFromAccount($account) : null;
 
             $payment = CourierPayment::create([
                 'payment_no' => $this->generatePaymentNo(),
@@ -135,7 +138,7 @@ class CourierPaymentController extends Controller
                 'payment_date' => $data['payment_date'],
                 'amount' => round((float) $data['amount'], 2),
                 'discount' => round((float) ($data['discount'] ?? 0), 2),
-                'payment_method' => $data['payment_method'],
+                'payment_method' => $paymentMethod,
                 'account_id' => $account?->id,
                 'reference' => $data['reference'] ?? null,
                 'notes' => $data['notes'] ?? null,
@@ -173,7 +176,8 @@ class CourierPaymentController extends Controller
 
         return DB::transaction(function () use ($data, $payment) {
             $this->validateMode($data);
-            $account = (float) $data['amount'] > 0 ? $this->resolveAccount($data['payment_method']) : null;
+            $account = (float) $data['amount'] > 0 ? $this->resolveAccount((int) ($data['account_id'] ?? 0)) : null;
+            $paymentMethod = $account ? $this->paymentMethodFromAccount($account) : null;
             AccountTransaction::where('reference_table', 'courier_payments')
                 ->where('reference_id', $payment->id)
                 ->delete();
@@ -193,7 +197,7 @@ class CourierPaymentController extends Controller
                 'payment_date' => $data['payment_date'],
                 'amount' => round((float) $data['amount'], 2),
                 'discount' => round((float) ($data['discount'] ?? 0), 2),
-                'payment_method' => $data['payment_method'],
+                'payment_method' => $paymentMethod,
                 'account_id' => $account?->id,
                 'reference' => $data['reference'] ?? null,
                 'notes' => $data['notes'] ?? null,
@@ -277,7 +281,7 @@ class CourierPaymentController extends Controller
             'payment_date' => ['required', 'date'],
             'amount' => ['required', 'numeric', 'min:0'],
             'discount' => ['nullable', 'numeric', 'min:0'],
-            'payment_method' => ['required', Rule::in(['cash', 'bank', 'bkash', 'nagad', 'card', 'other'])],
+            'account_id' => ['nullable', Account::existsRuleForCurrentStore()],
             'reference' => ['nullable', 'string', 'max:120'],
             'notes' => ['nullable', 'string', 'max:500'],
         ]);
@@ -404,42 +408,36 @@ class CourierPaymentController extends Controller
         ]);
     }
 
-    private function resolveAccount(string $method): Account
+    private function resolveAccount(int $accountId): Account
     {
-        $normalized = strtolower(trim($method));
-        $type = match ($normalized) {
-            'cash' => 'cash',
-            'bank' => 'bank',
-            'card' => 'card',
-            'bkash', 'nagad' => 'mobile',
-            default => 'other',
-        };
+        $account = Account::query()
+            ->paymentTransaction()
+            ->with('method:id,name,code,type')
+            ->whereKey($accountId)
+            ->lockForUpdate()
+            ->first();
 
-        $methodIds = PaymentMethod::query()
-            ->where('is_active', 1)
-            ->where(function ($q) use ($normalized, $type) {
-                $q->whereRaw('LOWER(code) = ?', [$normalized])
-                    ->orWhere('type', $type);
-            })
-            ->pluck('id');
-
-        $query = Account::query()
-            ->where('is_active', 1)
-            ->whereIn('payment_method_id', $methodIds)
-            ->orderByDesc('is_primary');
-
-        if (in_array($normalized, ['bkash', 'nagad'], true)) {
-            $query->orderByRaw('CASE WHEN LOWER(COALESCE(provider, name)) LIKE ? THEN 0 ELSE 1 END', ['%' . $normalized . '%']);
-        }
-
-        $account = $query->orderBy('id')->lockForUpdate()->first();
         if (! $account) {
             throw ValidationException::withMessages([
-                'payment_method' => ["No active account is configured for {$method}."],
+                'account_id' => ['Select a valid cash, bank or mobile bank account.'],
             ]);
         }
 
         return $account;
+    }
+
+    private function paymentMethodFromAccount(Account $account): string
+    {
+        $type = strtolower((string) ($account->method?->type ?: $account->type ?: ''));
+        $code = strtolower((string) ($account->method?->code ?: ''));
+        $provider = strtolower((string) ($account->provider ?: ''));
+        $haystack = trim($type.' '.$code.' '.$provider.' '.strtolower((string) $account->name));
+
+        if (str_contains($haystack, 'bkash')) return 'bkash';
+        if (str_contains($haystack, 'nagad')) return 'nagad';
+        if (str_contains($haystack, 'bank')) return 'bank';
+        if (str_contains($haystack, 'mobile') || str_contains($haystack, 'rocket')) return 'other';
+        return 'cash';
     }
 
     private function syncAccountTransaction(CourierPayment $payment): void
@@ -454,7 +452,7 @@ class CourierPaymentController extends Controller
 
         if (! $payment->account_id) {
             throw ValidationException::withMessages([
-                'payment_method' => ['Courier cash collection requires an account.'],
+                'account_id' => ['Courier cash collection requires a payment account.'],
             ]);
         }
 

@@ -4,7 +4,6 @@ namespace App\Http\Controllers\StorePanel;
 
 use App\StorePanel\Helpers\storeConfigHelper;
 use App\Models\StorePanel\Account;
-use App\Models\StorePanel\PaymentMethod;
 use App\Models\StorePanel\PosRegister;
 use App\Models\StorePanel\Product;
 use App\Models\StorePanel\Sale;
@@ -21,11 +20,6 @@ class PosReturnController extends Controller
     {
         $storeId = $this->currentStoreId();
 
-        $methods = PaymentMethod::query()
-            ->where('is_active', 1)
-            ->orderBy('id')
-            ->get(['id', 'name']);
-
         $registers = PosRegister::query()
             ->when($this->hasColumn((new PosRegister())->getTable(), 'store_id'), function ($query) use ($storeId) {
                 $query->where('store_id', $storeId);
@@ -34,16 +28,14 @@ class PosReturnController extends Controller
             ->orderBy('id')
             ->get();
 
-        $accountTable = (new Account())->getTable();
-
         $accounts = Account::query()
-            ->when($this->hasColumn($accountTable, 'store_id'), function ($query) use ($storeId, $accountTable) {
-                $query->where($accountTable . '.store_id', $storeId);
-            })
+            ->paymentTransaction()
+            ->with('method:id,name,code,type')
+            ->orderByDesc('is_primary')
             ->orderBy('name')
-            ->get(['id', 'name']);
+            ->get(['id', 'name', 'account_no', 'provider', 'payment_method_id', 'type', 'is_primary']);
 
-        return view('store-panel::pos_returns.fullscreen', compact('methods', 'registers', 'accounts'));
+        return view('store-panel::pos_returns.fullscreen', compact('registers', 'accounts'));
     }
 
     /**
@@ -272,14 +264,8 @@ class PosReturnController extends Controller
 
             'refund_payments' => ['nullable', 'array'],
 
-            'refund_payments.*.payment_method_id' => [
-                'required_with:refund_payments',
-                'integer',
-                Rule::exists('payment_methods', 'id'),
-            ],
-
             'refund_payments.*.account_id' => [
-                'nullable',
+                'required_with:refund_payments',
                 'integer',
                 $this->existsInStore((new Account())->getTable(), 'id', $storeId),
             ],
@@ -290,6 +276,24 @@ class PosReturnController extends Controller
             'reason' => ['nullable', 'string', 'max:120'],
             'note' => ['nullable', 'string', 'max:500'],
         ]);
+
+        if (! empty($data['refund_payments'])) {
+            foreach ($data['refund_payments'] as $index => &$payment) {
+                $account = Account::query()->paymentTransaction()->whereKey((int) ($payment['account_id'] ?? 0))->first();
+                if (! $account) {
+                    throw \Illuminate\Validation\ValidationException::withMessages([
+                        "refund_payments.{$index}.account_id" => 'Select a valid cash, bank or mobile bank account.',
+                    ]);
+                }
+                if (! $account->payment_method_id) {
+                    throw \Illuminate\Validation\ValidationException::withMessages([
+                        "refund_payments.{$index}.account_id" => 'Selected account must be linked to a payment method in Chart of Accounts.',
+                    ]);
+                }
+                $payment['payment_method_id'] = (int) $account->payment_method_id;
+            }
+            unset($payment);
+        }
 
         if (! empty($data['sale_id'])) {
             $sale = Sale::query()

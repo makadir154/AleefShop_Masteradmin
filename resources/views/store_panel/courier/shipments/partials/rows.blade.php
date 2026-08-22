@@ -26,7 +26,7 @@
         <td class="px-4 py-3">
             <a href="{{ route('store-panel.courier.shipments.print', $s) }}"
                target="_blank"
-               class="font-mono font-black text-[#00645f] underline">
+               class="font-mono font-black text-[#107980] underline">
                 {{ $s->tracking_no }}
             </a>
 

@@ -6,7 +6,7 @@
         <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div>
                 <h1 class="text-3xl font-bold text-gray-900">Cash Withdraw</h1>
-                <p class="text-gray-500 mt-1">Withdraw cash from an account and keep the account ledger synchronized.</p>
+                <p class="text-gray-500 mt-1">Withdraw from a Bank account to a Cash or Mobile Bank account.</p>
             </div>
             <a href="{{ route('store-panel.cash.withdraws.create') }}"
                class="h-10 px-5 bg-green-900 hover:bg-gray-800 text-white inline-flex items-center justify-center font-medium rounded">
@@ -26,9 +26,9 @@
         <form method="GET" action="{{ route('store-panel.cash.withdraws.index') }}"
               class="bg-white border-2 border-gray-200 p-4 grid grid-cols-1 md:grid-cols-4 gap-3 md:items-end rounded">
             <div>
-                <label class="block text-xs font-bold text-gray-600 mb-1">Account</label>
+                <label class="block text-xs font-bold text-gray-600 mb-1">From Bank Account</label>
                 <select name="account_id" class="w-full h-10 px-3 border-2 border-gray-200 rounded">
-                    <option value="">All accounts</option>
+                    <option value="">All bank accounts</option>
                     @foreach ($accounts as $a)
                         <option value="{{ $a->id }}" @selected((string)($accountId ?? '') === (string)$a->id)>{{ $a->name }}</option>
                     @endforeach
@@ -53,7 +53,8 @@
                 <thead class="bg-gray-50 border-b-2 border-gray-200">
                     <tr>
                         <th class="text-left py-3 px-4 font-bold">Date</th>
-                        <th class="text-left py-3 px-4 font-bold">Account</th>
+                        <th class="text-left py-3 px-4 font-bold">From Bank</th>
+                        <th class="text-left py-3 px-4 font-bold">To Cash / Mobile</th>
                         <th class="text-left py-3 px-4 font-bold">Reference</th>
                         <th class="text-left py-3 px-4 font-bold">Remark</th>
                         <th class="text-right py-3 px-4 font-bold">Amount</th>
@@ -65,6 +66,7 @@
                         <tr class="hover:bg-gray-50">
                             <td class="py-3 px-4">{{ $t->tx_date ? \Illuminate\Support\Carbon::parse($t->tx_date)->format('Y-m-d') : '-' }}</td>
                             <td class="py-3 px-4 font-medium">{{ $t->account?->name ?? '-' }}</td>
+                            <td class="py-3 px-4 font-medium">{{ $destinationAccounts->get($t->group_uuid)?->account?->name ?? '-' }}</td>
                             <td class="py-3 px-4 font-mono text-xs">{{ $t->reference_no ?? '-' }}</td>
                             <td class="py-3 px-4">{{ $t->remark ?? '-' }}</td>
                             <td class="py-3 px-4 text-right font-mono font-semibold text-red-700">{{ number_format((float)$t->amount, 2) }}</td>
@@ -79,7 +81,7 @@
                             </td>
                         </tr>
                     @empty
-                        <tr><td colspan="6" class="py-10 px-4 text-center text-gray-500">No cash withdraws found.</td></tr>
+                        <tr><td colspan="7" class="py-10 px-4 text-center text-gray-500">No cash withdraws found.</td></tr>
                     @endforelse
                 </tbody>
             </table>

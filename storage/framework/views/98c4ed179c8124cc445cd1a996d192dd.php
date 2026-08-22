@@ -1,0 +1,5 @@
+<?php $__env->startSection('content'); ?>
+<div class="sp-compact-page max-w-[1100px] mx-auto"><div class="sp-page-head"><h1 class="font-black">New Warehouse</h1><p class="text-gray-500">Create a new stock location for this store.</p></div><?php if($errors->any()): ?><div class="border bg-red-50 p-2 text-red-700 mb-2"><?php echo e($errors->first()); ?></div><?php endif; ?><div class="sp-form-panel"><form method="POST" action="<?php echo e(route('store-panel.inventory.warehouses.store')); ?>"><?php echo $__env->make('store-panel::inventory.warehouses._form', array_diff_key(get_defined_vars(), ['__data' => 1, '__path' => 1]))->render(); ?></form></div></div>
+<?php $__env->stopSection(); ?>
+
+<?php echo $__env->make('store-panel::layouts.app', array_diff_key(get_defined_vars(), ['__data' => 1, '__path' => 1]))->render(); ?><?php /**PATH C:\xampp\htdocs\aleefmart\alefmart_main\resources\views/store_panel/inventory/warehouses/create.blade.php ENDPATH**/ ?>

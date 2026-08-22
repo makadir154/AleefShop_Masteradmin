@@ -15,8 +15,8 @@ return new class extends Migration
         if ($tableName && ! Schema::hasColumn($tableName, 'allow_negative_point_balance')) {
             Schema::table($tableName, function (Blueprint $table) {
                 $table->boolean('allow_negative_point_balance')
-                    ->default(true)
-                    ->comment('When enabled, StorePanel rewards may debit the store wallet below zero.');
+                    ->default(false)
+                    ->comment('Explicit opt-in: allow Store Panel rewards to debit the store wallet below zero.');
             });
         }
     }

@@ -13,17 +13,29 @@ class CustomerPayment extends StoreScopedModel
         'sale_id',
         'apply_mode',
         'amount',
+        'advance_amount',
         'discount',
         'payment_method_id',
         'account_id',
         'reference',
+        'mobile_number',
+        'transaction_no',
+        'cheque_no',
+        'cheque_bank_name',
+        'cheque_branch_name',
+        'cheque_issue_date',
+        'cheque_encash_date',
+        'attachment_path',
         'notes',
     ];
 
     protected $casts = [
         'payment_date' => 'date',
         'amount' => 'decimal:2',
+        'advance_amount' => 'decimal:2',
         'discount' => 'decimal:2',
+        'cheque_issue_date' => 'date',
+        'cheque_encash_date' => 'date',
     ];
 
     public function customer()
@@ -45,6 +57,9 @@ class CustomerPayment extends StoreScopedModel
     {
         return $this->belongsTo(Account::class, 'account_id');
     }
+
+    public function getAllocatedAmountAttribute(): float
+    { return (float) $this->allocations->sum('amount'); }
 
     public function allocations()
     {

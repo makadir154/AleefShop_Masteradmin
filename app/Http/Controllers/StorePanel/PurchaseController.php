@@ -164,8 +164,14 @@ class PurchaseController extends Controller
 
     public function edit(Purchase $purchase)
     {
-        // Legacy URL compatibility: Purchase editing now happens only in Purchase POS.
-        return redirect()->route('store-panel.purchase.pos.edit', $purchase);
+        $storeId = $this->currentStoreId();
+        $this->ensureOwnPurchase($purchase, $storeId);
+
+        // Purchase editing is intentionally unified with the Purchase POS.
+        // This keeps product search, totals, warehouse stock and validation in one flow.
+        return redirect()->route('store-panel.purchase.pos', [
+            'po_number' => $purchase->po_number,
+        ]);
     }
 
     public function update(Request $request, Purchase $purchase)

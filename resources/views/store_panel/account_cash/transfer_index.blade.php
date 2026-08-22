@@ -6,8 +6,8 @@
 
     <div class="flex items-center justify-between">
       <div>
-        <h1 class="text-3xl font-bold text-gray-900">Cash Transfer</h1>
-        <p class="text-gray-500 mt-1">Transfer between accounts (From → To).</p>
+        <h1 class="text-3xl font-bold text-gray-900">Bank Transfer</h1>
+        <p class="text-gray-500 mt-1">Transfer from one Bank account to another Bank account.</p>
       </div>
       <a href="{{ route('store-panel.cash.transfers.create') }}"
          class="h-10 px-5 bg-green-900 hover:bg-gray-800 text-white inline-flex items-center font-medium">

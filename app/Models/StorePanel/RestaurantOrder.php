@@ -8,6 +8,7 @@ class RestaurantOrder extends StoreScopedModel
 {
     protected $fillable = [
         'order_no',
+        'online_order_id',
         'restaurant_table_id',
         'waiter_id',
         'customer_id',
@@ -25,6 +26,7 @@ class RestaurantOrder extends StoreScopedModel
         'paid_amount',
         'due_amount',
         'payment_method',
+        'payment_account_id',
         'payment_reference',
         'point_earned',
         'point_redeemed',
@@ -32,11 +34,13 @@ class RestaurantOrder extends StoreScopedModel
         'point_exchange_rate',
         'points_awarded_at',
         'paid_at',
+        'stock_posted_at',
         'note',
         'created_by',
     ];
 
     protected $casts = [
+        'online_order_id' => 'integer',
         'subtotal' => 'decimal:2',
         'discount' => 'decimal:2',
         'service_charge' => 'decimal:2',
@@ -50,6 +54,7 @@ class RestaurantOrder extends StoreScopedModel
         'point_exchange_rate' => 'decimal:6',
         'points_awarded_at' => 'datetime',
         'paid_at' => 'datetime',
+        'stock_posted_at' => 'datetime',
     ];
 
     public function items()

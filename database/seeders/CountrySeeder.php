@@ -73,11 +73,28 @@ class CountrySeeder extends Seeder
             ]
         ];
 
+        $defaultIso2 = strtoupper((string) env('DEFAULT_COUNTRY', 'AE'));
+        $hasDefault = Country::query()->where('is_default', true)->exists();
+
         foreach ($countries as $countryData) {
-            Country::updateOrCreate(
-                ['iso2' => $countryData['iso2']],
-                $countryData
-            );
+            $country = Country::query()->firstOrNew(['iso2' => $countryData['iso2']]);
+
+            if (! $country->exists) {
+                $countryData['is_default'] = ! $hasDefault && $countryData['iso2'] === $defaultIso2;
+                $country->fill($countryData);
+                $country->save();
+                $hasDefault = $hasDefault || (bool) $country->is_default;
+
+                continue;
+            }
+
+            // Preserve operator-controlled status/default selection on reseed.
+            foreach (['name', 'iso3', 'phone_code', 'region', 'subregion', 'currency_code', 'currency_symbol', 'flag_url'] as $field) {
+                if (($country->{$field} === null || $country->{$field} === '') && array_key_exists($field, $countryData)) {
+                    $country->{$field} = $countryData[$field];
+                }
+            }
+            $country->save();
         }
 
         $this->command->info('✅ Country seeder completed successfully!');

@@ -2,7 +2,6 @@
 
 @section('content')
     <div class="flex-1 overflow-auto p-4 lg:p-8">
-        <meta name="csrf-token" content="{{ csrf_token() }}">
         @include('store-panel::ecommerce.partials.toast')
         <div class="mx-auto space-y-6">
             <div>
@@ -156,15 +155,18 @@
                 `;
 
                 try {
-                    let r = await fetch(fetchUrl + '?page=' + page + '&q=' + encodeURIComponent(q), {
-                        headers: {
-                            Accept: 'application/json'
-                        }
-                    }).then(r => r.json());
+                    const response = await fetch(fetchUrl + '?page=' + page + '&q=' + encodeURIComponent(q), {
+                        headers: { Accept: 'application/json', 'X-Requested-With': 'XMLHttpRequest' },
+                        credentials: 'same-origin'
+                    });
+                    const r = await response.json().catch(() => ({}));
+                    if (!response.ok || r.ok !== true || typeof r.rows_html !== 'string') {
+                        throw new Error(r.message || 'Unable to load brands.');
+                    }
 
-                    tbody.innerHTML = r.rows_html;
-                    pag.innerHTML = r.pagination_html;
-                    total.textContent = r.total + ' total';
+                    tbody.innerHTML = r.rows_html || '<tr><td colspan="6" class="p-6 text-center text-gray-500">No brand found.</td></tr>';
+                    pag.innerHTML = r.pagination_html || '';
+                    total.textContent = Number(r.total || 0) + ' total';
                 } catch (e) {
                     tbody.innerHTML = `
                         <tr>
@@ -190,6 +192,16 @@
                     e.preventDefault();
                     load(parseInt(p.dataset.page));
                 }
+            });
+
+            document.getElementById('paginationWrap')?.addEventListener('click', e => {
+                const link = e.target.closest('a[href]');
+                if (!link) return;
+                e.preventDefault();
+                try {
+                    const page = Number(new URL(link.href, window.location.href).searchParams.get('page') || 1);
+                    load(page);
+                } catch (_) { load(1); }
             });
 
             document.addEventListener('click', e => {

@@ -7,6 +7,7 @@ use App\Models\StorePanel\Category;
 use Illuminate\Database\QueryException;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\File;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 
@@ -129,6 +130,19 @@ class CategoryController extends Controller
             'This category does not belong to your module.'
         );
 
+        $storeId = (int) \App\StorePanel\Helpers\storeConfigHelper::storeId();
+        $usedByOtherStore = DB::table('items')
+            ->where('store_id', '!=', $storeId)
+            ->where(function ($query) use ($category) {
+                $id = (int) $category->id;
+                $query->where('category_id', $id)
+                    ->orWhere('category_ids', 'like', '%"id":"' . $id . '"%')
+                    ->orWhere('category_ids', 'like', '%"id":' . $id . '%');
+            })->exists();
+        if ($usedByOtherStore) {
+            return response()->json(['ok' => false, 'message' => 'This shared category is used by another store and cannot be changed here.'], 422);
+        }
+
         $validated = $this->validatedData($request, $category);
 
         $parentId = (int) ($validated['parent_id'] ?? 0);
@@ -198,6 +212,16 @@ class CategoryController extends Controller
                 'ok' => false,
                 'message' => 'Cannot delete this category because it has sub-categories.',
             ], 422);
+        }
+
+        $categoryId = (int) $category->id;
+        $usedByProducts = DB::table('items')->where(function ($query) use ($categoryId) {
+            $query->where('category_id', $categoryId)
+                ->orWhere('category_ids', 'like', '%"id":"' . $categoryId . '"%')
+                ->orWhere('category_ids', 'like', '%"id":' . $categoryId . '%');
+        })->exists();
+        if ($usedByProducts) {
+            return response()->json(['ok' => false, 'message' => 'Cannot delete this category because it is used by products.'], 422);
         }
 
         try {

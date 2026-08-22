@@ -1,4 +1,5 @@
 @extends('store-panel::layouts.app')
+@include('store-panel::accounting.partials.report_style')
 
 @section('content')
     <div class="flex-1 overflow-auto p-4 lg:p-8">
@@ -19,19 +20,9 @@
             </div>
 
             <form method="GET" action="{{ route('store-panel.reports.sales.index') }}"
-                class="border-2 border-gray-200 p-4 bg-white no-print">
-                <div class="grid grid-cols-1 md:grid-cols-6 gap-4">
-                    <div>
-                        <label class="block text-sm font-medium mb-2">From Date</label>
-                        <input type="date" name="from_date" value="{{ request('from_date', $fromDate->toDateString()) }}"
-                            class="w-full h-10 px-3 border-2 border-gray-200 focus:border-gray-900 focus:outline-none">
-                    </div>
-
-                    <div>
-                        <label class="block text-sm font-medium mb-2">To Date</label>
-                        <input type="date" name="to_date" value="{{ request('to_date', $toDate->toDateString()) }}"
-                            class="w-full h-10 px-3 border-2 border-gray-200 focus:border-gray-900 focus:outline-none">
-                    </div>
+                class="rs-report-toolbar border-2 border-gray-200 p-4 bg-white no-print">
+                <div class="grid grid-cols-1 md:grid-cols-8 gap-4">
+                    @include('store-panel::accounting.partials.date_fields')
 
                     <div>
                         <label class="block text-sm font-medium mb-2">Customer</label>
@@ -118,7 +109,7 @@
             </div>
 
             {{-- Table --}}
-            <div class="border-2 border-gray-200 bg-white">
+            <div class="rs-report-frame border-2 border-gray-200 bg-white">
                 <div class="p-6 border-b border-gray-200">
                     <h3 class="text-lg font-bold">Sales List</h3>
                 </div>

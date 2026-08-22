@@ -25,7 +25,7 @@
         </td>
 
         <td class="px-4 py-3">
-            <div class="font-semibold uppercase">{{ $p->payment_method }}</div>
+            <div class="font-semibold">{{ $p->account?->name ?? $p->payment_method ?? '-' }}</div>
             @if ($p->reference)
                 <div class="text-xs text-gray-500">Ref: {{ $p->reference }}</div>
             @endif
@@ -55,7 +55,7 @@
                     data-date="{{ $p->payment_date ? $p->payment_date->format('Y-m-d') : '' }}"
                     data-amount="{{ $p->amount }}"
                     data-discount="{{ $p->discount }}"
-                    data-payment_method="{{ $p->payment_method }}"
+                    data-account_id="{{ $p->account_id }}"
                     data-reference="{{ e($p->reference) }}"
                     data-notes="{{ e($p->notes) }}">✎</button>
 

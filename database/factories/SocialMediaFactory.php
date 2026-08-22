@@ -11,10 +11,18 @@ class SocialMediaFactory extends Factory
      *
      * @return array
      */
-    public function definition()
+    public function definition(): array
     {
         return [
-            //
+            'name' => $this->faker->randomElement([
+                'facebook',
+                'instagram',
+                'linkedin',
+                'youtube',
+                'x',
+            ]),
+            'link' => $this->faker->url(),
+            'status' => 1,
         ];
     }
 }

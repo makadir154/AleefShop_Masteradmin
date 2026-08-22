@@ -2,18 +2,23 @@
 
 namespace App\Http\Controllers\StorePanel;
 
+use App\Models\Order;
 use App\StorePanel\Helpers\storeConfigHelper;
 use App\Models\StorePanel\Account;
 use App\Models\StorePanel\AccountTransaction;
 use App\Models\StorePanel\Category;
-use App\Models\StorePanel\PaymentMethod;
 use App\Models\StorePanel\Product;
 use App\Models\StorePanel\RestaurantOrder;
+use App\Models\StorePanel\RestaurantMenu;
+use App\Models\StorePanel\RestaurantMenuVariation;
+use App\StorePanel\Services\Restaurant\RestaurantMenuService;
 use App\Models\StorePanel\RestaurantTable;
+use App\Models\StorePanel\StoreConfig;
 use App\Models\StorePanel\VendorEmployee;
 use App\Models\StorePanel\User;
 use App\StorePanel\Services\LoyaltyPointService;
 use App\StorePanel\Services\StoreDocumentNumberService;
+use App\StorePanel\Services\InventoryService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
@@ -39,12 +44,22 @@ class ResturentPosController extends Controller
 
     private function commonData(): array
     {
-        $categories = Category::query()
-            ->where(function ($q) {
-                $q->where('status', 1)->orWhere('status', 'active');
-            })
-            ->orderBy('name')
-            ->get(['id', 'name']);
+        [$storeId, $moduleId] = $this->restaurantContext();
+
+        // Category is a module-level master in the core schema. Restaurant POS must not
+        // show every category from every module/store, so only expose active categories
+        // that are actually used by this restaurant's active menu items.
+        $categoryIds = $this->restaurantCategoryIds($storeId, $moduleId);
+        $categories = $categoryIds === []
+            ? collect()
+            : Category::query()
+                ->where('module_id', $moduleId)
+                ->whereIn('id', $categoryIds)
+                ->where('status', 1)
+                ->orderBy('parent_id')
+                ->orderBy('priority')
+                ->orderBy('name')
+                ->get(['id', 'name', 'parent_id']);
 
         $tables = RestaurantTable::query()
             ->where('status', '!=', 'inactive')
@@ -59,22 +74,39 @@ class ResturentPosController extends Controller
             ->orderBy('id')
             ->get(['id', 'f_name', 'l_name', 'phone']);
 
-        $methods = PaymentMethod::query()
-            ->where('is_active', 1)
-            ->orderBy('name')
-            ->get(['id', 'name', 'code', 'type']);
-
         $accounts = Account::query()
-            ->where(function ($q) {
-                $q->where('is_active', 1)->orWhereNull('is_active');
-            })
+            ->paymentTransaction()
+            ->with('method:id,name,code,type')
             ->orderByDesc('is_primary')
             ->orderBy('name')
-            ->get(['id', 'name', 'account_no', 'provider', 'payment_method_id', 'is_primary']);
+            ->get(['id', 'name', 'account_no', 'provider', 'payment_method_id', 'is_primary', 'type', 'code']);
 
-        return compact('categories', 'tables', 'waiters', 'methods', 'accounts') + [
+        $vatConfig = [
+            'enabled' => false,
+            'name' => 'VAT',
+            'rate' => (float) (storeConfigHelper::store()?->tax ?? 0),
+            'mode' => 'exclusive',
+            'rounding' => 2,
+        ];
+
+        if (Schema::hasTable('store_configs')) {
+            $config = StoreConfig::query()->where('store_id', $storeId)->first();
+            if ($config) {
+                $vatConfig = [
+                    'enabled' => (bool) $config->vat_enabled,
+                    'name' => trim((string) ($config->vat_name ?: 'VAT')),
+                    'rate' => (float) ($config->vat_rate ?? 0),
+                    'mode' => in_array($config->vat_price_mode, ['inclusive', 'exclusive'], true) ? $config->vat_price_mode : 'exclusive',
+                    'rounding' => max(0, min(4, (int) ($config->vat_rounding ?? 2))),
+                ];
+            }
+        }
+
+        return compact('categories', 'tables', 'waiters', 'accounts', 'vatConfig') + [
             'pointRate' => (float) LoyaltyPointService::config()['exchange_rate'],
             'currencySymbol' => storeConfigHelper::currencySymbol(),
+            'defaultVatRate' => (float) ($vatConfig['enabled'] ? $vatConfig['rate'] : 0),
+            'restaurantStore' => storeConfigHelper::store(),
         ];
     }
 
@@ -82,80 +114,79 @@ class ResturentPosController extends Controller
     {
         $q = trim((string) $request->get('q', ''));
         $categoryId = $request->get('category_id');
-        $storeId = class_exists(storeConfigHelper::class) ? storeConfigHelper::storeId() : null;
+        [$storeId, $moduleId] = $this->restaurantContext();
 
-        $items = Product::query()
-            ->leftJoin('categories', 'items.category_id', '=', 'categories.id')
-            ->when($storeId, fn ($qr) => $qr->where('items.store_id', $storeId))
-            ->where(function ($qr) {
-                $qr->where('items.status', 1)->orWhere('items.status', 'active');
-            })
-            ->where(function ($qr) {
-                $qr->whereNull('items.is_approved')->orWhere('items.is_approved', 1);
-            })
-            ->when($categoryId, function ($qr) use ($categoryId) {
-                $qr->where(function ($w) use ($categoryId) {
-                    $w->where('items.category_id', $categoryId)
-                        ->orWhere('items.category_ids', 'like', '%"id":"' . $categoryId . '"%')
-                        ->orWhere('items.category_ids', 'like', '%"id":' . $categoryId . '%');
-                });
-            })
-            ->when($q, function ($qr) use ($q) {
-                $qr->where(function ($w) use ($q) {
-                    $w->where('items.name', 'like', "%{$q}%")
-                        ->orWhere('items.sku', 'like', "%{$q}%")
-                        ->orWhere('items.barcode', 'like', "%{$q}%")
-                        ->orWhere('items.product_code', 'like', "%{$q}%")
-                        ->orWhere('items.slug', 'like', "%{$q}%");
-                });
-            })
-            ->select([
-                'items.id', 'items.name', 'items.price', 'items.buy_price', 'items.image', 'items.images',
-                'items.category_id', 'items.sku', 'items.barcode', 'items.product_code', 'items.stock',
-                'items.track_stock', 'items.currency_code', 'items.coin', 'categories.name as category_name',
+        $menus = RestaurantMenu::query()
+            ->with([
+                'category:id,name',
+                'variations' => fn ($query) => $query->where('status', 1)->orderByDesc('is_default')->orderBy('sort_order')->orderBy('id'),
+                'directProduct:id,name,price,buy_price,cost_price,image,images,stock,track_stock,status,restaurant_direct_menu,coin',
             ])
-            ->selectSub(function ($sub) {
-                $sub->from('stock_movements')
-                    ->whereColumn('stock_movements.product_id', 'items.id')
-                    ->where('stock_movements.type', 'in')
-                    ->where(function ($q) {
-                        $q->whereNull('stock_movements.source')->orWhere('stock_movements.source', '!=', 'opening');
-                    })
-                    ->selectRaw('COALESCE(SUM(stock_movements.quantity), 0)');
-            }, 'in_qty')
-            ->selectSub(function ($sub) {
-                $sub->from('stock_movements')
-                    ->whereColumn('stock_movements.product_id', 'items.id')
-                    ->where('stock_movements.type', 'out')
-                    ->where(function ($q) {
-                        $q->whereNull('stock_movements.source')->orWhere('stock_movements.source', '!=', 'opening');
-                    })
-                    ->selectRaw('COALESCE(SUM(stock_movements.quantity), 0)');
-            }, 'out_qty')
-            ->orderBy('items.name')
-            ->limit(80)
+            ->where('module_id', $moduleId)
+            ->where('status', 1)
+            ->when($categoryId, fn ($query) => $query->where('category_id', (int) $categoryId))
+            ->when($q, function ($query) use ($q) {
+                $query->where(function ($where) use ($q) {
+                    $where->where('name', 'like', "%{$q}%")
+                        ->orWhere('code', 'like', "%{$q}%")
+                        ->orWhereHas('directProduct', fn ($product) => $product
+                            ->where('barcode', 'like', "%{$q}%")
+                            ->orWhere('sku', 'like', "%{$q}%")
+                            ->orWhere('product_code', 'like', "%{$q}%"));
+                });
+            })
+            ->orderBy('sort_order')
+            ->orderBy('name')
+            ->limit(100)
             ->get();
 
-        return response()->json([
-            'ok' => true,
-            'items' => $items->map(function ($p) {
-                $stock = (float) ($p->stock ?? 0) + (float) ($p->in_qty ?? 0) - (float) ($p->out_qty ?? 0);
-                return [
-                    'id' => $p->id,
-                    'name' => $p->name,
-                    'price' => (float) ($p->price ?? 0),
-                    'buy_price' => (float) ($p->buy_price ?? 0),
-                    'sku' => $p->sku,
-                    'barcode' => $p->barcode,
-                    'product_code' => $p->product_code,
-                    'category_name' => $p->category_name,
-                    'stock' => $stock,
-                    'track_stock' => (bool) ($p->track_stock ?? true),
-                    'coin' => LoyaltyPointService::productUnitPoints($p, (float) ($p->price ?? 0)),
-                    'image_url' => $this->productImageUrl($p->image, $p->images),
-                ];
-            })->values(),
-        ]);
+        $items = $menus->filter(function (RestaurantMenu $menu) {
+            if (! $menu->direct_product_id) {
+                return true;
+            }
+
+            return $menu->directProduct
+                && (bool) $menu->directProduct->restaurant_direct_menu
+                && (bool) $menu->directProduct->status;
+        })->map(function (RestaurantMenu $menu) {
+            $product = $menu->directProduct;
+            $variations = $menu->variations->map(fn ($variation) => [
+                'id' => (int) $variation->id,
+                'name' => (string) $variation->name,
+                'price' => (float) $variation->price,
+                'is_default' => (bool) $variation->is_default,
+            ])->values();
+
+            if ($variations->isEmpty()) {
+                $variations = collect([[
+                    'id' => null,
+                    'name' => 'Regular',
+                    'price' => (float) $menu->base_price,
+                    'is_default' => true,
+                ]]);
+            }
+
+            return [
+                'id' => (int) $menu->id,
+                'menu_id' => (int) $menu->id,
+                'product_id' => $menu->direct_product_id ? (int) $menu->direct_product_id : null,
+                'name' => (string) $menu->name,
+                'code' => $menu->code,
+                'category_name' => $menu->category?->name ?: 'Uncategorized',
+                'price' => (float) ($variations->firstWhere('is_default', true)['price'] ?? $menu->base_price),
+                'variations' => $variations->all(),
+                'direct_product' => (bool) $menu->direct_product_id,
+                'stock' => $product ? max(0, (float) $product->stock) : null,
+                'track_stock' => $product ? (bool) $product->track_stock : false,
+                'send_to_kitchen' => (bool) $menu->send_to_kitchen,
+                'coin' => $product ? LoyaltyPointService::productUnitPoints($product, (float) $menu->base_price) : 0,
+                'image_url' => $menu->image
+                    ? asset(ltrim($menu->image, '/'))
+                    : ($product ? $this->productImageUrl($product->image, $product->images) : null),
+            ];
+        })->values();
+
+        return response()->json(['ok' => true, 'items' => $items]);
     }
 
     public function customers(Request $request)
@@ -181,28 +212,38 @@ class ResturentPosController extends Controller
         ]);
     }
 
-    public function accounts()
+    public function accounts(Request $request)
     {
+        $q = trim((string) $request->get('q', ''));
+
         return response()->json([
             'ok' => true,
             'items' => Account::query()
-                ->where(function ($q) {
-                    $q->where('is_active', 1)->orWhereNull('is_active');
-                })
+                ->paymentTransaction()
+                ->with('method:id,name,code,type')
+                ->when($q !== '', fn ($query) => $query->where(function ($where) use ($q) {
+                    $where->where('name', 'like', "%{$q}%")
+                        ->orWhere('account_no', 'like', "%{$q}%")
+                        ->orWhere('provider', 'like', "%{$q}%")
+                        ->orWhere('code', 'like', "%{$q}%");
+                }))
                 ->orderByDesc('is_primary')
                 ->orderBy('name')
-                ->get(['id', 'name', 'account_no', 'provider', 'payment_method_id', 'is_primary']),
+                ->limit(50)
+                ->get(['id', 'name', 'account_no', 'provider', 'payment_method_id', 'is_primary', 'type', 'code']),
         ]);
     }
 
     public function storeOrder(Request $request)
     {
+        [$storeId, $moduleId] = $this->restaurantContext();
         $v = $request->validate([
-            'order_id' => ['nullable', 'exists:restaurant_orders,id'],
-            'restaurant_table_id' => ['nullable', 'exists:restaurant_tables,id'],
+            'order_id' => ['nullable', Rule::exists('restaurant_orders', 'id')->where(fn ($q) => $q->where('store_id', $storeId))],
+            'online_order_id' => ['nullable', 'integer'],
+            'restaurant_table_id' => ['nullable', Rule::exists('restaurant_tables', 'id')->where(fn ($q) => $q->where('store_id', $storeId))],
             'waiter_id' => ['nullable', VendorEmployee::existsRuleForCurrentStore()],
             'customer_id' => ['nullable', User::existsRuleForCurrentStore()],
-            'order_type' => ['required', Rule::in(['dine_in', 'takeaway', 'delivery'])],
+            'order_type' => ['required', Rule::in(['dine_in', 'takeaway', 'delivery', 'online_order'])],
             'customer_name' => ['nullable', 'string', 'max:180'],
             'customer_phone' => ['nullable', 'string', 'max:60'],
             'delivery_address' => ['nullable', 'string'],
@@ -211,99 +252,105 @@ class ResturentPosController extends Controller
             'vat' => ['nullable', 'numeric', 'min:0'],
             'note' => ['nullable', 'string'],
             'items' => ['required', 'array', 'min:1'],
-            'items.*.product_id' => ['required', 'exists:items,id'],
-            'items.*.product_name' => ['required', 'string', 'max:220'],
-            'items.*.size' => ['nullable', 'string', 'max:40'],
+            'items.*.menu_id' => ['required', Rule::exists('restaurant_menus', 'id')->where(fn ($q) => $q->where('store_id', $storeId)->where('module_id', $moduleId)->where('status', 1))],
+            'items.*.variation_id' => ['nullable', 'integer'],
             'items.*.qty' => ['required', 'numeric', 'min:0.01'],
-            'items.*.unit_price' => ['required', 'numeric', 'min:0'],
             'items.*.note' => ['nullable', 'string', 'max:255'],
         ]);
 
-        return DB::transaction(function () use ($v) {
-            $subtotal = 0;
-            foreach ($v['items'] as $item) {
-                $qty = (float) $item['qty'];
-                $price = (float) $item['unit_price'];
-                $subtotal += round($qty * $price, 2);
+        return DB::transaction(function () use ($v, $storeId, $moduleId) {
+            $onlineOrder = null;
+            if (! empty($v['online_order_id'])) {
+                $onlineOrder = Order::withoutGlobalScopes()
+                    ->where('store_id', $storeId)
+                    ->where('module_id', $moduleId)
+                    ->whereKey((int) $v['online_order_id'])
+                    ->lockForUpdate()->first();
+                if (! $onlineOrder || in_array((string) $onlineOrder->order_status, ['canceled','failed','refunded'], true)) {
+                    throw ValidationException::withMessages(['online_order_id' => 'This online order cannot be converted to Restaurant POS.']);
+                }
+                $duplicate = RestaurantOrder::query()->where('online_order_id', (int) $onlineOrder->id)
+                    ->when(! empty($v['order_id']), fn ($q) => $q->where('id','!=',(int)$v['order_id']))->exists();
+                if ($duplicate) throw ValidationException::withMessages(['online_order_id'=>'This online order has already been converted.']);
+            }
+
+            $menus = RestaurantMenu::query()->with(['variations','directProduct','recipes.product'])
+                ->where('module_id', $moduleId)
+                ->whereIn('id', collect($v['items'])->pluck('menu_id')->unique()->all())
+                ->lockForUpdate()->get()->keyBy('id');
+
+            $normalized = [];
+            $subtotal = 0.0;
+            foreach ($v['items'] as $row) {
+                /** @var RestaurantMenu|null $menu */
+                $menu = $menus->get((int) $row['menu_id']);
+                if (! $menu || ! $menu->status) throw ValidationException::withMessages(['items'=>'One or more menu items are unavailable.']);
+
+                $variation = null;
+                if (! empty($row['variation_id'])) {
+                    $variation = $menu->variations->firstWhere('id', (int) $row['variation_id']);
+                    if (! $variation || ! $variation->status) throw ValidationException::withMessages(['items'=>'Invalid menu variation selected.']);
+                } else {
+                    $variation = $menu->variations->firstWhere('is_default', true) ?: $menu->variations->firstWhere('status', true);
+                }
+
+                $qty = (float) $row['qty'];
+                $price = (float) ($variation?->price ?? $menu->base_price);
+                $product = $menu->directProduct;
+                if ($product && $product->track_stock && ! $onlineOrder && (float)$product->stock + 0.000001 < $qty) {
+                    throw ValidationException::withMessages(['items'=>'Insufficient stock for direct menu item: '.$menu->name]);
+                }
+                $unitCost = RestaurantMenuService::standardCost($menu, $variation?->id);
+                $lineTotal = round($qty * $price, 2);
+                $subtotal += $lineTotal;
+                $normalized[] = [
+                    'menu'=>$menu, 'variation'=>$variation, 'qty'=>$qty, 'price'=>$price,
+                    'unit_cost'=>$unitCost, 'line_total'=>$lineTotal, 'note'=>$row['note'] ?? null,
+                ];
             }
             $subtotal = round($subtotal, 2);
-            $discount = round((float) ($v['discount'] ?? 0), 2);
-            $service = round((float) ($v['service_charge'] ?? 0), 2);
-            $vat = round((float) ($v['vat'] ?? 0), 2);
-            $total = max(0, round($subtotal - $discount + $service + $vat, 2));
+            $discount = round((float)($v['discount'] ?? 0), 2);
+            $service = round((float)($v['service_charge'] ?? 0), 2);
+            $taxableBase = max(0, round($subtotal - $discount + $service, 4));
 
-            $customerName = $v['customer_name'] ?? null;
-            $customerPhone = $v['customer_phone'] ?? null;
+            $config = Schema::hasTable('store_configs') ? StoreConfig::query()->where('store_id',$storeId)->first() : null;
+            if ($config && (bool)$config->vat_enabled && (float)$config->vat_rate > 0) {
+                $rate=(float)$config->vat_rate; $rounding=max(0,min(4,(int)($config->vat_rounding??2)));
+                if ((string)$config->vat_price_mode === 'inclusive') { $vat=round($taxableBase-($taxableBase/(1+($rate/100))),$rounding); $total=round($taxableBase,2); }
+                else { $vat=round($taxableBase*($rate/100),$rounding); $total=round($taxableBase+$vat,2); }
+            } else { $vat=round((float)($v['vat']??0),2); $total=max(0,round($taxableBase+$vat,2)); }
 
-            if (!empty($v['customer_id'])) {
-                $user = User::forCurrentStore()->find($v['customer_id']);
-                if ($user) {
-                    $payload = $this->customerPayload($user);
-                    $customerName = $customerName ?: $payload['display_name'];
-                    $customerPhone = $customerPhone ?: $payload['phone'];
-                }
-            }
+            $customerName=$v['customer_name']??null; $customerPhone=$v['customer_phone']??null;
+            if (!empty($v['customer_id']) && ($user=User::forCurrentStore()->find($v['customer_id']))) { $payload=$this->customerPayload($user); $customerName=$customerName?:$payload['display_name']; $customerPhone=$customerPhone?:$payload['phone']; }
 
-            $order = !empty($v['order_id'])
-                ? RestaurantOrder::where('status', '!=', 'paid')->findOrFail($v['order_id'])
-                : new RestaurantOrder();
+            $order = !empty($v['order_id']) ? RestaurantOrder::where('status','!=','paid')->findOrFail($v['order_id']) : new RestaurantOrder();
+            if (!$order->exists) { $order->order_no=$this->nextOrderNo(); $order->created_by=storeConfigHelper::actorId(); }
+            $alreadyPaid=(float)($order->paid_amount??0);
+            if(!$order->exists && $onlineOrder && (string)$onlineOrder->payment_status==='paid') $alreadyPaid=min($total,(float)$onlineOrder->order_amount);
+            $due=max(0,round($total-$alreadyPaid,2));
 
-            if (!$order->exists) {
-                $order->order_no = $this->nextOrderNo();
-                $order->created_by = \App\StorePanel\Helpers\storeConfigHelper::actorId();
-            }
+            $order->fill($this->onlyExistingColumns('restaurant_orders',[
+                'online_order_id'=>$onlineOrder?->id ?: ($order->online_order_id??null),
+                'restaurant_table_id'=>$v['restaurant_table_id']??null,'waiter_id'=>$v['waiter_id']??null,'customer_id'=>$v['customer_id']??null,
+                'order_type'=>$v['order_type'],'status'=>$order->exists && in_array($order->status,['sent_to_kitchen','preparing','ready','served'],true)?$order->status:'running',
+                'kitchen_status'=>$order->kitchen_status?:'pending','customer_name'=>$customerName,'customer_phone'=>$customerPhone,
+                'delivery_address'=>$v['delivery_address']??null,'subtotal'=>$subtotal,'discount'=>$discount,'service_charge'=>$service,'vat'=>$vat,'total'=>$total,
+                'paid_amount'=>$alreadyPaid,'due_amount'=>$due,'payment_method'=>$onlineOrder?->payment_method ?: ($order->payment_method??null),
+                'payment_reference'=>$onlineOrder?->transaction_reference ?: ($order->payment_reference??null),
+                'stock_posted_at'=>$onlineOrder && Schema::hasColumn('restaurant_orders','stock_posted_at') ? ($order->stock_posted_at?:now()) : ($order->stock_posted_at??null),
+                'note'=>$v['note']??null,
+            ]));
+            $order->save(); $order->items()->delete();
 
-            $alreadyPaid = (float) ($order->paid_amount ?? 0);
-            $due = max(0, round($total - $alreadyPaid, 2));
-
-            $orderPayload = [
-                'restaurant_table_id' => $v['restaurant_table_id'] ?? null,
-                'waiter_id' => $v['waiter_id'] ?? null,
-                'customer_id' => $v['customer_id'] ?? null,
-                'order_type' => $v['order_type'],
-                'status' => $order->status === 'preparing' ? 'preparing' : 'running',
-                'kitchen_status' => $order->kitchen_status ?: 'pending',
-                'customer_name' => $customerName,
-                'customer_phone' => $customerPhone,
-                'delivery_address' => $v['delivery_address'] ?? null,
-                'subtotal' => $subtotal,
-                'discount' => $discount,
-                'service_charge' => $service,
-                'vat' => $vat,
-                'total' => $total,
-                'paid_amount' => $alreadyPaid,
-                'due_amount' => $due,
-                'note' => $v['note'] ?? null,
-            ];
-
-            $order->fill($this->onlyExistingColumns('restaurant_orders', $orderPayload));
-            $order->save();
-
-            $order->items()->delete();
-
-            foreach ($v['items'] as $row) {
-                $qty = (float) $row['qty'];
-                $price = (float) $row['unit_price'];
-
-                $order->items()->create($this->onlyExistingColumns('restaurant_order_items', [
-                    'product_id' => $row['product_id'],
-                    'product_name' => $row['product_name'],
-                    'size' => $row['size'] ?? 'Regular',
-                    'qty' => $qty,
-                    'unit_price' => $price,
-                    'total' => round($qty * $price, 2),
-                    'kitchen_status' => $order->kitchen_status === 'pending' ? 'pending' : 'sent',
-                    'note' => $row['note'] ?? null,
-                ]));
-            }
-
+            foreach($normalized as $row){$menu=$row['menu'];$variation=$row['variation'];$direct=(bool)$menu->direct_product_id;$order->items()->create($this->onlyExistingColumns('restaurant_order_items',[
+                'restaurant_menu_id'=>$menu->id,'restaurant_menu_variation_id'=>$variation?->id,'product_id'=>$menu->direct_product_id,
+                'source_type'=>$direct?'direct_product':'menu','send_to_kitchen'=>$direct?false:(bool)$menu->send_to_kitchen,
+                'product_name'=>$menu->name,'size'=>$variation?->name ?: 'Regular','qty'=>$row['qty'],'unit_price'=>$row['price'],
+                'buy_price'=>$row['unit_cost'],'buy_total'=>round($row['qty']*$row['unit_cost'],2),'total'=>$row['line_total'],
+                'kitchen_status'=>($direct || !$menu->send_to_kitchen)?'served':($order->kitchen_status?:'pending'),'note'=>$row['note'],
+            ]));}
             $this->syncTableAmount($order);
-
-            return response()->json([
-                'ok' => true,
-                'message' => 'Order saved successfully.',
-                'order' => $this->orderResponse($order->fresh()),
-            ]);
+            return response()->json(['ok'=>true,'message'=>'Restaurant menu order saved successfully.','order'=>$this->orderResponse($order->fresh())]);
         });
     }
 
@@ -313,14 +360,18 @@ class ResturentPosController extends Controller
             return response()->json(['ok' => false, 'message' => 'This order cannot be sent to kitchen.'], 422);
         }
 
-        $order->update([
-            'status' => 'sent_to_kitchen',
-            'kitchen_status' => 'sent',
-        ]);
+        $kitchenCount = $order->items()->where('send_to_kitchen', 1)->count();
+        if ($kitchenCount <= 0) {
+            $order->update(['status' => 'served', 'kitchen_status' => 'served']);
+            $order->items()->update(['kitchen_status' => 'served']);
+            return response()->json(['ok' => true, 'message' => 'No kitchen items. Order marked served.']);
+        }
 
-        $order->items()->update(['kitchen_status' => 'sent']);
+        $order->update(['status' => 'sent_to_kitchen', 'kitchen_status' => 'sent']);
+        $order->items()->where('send_to_kitchen', 1)->update(['kitchen_status' => 'sent']);
+        $order->items()->where('send_to_kitchen', 0)->update(['kitchen_status' => 'served']);
 
-        return response()->json(['ok' => true, 'message' => 'Order sent to kitchen.']);
+        return response()->json(['ok' => true, 'message' => 'Kitchen menu items sent successfully.']);
     }
 
     public function kitchenOrders(Request $request)
@@ -357,7 +408,8 @@ class ResturentPosController extends Controller
             'status' => $status,
         ]);
 
-        $order->items()->update(['kitchen_status' => $v['kitchen_status']]);
+        $order->items()->where('send_to_kitchen', 1)->update(['kitchen_status' => $v['kitchen_status']]);
+        $order->items()->where('send_to_kitchen', 0)->update(['kitchen_status' => 'served']);
 
         return response()->json(['ok' => true, 'message' => 'Kitchen status updated.']);
     }
@@ -365,9 +417,20 @@ class ResturentPosController extends Controller
     public function ongoingOrders(Request $request)
     {
         $q = trim((string) $request->get('q', ''));
+        $status = trim((string) $request->get('status', ''));
+        $orderType = trim((string) $request->get('order_type', ''));
+
+        if ($status !== '' && ! in_array($status, ['running','sent_to_kitchen','preparing','ready','served'], true)) {
+            $status = '';
+        }
+        if ($orderType !== '' && ! in_array($orderType, ['dine_in','takeaway','delivery'], true)) {
+            $orderType = '';
+        }
 
         $orders = RestaurantOrder::with(['items', 'table', 'waiter'])
             ->whereNotIn('status', ['paid', 'cancelled'])
+            ->when($status, fn ($qr) => $qr->where('status', $status))
+            ->when($orderType, fn ($qr) => $qr->where('order_type', $orderType))
             ->when($q, function ($qr) use ($q) {
                 $qr->where(function ($w) use ($q) {
                     $w->where('order_no', 'like', "%{$q}%")
@@ -428,8 +491,7 @@ class ResturentPosController extends Controller
     {
         $v = $request->validate([
             'paid_amount' => ['required', 'numeric', 'min:0'],
-            'account_id' => ['nullable', 'exists:accounts,id'],
-            'payment_method' => ['required', 'string', 'max:80'],
+            'account_id' => ['nullable', Account::existsRuleForCurrentStore()],
             'payment_reference' => ['nullable', 'string', 'max:160'],
             'point_redeemed' => ['nullable', 'numeric', 'min:0'],
             'point_discount_amount' => ['nullable', 'numeric', 'min:0'],
@@ -450,7 +512,7 @@ class ResturentPosController extends Controller
             $existingPaid = (float) $order->paid_amount;
             $remainingBefore = max(0, $total - $existingPaid);
 
-            $cashPaid = min((float) $v['paid_amount'], $remainingBefore);
+            $tenderedPaid = min((float) $v['paid_amount'], $remainingBefore);
             $requestedPoints = (float) ($v['point_redeemed'] ?? 0);
             $pointDiscount = 0;
             $usedPoints = 0;
@@ -470,7 +532,7 @@ class ResturentPosController extends Controller
                 }
 
                 $pointBalanceBefore = LoyaltyPointService::balance($customer);
-                $maxByRemaining = floor(max(0, $remainingBefore - $cashPaid) * $pointRate);
+                $maxByRemaining = floor(max(0, $remainingBefore) * $pointRate);
                 $usedPoints = min($requestedPoints, $pointBalanceBefore, $maxByRemaining);
 
                 if ($usedPoints <= 0) {
@@ -490,11 +552,23 @@ class ResturentPosController extends Controller
                 $pointBalanceAfter = round($pointBalanceBefore - $usedPoints, 3);
             }
 
-            if ($cashPaid > 0 && empty($v['account_id'])) {
-                throw ValidationException::withMessages([
-                    'account_id' => 'Select payment account for cash/card/mobile payment.',
-                ]);
+            // Point wallet is applied before tendered cash. This avoids the common
+            // POS failure where the UI sends the pre-point full due as paid amount.
+            $cashPaid = min($tenderedPaid, max(0, round($remainingBefore - $pointDiscount, 2)));
+            $paymentAccount = null;
+            if ($cashPaid > 0) {
+                $paymentAccount = Account::query()
+                    ->paymentTransaction()
+                    ->with('method:id,name,code,type')
+                    ->whereKey((int) ($v['account_id'] ?? 0))
+                    ->first();
+                if (! $paymentAccount) {
+                    throw ValidationException::withMessages([
+                        'account_id' => 'Select a valid cash, bank or mobile bank account.',
+                    ]);
+                }
             }
+            $paymentLabel = $paymentAccount?->method?->name ?: $paymentAccount?->provider ?: $paymentAccount?->name;
 
             $totalPaidNow = min($cashPaid + $pointDiscount, $remainingBefore);
             $newPaid = min($total, round($existingPaid + $totalPaidNow, 2));
@@ -503,7 +577,8 @@ class ResturentPosController extends Controller
             $orderPayload = [
                 'paid_amount' => $newPaid,
                 'due_amount' => $due,
-                'payment_method' => $cashPaid > 0 ? $v['payment_method'] : ($usedPoints > 0 ? 'point_wallet' : $v['payment_method']),
+                'payment_method' => $cashPaid > 0 ? $paymentLabel : ($usedPoints > 0 ? 'point_wallet' : ($order->payment_method ?? null)),
+                'payment_account_id' => $cashPaid > 0 ? $paymentAccount?->id : ($order->payment_account_id ?? null),
                 'payment_reference' => $v['payment_reference'] ?? null,
                 'status' => $due <= 0 ? 'paid' : $order->status,
                 'paid_at' => $due <= 0 ? now() : null,
@@ -514,9 +589,13 @@ class ResturentPosController extends Controller
 
             $order->update($this->onlyExistingColumns('restaurant_orders', $orderPayload));
 
+            if ($due <= 0) {
+                $this->postRestaurantInventory($order->fresh());
+            }
+
             if ($cashPaid > 0) {
                 AccountTransaction::create($this->onlyExistingColumns('store_account_transactions', [
-                    'account_id' => $v['account_id'],
+                    'account_id' => $paymentAccount?->id,
                     'dc' => 'credit',
                     'type' => 'sale',
                     'amount' => $cashPaid,
@@ -592,6 +671,7 @@ class ResturentPosController extends Controller
         return [
             'id' => $order->id,
             'order_no' => $order->order_no,
+            'online_order_id' => $order->online_order_id,
             'restaurant_table_id' => $order->restaurant_table_id,
             'waiter_id' => $order->waiter_id,
             'customer_id' => $order->customer_id,
@@ -614,7 +694,10 @@ class ResturentPosController extends Controller
             'point_discount_amount' => (float) ($order->point_discount_amount ?? 0),
             'note' => $order->note,
             'items' => $order->items->map(fn ($it) => [
+                'menu_id' => $it->restaurant_menu_id,
+                'variation_id' => $it->restaurant_menu_variation_id,
                 'product_id' => $it->product_id,
+                'source_type' => $it->source_type,
                 'product_name' => $it->product_name,
                 'size' => $it->size,
                 'qty' => (float) $it->qty,
@@ -719,6 +802,98 @@ class ResturentPosController extends Controller
         ]));
 
         return $points;
+    }
+
+    /**
+     * @return array{0:int,1:int}
+     */
+    private function restaurantContext(): array
+    {
+        $store = storeConfigHelper::store();
+        abort_if(! $store, 403, 'No store selected.');
+
+        $moduleType = strtolower((string) storeConfigHelper::moduleType());
+        abort_if($moduleType !== 'restaurant', 403, 'Restaurant POS is only available for Restaurant stores.');
+
+        $storeId = (int) $store->id;
+        $moduleId = (int) $store->module_id;
+        abort_if($storeId <= 0 || $moduleId <= 0, 403, 'Restaurant store/module context is incomplete.');
+
+        return [$storeId, $moduleId];
+    }
+
+    private function restaurantCategoryIds(int $storeId, int $moduleId): array
+    {
+        if (! Schema::hasTable('restaurant_menus')) {
+            return [];
+        }
+
+        return RestaurantMenu::query()
+            ->where('module_id', $moduleId)
+            ->where('status', 1)
+            ->whereNotNull('category_id')
+            ->pluck('category_id')
+            ->map(fn ($id) => (int) $id)
+            ->unique()
+            ->values()
+            ->all();
+    }
+
+    private function postRestaurantInventory(RestaurantOrder $order): void
+    {
+        if (! Schema::hasColumn('restaurant_orders', 'stock_posted_at')) {
+            return;
+        }
+
+        $fresh = RestaurantOrder::query()->whereKey($order->id)->lockForUpdate()->firstOrFail();
+        if ($fresh->stock_posted_at) {
+            return;
+        }
+
+        [$storeId, $moduleId] = $this->restaurantContext();
+        $fresh->loadMissing('items');
+
+        $products = Product::query()
+            ->where('module_id', $moduleId)
+            ->whereIn('id', $fresh->items->pluck('product_id')->filter()->unique()->values()->all())
+            ->get(['id','unit_id','track_stock','buy_price','cost_price'])
+            ->keyBy('id');
+
+        $warehouseId = InventoryService::defaultWarehouseIdForStore($storeId, storeConfigHelper::vendorId());
+
+        foreach ($fresh->items as $item) {
+            $product = $products->get((int) $item->product_id);
+            if (! $product || ! (bool) ($product->track_stock ?? true)) {
+                continue;
+            }
+
+            $qty = (float) $item->qty;
+            if ($qty <= 0) {
+                continue;
+            }
+
+            InventoryService::move([
+                'store_id' => $storeId,
+                'warehouse_id' => $warehouseId,
+                'product_id' => (int) $product->id,
+                'product_unit_id' => $product->unit_id,
+                'movement_type' => 'sale',
+                'qty' => $qty,
+                'cost' => (float) ($product->buy_price ?: $product->cost_price ?: 0),
+                'date' => now()->toDateString(),
+                'source' => 'restaurant_order',
+                'source_id' => (int) $fresh->id,
+                'reference_type' => RestaurantOrder::class,
+                'reference_id' => (int) $fresh->id,
+                'user_id' => storeConfigHelper::actorId(),
+                'note' => 'Restaurant order ' . $fresh->order_no,
+            ]);
+        }
+
+        DB::table('restaurant_orders')->where('id', $fresh->id)->update([
+            'stock_posted_at' => now(),
+            'updated_at' => now(),
+        ]);
     }
 
     private function productImageUrl(?string $image, $images = null): ?string

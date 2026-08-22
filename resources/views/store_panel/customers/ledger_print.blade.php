@@ -10,7 +10,7 @@
         --ink:#111827; --muted:#6b7280; --line:#e5e7eb; --soft:#f3f4f6; --soft2:#f9fafb; --paper:#fff;
     }
     *{box-sizing:border-box}
-    body{margin:0;font-family:system-ui,-apple-system,Segoe UI,Roboto,Arial;color:var(--ink);background:#fff}
+    body{margin:0;font-family:Inter,"Segoe UI",Arial;color:var(--ink);background:#fff}
     .bar{display:flex;justify-content:flex-end;gap:8px;margin:10px auto;padding:0 12mm}
     .btn{height:38px;padding:0 14px;border:2px solid var(--ink);background:#fff;cursor:pointer;font-weight:900;font-size:12px}
     .btn.primary{background:var(--ink);color:#fff}

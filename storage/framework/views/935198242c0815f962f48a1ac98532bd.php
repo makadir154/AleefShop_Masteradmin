@@ -1,0 +1,12 @@
+<?php $__env->startSection('content'); ?>
+<div class="p-6 space-y-6">
+    <div class="flex justify-between items-center"><h1 class="text-2xl font-black text-slate-900">Inventory Alerts</h1><form method="POST" action="<?php echo e(route('store-panel.inventory.alerts.scan-expiry')); ?>"><?php echo csrf_field(); ?><button class="bg-slate-900 text-white px-4 py-2 rounded-xl font-bold">Scan Expiry</button></form></div>
+    <?php echo $__env->make('store-panel::inventory._flash', array_diff_key(get_defined_vars(), ['__data' => 1, '__path' => 1]))->render(); ?>
+    <div class="bg-white rounded-2xl shadow overflow-hidden"><table class="w-full text-sm"><thead class="bg-slate-100"><tr><th class="p-3">Type</th><th class="p-3 text-left">Warehouse</th><th class="p-3 text-left">Product</th><th class="p-3">Current</th><th class="p-3">Threshold</th><th class="p-3">Resolved</th><th class="p-3">Action</th></tr></thead>
+    <tbody><?php $__empty_1 = true; $__currentLoopData = $alerts; $__env->addLoop($__currentLoopData); foreach($__currentLoopData as $alert): $__env->incrementLoopIndices(); $loop = $__env->getLastLoop(); $__empty_1 = false; ?><tr class="border-t"><td class="p-3 text-center font-bold"><?php echo e($alert->type); ?></td><td class="p-3"><?php echo e($alert->warehouse?->name); ?></td><td class="p-3"><?php echo e($alert->product?->name); ?></td><td class="p-3 text-center"><?php echo e($alert->current_qty); ?></td><td class="p-3 text-center"><?php echo e($alert->threshold_qty); ?></td><td class="p-3 text-center"><?php echo e($alert->is_resolved ? 'Yes' : 'No'); ?></td><td class="p-3 text-center"><?php if(!$alert->is_resolved): ?><form method="POST" action="<?php echo e(route('store-panel.inventory.alerts.resolve', $alert)); ?>"><?php echo csrf_field(); ?><button class="text-emerald-600 font-bold">Resolve</button></form><?php endif; ?></td></tr><?php endforeach; $__env->popLoop(); $loop = $__env->getLastLoop(); if ($__empty_1): ?><tr><td colspan="7" class="p-6 text-center text-slate-500">No alerts.</td></tr><?php endif; ?></tbody></table></div>
+    <?php echo e($alerts->links()); ?>
+
+</div>
+<?php $__env->stopSection(); ?>
+
+<?php echo $__env->make('store-panel::layouts.app', array_diff_key(get_defined_vars(), ['__data' => 1, '__path' => 1]))->render(); ?><?php /**PATH C:\xampp\htdocs\aleefmart\alefmart_main\resources\views/store_panel/inventory/alerts/index.blade.php ENDPATH**/ ?>

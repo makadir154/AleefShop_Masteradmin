@@ -10,10 +10,6 @@
     <title>Restaurant POS • {{ restaurant('name', 'My Shop') }}</title>
 
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap"
-        rel="stylesheet">
 
     <style>
         :root {
@@ -23,9 +19,9 @@
             --line2: #edf2f7;
             --muted: #64748b;
             --text: #0f172a;
-            --dark: #00645f;
-            --dark-hover: #004e4a;
-            --soft-dark: rgba(0, 100, 95, .09);
+            --dark: #107980;
+            --dark-hover: #0d665d;
+            --soft-dark: rgba(0, 134, 143, .09);
             --ok-bg: #ecfdf5;
             --ok-text: #047857;
             --warn-bg: #fffbeb;
@@ -45,7 +41,7 @@
 
         body {
             margin: 0;
-            font-family: Inter, ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, Arial;
+            font-family: Inter, ui-sans-serif, system-ui, -apple-system, "Segoe UI", Inter, Arial;
             background: var(--bg);
             color: var(--text);
             font-size: 14px;
@@ -89,7 +85,7 @@
         .r-in:focus,
         .r-select:focus {
             border-color: var(--dark);
-            box-shadow: 0 0 0 3px rgba(0, 100, 95, .10);
+            box-shadow: 0 0 0 3px rgba(0, 134, 143, .10);
         }
 
         .r-btn {
@@ -151,7 +147,7 @@
         .r-btn-green-soft {
             background: var(--soft-dark);
             color: var(--dark);
-            border-color: rgba(0, 100, 95, .20);
+            border-color: rgba(0, 134, 143, .20);
         }
 
         .r-title {
@@ -215,7 +211,7 @@
         .r-badge.dark {
             background: var(--soft-dark);
             color: var(--dark);
-            border-color: rgba(0, 100, 95, .18);
+            border-color: rgba(0, 134, 143, .18);
         }
 
         .r-grid {
@@ -379,7 +375,7 @@
         .size-pill.active {
             background: var(--soft-dark);
             color: var(--dark);
-            border-color: rgba(0, 100, 95, .22);
+            border-color: rgba(0, 134, 143, .22);
         }
 
         .qty-control {
@@ -435,7 +431,26 @@
             align-items: center;
             justify-content: space-between;
         }
-    </style>
+    
+        /* Compact Store Panel controls */
+        input:not([type="checkbox"]):not([type="radio"]):not([type="file"]),
+        select, .form-control:not(textarea), .form-select, .search-input {
+            height:30px!important; min-height:30px!important; max-height:30px!important;
+            padding-top:2px!important; padding-bottom:2px!important;
+        }
+        .btn:not(.search-select-toggle) {
+            min-height:30px!important; max-height:30px!important; height:30px!important;
+        }
+</style>
+
+<style id="store-panel-unified-controls">
+body,button,input,select,textarea{font-family:Inter,ui-sans-serif,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif!important}
+button:not(.search-select-toggle),.btn:not(.search-select-toggle),a.btn,a[role="button"],input[type="button"],input[type="submit"]{height:30px!important;min-height:30px!important;max-height:30px!important;padding:3px 9px!important;background:#107980!important;border-color:#107980!important;color:#fff!important;border-radius:3px!important;box-shadow:none!important;display:inline-flex!important;align-items:center!important;justify-content:center!important;line-height:22px!important}
+button:not(.search-select-toggle):hover,.btn:not(.search-select-toggle):hover,a.btn:hover,a[role="button"]:hover,input[type="button"]:hover,input[type="submit"]:hover{background:#0d665d!important;border-color:#0d665d!important;color:#fff!important}
+input:not([type="checkbox"]):not([type="radio"]):not([type="file"]):not([type="hidden"]),select,.form-control:not(textarea),.form-select,.search-input{height:30px!important;min-height:30px!important;max-height:30px!important;border-radius:3px!important}
+table th,table td{padding-top:4px!important;padding-bottom:4px!important}
+</style>
+    <link rel="stylesheet" href="{{ asset('store-panel/assets/standalone-theme.css') }}">
 </head>
 
 <body>
@@ -798,6 +813,8 @@
             </div>
         </div>
     </div>
+
+    @include('store-panel::layouts.partials.footer')
 </body>
 
 </html>

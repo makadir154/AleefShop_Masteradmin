@@ -178,9 +178,9 @@ class ClosingReportController extends Controller
         }
 
         $rows = DB::table('expenses as e')
-            ->leftJoin('expense_types as et', 'et.id', '=', 'e.expense_type_id')
+            ->leftJoin('accounts as ledger', 'ledger.id', '=', 'e.ledger_account_id')
             ->leftJoin('accounts as a', 'a.id', '=', 'e.account_id')
-            ->selectRaw('COALESCE(et.name, e.type, "Expense") AS expense_type, e.account_id, a.name AS account_name, SUM(e.amount) AS amount')
+            ->selectRaw('COALESCE(ledger.name, "Unassigned Expense Account") AS expense_type, e.account_id, a.name AS account_name, SUM(e.amount) AS amount')
             ->where('e.expense_date', $day);
 
         if ($this->storeId()) {

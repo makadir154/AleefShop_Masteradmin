@@ -2,99 +2,82 @@
 
 namespace App\Http\Controllers\StorePanel;
 
-use App\Models\StorePanel\SubscriptionChangeRequest;
-use App\Models\StoreSubscription;
+use App\Models\Store;
 use App\Models\SubscriptionPackage;
-use App\Models\SubscriptionTransaction;
+use App\Models\StorePanel\StoreSubscriptionRequest;
 use App\StorePanel\Helpers\storeConfigHelper;
-use App\StorePanel\Services\StoreActivityService;
 use Illuminate\Http\Request;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Validation\Rule;
+use Illuminate\View\View;
 
 class SubscriptionController extends Controller
 {
-    public function index()
+    public function index(): View
     {
-        $store = storeConfigHelper::store();
-        $current = StoreSubscription::withoutGlobalScopes()
-            ->where('store_id', $store->id)
-            ->where('status', 1)
-            ->with('package')
-            ->latest('id')
-            ->first();
+        $storeId = (int) storeConfigHelper::storeId();
+        abort_if($storeId <= 0, 403, 'No store selected.');
 
-        $packages = SubscriptionPackage::withoutGlobalScopes()
-            ->where('status', 1)
-            ->orderBy('price')
-            ->get();
+        $store = Store::withoutGlobalScopes()
+            ->with(['store_sub.package', 'store_sub_update_application.package'])
+            ->findOrFail($storeId);
 
-        $transactions = SubscriptionTransaction::withoutGlobalScopes()
-            ->where('store_id', $store->id)
-            ->latest('id')
-            ->limit(20)
-            ->get();
-
-        $requests = SubscriptionChangeRequest::query()
-            ->where('store_id', $store->id)
-            ->with(['currentPackage', 'requestedPackage'])
-            ->latest('id')
-            ->limit(10)
-            ->get();
-
-        $canRequest = (bool) storeConfigHelper::vendor() && !storeConfigHelper::isAdmin();
+        $packages = SubscriptionPackage::query()->where('status', 1)->orderBy('price')->get();
+        $activeSubscription = $store->store_sub;
+        $latestSubscription = $store->store_sub_update_application;
+        $requests = StoreSubscriptionRequest::query()->with('package:id,package_name,price,validity')
+            ->latest('id')->limit(30)->get();
+        $pendingRequest = $requests->firstWhere('status', 'pending');
 
         return view('store-panel::subscription.index', compact(
-            'store', 'current', 'packages', 'transactions', 'requests', 'canRequest'
+            'store', 'packages', 'activeSubscription', 'latestSubscription', 'requests', 'pendingRequest'
         ));
     }
 
-    public function requestChange(Request $request)
+    /** Kept for old sidebar/bookmarks; management now stays inside Store Panel. */
+    public function manage(): RedirectResponse
     {
-        $store = storeConfigHelper::store();
-        abort_if(storeConfigHelper::isAdmin(), 422, 'Use Admin subscription management to change an admin-selected store plan.');
-        abort_unless(storeConfigHelper::vendor(), 403, 'Only the store owner can request a plan change.');
+        return redirect()->route('store-panel.subscription.index');
+    }
 
+    public function requestPlan(Request $request): RedirectResponse
+    {
         $data = $request->validate([
-            'package_id' => ['required', Rule::exists('subscription_packages', 'id')->where('status', 1)],
-            'note' => ['nullable', 'string', 'max:255'],
+            'package_id' => ['nullable', Rule::exists('subscription_packages', 'id')->where(fn ($q) => $q->where('status', 1))],
+            'request_type' => ['required', Rule::in(['subscribe','renew','change','cancel'])],
+            'note' => ['nullable','string','max:1000'],
         ]);
 
-        $current = StoreSubscription::withoutGlobalScopes()
-            ->where('store_id', $store->id)
-            ->where('status', 1)
-            ->latest('id')
-            ->first();
+        $storeId = (int) storeConfigHelper::storeId();
+        if ($data['request_type'] !== 'cancel' && empty($data['package_id'])) {
+            return back()->withErrors(['package_id' => 'Select a subscription package.']);
+        }
 
-        abort_if($current && (int) $current->package_id === (int) $data['package_id'], 422, 'This package is already active.');
+        $alreadyPending = StoreSubscriptionRequest::query()->where('status', 'pending')->exists();
+        if ($alreadyPending) {
+            return back()->withErrors(['subscription' => 'A subscription request is already pending. Cancel it before creating another request.']);
+        }
 
-        SubscriptionChangeRequest::query()
-            ->where('store_id', $store->id)
-            ->where('status', 'pending')
-            ->update(['status' => 'cancelled']);
-
-        $old = SubscriptionPackage::withoutGlobalScopes()->find($current?->package_id);
-        $new = SubscriptionPackage::withoutGlobalScopes()->findOrFail($data['package_id']);
-        $direction = !$old ? 'change' : ($new->price > $old->price ? 'upgrade' : ($new->price < $old->price ? 'downgrade' : 'change'));
-
-        $change = SubscriptionChangeRequest::create([
-            'store_id' => $store->id,
-            'vendor_id' => $store->vendor_id,
-            'current_package_id' => $current?->package_id,
-            'requested_package_id' => $new->id,
-            'direction' => $direction,
+        StoreSubscriptionRequest::create([
+            'package_id' => $data['package_id'] ?? null,
+            'request_type' => $data['request_type'],
             'status' => 'pending',
-            'note' => $data['note'] ?? null,
             'requested_by' => storeConfigHelper::actorId(),
+            'note' => $data['note'] ?? null,
         ]);
 
-        StoreActivityService::log(
-            'subscription_change_requested',
-            'subscription',
-            ucfirst($direction) . ' requested: ' . $new->package_name,
-            ['package_id' => $new->id, 'direction' => $direction],
-            $change->id
-        );
+        return back()->with('success', 'Subscription request submitted successfully.');
+    }
 
-        return back()->with('success', 'Subscription change request sent to admin.');
+    public function cancelRequest(StoreSubscriptionRequest $subscriptionRequest): RedirectResponse
+    {
+        abort_unless($subscriptionRequest->status === 'pending', 422, 'Only pending requests can be cancelled.');
+        $subscriptionRequest->update([
+            'status' => 'cancelled',
+            'processed_at' => now(),
+            'processed_by' => storeConfigHelper::actorId(),
+            'admin_note' => 'Cancelled by store user.',
+        ]);
+        return back()->with('success', 'Pending subscription request cancelled.');
     }
 }

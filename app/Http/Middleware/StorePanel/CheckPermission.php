@@ -29,16 +29,23 @@ class CheckPermission
             abort(403, 'Your role has no StorePanel permissions configured.');
         }
 
-        // A route protected by *.view may contain POST/PUT/PATCH/DELETE actions.
-        // Never allow an exact *.view match to bypass mutation permissions.
+        // A route group protected with *.view must never become writable only
+        // because the employee has the exact *.view key. Mutations require an
+        // explicit action/manage permission first.
         if (! $request->isMethodSafe() && $this->viewOnly($permissions)) {
             $actionKeys = $this->actionPermissionKeys($permissions, $request->method());
             if (! array_intersect($modules, $actionKeys)) {
                 abort(403, 'Your role may view this section but cannot modify it.');
             }
+
+            // An explicit create/update/delete/manage permission is sufficient for
+            // the enclosing *.view group. Any route-specific middleware still
+            // runs afterwards and can require a stricter permission.
+            return $next($request);
         }
 
-        // Explicit granular permission keys win after the unsafe-method guard.
+        // Explicit granular permission keys win for safe/read requests and for
+        // mutation routes after the action permission check above has passed.
         if (array_intersect($modules, $permissions)) {
             return $next($request);
         }
@@ -51,6 +58,30 @@ class CheckPermission
         }
 
         return $next($request);
+    }
+
+    /**
+     * Read-only permission probe used by StorePanel navigation/UI.
+     * It mirrors the GET permission logic without throwing an exception.
+     */
+    public function canViewCurrentActor(array $permissions): bool
+    {
+        if (storeConfigHelper::isAdmin() || storeConfigHelper::vendor()) {
+            return true;
+        }
+
+        $employee = storeConfigHelper::employee();
+        if (! $employee || ! $employee->store_id) {
+            return false;
+        }
+
+        $decoded = json_decode((string) ($employee->role?->modules ?? '[]'), true);
+        $modules = is_array($decoded) ? array_values(array_filter(array_map('strval', $decoded))) : [];
+        if ($modules === []) {
+            return false;
+        }
+
+        return (bool) array_intersect($modules, array_merge($permissions, $this->broadModules($permissions)));
     }
 
     private function viewOnly(array $permissions): bool

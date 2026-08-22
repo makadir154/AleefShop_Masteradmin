@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\StorePanel;
 
+use App\Models\Order;
 use App\StorePanel\Helpers\storeConfigHelper;
 use App\Models\StorePanel\Account;
 use App\Models\StorePanel\AccountTransaction;
@@ -11,11 +12,11 @@ use App\Models\StorePanel\Product;
 use App\Models\StorePanel\Sale;
 use App\Models\StorePanel\SaleItem;
 use App\Models\StorePanel\SalePayment;
-use App\Models\StorePanel\StockMovement;
 use App\Models\StorePanel\User;
 use App\StorePanel\Services\LoyaltyPointService;
 use App\StorePanel\Services\SaleInvoiceService;
 use App\StorePanel\Services\StoreDocumentNumberService;
+use App\StorePanel\Services\InventoryService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
@@ -24,9 +25,12 @@ use Illuminate\Validation\ValidationException;
 
 class PharmacyPosController extends Controller
 {
-    public function index()
+    public function index(Request $request)
     {
         $accounts = Account::query()
+            ->paymentTransaction()
+            ->with('method:id,name,code,type')
+            ->orderByDesc('is_primary')
             ->orderBy('name')
             ->get();
 
@@ -39,7 +43,7 @@ class PharmacyPosController extends Controller
         $pos = [
             'sales' => [
                 'currency_symbol' => storeConfigHelper::currencySymbol(),
-                'tax_rate' => 0,
+                'tax_rate' => (float) (storeConfigHelper::store()?->tax ?? 0),
                 'round_to' => 1,
                 'round_mode' => 'nearest',
                 'after_save' => 'stay',
@@ -61,7 +65,8 @@ class PharmacyPosController extends Controller
             ->get(['id', 'f_name', 'l_name', 'phone']);
 
 
-        return view('store-panel::pharmacy.pos', compact('accounts', 'customers', 'pos', 'deliveryMen'));
+        $initialOnlineOrderId = max(0, (int) $request->query('online_order_id', 0));
+        return view('store-panel::pharmacy.pos', compact('accounts', 'customers', 'pos', 'deliveryMen', 'initialOnlineOrderId'));
     }
 
     public function suggest(Request $request)
@@ -73,6 +78,7 @@ class PharmacyPosController extends Controller
             ->leftJoin('categories', 'items.category_id', '=', 'categories.id')
             ->leftJoin('units as item_units', 'items.unit_id', '=', 'item_units.id')
             ->when($storeId, fn($qr) => $qr->where('items.store_id', $storeId))
+            ->when(storeConfigHelper::moduleId(), fn($qr) => $qr->where('items.module_id', (int) storeConfigHelper::moduleId()))
             ->where(function ($qr) {
                 $qr->where('items.status', 1)
                     ->orWhere('items.status', 'active');
@@ -119,32 +125,12 @@ class PharmacyPosController extends Controller
                 'categories.name as category_name',
                 'item_units.unit as unit_short',
             ])
-            ->selectSub(function ($sub) {
-                $sub->from('stock_movements')
-                    ->whereColumn('stock_movements.product_id', 'items.id')
-                    ->where('stock_movements.type', 'in')
-                    ->where(function ($q) {
-                        $q->whereNull('stock_movements.source')
-                            ->orWhere('stock_movements.source', '!=', 'opening');
-                    })
-                    ->selectRaw('COALESCE(SUM(stock_movements.quantity), 0)');
-            }, 'in_qty')
-            ->selectSub(function ($sub) {
-                $sub->from('stock_movements')
-                    ->whereColumn('stock_movements.product_id', 'items.id')
-                    ->where('stock_movements.type', 'out')
-                    ->where(function ($q) {
-                        $q->whereNull('stock_movements.source')
-                            ->orWhere('stock_movements.source', '!=', 'opening');
-                    })
-                    ->selectRaw('COALESCE(SUM(stock_movements.quantity), 0)');
-            }, 'out_qty')
             ->orderBy('items.name')
             ->limit(25)
             ->get();
 
         return response()->json($rows->map(function ($p) {
-            $stock = (float) ($p->stock ?? 0) + (float) ($p->in_qty ?? 0) - (float) ($p->out_qty ?? 0);
+            $stock = (float) ($p->stock ?? 0);
 
             return [
                 'id' => $p->id,
@@ -173,14 +159,15 @@ class PharmacyPosController extends Controller
     {
         $data = $request->validate([
             'customer_id' => ['nullable', User::existsRuleForCurrentStore()],
+            'online_order_id' => ['nullable', 'integer'],
             'items' => ['required', 'array', 'min:1'],
-            'items.*.id' => ['required', 'exists:items,id'],
+            'items.*.id' => ['required', Rule::exists('items', 'id')->where(fn ($q) => $q->where('store_id', (int) storeConfigHelper::storeId())->where('module_id', (int) storeConfigHelper::moduleId()))],
+            'items.*.price' => ['nullable', 'numeric', 'min:0'],
             'items.*.quantity' => ['required', 'numeric', 'min:1'],
             'discount' => ['nullable', 'numeric', 'min:0'],
             'tax' => ['nullable', 'numeric', 'min:0'],
             'paid_amount' => ['required', 'numeric', 'min:0'],
-            'account_id' => ['nullable', 'exists:accounts,id'],
-            'payment_method' => ['required', 'string', 'max:50'],
+            'account_id' => ['nullable', Account::existsRuleForCurrentStore()],
             'point_redeemed' => ['nullable', 'numeric', 'min:0'],
             'point_discount_amount' => ['nullable', 'numeric', 'min:0'],
             'reference' => ['nullable', 'string', 'max:150'],
@@ -205,6 +192,27 @@ class PharmacyPosController extends Controller
         ]);
 
         return DB::transaction(function () use ($data) {
+            $onlineOrder = null;
+            if (!empty($data['online_order_id'])) {
+                $onlineOrder = Order::withoutGlobalScopes()
+                    ->where('store_id', (int) storeConfigHelper::storeId())
+                    ->when(storeConfigHelper::moduleId(), fn ($q) => $q->where('module_id', (int) storeConfigHelper::moduleId()))
+                    ->whereKey((int) $data['online_order_id'])
+                    ->lockForUpdate()
+                    ->first();
+                if (!$onlineOrder || in_array((string) $onlineOrder->order_status, ['canceled','failed','refunded'], true)) {
+                    throw ValidationException::withMessages(['online_order_id' => 'This online order cannot be converted to Pharmacy POS.']);
+                }
+                if (Schema::hasColumn('sales', 'online_order_id') && Sale::query()->where('online_order_id', (int) $onlineOrder->id)->exists()) {
+                    throw ValidationException::withMessages(['online_order_id' => 'This online order has already been converted.']);
+                }
+                $orderCurrency = strtoupper((string) ($onlineOrder->currency_code ?: storeConfigHelper::currencyCode()));
+                $storeCurrency = strtoupper((string) storeConfigHelper::currencyCode());
+                if ($orderCurrency !== $storeCurrency) {
+                    throw ValidationException::withMessages(['online_order_id' => "Online order currency {$orderCurrency} does not match store currency {$storeCurrency}."]);
+                }
+            }
+
             $customer = !empty($data['customer_id'])
                 ? User::query()->whereKey($data['customer_id'])->lockForUpdate()->firstOrFail()
                 : null;
@@ -214,17 +222,17 @@ class PharmacyPosController extends Controller
             $rows = [];
 
             foreach ($data['items'] as $item) {
-                $product = Product::lockForUpdate()->findOrFail($item['id']);
+                $product = Product::lockForUpdate()->where('store_id', (int) storeConfigHelper::storeId())->where('module_id', (int) storeConfigHelper::moduleId())->findOrFail($item['id']);
                 $qty = (float) $item['quantity'];
                 $stockNow = $this->currentProductStock($product);
 
-                if ((int) ($product->track_stock ?? 1) === 1 && $stockNow < $qty) {
+                if (!$onlineOrder && (int) ($product->track_stock ?? 1) === 1 && $stockNow < $qty) {
                     throw ValidationException::withMessages([
                         'items' => "Insufficient stock for {$product->name}. Available: {$stockNow}",
                     ]);
                 }
 
-                $unitPrice = (float) ($product->price ?? 0);
+                $unitPrice = $onlineOrder && array_key_exists('price', $item) ? (float) $item['price'] : (float) ($product->price ?? 0);
                 $lineTotal = round($unitPrice * $qty, 2);
                 $unitPoint = LoyaltyPointService::productUnitPoints($product, $unitPrice);
                 $linePoint = round($unitPoint * $qty, 3);
@@ -244,7 +252,7 @@ class PharmacyPosController extends Controller
             $tax = round((float) ($data['tax'] ?? 0), 2);
             $total = max(0, round($subtotal - $discount + $tax, 2));
 
-            $cashPaid = min(round((float) ($data['paid_amount'] ?? 0), 2), $total);
+            $tenderedPaid = min(round((float) ($data['paid_amount'] ?? 0), 2), $total);
             $requestedPoints = (float) ($data['point_redeemed'] ?? 0);
             $pointDiscount = 0;
             $pointBalanceBefore = 0;
@@ -264,7 +272,7 @@ class PharmacyPosController extends Controller
                 }
 
                 $pointBalanceBefore = LoyaltyPointService::balance($customer);
-                $maxPointsByTotal = floor(max(0, $total - $cashPaid) * $pointRate);
+                $maxPointsByTotal = floor(max(0, $total) * $pointRate);
                 $usedPoints = min($requestedPoints, $pointBalanceBefore, $maxPointsByTotal);
 
                 if ($usedPoints <= 0) {
@@ -285,14 +293,26 @@ class PharmacyPosController extends Controller
                 $pointBalanceAfter = round($pointBalanceBefore - $requestedPoints, 3);
             }
 
+            // Points reduce the payable first. Cap tendered cash to the remaining
+            // amount so older clients that submit the original full amount still work.
+            $cashPaid = min($tenderedPaid, max(0, round($total - $pointDiscount, 2)));
+            $paymentAccount = null;
+            if ($cashPaid > 0) {
+                $paymentAccount = Account::query()
+                    ->paymentTransaction()
+                    ->with('method:id,name,code,type')
+                    ->whereKey((int) ($data['account_id'] ?? 0))
+                    ->first();
+                if (! $paymentAccount) {
+                    throw ValidationException::withMessages([
+                        'account_id' => 'Select a valid cash, bank or mobile bank account.',
+                    ]);
+                }
+            }
+            $paymentLabel = $paymentAccount?->method?->name ?: $paymentAccount?->provider ?: $paymentAccount?->name;
+
             $totalPaid = min($cashPaid + $pointDiscount, $total);
             $due = max(0, round($total - $totalPaid, 2));
-
-            if ($cashPaid > 0 && empty($data['account_id'])) {
-                throw ValidationException::withMessages([
-                    'account_id' => 'Select payment account for cash/bank/card amount.',
-                ]);
-            }
 
             if ($due > 0 && empty($data['customer_id'])) {
                 throw ValidationException::withMessages([
@@ -304,6 +324,7 @@ class PharmacyPosController extends Controller
 
             $salePayload = [
                 'invoice_no' => $invoiceNo,
+                'online_order_id' => $onlineOrder?->id,
                 'sale_date' => now()->toDateString(),
                 'sale_time' => now()->format('H:i:s'),
                 'sold_at' => now(),
@@ -311,7 +332,7 @@ class PharmacyPosController extends Controller
                 'customer_id' => $data['customer_id'] ?? null,
                 'delivery_man_id' => $data['delivery_man_id'] ?? null,
                 'payment_type' => $due > 0 ? 'credit' : 'cash',
-                'payment_method' => $cashPaid > 0 ? $data['payment_method'] : ($pointDiscount > 0 ? 'point_wallet' : $data['payment_method']),
+                'payment_method' => $cashPaid > 0 ? $paymentLabel : ($pointDiscount > 0 ? 'point_wallet' : null),
                 'subtotal' => $subtotal,
                 'sub_total' => $subtotal,
                 'discount' => $discount,
@@ -361,29 +382,31 @@ class PharmacyPosController extends Controller
 
                 SaleItem::create($this->onlyExistingColumns('sale_items', $saleItemPayload));
 
-                if ((int) ($product->track_stock ?? 1) === 1) {
-                    $movementPayload = [
-                        'product_id' => $product->id,
-                        'type' => 'out',
-                        'quantity' => $row['qty'],
-                        'date' => now()->toDateString(),
+                if (!$onlineOrder && (int) ($product->track_stock ?? 1) === 1) {
+                    $storeId = (int) storeConfigHelper::storeId();
+                    $warehouseId = InventoryService::defaultWarehouseIdForStore($storeId, storeConfigHelper::vendorId());
+                    InventoryService::move([
+                        'store_id' => $storeId,
+                        'warehouse_id' => $warehouseId,
+                        'product_id' => (int) $product->id,
+                        'product_unit_id' => $product->unit_id,
+                        'movement_type' => 'sale',
+                        'qty' => (float) $row['qty'],
                         'source' => 'pharmacy_sale',
-                        'reference_id' => $sale->id,
-                        'reference_no' => $sale->invoice_no,
-                        'note' => 'Pharmacy POS sale',
-                        'created_by' => \App\StorePanel\Helpers\storeConfigHelper::actorId(),
-                    ];
-
-                    StockMovement::create($this->onlyExistingColumns('stock_movements', $movementPayload));
+                        'source_id' => (int) $sale->id,
+                        'reference_type' => 'sales',
+                        'reference_id' => (int) $sale->id,
+                        'note' => 'Pharmacy POS sale ' . $sale->invoice_no,
+                    ]);
                 }
             }
 
             if ($cashPaid > 0) {
                 $paymentPayload = [
                     'sale_id' => $sale->id,
-                    'account_id' => $data['account_id'],
-                    'payment_method_id' => null,
-                    'method' => $data['payment_method'],
+                    'account_id' => $paymentAccount?->id,
+                    'payment_method_id' => $paymentAccount?->payment_method_id,
+                    'method' => $paymentLabel,
                     'amount' => $cashPaid,
                     'paid_at' => now(),
                     'received_by' => \App\StorePanel\Helpers\storeConfigHelper::actorId(),
@@ -393,7 +416,7 @@ class PharmacyPosController extends Controller
                 $payment = SalePayment::create($this->onlyExistingColumns('sale_payments', $paymentPayload));
 
                 $transactionPayload = [
-                    'account_id' => $data['account_id'],
+                    'account_id' => $paymentAccount?->id,
                     'dc' => 'credit',
                     'direction' => 'credit',
                     'type' => 'sale_payment',
@@ -546,17 +569,27 @@ class PharmacyPosController extends Controller
         ], 201);
     }
 
-    public function accounts()
+    public function accounts(Request $request)
     {
+        $q = trim((string) $request->get('q', ''));
         $items = Account::query()
-            ->with('paymentMethod:id,type')
-            ->where('is_active', 1)
+            ->paymentTransaction()
+            ->with('paymentMethod:id,name,type')
+            ->when($q !== '', fn ($query) => $query->where(function ($where) use ($q) {
+                $where->where('name', 'like', "%{$q}%")
+                    ->orWhere('account_no', 'like', "%{$q}%")
+                    ->orWhere('provider', 'like', "%{$q}%");
+            }))
+            ->orderByDesc('is_primary')
             ->orderBy('name')
-            ->get(['id', 'name', 'payment_method_id'])
+            ->limit(50)
+            ->get(['id', 'name', 'account_no', 'provider', 'payment_method_id', 'type'])
             ->map(fn ($account) => [
                 'id' => $account->id,
                 'name' => $account->name,
-                'type' => $account->paymentMethod?->type ?? 'other',
+                'account_no' => $account->account_no,
+                'provider' => $account->provider,
+                'type' => $account->paymentMethod?->type ?? $account->type ?? 'other',
             ])
             ->values();
 
@@ -668,29 +701,7 @@ class PharmacyPosController extends Controller
 
     private function currentProductStock(Product $product): float
     {
-        $opening = (float) ($product->stock ?? 0);
-
-        if (! Schema::hasTable('stock_movements')) {
-            return $opening;
-        }
-
-        $in = (float) DB::table('stock_movements')
-            ->where('product_id', $product->id)
-            ->where('type', 'in')
-            ->where(function ($q) {
-                $q->whereNull('source')->orWhere('source', '!=', 'opening');
-            })
-            ->sum('quantity');
-
-        $out = (float) DB::table('stock_movements')
-            ->where('product_id', $product->id)
-            ->where('type', 'out')
-            ->where(function ($q) {
-                $q->whereNull('source')->orWhere('source', '!=', 'opening');
-            })
-            ->sum('quantity');
-
-        return $opening + $in - $out;
+        return max(0, (float) ($product->stock ?? 0));
     }
 
     private function productImageUrl(?string $image, $images = null): ?string

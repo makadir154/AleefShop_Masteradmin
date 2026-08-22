@@ -1,0 +1,125 @@
+<?php
+
+namespace App\StorePanel\Services\Accounting;
+
+use App\Models\StorePanel\AccountTransaction;
+use App\Models\StorePanel\CourierPayment;
+use App\Models\StorePanel\CourierShipment;
+use App\Models\StorePanel\CustomerPayment;
+use App\Models\StorePanel\EcommerceOrder;
+use App\Models\StorePanel\EcommerceOrderPayment;
+use App\Models\StorePanel\Expense;
+use App\Models\StorePanel\Purchase;
+use App\Models\StorePanel\PurchaseItem;
+use App\Models\StorePanel\PurchaseReturn;
+use App\Models\StorePanel\PurchaseReturnItem;
+use App\Models\StorePanel\RestaurantOrder;
+use App\Models\StorePanel\SalaryPayment;
+use App\Models\StorePanel\Sale;
+use App\Models\StorePanel\SaleItem;
+use App\Models\StorePanel\SalePayment;
+use App\Models\StorePanel\SaleReturn;
+use App\Models\StorePanel\SaleReturnItem;
+use App\Models\StorePanel\SaleReturnPayment;
+use App\Models\StorePanel\StaffAdvance;
+use App\Models\StorePanel\StockAdjustment;
+use App\Models\StorePanel\StockAdjustmentItem;
+use App\Models\StorePanel\SupplierPayment;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Facades\Schema;
+
+class AccountingEventBridge
+{
+    private static bool $registered = false;
+    private static bool $posting = false;
+
+    public static function register(): void
+    {
+        if (self::$registered) return;
+        self::$registered = true;
+
+        self::direct(Sale::class, 'syncSale', 'sale');
+        self::child(SalePayment::class, Sale::class, 'sale_id', 'syncSale');
+        self::child(SaleItem::class, Sale::class, 'sale_id', 'syncSale');
+
+        self::direct(SaleReturn::class, 'syncSaleReturn', 'sale_return');
+        self::child(SaleReturnPayment::class, SaleReturn::class, 'sale_return_id', 'syncSaleReturn');
+        self::child(SaleReturnItem::class, SaleReturn::class, 'sale_return_id', 'syncSaleReturn');
+
+        self::direct(Purchase::class, 'syncPurchase', 'purchase');
+        self::child(PurchaseItem::class, Purchase::class, 'purchase_id', 'syncPurchase');
+
+        self::direct(PurchaseReturn::class, 'syncPurchaseReturn', 'purchase_return');
+        self::child(PurchaseReturnItem::class, PurchaseReturn::class, 'purchase_return_id', 'syncPurchaseReturn');
+
+        self::direct(Expense::class, 'syncExpense', 'expense');
+        self::direct(SupplierPayment::class, 'syncSupplierPayment', 'supplier_payment');
+        self::direct(CustomerPayment::class, 'syncCustomerPayment', 'customer_payment');
+        self::direct(CourierShipment::class, 'syncCourierShipment', 'courier_shipment');
+        self::direct(CourierPayment::class, 'syncCourierPayment', 'courier_payment');
+        self::direct(EcommerceOrder::class, 'syncEcommerceOrder', 'ecommerce_order');
+        self::child(EcommerceOrderPayment::class, EcommerceOrder::class, 'order_id', 'syncEcommerceOrder');
+        self::direct(RestaurantOrder::class, 'syncRestaurantOrder', 'restaurant_order');
+        self::direct(SalaryPayment::class, 'syncSalaryPayment', 'salary_payment');
+        self::direct(StaffAdvance::class, 'syncStaffAdvance', 'staff_advance');
+        self::direct(StockAdjustment::class, 'syncStockAdjustment', 'stock_adjustment');
+        self::child(StockAdjustmentItem::class, StockAdjustment::class, 'stock_adjustment_id', 'syncStockAdjustment');
+
+        AccountTransaction::saved(function (AccountTransaction $tx): void {
+            if (! self::ready()) return;
+            self::$posting = true;
+            try { app(AccountingJournalService::class)->syncAccountCashTransaction($tx); } finally { self::$posting = false; }
+        });
+        AccountTransaction::deleted(function (AccountTransaction $tx): void {
+            if (! self::ready()) return;
+            $service = app(AccountingJournalService::class);
+            if ($tx->type === 'cash_withdraw') $service->void('cash_withdraw', (int)$tx->id, 'posted', (int)$tx->store_id);
+            if ($tx->type === 'cash_deposit') $service->void('cash_deposit', (int)$tx->id, 'posted', (int)$tx->store_id);
+        });
+    }
+
+    private static function ready(): bool
+    {
+        return ! self::$posting && Schema::hasTable('store_journals') && Schema::hasTable('store_journal_entries');
+    }
+
+    private static function invoke(string $method, Model $model): void
+    {
+        if (! self::ready()) return;
+        self::$posting = true;
+        try {
+            app(AccountingJournalService::class)->{$method}($model);
+        } finally {
+            self::$posting = false;
+        }
+    }
+
+    private static function direct(string $modelClass, string $method, string $sourceType): void
+    {
+        $modelClass::saved(fn (Model $model) => self::invoke($method, $model));
+        $modelClass::deleted(function (Model $model) use ($sourceType): void {
+            if (! self::ready()) return;
+            self::$posting = true;
+            try {
+                app(AccountingJournalService::class)->void($sourceType, (int) $model->getKey(), 'posted', (int) $model->getAttribute('store_id'));
+            } finally {
+                self::$posting = false;
+            }
+        });
+    }
+
+    private static function child(string $childClass, string $parentClass, string $foreignKey, string $method): void
+    {
+        $callback = function (Model $child) use ($parentClass, $foreignKey, $method): void {
+            if (! self::ready()) return;
+            $parentId = (int) $child->getAttribute($foreignKey);
+            if (! $parentId) return;
+            $parent = method_exists($parentClass, 'withoutStore')
+                ? $parentClass::withoutStore()->find($parentId)
+                : $parentClass::query()->find($parentId);
+            if ($parent) self::invoke($method, $parent);
+        };
+        $childClass::saved($callback);
+        $childClass::deleted($callback);
+    }
+}

@@ -288,6 +288,9 @@ class Store extends Model
 
     public function getLogoFullUrlAttribute(){
         $value = $this->logo;
+        if ($value && str_contains((string) $value, '/') && is_file(public_path('store/' . ltrim((string) $value, '/')))) {
+            return asset('store/' . ltrim((string) $value, '/'));
+        }
         if (count(($this->storage) ?? []) > 0) {
             foreach ($this->storage as $storage) {
                 if ($storage['key'] == 'logo') {
@@ -300,6 +303,9 @@ class Store extends Model
     }
     public function getCoverPhotoFullUrlAttribute(){
         $value = $this->cover_photo;
+        if ($value && str_contains((string) $value, '/') && is_file(public_path('store/' . ltrim((string) $value, '/')))) {
+            return asset('store/' . ltrim((string) $value, '/'));
+        }
         if (count(($this->storage) ?? []) > 0) {
             foreach ($this->storage as $storage) {
                 if ($storage['key'] == 'cover_photo') {

@@ -13,10 +13,16 @@ class OrderSeeder extends Seeder
      *
      * @return void
      */
-    public function run()
+    public function run(): void
     {
+        if (! app()->environment(['local', 'testing'])) {
+            $this->command?->warn('OrderSeeder skipped outside local/testing.');
+
+            return;
+        }
+
         Order::factory()
-        ->count(10000)
-        ->create();
+            ->count(min(10000, max(0, (int) env('DEMO_ORDER_COUNT', 100))))
+            ->create();
     }
 }

@@ -510,53 +510,16 @@ class SaleController extends Controller
             'product_id', 'qty_base', 'product_unit_id', 'buy_price_base', 'buy_price'
         ]);
 
-        $warehouse = Warehouse::query()
-            ->active()
-            ->orderByDesc('is_default')
-            ->orderBy('id')
-            ->first();
-
-        if ($warehouse) {
-            foreach ($items as $it) {
-                InventoryService::move([
-                    'warehouse_id' => $warehouse->id,
-                    'product_id' => (int) $it->product_id,
-                    'movement_type' => 'sale',
-                    'qty' => (float) $it->qty_base,
-                    'cost' => (float) ($it->buy_price_base ?: $it->buy_price ?: 0),
-                    'date' => $sale->sale_date->toDateString(),
-                    'product_unit_id' => $it->product_unit_id,
-                    'source' => 'sale',
-                    'source_id' => $sale->id,
-                    'reference_type' => Sale::class,
-                    'reference_id' => $sale->id,
-                    'note' => 'Sale ' . $sale->invoice_no,
-                ]);
-            }
-            return;
-        }
-
+        $warehouseId = InventoryService::defaultWarehouseId($storeId);
         foreach ($items as $it) {
-            $product = Product::query()->whereKey($it->product_id)->lockForUpdate()->firstOrFail();
-            $qty = (float) $it->qty_base;
-
-            if ((bool) $product->track_stock && (float) $product->current_stock + 0.000001 < $qty) {
-                throw ValidationException::withMessages([
-                    'items' => ["Insufficient stock for {$product->name}. Available: "
-                        . number_format((float) $product->current_stock, 3)
-                        . ', requested: ' . number_format($qty, 3) . '.'],
-                ]);
-            }
-
-            StockMovement::create([
+            InventoryService::move([
+                'warehouse_id' => $warehouseId,
                 'product_id' => (int) $it->product_id,
-                'product_unit_id' => $it->product_unit_id,
-                'date' => $sale->sale_date,
-                'type' => 'out',
                 'movement_type' => 'sale',
-                'quantity' => $qty,
-                'signed_qty' => -$qty,
+                'qty' => (float) $it->qty_base,
                 'cost' => (float) ($it->buy_price_base ?: $it->buy_price ?: 0),
+                'date' => $sale->sale_date->toDateString(),
+                'product_unit_id' => $it->product_unit_id,
                 'source' => 'sale',
                 'source_id' => $sale->id,
                 'reference_type' => Sale::class,

@@ -48,7 +48,6 @@
 
 @section('content')
     <div class="flex-1 overflow-auto p-4 lg:p-8">
-        <meta name="csrf-token" content="{{ csrf_token() }}">
         <div id="toastContainer" class="fixed top-4 right-4 z-[9999] space-y-2"></div>
 
         <div class="mx-auto space-y-6">
@@ -122,6 +121,17 @@
                                         </select>
                                         <p class="text-sm text-red-600 hidden" data-err="product_unit_id"></p>
                                     </div>
+                                </div>
+
+                                <div class="space-y-2">
+                                    <label class="text-sm font-medium">Brand <span class="text-gray-400">(optional)</span></label>
+                                    <select name="brand_id" class="w-full h-10 border-2 border-gray-200 px-3 bg-white focus:outline-none focus:border-gray-900">
+                                        <option value="">No brand</option>
+                                        @foreach (($brands ?? collect()) as $brand)
+                                            <option value="{{ $brand->id }}">{{ $brand->name }}</option>
+                                        @endforeach
+                                    </select>
+                                    <p class="text-sm text-red-600 hidden" data-err="brand_id"></p>
                                 </div>
 
                                 <div class="grid gap-4 sm:grid-cols-3">
@@ -428,6 +438,17 @@
                                         </select>
                                         <p class="text-sm text-red-600 hidden" data-err="track_stock"></p>
                                     </div>
+
+                                    @if (\App\StorePanel\Helpers\storeConfigHelper::moduleType() === 'restaurant')
+                                    <div class="space-y-2">
+                                        <label class="text-sm font-medium">Use Directly as Restaurant Menu</label>
+                                        <select name="restaurant_direct_menu" class="w-full h-10 border-2 border-gray-200 px-3 bg-white">
+                                            <option value="0" selected>No — ingredient / stock product</option>
+                                            <option value="1">Yes — direct menu item (drink / packed item)</option>
+                                        </select>
+                                        <p class="text-xs text-gray-500">Direct menu items appear in Restaurant POS and keep normal product stock tracking.</p>
+                                    </div>
+                                    @endif
 
                                     <div class="space-y-2">
                                         <label class="text-sm font-medium">Max Cart Qty</label>

@@ -2,7 +2,6 @@
 
 @section('content')
 <div class="flex-1 overflow-auto p-4 lg:p-8">
-    <meta name="csrf-token" content="{{ csrf_token() }}">
     <div id="toastContainer" class="fixed top-4 right-4 z-[9999] space-y-2"></div>
 
     <div class="max-w-7xl mx-auto space-y-6">
@@ -11,16 +10,16 @@
                 <h1 class="text-3xl font-black tracking-tight text-gray-900">Restaurant Tables</h1>
                 <p class="text-gray-500">Manage dine-in tables, floors, seats and table status.</p>
             </div>
-            <button id="btnOpenCreate" class="h-11 px-5 font-bold text-white bg-[#00645f] hover:bg-[#004e4a] rounded-xl">+ Add Table</button>
+            <button id="btnOpenCreate" class="h-11 px-5 font-bold text-white bg-[#107980] hover:bg-[#0d665d] rounded-xl">+ Add Table</button>
         </div>
 
         <div class="border-2 border-gray-200 bg-white rounded-2xl overflow-hidden">
             <div class="p-5 border-b border-gray-200 grid grid-cols-1 lg:grid-cols-4 gap-3">
-                <input id="searchInput" type="text" placeholder="Search table, floor or note..." class="lg:col-span-2 h-11 border-2 border-gray-200 rounded-xl px-3 focus:outline-none focus:border-[#00645f]">
-                <select id="statusFilter" class="h-11 border-2 border-gray-200 rounded-xl px-3 focus:outline-none focus:border-[#00645f]">
+                <input id="searchInput" type="text" placeholder="Search table, floor or note..." class="lg:col-span-2 h-11 border-2 border-gray-200 rounded-xl px-3 focus:outline-none focus:border-[#107980]">
+                <select id="statusFilter" class="h-11 border-2 border-gray-200 rounded-xl px-3 focus:outline-none focus:border-[#107980]">
                     <option value="">All Status</option><option value="available">Available</option><option value="occupied">Occupied</option><option value="reserved">Reserved</option><option value="cleaning">Cleaning</option><option value="inactive">Inactive</option>
                 </select>
-                <input id="floorFilter" type="text" placeholder="Floor filter" class="h-11 border-2 border-gray-200 rounded-xl px-3 focus:outline-none focus:border-[#00645f]">
+                <input id="floorFilter" type="text" placeholder="Floor filter" class="h-11 border-2 border-gray-200 rounded-xl px-3 focus:outline-none focus:border-[#107980]">
             </div>
             <div class="p-5">
                 <div class="flex justify-between mb-4"><strong>Total: <span id="totalText">...</span></strong></div>
@@ -49,7 +48,7 @@
                 <div><label class="text-sm font-bold">Sort Order</label><input id="sort_order" type="number" value="0" class="mt-1 w-full h-11 border-2 border-gray-200 rounded-xl px-3"><p class="text-sm text-red-600 hidden" id="err_sort_order"></p></div>
             </div>
             <div><label class="text-sm font-bold">Note</label><input id="note" class="mt-1 w-full h-11 border-2 border-gray-200 rounded-xl px-3"><p class="text-sm text-red-600 hidden" id="err_note"></p></div>
-            <button id="btnSave" class="w-full h-12 bg-[#00645f] text-white font-black rounded-xl">Save Table</button>
+            <button id="btnSave" class="w-full h-12 bg-[#107980] text-white font-black rounded-xl">Save Table</button>
         </form>
     </div>
 </div>

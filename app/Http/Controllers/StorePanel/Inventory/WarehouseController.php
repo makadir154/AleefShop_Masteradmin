@@ -31,6 +31,27 @@ class WarehouseController extends Controller
         return response()->json(['ok' => true, 'data' => $warehouses]);
     }
 
+    public function create()
+    {
+        $store = storeConfigHelper::store();
+        abort_unless($store, 403, 'No active store selected.');
+
+        $warehouse = new Warehouse([
+            'type' => 'main',
+            'country_code' => $store->country_code,
+            'currency_code' => $store->currency_code,
+            'is_active' => true,
+        ]);
+
+        return view('store-panel::inventory.warehouses.create', compact('warehouse'));
+    }
+
+    public function edit(Warehouse $warehouse)
+    {
+        $this->ensureOwnWarehouse($warehouse);
+        return view('store-panel::inventory.warehouses.edit', compact('warehouse'));
+    }
+
     public function store(Request $request)
     {
         $data = $this->validated($request);

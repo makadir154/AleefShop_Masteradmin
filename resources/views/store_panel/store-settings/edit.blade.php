@@ -305,7 +305,7 @@
                         </button>
 
                         <button type="submit"
-                            class="h-11 px-6 rounded-lg bg-[#00645f] hover:bg-[#004e4a] text-white font-bold">
+                            class="h-11 px-6 rounded-lg bg-[#107980] hover:bg-[#0d665d] text-white font-bold">
                             Update
                         </button>
                     </div>
@@ -320,7 +320,7 @@
                     <div class="p-5 grid grid-cols-1 lg:grid-cols-2 gap-6">
                         <div>
                             <div class="flex gap-5 border-b mb-4">
-                                <button type="button" class="pb-3 border-b-2 border-[#00645f] text-[#00645f] font-bold">
+                                <button type="button" class="pb-3 border-b-2 border-[#107980] text-[#107980] font-bold">
                                     Default
                                 </button>
 
@@ -356,7 +356,7 @@
 
                     <div class="px-5 pb-5 flex justify-end">
                         <button type="submit"
-                            class="h-11 px-6 rounded-lg bg-[#00645f] hover:bg-[#004e4a] text-white font-bold">
+                            class="h-11 px-6 rounded-lg bg-[#107980] hover:bg-[#0d665d] text-white font-bold">
                             Save Changes
                         </button>
                     </div>
@@ -395,7 +395,7 @@
                                     value="{{ old("schedules.$dayNo.closing_time", $schedule?->closing_time ? substr($schedule->closing_time, 0, 5) : '23:59') }}"
                                     class="h-11 border rounded-lg px-3">
 
-                                <button type="button" class="h-9 w-9 rounded bg-[#00645f] text-white font-bold">
+                                <button type="button" class="h-9 w-9 rounded bg-[#107980] text-white font-bold">
                                     +
                                 </button>
                             </div>

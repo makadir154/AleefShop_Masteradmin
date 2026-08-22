@@ -1,3 +1,101 @@
 @extends('store-panel::layouts.app')
-@section('title','Cash Register Sessions')
-@section('content')<div class="p-4 md:p-6 space-y-4"><div class="flex justify-between"><div><h1 class="text-2xl font-black">Cash Register Sessions</h1><p class="text-sm text-slate-500">Opening cash, sales, cash movement and submitted closing balance.</p></div><a href="{{ route('store-panel.pos-registers.index') }}" class="rounded-lg border px-4 py-2 font-bold">Registers</a></div><div class="overflow-x-auto rounded-xl border bg-white"><table class="min-w-full text-sm"><thead class="bg-slate-50"><tr><th class="p-3 text-left">Session</th><th class="p-3">Opened</th><th class="p-3">Opening</th><th class="p-3">Sales</th><th class="p-3">Expected</th><th class="p-3">Closing</th><th class="p-3">Difference</th><th class="p-3">Status</th></tr></thead><tbody>@forelse($sessions as $s)<tr class="border-t text-center"><td class="p-3 text-left"><a class="font-black text-teal-700" href="{{ route('store-panel.pos-registers.sessions.show',$s) }}">#{{ $s->id }} • {{ $s->register?->name }}</a></td><td class="p-3">{{ optional($s->opened_at)->format('Y-m-d H:i') }}</td><td class="p-3">{{ number_format($s->opening_cash,2) }}</td><td class="p-3">{{ number_format($s->sales_total,2) }}</td><td class="p-3">{{ number_format($s->expected_cash,2) }}</td><td class="p-3">{{ number_format($s->closing_cash,2) }}</td><td class="p-3 font-bold {{ $s->cash_difference<0?'text-red-600':'text-emerald-600' }}">{{ number_format($s->cash_difference,2) }}</td><td class="p-3 uppercase font-bold">{{ $s->status }}</td></tr>@empty<tr><td colspan="8" class="p-8 text-center">No sessions.</td></tr>@endforelse</tbody></table></div>{{ $sessions->links() }}</div>@endsection
+
+@section('content')
+<div class="flex-1 overflow-auto p-4 lg:p-6">
+    <div class="mx-auto space-y-4">
+        <div class="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
+            <div>
+                <h1 class="text-2xl font-black text-gray-900">POS Register Sessions</h1>
+                <p class="mt-1 text-sm text-gray-500">Cashier opening, sales, cash movement, submission and cash-difference history.</p>
+            </div>
+            <div class="flex gap-2">
+                <a href="{{ route('store-panel.pos.index') }}" class="inline-flex h-10 items-center border border-gray-200 bg-white px-4 text-sm font-black hover:bg-gray-50">Open POS</a>
+                <a href="{{ route('store-panel.pos-registers.index') }}" class="inline-flex h-10 items-center bg-green-900 px-4 text-sm font-black text-white hover:bg-gray-800">Manage Registers</a>
+            </div>
+        </div>
+
+        <form method="GET" class="grid grid-cols-1 gap-2 border border-gray-200 bg-white p-3 md:grid-cols-12">
+            <input name="q" value="{{ request('q') }}" placeholder="Session #, register, note..." class="h-10 border border-gray-200 px-3 text-sm md:col-span-3">
+            <select name="register_id" class="h-10 border border-gray-200 bg-white px-3 text-sm md:col-span-2">
+                <option value="">All Registers</option>
+                @foreach($registers as $register)
+                    <option value="{{ $register->id }}" @selected((string)request('register_id') === (string)$register->id)>{{ $register->name }}</option>
+                @endforeach
+            </select>
+            <select name="status" class="h-10 border border-gray-200 bg-white px-3 text-sm md:col-span-2">
+                <option value="">All Status</option>
+                <option value="open" @selected(request('status') === 'open')>Open</option>
+                <option value="closed" @selected(request('status') === 'closed')>Submitted / Closed</option>
+            </select>
+            <input type="date" name="from_date" value="{{ request('from_date') }}" class="h-10 border border-gray-200 px-3 text-sm md:col-span-2">
+            <input type="date" name="to_date" value="{{ request('to_date') }}" class="h-10 border border-gray-200 px-3 text-sm md:col-span-2">
+            <button class="h-10 bg-gray-900 px-4 text-sm font-black text-white md:col-span-1">Filter</button>
+        </form>
+
+        <div class="overflow-hidden border border-gray-200 bg-white">
+            <div class="overflow-x-auto">
+                <table class="w-full min-w-[1250px] text-sm">
+                    <thead class="border-b border-gray-200 bg-gray-50 text-left">
+                        <tr>
+                            <th class="px-3 py-3 font-black">Session</th>
+                            <th class="px-3 py-3 font-black">Register / Cashier</th>
+                            <th class="px-3 py-3 font-black">Opened</th>
+                            <th class="px-3 py-3 text-right font-black">Opening</th>
+                            <th class="px-3 py-3 text-right font-black">Sales</th>
+                            <th class="px-3 py-3 text-right font-black">Cash Sales</th>
+                            <th class="px-3 py-3 text-right font-black">Cash In</th>
+                            <th class="px-3 py-3 text-right font-black">Cash Out</th>
+                            <th class="px-3 py-3 text-right font-black">Refund</th>
+                            <th class="px-3 py-3 text-right font-black">Expected</th>
+                            <th class="px-3 py-3 text-right font-black">Counted</th>
+                            <th class="px-3 py-3 text-right font-black">Difference</th>
+                            <th class="px-3 py-3 font-black">Status / Closed</th>
+                        </tr>
+                    </thead>
+                    <tbody class="divide-y divide-gray-100">
+                        @forelse($sessions as $session)
+                            @php
+                                $openKey = ($session->opened_by_type ?? 'unknown') . ':' . $session->opened_by;
+                                $closeKey = ($session->closed_by_type ?? 'unknown') . ':' . $session->closed_by;
+                                $difference = (float)($session->cash_difference ?? 0);
+                            @endphp
+                            <tr class="align-top hover:bg-gray-50">
+                                <td class="px-3 py-3 font-black">#{{ $session->id }}</td>
+                                <td class="px-3 py-3">
+                                    <div class="font-black">{{ $session->register?->name ?? ('Register #'.$session->pos_register_id) }}</div>
+                                    <div class="text-xs text-gray-500">{{ $actorMaps[$openKey] ?? ucfirst(str_replace('_', ' ', $session->opened_by_type ?? 'cashier')).' #'.$session->opened_by }}</div>
+                                </td>
+                                <td class="px-3 py-3 whitespace-nowrap">{{ optional($session->opened_at)->format('d M Y h:i A') ?? '-' }}</td>
+                                <td class="px-3 py-3 text-right">{{ \App\StorePanel\Helpers\storeConfigHelper::formatAmount($session->opening_cash) }}</td>
+                                <td class="px-3 py-3 text-right">{{ \App\StorePanel\Helpers\storeConfigHelper::formatAmount($session->sales_total) }}</td>
+                                <td class="px-3 py-3 text-right">{{ \App\StorePanel\Helpers\storeConfigHelper::formatAmount($session->cash_sales_total) }}</td>
+                                <td class="px-3 py-3 text-right text-green-700">{{ \App\StorePanel\Helpers\storeConfigHelper::formatAmount($session->cash_in) }}</td>
+                                <td class="px-3 py-3 text-right text-red-700">{{ \App\StorePanel\Helpers\storeConfigHelper::formatAmount($session->cash_out) }}</td>
+                                <td class="px-3 py-3 text-right">{{ \App\StorePanel\Helpers\storeConfigHelper::formatAmount($session->refund_total) }}</td>
+                                <td class="px-3 py-3 text-right font-bold">{{ \App\StorePanel\Helpers\storeConfigHelper::formatAmount($session->expected_cash) }}</td>
+                                <td class="px-3 py-3 text-right font-bold">{{ \App\StorePanel\Helpers\storeConfigHelper::formatAmount($session->closing_cash) }}</td>
+                                <td class="px-3 py-3 text-right font-black {{ $difference < 0 ? 'text-red-700' : ($difference > 0 ? 'text-amber-700' : 'text-green-700') }}">{{ \App\StorePanel\Helpers\storeConfigHelper::formatAmount($difference) }}</td>
+                                <td class="px-3 py-3">
+                                    <span class="inline-flex px-2 py-1 text-xs font-black {{ $session->status === 'open' ? 'bg-green-100 text-green-700' : 'bg-gray-100 text-gray-700' }}">{{ strtoupper($session->status) }}</span>
+                                    @if($session->closed_at)
+                                        <div class="mt-1 whitespace-nowrap text-xs text-gray-500">{{ optional($session->closed_at)->format('d M Y h:i A') }}</div>
+                                        @if($session->closed_by)
+                                            <div class="text-xs text-gray-500">{{ $actorMaps[$closeKey] ?? ('Cashier #'.$session->closed_by) }}</div>
+                                        @endif
+                                    @endif
+                                    @if($session->closing_note)
+                                        <div class="mt-1 max-w-[220px] text-xs text-gray-500">{{ $session->closing_note }}</div>
+                                    @endif
+                                </td>
+                            </tr>
+                        @empty
+                            <tr><td colspan="13" class="px-4 py-10 text-center text-gray-500">No register session found.</td></tr>
+                        @endforelse
+                    </tbody>
+                </table>
+            </div>
+            <div class="border-t border-gray-200 p-4">{{ $sessions->links() }}</div>
+        </div>
+    </div>
+</div>
+@endsection

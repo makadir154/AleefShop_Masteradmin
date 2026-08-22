@@ -2,7 +2,6 @@
 
 @section('content')
 <div class="flex-1 overflow-auto bg-gray-100 p-4 lg:p-5 text-[13px] text-gray-900">
-    <meta name="csrf-token" content="{{ csrf_token() }}">
     <style>
         .c-card{background:#fff;border:1px solid #d7dde5;border-radius:10px;box-shadow:0 8px 22px rgba(15,23,42,.04)}
         .c-title{font-size:20px;font-weight:800;letter-spacing:-.02em}.c-sub{font-size:12px;font-weight:600;color:#64748b}

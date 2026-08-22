@@ -18,7 +18,7 @@
             margin: 0;
             background: #f3f4f6;
             color: #111827;
-            font-family: Arial, Helvetica, sans-serif;
+            font-family: Inter, "Segoe UI", Arial, Helvetica, sans-serif;
             font-size: 11px;
             line-height: 1.35;
             -webkit-print-color-adjust: exact;

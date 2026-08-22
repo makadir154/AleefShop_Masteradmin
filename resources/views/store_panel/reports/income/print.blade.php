@@ -19,7 +19,7 @@
 
         body {
             margin: 0;
-            font-family: system-ui, -apple-system, Segoe UI, Roboto, Arial;
+            font-family: Inter, "Segoe UI", Arial;
             color: var(--ink);
             background: #fff;
         }

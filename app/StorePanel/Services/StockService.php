@@ -3,56 +3,47 @@
 namespace App\StorePanel\Services;
 
 use App\Models\StorePanel\Product;
-use App\Models\StorePanel\StockMovement;
-use Illuminate\Support\Facades\DB;
+use App\StorePanel\Helpers\storeConfigHelper;
 
 class StockService
 {
-    public static function currentStock(int $productId): int
+    public static function currentStock(int $productId): float
     {
-        $product = Product::select('id', 'stock')->findOrFail($productId);
-
-        $in = StockMovement::where('product_id', $productId)
-            ->where('type', 'in')
-            ->sum('quantity');
-
-        $out = StockMovement::where('product_id', $productId)
-            ->where('type', 'out')
-            ->sum('quantity');
-
-        return (int)$product->stock + (int)$in - (int)$out;
+        return (float) Product::query()->whereKey($productId)->value('stock');
     }
 
-    public static function addOut(int $productId, int $qty, string $source = null, int $sourceId = null, $date = null, string $note = null): void
+    public static function addOut(int $productId, float $qty, string $source = null, int $sourceId = null, $date = null, string $note = null): void
     {
-        StockMovement::create([
+        InventoryService::move([
+            'warehouse_id' => InventoryService::defaultWarehouseId(),
             'product_id' => $productId,
-            'date'       => $date ?? now()->toDateString(),
-            'type'       => 'out',
-            'quantity'   => $qty,
-            'source'     => $source,
-            'source_id'  => $sourceId,
-            'note'       => $note,
+            'movement_type' => 'sale',
+            'qty' => $qty,
+            'date' => $date ?? now()->toDateString(),
+            'source' => $source ?: 'sale',
+            'source_id' => $sourceId,
+            'user_id' => storeConfigHelper::actorId(),
+            'note' => $note,
         ]);
     }
 
-    public static function addIn(int $productId, int $qty, string $source = null, int $sourceId = null, $date = null, string $note = null): void
+    public static function addIn(int $productId, float $qty, string $source = null, int $sourceId = null, $date = null, string $note = null): void
     {
-        StockMovement::create([
+        InventoryService::move([
+            'warehouse_id' => InventoryService::defaultWarehouseId(),
             'product_id' => $productId,
-            'date'       => $date ?? now()->toDateString(),
-            'type'       => 'in',
-            'quantity'   => $qty,
-            'source'     => $source,
-            'source_id'  => $sourceId,
-            'note'       => $note,
+            'movement_type' => 'return',
+            'qty' => $qty,
+            'date' => $date ?? now()->toDateString(),
+            'source' => $source ?: 'return',
+            'source_id' => $sourceId,
+            'user_id' => storeConfigHelper::actorId(),
+            'note' => $note,
         ]);
     }
 
     public static function rollback(string $source, int $sourceId): void
     {
-        StockMovement::where('source', $source)
-            ->where('source_id', $sourceId)
-            ->delete();
+        InventoryService::reverseSource($source, $sourceId, storeConfigHelper::storeId());
     }
 }

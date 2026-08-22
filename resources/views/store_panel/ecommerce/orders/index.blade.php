@@ -2,7 +2,6 @@
 
 @section('content')
 <div class="flex-1 overflow-auto bg-slate-50 p-4 lg:p-8">
-    <meta name="csrf-token" content="{{ csrf_token() }}">
     @include('store-panel::ecommerce.partials.toast')
 
     <div class="mx-auto max-w-[1500px] space-y-6">
@@ -13,7 +12,7 @@
             </div>
             <div class="flex flex-wrap gap-2">
                 <a href="{{ route('store-panel.ecommerce.delivery_assignments.index') }}" class="inline-flex h-11 items-center rounded-xl border bg-white px-4 text-sm font-black text-slate-700 hover:bg-slate-50">Delivery Assign</a>
-                <a href="{{ route('store-panel.ecommerce.orders.create') }}" class="inline-flex h-11 items-center rounded-xl bg-[#00645f] px-4 text-sm font-black text-white hover:bg-[#004e4a]">+ New Order</a>
+                <a href="{{ route('store-panel.ecommerce.orders.create') }}" class="inline-flex h-11 items-center rounded-xl bg-[#107980] px-4 text-sm font-black text-white hover:bg-[#0d665d]">+ New Order</a>
             </div>
         </div>
 
@@ -23,7 +22,7 @@
                 <div class="flex flex-wrap gap-2">
                     <select id="statusFilter" class="h-10 rounded-xl border px-3 text-sm font-bold">
                         <option value="">All Status</option>
-                        @foreach(['pending','confirmed','processing','packed','shipped','delivered','cancelled','returned'] as $s)
+                        @foreach(['pending','confirmed','processing','packed','shipped','delivered','canceled','returned'] as $s)
                             <option value="{{ $s }}">{{ ucfirst($s) }}</option>
                         @endforeach
                     </select>

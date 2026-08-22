@@ -8,7 +8,7 @@
                 <h1 class="text-2xl font-black text-gray-900">Delivery Men</h1>
                 <p class="text-sm text-gray-500">Manage delivery riders, status, zone, store and application approval.</p>
             </div>
-            <a href="{{ route('store-panel.delivery-men.create') }}" class="inline-flex items-center justify-center px-4 py-2 bg-[#006a62] text-white font-bold rounded-lg hover:bg-[#00564f]">+ Add Delivery Man</a>
+            <a href="{{ route('store-panel.delivery-men.create') }}" class="inline-flex items-center justify-center px-4 py-2 bg-[#107980] text-white font-bold rounded-lg hover:bg-[#0d665d]">+ Add Delivery Man</a>
         </div>
 
         @if(session('success'))

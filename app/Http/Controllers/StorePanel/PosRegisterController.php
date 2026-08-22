@@ -5,18 +5,91 @@ namespace App\Http\Controllers\StorePanel;
 use App\StorePanel\Helpers\storeConfigHelper;
 use App\Models\StorePanel\PosRegister;
 use App\Models\StorePanel\PosRegisterSession;
-use App\Models\StorePanel\RegisterCashTransaction;
-use App\Models\StorePanel\Sale;
-use App\StorePanel\Services\StoreActivityService;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
+use Illuminate\Support\Facades\Schema;
 
 class PosRegisterController extends Controller
 {
     public function index()
     {
         return view('store-panel::pos_registers.index');
+    }
+
+
+    public function sessions(Request $request)
+    {
+        $storeId = $this->currentStoreId();
+        $q = trim((string) $request->get('q', ''));
+        $status = (string) $request->get('status', '');
+        $registerId = (int) $request->get('register_id', 0);
+        $from = $request->date('from_date');
+        $to = $request->date('to_date');
+
+        $sessions = PosRegisterSession::query()
+            ->with('register:id,name,location')
+            ->where('store_id', $storeId)
+            ->when($registerId > 0, fn ($query) => $query->where('pos_register_id', $registerId))
+            ->when(in_array($status, ['open', 'closed'], true), fn ($query) => $query->where('status', $status))
+            ->when($from, fn ($query) => $query->whereDate('opened_at', '>=', $from->toDateString()))
+            ->when($to, fn ($query) => $query->whereDate('opened_at', '<=', $to->toDateString()))
+            ->when($q !== '', function ($query) use ($q) {
+                $query->where(function ($where) use ($q) {
+                    $where->where('id', $q)
+                        ->orWhere('closing_note', 'like', "%{$q}%")
+                        ->orWhereHas('register', fn ($register) => $register
+                            ->where('name', 'like', "%{$q}%")
+                            ->orWhere('location', 'like', "%{$q}%"));
+                });
+            })
+            ->latest('id')
+            ->paginate(30)
+            ->withQueryString();
+
+        $actorMaps = $this->actorMaps($sessions->getCollection());
+        $registers = PosRegister::query()
+            ->with(['openSession'])
+            ->withCount(['sessions', 'sales as sales_count' => fn ($q) => $q->where('status','confirmed')])
+            ->withSum(['sales as sales_total' => fn ($q) => $q->where('status','confirmed')], 'total')
+            ->where('store_id', $storeId)
+            ->orderBy('name')
+            ->get(['id', 'name']);
+
+        return view('store-panel::pos_registers.sessions', compact('sessions', 'registers', 'actorMaps'));
+    }
+
+    private function actorMaps($sessions): array
+    {
+        $idsByType = [];
+        foreach ($sessions as $session) {
+            foreach ([['id' => $session->opened_by, 'type' => $session->opened_by_type ?? null], ['id' => $session->closed_by, 'type' => $session->closed_by_type ?? null]] as $actor) {
+                if (! $actor['id']) {
+                    continue;
+                }
+                $type = $actor['type'] ?: 'unknown';
+                $idsByType[$type][(int) $actor['id']] = (int) $actor['id'];
+            }
+        }
+
+        $result = [];
+        foreach ($idsByType as $type => $ids) {
+            if ($type === 'admin') {
+                $rows = \App\Models\Admin::query()->whereIn('id', $ids)->get(['id', 'f_name', 'l_name', 'email']);
+            } elseif ($type === 'vendor') {
+                $rows = \App\Models\Vendor::query()->whereIn('id', $ids)->get(['id', 'f_name', 'l_name', 'email']);
+            } elseif ($type === 'vendor_employee') {
+                $rows = \App\Models\VendorEmployee::query()->whereIn('id', $ids)->get(['id', 'f_name', 'l_name', 'email']);
+            } else {
+                continue;
+            }
+
+            foreach ($rows as $row) {
+                $name = trim((string) (($row->f_name ?? '') . ' ' . ($row->l_name ?? '')));
+                $result[$type . ':' . $row->id] = $name !== '' ? $name : ($row->email ?: ucfirst(str_replace('_', ' ', $type)) . ' #' . $row->id);
+            }
+        }
+
+        return $result;
     }
 
     public function fetch(Request $request)
@@ -48,15 +121,42 @@ class PosRegisterController extends Controller
                 'per_page' => $perPage,
             ]);
 
+        $openSessions = $registers->getCollection()->pluck('openSession')->filter()->values();
+        $actorMaps = $this->actorMaps($openSessions);
+
         return response()->json([
             'ok' => true,
-            'rows_html' => view('store-panel::pos_registers.partials.rows', compact('registers'))->render(),
+            'rows_html' => view('store-panel::pos_registers.partials.rows', compact('registers','actorMaps'))->render(),
             'pagination_html' => view('store-panel::pos_registers.partials.pagination', compact('registers'))->render(),
             'total' => $registers->total(),
             'per_page' => $registers->perPage(),
             'current_page' => $registers->currentPage(),
             'last_page' => $registers->lastPage(),
         ]);
+    }
+
+    public function show(Request $request, PosRegister $posRegister)
+    {
+        $storeId = $this->currentStoreId();
+        $this->ensureOwnRegister($posRegister, $storeId);
+        $from = $request->date('from_date')?->toDateString() ?: now()->startOfMonth()->toDateString();
+        $to = $request->date('to_date')?->toDateString() ?: now()->toDateString();
+
+        $sessions = PosRegisterSession::query()->where('store_id',$storeId)->where('pos_register_id',$posRegister->id)
+            ->whereDate('opened_at','>=',$from)->whereDate('opened_at','<=',$to)->latest('id')->paginate(20)->withQueryString();
+        $salesQuery = \App\Models\StorePanel\Sale::query()->where('store_id',$storeId)->where('pos_register_id',$posRegister->id)
+            ->whereDate('sale_date','>=',$from)->whereDate('sale_date','<=',$to)->where('status','confirmed');
+        $summary = [
+            'sale_count'=>(clone $salesQuery)->count(),
+            'sale_total'=>(float)(clone $salesQuery)->sum('total'),
+            'paid_total'=>(float)(clone $salesQuery)->sum('paid_amount'),
+            'due_total'=>(float)(clone $salesQuery)->sum('due_amount'),
+            'session_count'=>$sessions->total(),
+        ];
+        $sales = $salesQuery->with('customer:id,f_name,l_name,name,phone')->latest('id')->paginate(30, ['*'], 'sales_page')->withQueryString();
+        $currentSession = PosRegisterSession::query()->where('store_id',$storeId)->where('pos_register_id',$posRegister->id)->where('status','open')->latest('id')->first();
+        $actorMaps = $this->actorMaps($sessions->getCollection()->concat($currentSession ? collect([$currentSession]) : collect()));
+        return view('store-panel::pos_registers.show', compact('posRegister','sessions','sales','summary','from','to','currentSession','actorMaps'));
     }
 
     public function store(Request $request)
@@ -146,24 +246,6 @@ class PosRegisterController extends Controller
             'message' => 'Register status updated.',
             'status' => $posRegister->status,
         ]);
-    }
-
-
-    public function sessions(Request $request)
-    {
-        $storeId=$this->currentStoreId();
-        $sessions=PosRegisterSession::query()->where('store_id',$storeId)->with('register')
-            ->when($request->get('status'),fn($q,$v)=>$q->where('status',$v))->latest('id')->paginate(30)->withQueryString();
-        return view('store-panel::pos_registers.sessions', compact('sessions'));
-    }
-
-    public function session(PosRegisterSession $session)
-    {
-        abort_unless((int)$session->store_id===$this->currentStoreId(),404);
-        $session->load('register');
-        $transactions=RegisterCashTransaction::where('pos_register_session_id',$session->id)->orderBy('at')->get();
-        $sales=Sale::where('pos_register_session_id',$session->id)->where('status','confirmed')->latest('id')->get(['id','invoice_no','total','paid_amount','sale_time','created_at']);
-        return view('store-panel::pos_registers.session',compact('session','transactions','sales'));
     }
 
     private function validatedData(Request $request, int $storeId, ?int $ignoreId = null): array

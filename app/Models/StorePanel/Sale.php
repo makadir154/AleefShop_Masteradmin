@@ -80,6 +80,8 @@ class Sale extends StoreScopedModel
         'point_minimum_redeem' => 'decimal:3',
         'points_awarded_at' => 'datetime',
         'print_count'  => 'integer',
+        'online_order_id' => 'integer',
+        'ecommerce_order_id' => 'integer',
         'checkout_started_at' => 'datetime',
         'checkout_duration_seconds' => 'integer',
     ];

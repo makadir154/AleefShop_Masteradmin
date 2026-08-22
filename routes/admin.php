@@ -229,6 +229,7 @@ Route::group(['namespace' => 'Admin', 'as' => 'admin.'], function () {
                 // Route::get('view/{store}', 'VendorController@view')->name('view_tab');
                 Route::get('disbursement-export/{id}/{type}', 'VendorController@disbursement_export')->name('disbursement-export');
                 Route::get('view/{store}/{tab?}/{sub_tab?}', 'VendorController@view')->name('view');
+                Route::get('login-store-panel/{store}', 'VendorController@loginToStorePanel')->name('login-panel');
                 Route::post('buy/point/{store}', 'VendorController@addBuyPoint')->name('buy.point');
                 Route::get('list', 'VendorController@list')->name('list');
                 Route::get('pending-requests', 'VendorController@pending_requests')->name('pending-requests');

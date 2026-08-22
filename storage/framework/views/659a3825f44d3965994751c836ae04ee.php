@@ -7,6 +7,22 @@
     $currencyCode = \App\StorePanel\Helpers\storeConfigHelper::currencyCode();
     $isAdminContext = \App\StorePanel\Helpers\storeConfigHelper::isAdmin();
     $storePointBalance = (float) ($currentStore?->coin ?? 0);
+    $moduleType = \App\StorePanel\Helpers\storeConfigHelper::moduleType();
+    $storeCategory = strtolower((string) ($currentStore?->store_category ?? ''));
+    $isRestaurantContext = in_array($moduleType, ['restaurant','food'], true) || str_contains($storeCategory, 'food');
+    if ($moduleType === 'ecommerce') {
+        $quickPosRoute = 'store-panel.ecommerce.orders.create';
+        $quickPosLabel = 'New Order';
+    } elseif ($moduleType === 'pharmacy') {
+        $quickPosRoute = 'store-panel.pharmacy.pos';
+        $quickPosLabel = 'Pharmacy POS';
+    } elseif ($isRestaurantContext) {
+        $quickPosRoute = 'store-panel.restaurant.pos.order';
+        $quickPosLabel = 'Order';
+    } else {
+        $quickPosRoute = \App\StorePanel\Helpers\storeConfigHelper::posRouteName() ?: 'store-panel.pos.index';
+        $quickPosLabel = 'POS';
+    }
 
     $countries = [
         ['name' => 'All Countries', 'code' => '', 'flag' => '🌐'],
@@ -32,6 +48,7 @@
 
     <script src="https://cdn.tailwindcss.com"></script>
     <link rel="stylesheet" href="<?php echo e(asset('store-panel/assets/style.css')); ?>">
+    <link rel="stylesheet" href="<?php echo e(asset('store-panel/assets/compact-theme.css')); ?>">
     <script src="https://unpkg.com/lucide@latest"></script>
     <script src="<?php echo e(asset('store-panel/assets/js/jquery.min.js')); ?>"></script>
 
@@ -128,6 +145,12 @@
                     </form>
                 <?php endif; ?>
 
+                <?php if($quickPosRoute && \Illuminate\Support\Facades\Route::has($quickPosRoute)): ?>
+                    <a href="<?php echo e(route($quickPosRoute)); ?>" <?php if($moduleType !== 'ecommerce'): ?> target="_blank" rel="noopener noreferrer" <?php endif; ?> class="sp-top-pos-btn" title="<?php echo e($moduleType === 'ecommerce' ? 'Create a new order' : 'Open '.$quickPosLabel.' in new tab'); ?>">
+                        <i data-lucide="external-link" class="h-4 w-4"></i><span><?php echo e($quickPosLabel); ?></span>
+                    </a>
+                <?php endif; ?>
+
                 
                 <div class="hidden md:flex top-user">
                     <div class="min-w-0 text-right">
@@ -150,14 +173,16 @@
         </header>
 
         
-        <div class="flex-1 overflow-y-auto">
-            <?php echo $__env->yieldContent('content'); ?>
+        <div class="flex-1 overflow-y-auto flex flex-col">
+            <div class="flex-1"><?php echo $__env->yieldContent('content'); ?></div>
+            <?php echo $__env->make('store-panel::layouts.partials.footer', array_diff_key(get_defined_vars(), ['__data' => 1, '__path' => 1]))->render(); ?>
         </div>
 
     </main>
 
     
     <script src="<?php echo e(asset('store-panel/assets/menu.js')); ?>"></script>
+    <script src="<?php echo e(asset('store-panel/assets/compact-ui.js')); ?>"></script>
 
     <script>
         lucide.createIcons();

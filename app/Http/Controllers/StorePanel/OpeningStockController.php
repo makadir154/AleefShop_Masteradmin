@@ -4,7 +4,11 @@ namespace App\Http\Controllers\StorePanel;
 
 use App\StorePanel\Imports\OpeningStockImport;
 use App\Models\StorePanel\Product;
-use App\Models\StorePanel\StockMovement;
+use App\StorePanel\Services\InventoryService;
+use App\StorePanel\Services\Accounting\AccountingJournalService;
+use App\StorePanel\Services\Accounting\ChartOfAccountsService;
+use App\StorePanel\Helpers\storeConfigHelper;
+use Illuminate\Validation\Rule;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
@@ -41,7 +45,7 @@ class OpeningStockController extends Controller
                 'sku' => $p->sku,
                 'barcode' => $p->barcode,
                 'product_code' => $p->product_code,
-                'stock' => (int)$p->stock,
+                'stock' => (float)$p->stock,
                 'buy_price' => (float)$p->buy_price,
                 'sell_price' => (float)$p->price,
             ]);
@@ -61,7 +65,7 @@ class OpeningStockController extends Controller
             'note' => ['nullable','string','max:2000'],
 
             'items' => ['required','array','min:1'],
-            'items.*.product_id' => ['required','integer','exists:items,id'],
+            'items.*.product_id' => ['required','integer', Rule::exists('items','id')->where(fn ($q) => $q->where('store_id', storeConfigHelper::storeId()))],
             'items.*.qty' => ['required','numeric','gt:0'],
         ]);
 
@@ -74,33 +78,27 @@ class OpeningStockController extends Controller
         }
 
         DB::transaction(function () use ($map, $data) {
+            $warehouseId = InventoryService::defaultWarehouseId();
+            $movementIds = [];
 
-            $products = Product::whereIn('id', array_keys($map))
-                ->lockForUpdate()
-                ->get(['id','stock'])
-                ->keyBy('id');
-
-            foreach ($map as $pid => $qtyFloat) {
-                $p = $products->get($pid);
-                if (!$p) continue;
-
-                // quantity is integer in your stock_movements + products.stock
-                $qty = (int) round($qtyFloat);
-
+            foreach ($map as $pid => $qty) {
+                $qty = round((float) $qty, 6);
                 if ($qty <= 0) continue;
 
-                $p->increment('stock', $qty);
-
-                StockMovement::create([
-                    'product_id' => $pid,
-                    'date'       => $data['date'],
-                    'type'       => 'in',
-                    'quantity'   => $qty,
-                    'source'     => 'opening',
-                    'source_id'  => null,
-                    'note'       => $data['note'] ? ('Opening: '.$data['note']) : 'Opening stock',
+                $movement = InventoryService::move([
+                    'warehouse_id' => $warehouseId,
+                    'product_id' => (int) $pid,
+                    'movement_type' => 'opening',
+                    'qty' => $qty,
+                    'date' => $data['date'],
+                    'source' => 'opening',
+                    'source_id' => null,
+                    'user_id' => storeConfigHelper::actorId(),
+                    'note' => $data['note'] ? ('Opening: ' . $data['note']) : 'Opening stock',
                 ]);
+                $movementIds[] = (int) $movement->id;
             }
+            $this->postOpeningStockJournal($map, $data['date'], $data['note'] ?? null, $movementIds ? max($movementIds) : null);
         });
 
         return response()->json([
@@ -131,20 +129,12 @@ class OpeningStockController extends Controller
             ]);
         }
 
-        // Convert qty to integer aggregation for your DB
+        // Preserve fractional quantities (KG, gram, litre, etc.).
         foreach ($items as &$it) {
-            $it['qty'] = (int) round((float)($it['qty'] ?? 0));
+            $it['qty'] = round((float) ($it['qty'] ?? 0), 6);
         }
         unset($it);
-
-        // remove any 0 qty after rounding
-        $items = array_values(array_filter($items, fn($x) => (int)($x['qty'] ?? 0) > 0));
-
-        if (empty($items)) {
-            throw ValidationException::withMessages([
-                'file' => 'All qty became 0 after rounding. Use integer qty or change DB to decimal.',
-            ]);
-        }
+        $items = array_values(array_filter($items, fn ($x) => (float) ($x['qty'] ?? 0) > 0));
 
         $token = Str::random(40);
 
@@ -190,7 +180,7 @@ class OpeningStockController extends Controller
         $map = [];
         foreach ($items as $row) {
             $pid = (int)($row['product_id'] ?? 0);
-            $qty = (int) round((float)($row['qty'] ?? 0));
+            $qty = round((float)($row['qty'] ?? 0), 6);
             if ($pid > 0 && $qty > 0) {
                 $map[$pid] = ($map[$pid] ?? 0) + $qty;
             }
@@ -203,29 +193,24 @@ class OpeningStockController extends Controller
         }
 
         DB::transaction(function () use ($map, $data) {
-            $products = Product::whereIn('id', array_keys($map))
-                ->lockForUpdate()
-                ->get(['id','stock'])
-                ->keyBy('id');
+            $warehouseId = InventoryService::defaultWarehouseId();
+            $movementIds = [];
 
             foreach ($map as $pid => $qty) {
-                $p = $products->get($pid);
-                if (!$p) continue;
-
-                $p->increment('stock', $qty);
-
-                StockMovement::create([
-                    'product_id' => $pid,
-                    'date'       => $data['date'],
-                    'type'       => 'in',
-                    'quantity'   => $qty,
-                    'source'     => 'opening',
-                    'source_id'  => null,
-                    'note'       => $data['note']
-                        ? ('Opening (Excel): '.$data['note'])
-                        : 'Opening stock (Excel)',
+                $movement = InventoryService::move([
+                    'warehouse_id' => $warehouseId,
+                    'product_id' => (int) $pid,
+                    'movement_type' => 'opening',
+                    'qty' => (float) $qty,
+                    'date' => $data['date'],
+                    'source' => 'opening',
+                    'source_id' => null,
+                    'user_id' => storeConfigHelper::actorId(),
+                    'note' => $data['note'] ? ('Opening (Excel): ' . $data['note']) : 'Opening stock (Excel)',
                 ]);
+                $movementIds[] = (int) $movement->id;
             }
+            $this->postOpeningStockJournal($map, $data['date'], $data['note'] ?? 'Excel import', $movementIds ? max($movementIds) : null);
         });
 
         Cache::forget("opening_import:{$data['token']}");
@@ -234,4 +219,29 @@ class OpeningStockController extends Controller
             ->route('store-panel.opening.stock.screen')
             ->with('success', 'Opening stock imported successfully.');
     }
+    private function postOpeningStockJournal(array $map, string $date, ?string $note = null, ?int $sourceId = null): void
+    {
+        $products = Product::query()->whereIn('id', array_keys($map))->get(['id','buy_price','cost_price'])->keyBy('id');
+        $value = 0.0;
+        foreach ($map as $productId => $qty) {
+            $product = $products->get((int)$productId);
+            $cost = (float)($product?->buy_price ?: $product?->cost_price ?: 0);
+            $value += (float)$qty * $cost;
+        }
+        $value = round($value, 2); if ($value <= 0) return;
+        $coa = app(ChartOfAccountsService::class); $inventory = $coa->byCode('INVENTORY-RESALE'); $equity = $coa->byCode('OPENING-STOCK');
+        if (!$inventory || !$equity) return;
+        app(AccountingJournalService::class)->post([
+            'journal_date' => $date,
+            'journal_type' => 'system',
+            'source_type' => 'opening_stock_live',
+            'source_id' => $sourceId ?: abs(crc32($date.'|'.microtime(true))),
+            'source_event' => 'opening_stock',
+            'description' => 'Opening stock'.($note ? ' - '.$note : ''),
+        ], [
+            ['account_id'=>$inventory->id,'debit'=>$value,'narration'=>'Opening inventory'],
+            ['account_id'=>$equity->id,'credit'=>$value,'narration'=>'Opening stock equity'],
+        ]);
+    }
+
 }

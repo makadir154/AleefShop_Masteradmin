@@ -4,6 +4,7 @@ namespace App\Http\Controllers\StorePanel;
 
 use App\Models\StorePanel\Account;
 use App\Models\StorePanel\AccountTransaction;
+use App\StorePanel\Services\Accounting\ChartOfAccountsService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Validator;
@@ -39,9 +40,42 @@ class AccountCashController extends Controller
 
     private function accountsForSelect()
     {
-        return Account::where('is_active', 1)
+        app(ChartOfAccountsService::class)->ensureDefaults();
+        return Account::query()->with('paymentMethod:id,name,code,type')
+            ->where('is_active', 1)->where('allow_posting', 1)
             ->orderBy('name')
-            ->get(['id', 'name', 'opening_balance']);
+            ->get(['id', 'name', 'opening_balance', 'current_balance', 'type', 'payment_method_id']);
+    }
+
+    private function bankAccounts()
+    {
+        app(ChartOfAccountsService::class)->ensureDefaults();
+        return Account::query()->with('paymentMethod:id,name,code,type')
+            ->where('is_active', 1)->where('allow_posting', 1)
+            ->where(function ($q) {
+                $q->where('type', 'bank')
+                    ->orWhereHas('paymentMethod', fn ($pm) => $pm->where('type', 'bank'));
+            })->orderBy('name')->get(['id','name','opening_balance','current_balance','type','payment_method_id']);
+    }
+
+    private function cashMobileAccounts()
+    {
+        app(ChartOfAccountsService::class)->ensureDefaults();
+        return Account::query()->with('paymentMethod:id,name,code,type')
+            ->where('is_active', 1)->where('allow_posting', 1)
+            ->where(function ($q) {
+                $q->where('type', 'cash')
+                    ->orWhereHas('paymentMethod', fn ($pm) => $pm->whereIn('type', ['cash','mobile']));
+            })->orderBy('name')->get(['id','name','opening_balance','current_balance','type','payment_method_id']);
+    }
+
+    private function assertAccountIn($accountId, $accounts, string $field, string $message): Account
+    {
+        $account = $accounts->firstWhere('id', (int) $accountId);
+        if (! $account) {
+            throw ValidationException::withMessages([$field => $message]);
+        }
+        return $account;
     }
 
     /* -----------------------------
@@ -54,7 +88,7 @@ class AccountCashController extends Controller
         $from = $request->get('from');
         $to = $request->get('to');
 
-        $accounts = $this->accountsForSelect();
+        $accounts = $this->bankAccounts();
 
         $items = AccountTransaction::query()
             ->with(['account:id,name'])
@@ -78,12 +112,10 @@ class AccountCashController extends Controller
 
     public function depositCreate()
     {
-        $accounts = $this->accountsForSelect();
-
         return view('store-panel::account_cash.deposit_form', [
-            'mode' => 'create',
-            'tx' => null,
-            'accounts' => $accounts,
+            'mode' => 'create', 'tx' => null, 'sourceAccountId' => null,
+            'sourceAccounts' => $this->cashMobileAccounts(),
+            'targetAccounts' => $this->bankAccounts(),
             'action' => route('store-panel.cash.deposits.store'),
         ]);
     }
@@ -91,112 +123,48 @@ class AccountCashController extends Controller
     public function depositStore(Request $request)
     {
         $v = $request->validate([
-            'account_id'   => ['required', Account::existsRuleForCurrentStore()],
-            'source_account_id' => ['nullable', 'different:account_id', 'exists:accounts,id'],
-            'amount'       => ['required', 'numeric', 'min:0.01'],
-            'tx_date'      => ['required', 'date'],
-            'reference_no' => ['nullable', 'string', 'max:80'],
-            'remark'       => ['nullable', 'string', 'max:255'],
+            'source_account_id' => ['required', 'different:account_id', Account::existsRuleForCurrentStore()],
+            'account_id' => ['required', Account::existsRuleForCurrentStore()],
+            'amount' => ['required', 'numeric', 'min:0.01'], 'tx_date' => ['required', 'date'],
+            'reference_no' => ['nullable','string','max:80'], 'remark' => ['nullable','string','max:255'],
         ]);
-
         DB::transaction(function () use ($v) {
-            $ids = collect([(int) $v['account_id'], (int) ($v['source_account_id'] ?? 0)])->filter()->unique()->sort()->values();
-            $accounts = Account::whereIn('id', $ids)->lockForUpdate()->get()->keyBy('id');
-            $target = $accounts->get((int) $v['account_id']);
-            $source = !empty($v['source_account_id']) ? $accounts->get((int) $v['source_account_id']) : null;
-
-            if (!$target) {
-                throw ValidationException::withMessages(['account_id' => 'Deposit account was not found.']);
-            }
-            if (!empty($v['source_account_id']) && !$source) {
-                throw ValidationException::withMessages(['source_account_id' => 'Source account was not found for this store.']);
-            }
-            if ($source && (float) $v['amount'] > $this->accountBalance((int) $source->id)) {
-                throw ValidationException::withMessages(['amount' => 'Insufficient source account balance.']);
-            }
-
-            $group = $source ? (string) Str::uuid() : null;
-            AccountTransaction::create([
-                'account_id' => $target->id, 'dc' => 'credit', 'amount' => $v['amount'],
-                'type' => 'cash_deposit', 'reference_no' => $v['reference_no'] ?? null,
-                'tx_date' => $v['tx_date'], 'remark' => $v['remark'] ?? ($source ? 'Deposit from '.$source->name : null),
-                'group_uuid' => $group, 'created_by' => \App\StorePanel\Helpers\storeConfigHelper::actorId(),
-            ]);
-            if ($source) {
-                AccountTransaction::create([
-                    'account_id' => $source->id, 'dc' => 'debit', 'amount' => $v['amount'],
-                    'type' => 'cash_deposit_source', 'reference_no' => $v['reference_no'] ?? null,
-                    'tx_date' => $v['tx_date'], 'remark' => 'Deposit to '.$target->name.($v['remark'] ? ' — '.$v['remark'] : ''),
-                    'group_uuid' => $group, 'created_by' => \App\StorePanel\Helpers\storeConfigHelper::actorId(),
-                ]);
-            }
+            $source = $this->assertAccountIn($v['source_account_id'], $this->cashMobileAccounts(), 'source_account_id', 'From Account must be a Cash or Mobile Bank account.');
+            $target = $this->assertAccountIn($v['account_id'], $this->bankAccounts(), 'account_id', 'To Account must be a Bank account.');
+            if ((float)$v['amount'] > $this->accountBalance((int)$source->id)) throw ValidationException::withMessages(['amount'=>'Insufficient cash/mobile account balance.']);
+            $group=(string)Str::uuid();
+            AccountTransaction::create(['account_id'=>$target->id,'dc'=>'credit','amount'=>$v['amount'],'type'=>'cash_deposit','reference_no'=>$v['reference_no']??null,'tx_date'=>$v['tx_date'],'remark'=>'Deposit from '.$source->name.(!empty($v['remark'])?' — '.$v['remark']:''),'group_uuid'=>$group,'created_by'=>\App\StorePanel\Helpers\storeConfigHelper::actorId()]);
+            AccountTransaction::create(['account_id'=>$source->id,'dc'=>'debit','amount'=>$v['amount'],'type'=>'cash_deposit_source','reference_no'=>$v['reference_no']??null,'tx_date'=>$v['tx_date'],'remark'=>'Deposit to '.$target->name.(!empty($v['remark'])?' — '.$v['remark']:''),'group_uuid'=>$group,'created_by'=>\App\StorePanel\Helpers\storeConfigHelper::actorId()]);
         });
-
-        return redirect()->route('store-panel.cash.deposits.index')->with('success', 'Deposit added successfully.');
+        return redirect()->route('store-panel.cash.deposits.index')->with('success','Deposit created: Cash/Mobile → Bank.');
     }
 
     public function depositEdit(AccountTransaction $tx)
     {
         abort_unless($tx->type === 'cash_deposit', 404);
-
-        $accounts = $this->accountsForSelect();
-        $sourceTx = $tx->group_uuid ? AccountTransaction::where('group_uuid', $tx->group_uuid)->where('type', 'cash_deposit_source')->first() : null;
-
+        $sourceTx=$tx->group_uuid?AccountTransaction::where('group_uuid',$tx->group_uuid)->where('type','cash_deposit_source')->first():null;
         return view('store-panel::account_cash.deposit_form', [
-            'mode' => 'edit',
-            'tx' => $tx->load('account:id,name'),
-            'accounts' => $accounts,
-            'sourceAccountId' => $sourceTx?->account_id,
-            'action' => route('store-panel.cash.deposits.update', $tx),
+            'mode'=>'edit','tx'=>$tx->load('account:id,name'),'sourceAccountId'=>$sourceTx?->account_id,
+            'sourceAccounts'=>$this->cashMobileAccounts(),'targetAccounts'=>$this->bankAccounts(),
+            'action'=>route('store-panel.cash.deposits.update',$tx),
         ]);
     }
 
     public function depositUpdate(Request $request, AccountTransaction $tx)
     {
-        abort_unless($tx->type === 'cash_deposit', 404);
-        $v = $request->validate([
-            'account_id' => ['required', 'exists:accounts,id'],
-            'source_account_id' => ['nullable', 'different:account_id', 'exists:accounts,id'],
-            'amount' => ['required', 'numeric', 'min:0.01'],
-            'tx_date' => ['required', 'date'],
-            'reference_no' => ['nullable', 'string', 'max:80'],
-            'remark' => ['nullable', 'string', 'max:255'],
-        ]);
-
-        DB::transaction(function () use ($v, $tx) {
-            $oldSource = $tx->group_uuid ? AccountTransaction::where('group_uuid', $tx->group_uuid)->where('type', 'cash_deposit_source')->lockForUpdate()->first() : null;
-            $ids = collect([$tx->account_id, $oldSource?->account_id, (int)$v['account_id'], (int)($v['source_account_id'] ?? 0)])->filter()->unique()->sort()->values();
-            $accounts = Account::whereIn('id', $ids)->lockForUpdate()->get()->keyBy('id');
-            $target = $accounts->get((int)$v['account_id']);
-            $source = !empty($v['source_account_id']) ? $accounts->get((int)$v['source_account_id']) : null;
-            if (!$target) throw ValidationException::withMessages(['account_id' => 'Deposit account was not found.']);
-            if (!empty($v['source_account_id']) && !$source) throw ValidationException::withMessages(['source_account_id' => 'Source account was not found for this store.']);
-            if ($source) {
-                $available = $this->accountBalance((int)$source->id, $oldSource?->id);
-                if ((float)$v['amount'] > $available) throw ValidationException::withMessages(['amount' => 'Insufficient source account balance.']);
-            }
-            $group = $source ? ($tx->group_uuid ?: (string)Str::uuid()) : null;
-            $tx->update([
-                'account_id'=>$target->id,'amount'=>$v['amount'],'tx_date'=>$v['tx_date'],
-                'reference_no'=>$v['reference_no']??null,'remark'=>$v['remark']??($source?'Deposit from '.$source->name:null),'group_uuid'=>$group,
-            ]);
-            if ($source) {
-                $sourcePayload = [
-                    'account_id'=>$source->id,'dc'=>'debit','amount'=>$v['amount'],'type'=>'cash_deposit_source',
-                    'reference_no'=>$v['reference_no']??null,'tx_date'=>$v['tx_date'],
-                    'remark'=>'Deposit to '.$target->name.($v['remark']?' — '.$v['remark']:''),
-                    'group_uuid'=>$group,'created_by'=>\App\StorePanel\Helpers\storeConfigHelper::actorId(),
-                ];
-                if ($oldSource) {
-                    $oldSource->update($sourcePayload);
-                } else {
-                    AccountTransaction::create($sourcePayload);
-                }
-            } elseif ($oldSource) {
-                $oldSource->delete();
-            }
+        abort_unless($tx->type === 'cash_deposit',404);
+        $v=$request->validate(['source_account_id'=>['required','different:account_id',Account::existsRuleForCurrentStore()],'account_id'=>['required',Account::existsRuleForCurrentStore()],'amount'=>['required','numeric','min:0.01'],'tx_date'=>['required','date'],'reference_no'=>['nullable','string','max:80'],'remark'=>['nullable','string','max:255']]);
+        DB::transaction(function()use($v,$tx){
+            $oldSource=$tx->group_uuid?AccountTransaction::where('group_uuid',$tx->group_uuid)->where('type','cash_deposit_source')->lockForUpdate()->first():null;
+            $source=$this->assertAccountIn($v['source_account_id'],$this->cashMobileAccounts(),'source_account_id','From Account must be Cash or Mobile Bank.');
+            $target=$this->assertAccountIn($v['account_id'],$this->bankAccounts(),'account_id','To Account must be Bank.');
+            $available=$this->accountBalance((int)$source->id,$oldSource?->id); if((float)$v['amount']>$available)throw ValidationException::withMessages(['amount'=>'Insufficient source balance.']);
+            $group=$tx->group_uuid?:(string)Str::uuid();
+            $tx->update(['account_id'=>$target->id,'amount'=>$v['amount'],'tx_date'=>$v['tx_date'],'reference_no'=>$v['reference_no']??null,'remark'=>'Deposit from '.$source->name.(!empty($v['remark'])?' — '.$v['remark']:''),'group_uuid'=>$group]);
+            $payload=['account_id'=>$source->id,'dc'=>'debit','amount'=>$v['amount'],'type'=>'cash_deposit_source','reference_no'=>$v['reference_no']??null,'tx_date'=>$v['tx_date'],'remark'=>'Deposit to '.$target->name.(!empty($v['remark'])?' — '.$v['remark']:''),'group_uuid'=>$group,'created_by'=>\App\StorePanel\Helpers\storeConfigHelper::actorId()];
+            $oldSource?$oldSource->update($payload):AccountTransaction::create($payload);
         });
-        return redirect()->route('store-panel.cash.deposits.index')->with('success', 'Deposit updated successfully.');
+        return redirect()->route('store-panel.cash.deposits.index')->with('success','Deposit updated.');
     }
 
     public function depositDestroy(AccountTransaction $tx)
@@ -222,7 +190,7 @@ class AccountCashController extends Controller
         $from = $request->get('from');
         $to = $request->get('to');
 
-        $accounts = $this->accountsForSelect();
+        $accounts = $this->bankAccounts();
 
         $items = AccountTransaction::query()
             ->with(['account:id,name'])
@@ -234,195 +202,108 @@ class AccountCashController extends Controller
             ->paginate(15)
             ->appends($request->all());
 
-        return view('store-panel::account_cash.withdraw_index', compact('items', 'accounts', 'accountId', 'from', 'to'));
+        $destinationAccounts = AccountTransaction::query()
+            ->whereIn('group_uuid', $items->getCollection()->pluck('group_uuid')->filter()->all())
+            ->where('type', 'cash_withdraw_destination')
+            ->with('account:id,name')
+            ->get()
+            ->keyBy('group_uuid');
+
+        return view('store-panel::account_cash.withdraw_index', compact('items', 'accounts', 'accountId', 'from', 'to', 'destinationAccounts'));
     }
 
     public function withdrawCreate()
     {
-        $accounts = $this->accountsForSelect();
-
         return view('store-panel::account_cash.withdraw_form', [
-            'mode' => 'create',
-            'tx' => null,
-            'accounts' => $accounts,
-            'action' => route('store-panel.cash.withdraws.store'),
+            'mode'=>'create','tx'=>null,'destinationAccountId'=>null,
+            'sourceAccounts'=>$this->bankAccounts(),'destinationAccounts'=>$this->cashMobileAccounts(),
+            'action'=>route('store-panel.cash.withdraws.store'),
         ]);
     }
 
     public function withdrawStore(Request $request)
     {
-        $v = $request->validate([
-            'account_id'   => ['required', Account::existsRuleForCurrentStore()],
-            'amount'       => ['required', 'numeric', 'min:0.01'],
-            'tx_date'      => ['required', 'date'],
-            'reference_no' => ['nullable', 'string', 'max:80'],
-            'remark'       => ['nullable', 'string', 'max:255'],
-        ]);
-
-        DB::transaction(function () use ($v) {
-            $account = Account::where('id', $v['account_id'])
-                ->lockForUpdate()
-                ->firstOrFail();
-
-            $balance = $this->accountBalance((int) $account->id);
-
-            if ((float) $v['amount'] > $balance) {
-                throw ValidationException::withMessages([
-                    'amount' => 'Insufficient balance. Available balance: ' . number_format($balance, 2),
-                ]);
-            }
-
-            AccountTransaction::create([
-                'account_id'   => $account->id,
-                'dc'           => 'debit',
-                'amount'       => $v['amount'],
-                'type'         => 'cash_withdraw',
-                'reference_no' => $v['reference_no'] ?? null,
-                'tx_date'      => $v['tx_date'],
-                'remark'       => $v['remark'] ?? null,
-                'created_by'   => \App\StorePanel\Helpers\storeConfigHelper::actorId(),
-            ]);
+        $v=$request->validate(['account_id'=>['required',Account::existsRuleForCurrentStore()],'destination_account_id'=>['required','different:account_id',Account::existsRuleForCurrentStore()],'amount'=>['required','numeric','min:0.01'],'tx_date'=>['required','date'],'reference_no'=>['nullable','string','max:80'],'remark'=>['nullable','string','max:255']]);
+        DB::transaction(function()use($v){
+            $source=$this->assertAccountIn($v['account_id'],$this->bankAccounts(),'account_id','From Account must be a Bank account.');
+            $destination=$this->assertAccountIn($v['destination_account_id'],$this->cashMobileAccounts(),'destination_account_id','To Account must be Cash or Mobile Bank.');
+            $balance=$this->accountBalance((int)$source->id); if((float)$v['amount']>$balance)throw ValidationException::withMessages(['amount'=>'Insufficient bank balance. Available: '.number_format($balance,2)]);
+            $group=(string)Str::uuid();
+            AccountTransaction::create(['account_id'=>$source->id,'dc'=>'debit','amount'=>$v['amount'],'type'=>'cash_withdraw','reference_no'=>$v['reference_no']??null,'tx_date'=>$v['tx_date'],'remark'=>'Withdraw to '.$destination->name.(!empty($v['remark'])?' — '.$v['remark']:''),'group_uuid'=>$group,'created_by'=>\App\StorePanel\Helpers\storeConfigHelper::actorId()]);
+            AccountTransaction::create(['account_id'=>$destination->id,'dc'=>'credit','amount'=>$v['amount'],'type'=>'cash_withdraw_destination','reference_no'=>$v['reference_no']??null,'tx_date'=>$v['tx_date'],'remark'=>'Withdraw from '.$source->name.(!empty($v['remark'])?' — '.$v['remark']:''),'group_uuid'=>$group,'created_by'=>\App\StorePanel\Helpers\storeConfigHelper::actorId()]);
         });
-
-        return redirect()->route('store-panel.cash.withdraws.index')->with('success', 'Withdraw added successfully.');
+        return redirect()->route('store-panel.cash.withdraws.index')->with('success','Cash withdrawal created: Bank → Cash/Mobile.');
     }
 
     public function withdrawEdit(AccountTransaction $tx)
     {
-        abort_unless($tx->type === 'cash_withdraw', 404);
-
-        $accounts = $this->accountsForSelect();
-
-        return view('store-panel::account_cash.withdraw_form', [
-            'mode' => 'edit',
-            'tx' => $tx->load('account:id,name'),
-            'accounts' => $accounts,
-            'action' => route('store-panel.cash.withdraws.update', $tx),
-        ]);
+        abort_unless($tx->type==='cash_withdraw',404);
+        $destination=$tx->group_uuid?AccountTransaction::where('group_uuid',$tx->group_uuid)->where('type','cash_withdraw_destination')->first():null;
+        return view('store-panel::account_cash.withdraw_form',['mode'=>'edit','tx'=>$tx->load('account:id,name'),'destinationAccountId'=>$destination?->account_id,'sourceAccounts'=>$this->bankAccounts(),'destinationAccounts'=>$this->cashMobileAccounts(),'action'=>route('store-panel.cash.withdraws.update',$tx)]);
     }
 
     public function withdrawUpdate(Request $request, AccountTransaction $tx)
     {
-        abort_unless($tx->type === 'cash_withdraw', 404);
-
-        $v = $request->validate([
-            'account_id'   => ['required', Account::existsRuleForCurrentStore()],
-            'amount'       => ['required', 'numeric', 'min:0.01'],
-            'tx_date'      => ['required', 'date'],
-            'reference_no' => ['nullable', 'string', 'max:80'],
-            'remark'       => ['nullable', 'string', 'max:255'],
-        ]);
-
-        DB::transaction(function () use ($v, $tx) {
-            $ids = collect([
-                (int) $tx->account_id,
-                (int) $v['account_id'],
-            ])->unique()->sort()->values();
-
-            Account::whereIn('id', $ids)->lockForUpdate()->get();
-
-            $balanceIgnoringOld = $this->accountBalance((int) $v['account_id'], $tx->id);
-
-            if ((float) $v['amount'] > $balanceIgnoringOld) {
-                throw ValidationException::withMessages([
-                    'amount' => 'Insufficient balance. Available balance: ' . number_format($balanceIgnoringOld, 2),
-                ]);
-            }
-
-            $tx->update([
-                'account_id'   => $v['account_id'],
-                'amount'       => $v['amount'],
-                'tx_date'      => $v['tx_date'],
-                'reference_no' => $v['reference_no'] ?? null,
-                'remark'       => $v['remark'] ?? null,
-            ]);
+        abort_unless($tx->type==='cash_withdraw',404);
+        $v=$request->validate(['account_id'=>['required',Account::existsRuleForCurrentStore()],'destination_account_id'=>['required','different:account_id',Account::existsRuleForCurrentStore()],'amount'=>['required','numeric','min:0.01'],'tx_date'=>['required','date'],'reference_no'=>['nullable','string','max:80'],'remark'=>['nullable','string','max:255']]);
+        DB::transaction(function()use($v,$tx){
+            $destinationTx=$tx->group_uuid?AccountTransaction::where('group_uuid',$tx->group_uuid)->where('type','cash_withdraw_destination')->lockForUpdate()->first():null;
+            $source=$this->assertAccountIn($v['account_id'],$this->bankAccounts(),'account_id','From Account must be Bank.');
+            $destination=$this->assertAccountIn($v['destination_account_id'],$this->cashMobileAccounts(),'destination_account_id','To Account must be Cash or Mobile Bank.');
+            $available=$this->accountBalance((int)$source->id,$tx->id); if((float)$v['amount']>$available)throw ValidationException::withMessages(['amount'=>'Insufficient bank balance.']);
+            $group=$tx->group_uuid?:(string)Str::uuid();
+            $tx->update(['account_id'=>$source->id,'amount'=>$v['amount'],'tx_date'=>$v['tx_date'],'reference_no'=>$v['reference_no']??null,'remark'=>'Withdraw to '.$destination->name.(!empty($v['remark'])?' — '.$v['remark']:''),'group_uuid'=>$group]);
+            $payload=['account_id'=>$destination->id,'dc'=>'credit','amount'=>$v['amount'],'type'=>'cash_withdraw_destination','reference_no'=>$v['reference_no']??null,'tx_date'=>$v['tx_date'],'remark'=>'Withdraw from '.$source->name.(!empty($v['remark'])?' — '.$v['remark']:''),'group_uuid'=>$group,'created_by'=>\App\StorePanel\Helpers\storeConfigHelper::actorId()];
+            $destinationTx?$destinationTx->update($payload):AccountTransaction::create($payload);
         });
-
-        return redirect()->route('store-panel.cash.withdraws.index')->with('success', 'Withdraw updated successfully.');
+        return redirect()->route('store-panel.cash.withdraws.index')->with('success','Withdrawal updated.');
     }
 
     public function withdrawDestroy(AccountTransaction $tx)
     {
-        abort_unless($tx->type === 'cash_withdraw', 404);
-
-        DB::transaction(function () use ($tx) {
-            Account::where('id', $tx->account_id)->lockForUpdate()->first();
-            $tx->delete();
-        });
-
-        return back()->with('success', 'Withdraw deleted.');
+        abort_unless($tx->type==='cash_withdraw',404);
+        DB::transaction(function()use($tx){$group=$tx->group_uuid;if($group)AccountTransaction::where('group_uuid',$group)->where('id','!=',$tx->id)->delete();$tx->delete();});
+        return back()->with('success','Withdrawal deleted.');
     }
 
     /* -----------------------------
-        Transfer CRUD (group_uuid)
+        Transfer CRUD (Bank → Bank)
     ----------------------------- */
 
     public function transferIndex(Request $request)
     {
-        $fromAcc = $request->get('from_account_id');
-        $toAcc   = $request->get('to_account_id');
-        $from    = $request->get('from');
-        $to      = $request->get('to');
-
-        $accounts = $this->accountsForSelect();
-
-        $items = AccountTransaction::query()
-            ->from('store_account_transactions as d')
-            ->join('store_account_transactions as c', function ($j) {
-                $j->on('c.group_uuid', '=', 'd.group_uuid')
-                    ->where('c.type', '=', 'transfer')
-                    ->where('c.dc', '=', 'credit');
-            })
-            ->join('accounts as a_from', 'a_from.id', '=', 'd.account_id')
-            ->join('accounts as a_to', 'a_to.id', '=', 'c.account_id')
-            ->where('d.type', 'transfer')
-            ->where('d.dc', 'debit')
-            ->when($fromAcc, fn ($q) => $q->where('d.account_id', $fromAcc))
-            ->when($toAcc, fn ($q) => $q->where('c.account_id', $toAcc))
-            ->when($from, fn ($q) => $q->whereDate('d.tx_date', '>=', $from))
-            ->when($to, fn ($q) => $q->whereDate('d.tx_date', '<=', $to))
-            ->select([
-                'd.id',
-                'd.group_uuid',
-                'd.account_id',
-                'd.tx_date',
-                'd.reference_no',
-                'd.remark',
-                'd.amount',
-                'd.created_at',
-                DB::raw('a_from.name as from_account_name'),
-                DB::raw('a_to.name as to_account_name'),
-            ])
-            ->orderByDesc('d.id')
-            ->paginate(15)
-            ->appends($request->all());
-
-        return view('store-panel::account_cash.transfer_index', compact('items', 'accounts', 'fromAcc', 'toAcc', 'from', 'to'));
+        $fromAcc=$request->get('from_account_id');$toAcc=$request->get('to_account_id');$from=$request->get('from');$to=$request->get('to');
+        $accounts=$this->bankAccounts();$storeId=(int)\App\StorePanel\Helpers\storeConfigHelper::storeId();
+        $items=DB::table('store_account_transactions as d')
+            ->join('store_account_transactions as c',function($j){$j->on('c.group_uuid','=','d.group_uuid')->where('c.type','=','transfer')->where('c.dc','=','credit');})
+            ->join('accounts as a_from','a_from.id','=','d.account_id')->join('accounts as a_to','a_to.id','=','c.account_id')
+            ->where('a_from.store_id',$storeId)->where('a_to.store_id',$storeId)->where('d.type','transfer')->where('d.dc','debit')
+            ->when($fromAcc,fn($q)=>$q->where('d.account_id',$fromAcc))->when($toAcc,fn($q)=>$q->where('c.account_id',$toAcc))
+            ->when($from,fn($q)=>$q->whereDate('d.tx_date','>=',$from))->when($to,fn($q)=>$q->whereDate('d.tx_date','<=',$to))
+            ->select(['d.id','d.group_uuid','d.account_id','d.tx_date','d.reference_no','d.remark','d.amount','d.created_at',DB::raw('a_from.name as from_account_name'),DB::raw('a_to.name as to_account_name')])
+            ->orderByDesc('d.id')->paginate(15)->appends($request->all());
+        return view('store-panel::account_cash.transfer_index',compact('items','accounts','fromAcc','toAcc','from','to'));
     }
 
     public function transferCreate()
     {
-        $accounts = $this->accountsForSelect();
-
-        return view('store-panel::account_cash.transfer_form', [
-            'mode' => 'create',
-            'debitRow' => null,
-            'creditRow' => null,
-            'accounts' => $accounts,
-            'action' => route('store-panel.cash.transfers.store'),
-        ]);
+        return view('store-panel::account_cash.transfer_form',['mode'=>'create','debitRow'=>null,'creditRow'=>null,'accounts'=>$this->bankAccounts(),'action'=>route('store-panel.cash.transfers.store')]);
     }
 
     public function transferStore(Request $request)
     {
         $v = $request->validate([
-            'from_account_id' => ['required', 'exists:accounts,id', 'different:to_account_id'],
-            'to_account_id'   => ['required', 'exists:accounts,id'],
+            'from_account_id' => ['required', Account::existsRuleForCurrentStore(), 'different:to_account_id'],
+            'to_account_id'   => ['required', Account::existsRuleForCurrentStore()],
             'amount'          => ['required', 'numeric', 'min:0.01'],
             'tx_date'         => ['required', 'date'],
             'reference_no'    => ['nullable', 'string', 'max:80'],
             'remark'          => ['nullable', 'string', 'max:255'],
         ]);
+
+        $banks = $this->bankAccounts();
+        $this->assertAccountIn($v['from_account_id'], $banks, 'from_account_id', 'From Account must be a Bank account.');
+        $this->assertAccountIn($v['to_account_id'], $banks, 'to_account_id', 'To Account must be a Bank account.');
 
         DB::transaction(function () use ($v) {
             $ids = collect([(int) $v['from_account_id'], (int) $v['to_account_id']])->sort()->values();
@@ -480,7 +361,7 @@ class AccountCashController extends Controller
             ->where('dc', 'credit')
             ->firstOrFail();
 
-        $accounts = $this->accountsForSelect();
+        $accounts = $this->bankAccounts();
 
         return view('store-panel::account_cash.transfer_form', [
             'mode' => 'edit',
@@ -504,13 +385,17 @@ class AccountCashController extends Controller
             ->firstOrFail();
 
         $v = $request->validate([
-            'from_account_id' => ['required', 'exists:accounts,id', 'different:to_account_id'],
-            'to_account_id'   => ['required', 'exists:accounts,id'],
+            'from_account_id' => ['required', Account::existsRuleForCurrentStore(), 'different:to_account_id'],
+            'to_account_id'   => ['required', Account::existsRuleForCurrentStore()],
             'amount'          => ['required', 'numeric', 'min:0.01'],
             'tx_date'         => ['required', 'date'],
             'reference_no'    => ['nullable', 'string', 'max:80'],
             'remark'          => ['nullable', 'string', 'max:255'],
         ]);
+
+        $banks = $this->bankAccounts();
+        $this->assertAccountIn($v['from_account_id'], $banks, 'from_account_id', 'From Account must be a Bank account.');
+        $this->assertAccountIn($v['to_account_id'], $banks, 'to_account_id', 'To Account must be a Bank account.');
 
         DB::transaction(function () use ($v, $debitRow, $creditRow) {
             $ids = collect([
@@ -565,6 +450,12 @@ class AccountCashController extends Controller
 
             $ids = $rows->pluck('account_id')->unique()->sort()->values();
             Account::whereIn('id', $ids)->lockForUpdate()->get();
+
+            $debitRow = $rows->firstWhere('dc', 'debit');
+            if ($debitRow) {
+                app(\App\StorePanel\Services\Accounting\AccountingJournalService::class)
+                    ->void('cash_transfer', (int) $debitRow->id, 'posted', (int) $debitRow->store_id);
+            }
 
             AccountTransaction::where('type', 'transfer')
                 ->where('group_uuid', $group_uuid)

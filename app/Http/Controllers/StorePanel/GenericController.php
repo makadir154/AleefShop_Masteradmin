@@ -58,6 +58,10 @@ class GenericController extends Controller
 
     public function update(Request $request, Generic $generic)
     {
+        if ((int) $generic->store_id === 0) {
+            return response()->json(['ok' => false, 'message' => 'Shared generics are read-only. Create a store-specific record instead.'], 422);
+        }
+
         $data = $request->validate([
             'name' => ['required', 'string', 'max:180', Rule::unique('generics', 'name')->ignore($generic->id)],
             'description' => ['nullable', 'string'],
@@ -79,6 +83,10 @@ class GenericController extends Controller
 
     public function destroy(Generic $generic)
     {
+        if ((int) $generic->store_id === 0) {
+            return response()->json(['ok' => false, 'message' => 'Shared generics cannot be deleted.'], 422);
+        }
+
         if ($generic->medicines()->exists()) {
             return response()->json([
                 'ok' => false,

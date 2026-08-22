@@ -7,7 +7,6 @@ use App\Models\StorePanel\AccountTransaction;
 use App\Models\StorePanel\CourierPayment;
 use App\Models\StorePanel\CourierPaymentAllocation;
 use App\Models\StorePanel\CourierShipment;
-use App\Models\StorePanel\PaymentMethod;
 use App\StorePanel\Helpers\storeConfigHelper;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
@@ -17,7 +16,7 @@ class CourierPaymentPostingService
     public static function post(
         CourierShipment $shipment,
         float $amount,
-        string $method = 'cash',
+        int $accountId,
         ?string $reference = null,
         ?string $paymentDate = null,
         ?string $notes = null
@@ -34,7 +33,7 @@ class CourierPaymentPostingService
             ]);
         }
 
-        return DB::transaction(function () use ($shipment, $amount, $method, $reference, $paymentDate, $notes) {
+        return DB::transaction(function () use ($shipment, $amount, $accountId, $reference, $paymentDate, $notes) {
             $shipment = CourierShipment::query()->lockForUpdate()->findOrFail($shipment->id);
             self::recalculate($shipment);
             $shipment->refresh();
@@ -46,8 +45,8 @@ class CourierPaymentPostingService
                 ]);
             }
 
-            $normalized = self::normalizeMethod($method);
-            $account = self::resolveAccount($normalized);
+            $account = self::resolveAccount($accountId);
+            $normalized = self::methodFromAccount($account);
             $date = $paymentDate ?: now()->toDateString();
 
             $payment = CourierPayment::create([
@@ -115,45 +114,36 @@ class CourierPaymentPostingService
         ]);
     }
 
-    private static function normalizeMethod(string $method): string
+    private static function resolveAccount(int $accountId): Account
     {
-        $method = strtolower(trim($method));
-        return in_array($method, ['cash', 'bank', 'bkash', 'nagad', 'card', 'other'], true) ? $method : 'other';
-    }
+        $account = Account::query()
+            ->paymentTransaction()
+            ->with('method:id,name,code,type')
+            ->whereKey($accountId)
+            ->lockForUpdate()
+            ->first();
 
-    private static function resolveAccount(string $method): Account
-    {
-        $type = match ($method) {
-            'cash' => 'cash',
-            'bank' => 'bank',
-            'card' => 'card',
-            'bkash', 'nagad' => 'mobile',
-            default => 'other',
-        };
-
-        $methodIds = PaymentMethod::query()
-            ->where('is_active', 1)
-            ->where(function ($query) use ($method, $type) {
-                $query->whereRaw('LOWER(code) = ?', [$method])->orWhere('type', $type);
-            })
-            ->pluck('id');
-
-        $query = Account::query()
-            ->where('is_active', 1)
-            ->whereIn('payment_method_id', $methodIds)
-            ->orderByDesc('is_primary');
-
-        if (in_array($method, ['bkash', 'nagad'], true)) {
-            $query->orderByRaw("CASE WHEN LOWER(CONCAT(COALESCE(provider, ''), ' ', name)) LIKE ? THEN 0 ELSE 1 END", ['%' . $method . '%']);
-        }
-
-        $account = $query->orderBy('id')->lockForUpdate()->first();
         if (! $account) {
             throw ValidationException::withMessages([
-                'payment_method' => ["No active account is configured for {$method}."],
+                'payment_account_id' => ['Select a valid cash, bank or mobile bank account.'],
             ]);
         }
 
         return $account;
     }
+
+    private static function methodFromAccount(Account $account): string
+    {
+        $type = strtolower((string) ($account->method?->type ?: $account->type ?: ''));
+        $code = strtolower((string) ($account->method?->code ?: ''));
+        $provider = strtolower((string) ($account->provider ?: ''));
+        $haystack = trim($type.' '.$code.' '.$provider.' '.strtolower((string) $account->name));
+
+        if (str_contains($haystack, 'bkash')) return 'bkash';
+        if (str_contains($haystack, 'nagad')) return 'nagad';
+        if (str_contains($haystack, 'mobile') || str_contains($haystack, 'rocket')) return 'other';
+        if (str_contains($haystack, 'bank')) return 'bank';
+        return 'cash';
+    }
+
 }

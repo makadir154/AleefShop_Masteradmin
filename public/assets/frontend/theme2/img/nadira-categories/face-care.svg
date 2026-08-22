@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 1100">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#fff0f6"/><stop offset="1" stop-color="#f7b4ce"/></linearGradient>
+    <linearGradient id="b" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#ffffff"/><stop offset="1" stop-color="#f8d5e4"/></linearGradient>
+  </defs>
+  <rect width="900" height="1100" rx="60" fill="url(#bg)"/>
+  <circle cx="720" cy="180" r="120" fill="#fff" opacity=".38"/><circle cx="170" cy="900" r="150" fill="#fff" opacity=".25"/>
+  <g transform="translate(160 235)">
+    <rect x="95" y="140" width="230" height="430" rx="44" fill="url(#b)" stroke="#c73d73" stroke-width="12"/>
+    <rect x="140" y="65" width="140" height="105" rx="25" fill="#8b1f4c"/>
+    <rect x="425" y="235" width="180" height="335" rx="35" fill="#fff" stroke="#c73d73" stroke-width="12"/>
+    <rect x="458" y="175" width="114" height="75" rx="20" fill="#8b1f4c"/>
+    <circle cx="210" cy="350" r="62" fill="#f19ab9" opacity=".75"/>
+    <path d="M180 350c42-50 90-45 118 0-30 48-79 49-118 0Z" fill="#fff"/>
+    <path d="M482 370c35-55 78-55 110 0-33 48-78 48-110 0Z" fill="#f19ab9"/>
+  </g>
+  <text x="450" y="900" text-anchor="middle" font-family="Arial, sans-serif" font-size="78" font-weight="800" fill="#6f193e">FACE CARE</text>
+  <text x="450" y="970" text-anchor="middle" font-family="Arial, sans-serif" font-size="30" font-weight="600" fill="#9b5070">Nadira Shop</text>
+</svg>

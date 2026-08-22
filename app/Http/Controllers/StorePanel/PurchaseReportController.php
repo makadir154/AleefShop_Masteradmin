@@ -7,20 +7,19 @@ use App\Models\StorePanel\Supplier;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
+use App\StorePanel\Support\DateRangeFilter;
 
 class PurchaseReportController extends Controller
 {
     private function filters(Request $request): array
     {
-        $from = $request->get('from_date');
-        $to   = $request->get('to_date');
-
-        $fromDate = $from ? Carbon::parse($from)->startOfDay() : now()->startOfMonth();
-        $toDate   = $to ? Carbon::parse($to)->endOfDay() : now()->endOfDay();
+        $range = DateRangeFilter::from($request);
+        $fromDate = $range['from'];
+        $toDate = $range['to'];
 
         $supplierId = $request->get('supplier_id');
 
-        return [$fromDate, $toDate, $supplierId];
+        return [$fromDate, $toDate, $supplierId, $range];
     }
 
     private function baseQuery(Carbon $fromDate, Carbon $toDate, $supplierId)
@@ -33,7 +32,7 @@ class PurchaseReportController extends Controller
 
     public function index(Request $request)
     {
-        [$fromDate, $toDate, $supplierId] = $this->filters($request);
+        [$fromDate, $toDate, $supplierId, $range] = $this->filters($request);
 
         $suppliers = Supplier::orderBy('name')->get(['id', 'name']);
 
@@ -86,13 +85,14 @@ class PurchaseReportController extends Controller
             'avgOrder',
             'activeSuppliers',
             'bySupplier',
-            'recent'
-        ));
+            'recent',
+            'range'
+        ) + ['dateModes' => DateRangeFilter::modes()]);
     }
 
     public function print(Request $request)
     {
-        [$fromDate, $toDate, $supplierId] = $this->filters($request);
+        [$fromDate, $toDate, $supplierId, $range] = $this->filters($request);
 
         $suppliers = Supplier::orderBy('name')->get(['id', 'name']);
         $summaryQ = (clone $this->baseQuery($fromDate, $toDate, $supplierId));
@@ -139,13 +139,14 @@ class PurchaseReportController extends Controller
             'avgOrder',
             'activeSuppliers',
             'bySupplier',
-            'recent'
-        ));
+            'recent',
+            'range'
+        ) + ['dateModes' => DateRangeFilter::modes()]);
     }
 
     public function export(Request $request)
     {
-        [$fromDate, $toDate, $supplierId] = $this->filters($request);
+        [$fromDate, $toDate, $supplierId, $range] = $this->filters($request);
 
         $rows = $this->baseQuery($fromDate, $toDate, $supplierId)
             ->withCount('items')

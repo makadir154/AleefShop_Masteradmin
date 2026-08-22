@@ -2,7 +2,6 @@
 
 @section('content')
 <div class="flex-1 overflow-auto p-4 lg:p-8">
-    <meta name="csrf-token" content="{{ csrf_token() }}">
     <div class="max-w-7xl mx-auto space-y-6">
 
         <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">

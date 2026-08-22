@@ -12,10 +12,16 @@ class FoodSeeder extends Seeder
      *
      * @return void
      */
-    public function run()
+    public function run(): void
     {
+        if (! app()->environment(['local', 'testing'])) {
+            $this->command?->warn('FoodSeeder skipped outside local/testing.');
+
+            return;
+        }
+
         Item::factory()
-        ->count(10000)
-        ->create();
+            ->count(min(10000, max(0, (int) env('DEMO_ITEM_COUNT', 100))))
+            ->create();
     }
 }

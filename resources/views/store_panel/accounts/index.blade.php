@@ -1,402 +1,153 @@
 @extends('store-panel::layouts.app')
 
 @section('content')
-    <div class="flex-1 overflow-auto p-4 lg:p-8">
-        <meta name="csrf-token" content="{{ csrf_token() }}">
-
-        <div class="mx-auto space-y-6">
-
-            {{-- ================= Header ================= --}}
-            <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
-                <div>
-                    <h1 class="text-4xl font-bold tracking-tight text-gray-900">Accounts</h1>
-                    <p class="text-gray-500 mt-1">
-                        Manage accounts (Cash drawer, Bank, Card, bKash etc.)
-                    </p>
-                </div>
-                <button id="btnAdd"
-                    class="inline-flex items-center justify-center h-10 px-6 font-medium text-white bg-green-900 hover:bg-gray-800 transition">
-                    + Add Account
-                </button>
-            </div>
-
-            {{-- ================= Toolbar ================= --}}
-            <div class="border-2 border-gray-200 p-4 bg-white">
-                <div class="flex flex-col md:flex-row gap-3 md:items-center md:justify-between">
-                    <input id="search" type="text" placeholder="Search name / account no / provider..."
-                        class="w-full md:max-w-md h-10 px-3 border-2 border-gray-200 focus:border-gray-900 focus:outline-none">
-
-                    <div class="flex gap-2">
-                        <select id="methodFilter"
-                            class="h-10 px-3 border-2 border-gray-200 focus:border-gray-900 focus:outline-none">
-                            <option value="">All Methods</option>
-                            @foreach ($methods as $m)
-                                <option value="{{ $m->id }}">{{ $m->name }}</option>
-                            @endforeach
-                        </select>
-
-                        <select id="statusFilter"
-                            class="h-10 px-3 border-2 border-gray-200 focus:border-gray-900 focus:outline-none">
-                            <option value="">All Status</option>
-                            <option value="active">Active</option>
-                            <option value="inactive">Inactive</option>
-                        </select>
-                    </div>
-                </div>
-            </div>
-
-            {{-- ================= Table ================= --}}
-            <div class="border-2 border-gray-200 bg-white">
-                <div class="p-6 border-b border-gray-200 flex items-center justify-between">
-                    <h3 class="text-lg font-bold">Account List</h3>
-                    <div class="text-sm text-gray-500" id="totalTxt">0 items</div>
-                </div>
-
-                <div class="overflow-x-auto">
-                    <table class="w-full text-sm border border-2">
-                        <thead class="bg-gray-100 border-2 border-gray-200">
-                            <tr>
-                                <th class="px-4 py-3">#</th>
-                                <th class="px-4 py-3 text-left">Account</th>
-                                <th class="px-4 py-3 text-left">Method</th>
-                                <th class="px-4 py-3 text-left">Account No</th>
-                                <th class="px-4 py-3 text-left">Provider</th>
-                                <th class="px-4 py-3 text-right">Opening</th>
-                                <th class="px-4 py-3 text-right">Balance</th>
-                                <th class="px-4 py-3 text-center">Status</th>
-                                <th class="px-4 py-3 text-right">Action</th>
-                            </tr>
-                        </thead>
-                        <tbody  id="tbody"></tbody>
-                    </table>
-                </div>
-
-                <div class="p-4" id="pagination"></div>
-            </div>
+<div class="sp-compact-page mx-auto max-w-[1600px]">
+    <div class="sp-page-head flex flex-wrap items-center justify-between gap-2 mb-2">
+        <div>
+            <h1 class="font-black">Chart of Accounts</h1>
+            <p class="text-gray-500">Create and manage posting accounts by account section.</p>
+        </div>
+        <div class="flex flex-wrap gap-1">
+            <a href="{{ route('store-panel.accounting.journals.index') }}" class="sp-btn">Journal / Voucher</a>
+            <a href="{{ route('store-panel.accounting.reports.index') }}" class="sp-btn">Financial Reports</a>
+            <button type="button" class="sp-btn" onclick="openAccountModal()">+ Add Account</button>
         </div>
     </div>
 
-    {{-- ================= MODAL ================= --}}
-    <div id="modal" class="fixed inset-0 z-[9999] hidden">
-        {{-- overlay --}}
-        <div class="absolute inset-0 bg-black/40" id="overlay"></div>
+    @if(session('success'))<div class="border bg-green-50 p-2 text-green-800 mb-2">{{ session('success') }}</div>@endif
+    @if($errors->any())<div class="border bg-red-50 p-2 text-red-800 mb-2">{{ $errors->first() }}</div>@endif
 
-        {{-- container --}}
-        <div class="relative w-full h-full flex items-start justify-center p-4 overflow-y-auto">
-            <div class="w-full max-w-lg bg-white border-2 border-gray-200 shadow-xl max-h-[92vh] flex flex-col">
-
-                {{-- header --}}
-                <div class="p-4 border-b-2 border-gray-200 flex items-center justify-between shrink-0">
-                    <h3 id="modalTitle" class="font-bold text-lg">Add Account</h3>
-                    <button id="btnClose" class="p-2 hover:bg-gray-100">✕</button>
-                </div>
-
-                {{-- body (SCROLLABLE) --}}
-                <form id="form" class="p-4 space-y-4 overflow-y-auto">
-                    @csrf
-                    <input type="hidden" id="id">
-                    <input type="hidden" id="method" value="POST">
-
-                    <div>
-                        <label class="block text-sm font-medium mb-1">Payment Method</label>
-                        <select id="payment_method_id" class="w-full h-10 px-3 border-2 border-gray-200">
-                            <option value="">Select method</option>
-                            @foreach ($methods as $m)
-                                <option value="{{ $m->id }}">{{ $m->name }}</option>
-                            @endforeach
-                        </select>
-                        <p id="errPaymentMethod" class="text-sm text-red-600 hidden"></p>
-                    </div>
-
-                    <div>
-                        <label class="block text-sm font-medium mb-1">Account Name</label>
-                        <input id="name" class="w-full h-10 px-3 border-2 border-gray-200"
-                            placeholder="Main Cash / DBBL / bKash Personal">
-                        <p id="errName" class="text-sm text-red-600 hidden"></p>
-                    </div>
-
-                    <div class="grid grid-cols-2 gap-3">
-                        <div>
-                            <label class="block text-sm font-medium mb-1">Account No</label>
-                            <input id="account_no" class="w-full h-10 px-3 border-2 border-gray-200" placeholder="Optional">
-                            <p id="errAccountNo" class="text-sm text-red-600 hidden"></p>
-                        </div>
-                        <div>
-                            <label class="block text-sm font-medium mb-1">Provider</label>
-                            <input id="provider" class="w-full h-10 px-3 border-2 border-gray-200"
-                                placeholder="DBBL / VISA / bKash">
-                            <p id="errProvider" class="text-sm text-red-600 hidden"></p>
-                        </div>
-                    </div>
-
-                    <div>
-                        <label class="block text-sm font-medium mb-1">Opening Balance</label>
-                        <input id="opening_balance" type="number" step="0.01"
-                            class="w-full h-10 px-3 border-2 border-gray-200" value="0">
-                        <p id="errOpening" class="text-sm text-red-600 hidden"></p>
-                    </div>
-
-                    <div>
-                        <label class="block text-sm font-medium mb-1">Note</label>
-                        <input id="note" class="w-full h-10 px-3 border-2 border-gray-200" placeholder="Optional note">
-                        <p id="errNote" class="text-sm text-red-600 hidden"></p>
-                    </div>
-
-                    {{-- ✅ Primary Account --}}
-                    <div class="border-2 border-gray-200 p-3">
-                        <label class="flex items-center gap-3 cursor-pointer">
-                            <input id="is_primary" type="checkbox" class="h-5 w-5">
-                            <span class="text-sm font-medium">
-                                Primary Account
-                                <span class="text-xs text-gray-500">(Only one account can be primary)</span>
-                            </span>
-                        </label>
-
-                        <div id="primaryHint" class="hidden text-xs text-amber-700 mt-2">
-                            If you set this as primary, all other accounts will be unset automatically.
-                        </div>
-                    </div>
-
-                    <div>
-                        <label class="block text-sm font-medium mb-1">Status</label>
-                        <select id="status" class="w-full h-10 px-3 border-2 border-gray-200">
-                            <option value="active">Active</option>
-                            <option value="inactive">Inactive</option>
-                        </select>
-                        <p id="errStatus" class="text-sm text-red-600 hidden"></p>
-                    </div>
-
-                    <div class="flex justify-end gap-2 pt-4 border-t">
-                        <button type="button" id="btnCancel" class="h-10 px-5 border-2 border-gray-900 bg-white">
-                            Cancel
-                        </button>
-                        <button type="submit" class="h-10 px-5 bg-green-900 text-white">
-                            Save
-                        </button>
-                    </div>
-                </form>
-            </div>
-        </div>
+    <div class="flex flex-wrap gap-1 mb-2" id="tabs">
+        @foreach($tabs as $key=>$label)
+            <button type="button" data-tab="{{ $key }}" class="coa-tab sp-btn {{ $loop->first ? 'is-active' : '' }}">{{ $label }}</button>
+        @endforeach
     </div>
 
-    {{-- ================= Toast ================= --}}
-    <div id="toastContainer" class="fixed bottom-4 right-4 z-[60] space-y-2"></div>
+    @php
+        $groupPresets = [
+            'GROUP-ASSET-CASH' => ['label'=>'Cash','type'=>'cash','method'=>'cash'],
+            'GROUP-ASSET-BANK' => ['label'=>'Bank','type'=>'bank','method'=>'bank'],
+            'GROUP-ASSET-MOBILE' => ['label'=>'Mobile Bank','type'=>'asset','method'=>'mobile'],
+            'GROUP-ASSET-CARD' => ['label'=>'Card / Gateway','type'=>'asset','method'=>'card'],
+            'GROUP-ASSET-RECEIVABLE' => ['label'=>'Receivable','type'=>'asset','method'=>''],
+            'GROUP-ASSET-EQUIPMENT' => ['label'=>'Equipment','type'=>'asset','method'=>''],
+            'GROUP-ASSET-INVENTORY' => ['label'=>'Inventory','type'=>'asset','method'=>''],
+            'GROUP-ASSET-STAFF' => ['label'=>'Staff Advance','type'=>'asset','method'=>''],
+            'GROUP-LIABILITY-PAYABLE' => ['label'=>'Payable','type'=>'liability','method'=>''],
+            'GROUP-LIABILITY-TAX' => ['label'=>'Tax','type'=>'liability','method'=>''],
+            'GROUP-EQUITY' => ['label'=>'Equity','type'=>'equity','method'=>''],
+            'GROUP-INCOME-SALES' => ['label'=>'Sales Income','type'=>'income','method'=>''],
+            'GROUP-INCOME-COURIER' => ['label'=>'Courier Income','type'=>'income','method'=>''],
+            'GROUP-INCOME-OTHER' => ['label'=>'Other Income','type'=>'income','method'=>''],
+            'GROUP-EXPENSE-GENERAL' => ['label'=>'Expense','type'=>'expense','method'=>''],
+            'GROUP-EXPENSE-PURCHASE' => ['label'=>'Purchase Expense','type'=>'expense','method'=>''],
+            'GROUP-EXPENSE-COS' => ['label'=>'Cost of Sales','type'=>'expense','method'=>''],
+            'GROUP-EXPENSE-INVENTORY' => ['label'=>'Inventory Expense','type'=>'expense','method'=>''],
+        ];
+    @endphp
+
+    @foreach($tabs as $tabKey=>$tabLabel)
+        <div data-panel="{{ $tabKey }}" class="coa-panel {{ $loop->first ? '' : 'hidden' }} space-y-2">
+            @foreach($groups[$tabKey] as $group)
+                @php $preset = $groupPresets[$group->code] ?? ['label'=>$group->name,'type'=>$group->type,'method'=>'']; @endphp
+                <section class="coa-group border bg-white">
+                    <div class="coa-group-head flex items-center justify-between gap-2 px-2 py-1.5 text-white">
+                        <strong>{{ $group->name }}</strong>
+                        <span>Current Balance</span>
+                    </div>
+                    <div class="overflow-x-auto">
+                        <table class="w-full coa-table">
+                            <tbody>
+                            @forelse($group->children as $a)
+                                <tr>
+                                    <td class="font-medium">{{ $a->name }} @if($a->account_no)<span class="text-gray-500">({{ $a->account_no }})</span>@endif</td>
+                                    <td class="text-gray-500">{{ $a->code }}</td>
+                                    <td class="text-right font-bold">{{ number_format((float)$a->current_balance,2) }}</td>
+                                    <td class="text-right whitespace-nowrap">
+                                        <a href="{{ route('store-panel.accounts.ledger',$a) }}" class="coa-action" title="Ledger">Ledger</a>
+                                        @if(!$a->is_system)
+                                            <button type="button" class="edit-account coa-action" data-account="{{ base64_encode(json_encode(['id'=>$a->id,'parent_id'=>$a->parent_id,'payment_method_id'=>$a->payment_method_id,'name'=>$a->name,'type'=>$a->type,'account_no'=>$a->account_no,'provider'=>$a->provider,'note'=>$a->note,'status'=>$a->status])) }}">Edit</button>
+                                            <form method="POST" action="{{ route('store-panel.accounts.destroy',$a) }}" class="inline" onsubmit="return confirm('Delete this ledger account?')">@csrf @method('DELETE')<button type="submit" class="coa-action">Delete</button></form>
+                                        @endif
+                                    </td>
+                                </tr>
+                            @empty
+                                <tr><td colspan="4" class="text-gray-500">No posting account in this section.</td></tr>
+                            @endforelse
+                            </tbody>
+                        </table>
+                    </div>
+                    @if($group->code !== 'GROUP-ASSET-CASH' || $group->children->isEmpty())
+                        <div class="px-2 py-1.5 border-t">
+                            <button type="button" class="sp-btn add-group-account"
+                                data-parent="{{ $group->id }}"
+                                data-type="{{ $preset['type'] }}"
+                                data-method-type="{{ $preset['method'] }}"
+                                data-label="{{ $preset['label'] }}">+ Add New {{ $preset['label'] }}</button>
+                        </div>
+                    @endif
+                </section>
+            @endforeach
+        </div>
+    @endforeach
+</div>
+
+<div id="accountModal" class="fixed inset-0 z-[9999] hidden bg-black/40 p-3 overflow-y-auto">
+    <div class="sp-modal-dialog mx-auto mt-8 w-full max-w-[980px] overflow-hidden rounded-xl bg-white border shadow-xl">
+        <form method="POST" id="accountForm" action="{{ route('store-panel.accounts.store') }}">
+            @csrf
+            <input type="hidden" name="_method" id="accountMethod" value="POST">
+            <input type="hidden" name="account_kind" value="ledger">
+            <div class="flex items-center justify-between border-b px-3 py-2"><strong id="accountTitle">Add Account</strong><button type="button" class="sp-btn" onclick="closeAccountModal()">Close</button></div>
+            <div class="grid md:grid-cols-2 gap-x-5 gap-y-3 p-5 coa-account-form">
+                <div class="coa-form-field"><label>Account Section</label><select name="parent_id" id="a_parent" required>@foreach($parents as $p)<option value="{{ $p->id }}">{{ $p->name }}</option>@endforeach</select></div>
+                <div class="coa-form-field"><label>Account Type</label><select name="type" id="a_type" required>@foreach(['asset'=>'Asset','cash'=>'Cash','bank'=>'Bank','liability'=>'Liability','equity'=>'Equity','income'=>'Income','expense'=>'Expense'] as $k=>$v)<option value="{{ $k }}">{{ $v }}</option>@endforeach</select></div>
+                <div class="coa-form-field"><label>Account Name</label><input name="name" id="a_name" required></div>
+                <div class="coa-form-field"><label>Account Code</label><input name="code" id="a_code" placeholder="Auto if blank"></div>
+                <div class="coa-form-field"><label>Payment Method</label><select name="payment_method_id" id="a_method"><option value="">Not linked</option>@foreach($methods as $m)<option value="{{ $m->id }}" data-type="{{ strtolower((string)$m->type) }}" data-code="{{ strtolower((string)$m->code) }}">{{ $m->name }}</option>@endforeach</select></div>
+                <div class="coa-form-field"><label>Account / Mobile No.</label><input name="account_no" id="a_no"></div>
+                <div class="coa-form-field"><label>Bank / Provider</label><input name="provider" id="a_provider"></div>
+                <div class="coa-form-field" id="openingWrap"><label>Opening Balance</label><input name="opening_balance" id="a_opening" type="number" step="0.01" value="0"></div>
+                <div class="coa-form-field"><label>Status</label><select name="status" id="a_status"><option value="active">Active</option><option value="inactive">Inactive</option></select></div>
+                <div class="coa-form-field"><label>Note</label><input name="note" id="a_note"></div>
+            </div>
+            <div class="flex justify-end gap-1 border-t p-2"><button type="button" class="sp-btn" onclick="closeAccountModal()">Cancel</button><button type="submit" class="sp-btn">Save Account</button></div>
+        </form>
+    </div>
+</div>
 @endsection
 
-
 @push('style')
-    <style>
-        .toast {
-            padding: 10px 12px;
-            border: 2px solid #e5e7eb;
-            background: #fff;
-            font-size: 14px
-        }
-
-        .toast--success {
-            border-color: #16a34a
-        }
-
-        .toast--error {
-            border-color: #ef4444
-        }
-    </style>
+<style>
+.coa-group-head{background:#107980}.coa-table td{border:1px solid #d8e0e0;padding:5px 7px}.coa-table td:nth-child(1){width:38%}.coa-table td:nth-child(2){width:26%}.coa-table td:nth-child(3){width:18%}.coa-action{display:inline-flex;align-items:center;height:26px;padding:2px 6px;border:1px solid #107980;color:#107980;background:#fff;font-weight:700;margin-left:2px}.coa-action:hover{background:#107980;color:#fff}.coa-tab.is-active{background:#107980!important;color:#fff!important}
+.coa-form-field label{display:block;margin-bottom:6px;font-size:12px;font-weight:800;color:#334155}.coa-form-field input,.coa-form-field select{display:block;width:100%;height:42px;border:1px solid #cbd5e1;border-radius:7px;background:#fff;padding:0 12px;line-height:42px}.coa-form-field input:focus,.coa-form-field select:focus{outline:2px solid rgba(16,121,128,.18);border-color:#107980}.coa-account-form .search-select{width:100%}
+</style>
 @endpush
 
 @push('script')
-    <script>
-        (function() {
-            $.ajaxSetup({
-                headers: {
-                    "X-CSRF-TOKEN": $('meta[name="csrf-token"]').attr("content")
-                }
-            });
-
-            const $tbody = $("#tbody");
-            const $pagination = $("#pagination");
-            const $totalTxt = $("#totalTxt");
-            const $modal = $("#modal");
-
-            function showToast(msg, type = "success") {
-                const $c = $("#toastContainer");
-                const $t = $('<div class="toast"></div>')
-                    .addClass(type === "error" ? "toast--error" : "toast--success")
-                    .text(msg);
-                $c.append($t);
-                setTimeout(() => $t.fadeOut(200, () => $t.remove()), 2500);
-            }
-
-            function clearErrors() {
-                $("#errPaymentMethod,#errName,#errAccountNo,#errProvider,#errOpening,#errNote,#errStatus")
-                    .addClass("hidden").text("");
-            }
-
-            function openModal(mode = "create", row = null) {
-                clearErrors();
-
-                if (mode === "create") {
-                    $("#modalTitle").text("Add Account");
-                    $("#id").val("");
-                    $("#method").val("POST");
-                    $("#payment_method_id").val("");
-                    $("#name").val("");
-                    $("#account_no").val("");
-                    $("#provider").val("");
-                    $("#opening_balance").val("0");
-                    $("#note").val("");
-                    $("#is_primary").prop("checked", false);
-                    $("#primaryHint").addClass("hidden");
-                    $("#status").val("active");
-                } else {
-                    $("#modalTitle").text("Edit Account");
-                    $("#id").val(row.id);
-                    $("#method").val("PUT");
-                    $("#payment_method_id").val(row.payment_method_id);
-                    $("#name").val(row.name);
-                    $("#account_no").val(row.account_no || "");
-                    $("#provider").val(row.provider || "");
-                    $("#opening_balance").val(row.opening_balance ?? 0);
-                    $("#note").val(row.note || "");
-
-                    // ✅ primary
-                    $("#is_primary").prop("checked", !!row.is_primary);
-                    $("#primaryHint").toggleClass("hidden", !row.is_primary);
-
-                    // ✅ status must be "active" / "inactive" from data-row
-                    $("#status").val(row.status || "active");
-                }
-
-                $modal.removeClass("hidden");
-            }
-
-            function closeModal() {
-                $modal.addClass("hidden");
-            }
-
-            async function load(pageUrl = null) {
-                const q = $("#search").val().trim();
-                const payment_method_id = $("#methodFilter").val();
-                const status = $("#statusFilter").val();
-                const url = pageUrl ?? "{{ route('store-panel.accounts.fetch') }}";
-
-                const res = await $.get(url, {
-                    q,
-                    payment_method_id,
-                    status
-                });
-                if (res.ok) {
-                    $tbody.html(res.rows_html);
-                    $pagination.html(res.pagination_html);
-                    $totalTxt.text(res.total + " items");
-                }
-            }
-
-            // events
-            $("#btnAdd").on("click", () => openModal("create"));
-            $("#btnClose,#btnCancel,#overlay").on("click", closeModal);
-
-            // show hint when user checks primary
-            $("#is_primary").on("change", function() {
-                $("#primaryHint").toggleClass("hidden", !$(this).is(":checked"));
-            });
-
-            let t = null;
-            $("#search").on("input", function() {
-                clearTimeout(t);
-                t = setTimeout(() => load(), 250);
-            });
-
-            $("#methodFilter,#statusFilter").on("change", () => load());
-
-            // pagination
-            $(document).on("click", "[data-page]", function(e) {
-                e.preventDefault();
-                load($(this).attr("href"));
-            });
-
-            // edit
-            $(document).on("click", "[data-edit]", function() {
-                const row = $(this).data("row");
-                openModal("edit", row);
-            });
-
-            // delete
-            $(document).on("click", "[data-delete]", async function() {
-                const id = $(this).data("id");
-                const name = $(this).data("name");
-                if (!confirm(`Delete "${name}"?`)) return;
-
-                try {
-                    const url = "{{ route('store-panel.accounts.index') }}/" + id;
-                    const res = await $.ajax({
-                        url,
-                        type: "DELETE"
-                    });
-                    if (res.ok) {
-                        showToast(res.message, "success");
-                        load();
-                    }
-                } catch (err) {
-                    showToast(err.responseJSON?.message || err.responseJSON?.errors?.account?.[0] || "Delete failed.", "error");
-                }
-            });
-
-            // submit
-            $("#form").on("submit", async function(e) {
-                e.preventDefault();
-                clearErrors();
-
-                const id = $("#id").val();
-                const method = $("#method").val();
-
-                const payload = {
-                    payment_method_id: $("#payment_method_id").val(),
-                    name: $("#name").val().trim(),
-                    account_no: $("#account_no").val().trim(),
-                    provider: $("#provider").val().trim(),
-                    opening_balance: $("#opening_balance").val(),
-                    note: $("#note").val().trim(),
-                    status: $("#status").val(),
-                    is_primary: $("#is_primary").is(":checked") ? 1 : 0,
-                };
-
-                try {
-                    let url = "{{ route('store-panel.accounts.store') }}";
-                    let type = "POST";
-                    if (method === "PUT") {
-                        url = "{{ route('store-panel.accounts.index') }}/" + id;
-                        type = "PUT";
-                    }
-
-                    const res = await $.ajax({
-                        url,
-                        type,
-                        data: payload
-                    });
-                    if (res.ok) {
-                        showToast(res.message, "success");
-                        closeModal();
-                        load();
-                    }
-                } catch (xhr) {
-                    if (xhr.status === 422) {
-                        const e = xhr.responseJSON?.errors || {};
-                        if (e.payment_method_id) $("#errPaymentMethod").removeClass("hidden").text(e
-                            .payment_method_id[0]);
-                        if (e.name) $("#errName").removeClass("hidden").text(e.name[0]);
-                        if (e.account_no) $("#errAccountNo").removeClass("hidden").text(e.account_no[0]);
-                        if (e.provider) $("#errProvider").removeClass("hidden").text(e.provider[0]);
-                        if (e.opening_balance) $("#errOpening").removeClass("hidden").text(e
-                            .opening_balance[0]);
-                        if (e.note) $("#errNote").removeClass("hidden").text(e.note[0]);
-                        if (e.status) $("#errStatus").removeClass("hidden").text(e.status[0]);
-                        return;
-                    }
-                    showToast("Save failed.", "error");
-                }
-            });
-
-            load();
-        })();
-    </script>
+<script>
+const accountModal=document.getElementById('accountModal'), accountForm=document.getElementById('accountForm'), accountBase=`{{ route('store-panel.accounts.index') }}`;
+function methodByType(type){const options=[...document.getElementById('a_method').options];const found=options.find(o=>o.dataset.type===type||o.dataset.code===type);return found?found.value:''}
+function openAccountModal(a=null,preset={}){
+    accountModal.classList.remove('hidden');
+    document.getElementById('accountTitle').textContent=a?'Edit Account':`Add ${preset.label||'Account'}`;
+    accountForm.action=a?`${accountBase}/${a.id}`:`{{ route('store-panel.accounts.store') }}`;
+    document.getElementById('accountMethod').value=a?'PUT':'POST';
+    document.getElementById('a_parent').value=a?.parent_id||preset.parent||document.getElementById('a_parent').value;
+    document.getElementById('a_type').value=a?.type||preset.type||'asset';
+    document.getElementById('a_name').value=a?.name||'';
+    document.getElementById('a_code').value=''; document.getElementById('a_code').disabled=!!a;
+    document.getElementById('a_method').value=a?.payment_method_id||methodByType(preset.methodType||'');
+    document.getElementById('a_no').value=a?.account_no||''; document.getElementById('a_provider').value=a?.provider||'';
+    document.getElementById('a_status').value=a?.status||'active'; document.getElementById('a_note').value=a?.note||'';
+    document.getElementById('a_opening').value='0'; document.getElementById('openingWrap').classList.toggle('hidden',!!a);
+    window.enhanceSelects?.(accountForm);
+    accountForm.querySelectorAll('select').forEach(s=>s.dispatchEvent(new Event('sync')));
+}
+function closeAccountModal(){accountModal.classList.add('hidden')}
+document.querySelectorAll('.add-group-account').forEach(b=>b.addEventListener('click',()=>openAccountModal(null,{parent:b.dataset.parent,type:b.dataset.type,methodType:b.dataset.methodType,label:b.dataset.label})));
+document.querySelectorAll('.edit-account').forEach(b=>b.addEventListener('click',()=>openAccountModal(JSON.parse(atob(b.dataset.account)))));
+document.querySelectorAll('.coa-tab').forEach(b=>b.addEventListener('click',()=>{document.querySelectorAll('.coa-tab').forEach(x=>x.classList.remove('is-active'));b.classList.add('is-active');document.querySelectorAll('.coa-panel').forEach(p=>p.classList.toggle('hidden',p.dataset.panel!==b.dataset.tab));}));
+@if($errors->any()) openAccountModal(); @endif
+</script>
 @endpush

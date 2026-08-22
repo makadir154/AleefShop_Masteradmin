@@ -1,5 +1,7 @@
 @php
     use Illuminate\Support\Facades\Route;
+    use App\Http\Middleware\StorePanel\CheckPermission;
+    use App\StorePanel\Support\RapidReportCatalog;
 
     /**
      * Match the current named route against one or more route patterns.
@@ -35,14 +37,53 @@
     };
 
     /**
-     * Return only links whose named route exists.
-     * This prevents RouteNotFoundException when a module is disabled or not installed.
+     * Hide links that do not exist or that the current employee cannot read.
+     * Permission metadata is read directly from each named route so sidebar ACLs
+     * stay in sync with CheckPermission middleware instead of duplicating a map.
      */
-    $visibleItems = static function (array $items): array {
+    $routeIsAllowed = static function (string $name): bool {
+        $name = str_starts_with($name, 'store-panel.') ? $name : 'store-panel.' . $name;
+        if (! Route::has($name)) {
+            return false;
+        }
+
+        if (\App\StorePanel\Helpers\storeConfigHelper::isAdmin() || \App\StorePanel\Helpers\storeConfigHelper::vendor()) {
+            return true;
+        }
+
+        $route = Route::getRoutes()->getByName($name);
+        if (! $route) {
+            return false;
+        }
+
+        // Do not call gatherMiddleware() while rendering the sidebar. It can
+        // instantiate route controllers and turn one optional/broken controller
+        // into a 500 error on every StorePanel page. Group/route middleware is
+        // already available in the route action without controller resolution.
+        try {
+            $middlewareList = (array) ($route->getAction('middleware') ?? []);
+            foreach ($middlewareList as $middleware) {
+                $prefix = CheckPermission::class . ':';
+                if (is_string($middleware) && str_starts_with($middleware, $prefix)) {
+                    $permissions = array_values(array_filter(explode(',', substr($middleware, strlen($prefix)))));
+                    if (! method_exists(CheckPermission::class, 'canViewCurrentActor')) {
+                        return false;
+                    }
+                    return app(CheckPermission::class)->canViewCurrentActor($permissions);
+                }
+            }
+        } catch (\Throwable $e) {
+            // Navigation must never make the entire StorePanel unavailable.
+            return false;
+        }
+
+        return true;
+    };
+
+    $visibleItems = static function (array $items) use ($routeIsAllowed): array {
         return array_values(array_filter(
             $items,
-            static fn (array $item): bool => isset($item['route'])
-                && Route::has(str_starts_with($item['route'], 'store-panel.') ? $item['route'] : 'store-panel.' . $item['route'])
+            static fn (array $item): bool => isset($item['route']) && $routeIsAllowed($item['route'])
         ));
     };
 
@@ -91,7 +132,14 @@
             'icon' => 'truck',
             'items' => [
                 ['label' => 'Supplier List', 'route' => 'suppliers.index', 'active' => 'suppliers.*'],
-                ['label' => 'Supplier Payments', 'route' => 'supplier_payments.index', 'active' => 'supplier_payments.*'],
+            ],
+        ],
+        [
+            'label' => 'Payments',
+            'icon' => 'badge-dollar-sign',
+            'items' => [
+                ['label' => 'Supplier Payment', 'route' => 'supplier_payments.index', 'active' => 'supplier_payments.*'],
+                ['label' => 'Customer Payment', 'route' => 'customer_payments.index', 'active' => 'customer_payments.*'],
             ],
         ],
         [
@@ -108,10 +156,10 @@
             'icon' => 'shopping-bag',
             'items' => [
                 ['label' => 'POS', 'route' => 'pos.index', 'active' => 'pos.*'],
-                ['label' => 'Sales List', 'route' => 'sales.index', 'active' => 'sales.*'],
                 ['label' => 'Online Orders', 'route' => 'online-orders.index', 'active' => 'online-orders.*'],
+                ['label' => 'Sales List', 'route' => 'sales.index', 'active' => 'sales.*'],
                 ['label' => 'POS Registers', 'route' => 'pos-registers.index', 'active' => 'pos-registers.index'],
-                ['label' => 'Cash Register Sessions', 'route' => 'pos-registers.sessions', 'active' => 'pos-registers.sessions*'],
+                ['label' => 'Register Sessions', 'route' => 'pos-registers.sessions', 'active' => 'pos-registers.sessions'],
                 ['label' => 'POS Return', 'route' => 'pos_return.screen', 'active' => 'pos_return.*'],
                 ['label' => 'Sale Returns', 'route' => 'sale_returns.index', 'active' => 'sale_returns.*'],
             ],
@@ -120,8 +168,9 @@
             'label' => 'Restaurant',
             'icon' => 'utensils',
             'items' => [
+                ['label' => 'Restaurant Menus', 'route' => 'restaurant.menus.index', 'active' => 'restaurant.menus.*'],
                 [
-                    'label' => 'POS',
+                    'label' => 'Order POS',
                     'route' => 'restaurant.pos.order',
                     'active' => [
                         'restaurant.pos.order',
@@ -135,11 +184,11 @@
                 ],
                 ['label' => 'Kitchen Screen', 'route' => 'restaurant.pos.kitchen', 'active' => ['restaurant.pos.kitchen', 'restaurant.pos.kitchen.*']],
                 ['label' => 'Ongoing Orders', 'route' => 'restaurant.pos.ongoing', 'active' => ['restaurant.pos.ongoing', 'restaurant.pos.ongoing.*']],
+                ['label' => 'Online Orders', 'route' => 'online-orders.index', 'active' => 'online-orders.*'],
                 ['label' => 'Food Orders', 'route' => 'restaurant.orders.index', 'active' => 'restaurant.orders.*'],
                 ['label' => 'Restaurant Tables', 'route' => 'restaurant.tables.index', 'active' => 'restaurant.tables.*'],
                 ['label' => 'Kitchen Production', 'route' => 'kitchen_production.index', 'active' => 'kitchen_production.*'],
                 ['label' => 'Restaurant Settings', 'route' => 'restaurant-settings.edit', 'active' => 'restaurant-settings.*'],
-                ['label' => 'Production Report', 'route' => 'production.report', 'active' => 'production.*'],
             ],
         ],
         [
@@ -147,6 +196,7 @@
             'icon' => 'pill',
             'items' => [
                 ['label' => 'POS', 'route' => 'pharmacy.pos', 'active' => 'pharmacy.*'],
+                ['label' => 'Online Orders', 'route' => 'online-orders.index', 'active' => 'online-orders.*'],
                 ['label' => 'Medicine Forms', 'route' => 'medicin-forms.index', 'active' => 'medicin-forms.*'],
                 ['label' => 'Generic Medicines', 'route' => 'generics.index', 'active' => 'generics.*'],
             ],
@@ -180,8 +230,6 @@
             'icon' => 'shopping-cart',
             'items' => [
                 ['label' => 'Dashboard', 'route' => 'ecommerce.dashboard', 'active' => 'ecommerce.dashboard'],
-                ['label' => 'Products', 'route' => 'ecommerce.products.index', 'active' => 'ecommerce.products.*'],
-                ['label' => 'Categories', 'route' => 'ecommerce.categories.index', 'active' => 'ecommerce.categories.*'],
                 ['label' => 'Orders', 'route' => 'ecommerce.orders.index', 'active' => 'ecommerce.orders.*'],
                 ['label' => 'Coupons', 'route' => 'ecommerce.coupons.index', 'active' => 'ecommerce.coupons.*'],
                 ['label' => 'Banners', 'route' => 'ecommerce.banners.index', 'active' => 'ecommerce.banners.*'],
@@ -196,12 +244,12 @@
             'icon' => 'wallet',
             'items' => [
                 ['label' => 'Payment Methods', 'route' => 'payment_methods.index', 'active' => 'payment_methods.*'],
-                ['label' => 'Accounts', 'route' => 'accounts.index', 'active' => 'accounts.*'],
+                ['label' => 'Chart of Accounts', 'route' => 'accounts.index', 'active' => 'accounts.*'],
+                ['label' => 'Journal / Voucher', 'route' => 'accounting.journals.index', 'active' => 'accounting.journals.*'],
                 ['label' => 'Cash Ledger', 'route' => 'cash.ledger', 'active' => 'cash.ledger'],
-                ['label' => 'Cash Deposits', 'route' => 'cash.deposits.index', 'active' => 'cash.deposits.*'],
-                ['label' => 'Cash Withdrawals', 'route' => 'cash.withdraws.index', 'active' => 'cash.withdraws.*'],
-                ['label' => 'Cash Transfers', 'route' => 'cash.transfers.index', 'active' => 'cash.transfers.*'],
-                ['label' => 'Expense Types', 'route' => 'expense_types.index', 'active' => 'expense_types.*'],
+                ['label' => 'Deposit (Cash/Mobile → Bank)', 'route' => 'cash.deposits.index', 'active' => 'cash.deposits.*'],
+                ['label' => 'Withdraw (Bank → Cash/Mobile)', 'route' => 'cash.withdraws.index', 'active' => 'cash.withdraws.*'],
+                ['label' => 'Bank Transfers', 'route' => 'cash.transfers.index', 'active' => 'cash.transfers.*'],
                 ['label' => 'Expenses', 'route' => 'expenses.index', 'active' => 'expenses.*'],
             ],
         ],
@@ -220,17 +268,19 @@
             'label' => 'Administration',
             'icon' => 'shield',
             'items' => [
-                ['label' => 'My Subscription', 'route' => 'subscription.index', 'active' => 'subscription.*'],
-                ['label' => 'Activity Log', 'route' => 'activity.index', 'active' => 'activity.*'],
                 ['label' => 'Point Wallet', 'route' => 'point-wallet.index', 'active' => 'point-wallet.*'],
+                ['label' => 'Subscription', 'route' => 'subscription.index', 'active' => 'subscription.*'],
                 ['label' => 'Store Configuration', 'route' => 'store-settings.edit', 'active' => 'store-settings.*'],
+                ['label' => 'VAT Configuration', 'route' => 'vat-settings.edit', 'active' => 'vat-settings.*'],
                 ['label' => 'Switch Store', 'route' => 'store-context.index', 'active' => 'store-context.*'],
+                ['label' => 'Activity Log', 'route' => 'activity-logs.index', 'active' => 'activity-logs.*'],
             ],
         ],
         [
             'label' => 'Reports',
             'icon' => 'bar-chart-3',
             'items' => [
+                ['label' => 'All Rapid Reports', 'route' => 'rapid_reports.show', 'active' => 'rapid_reports.*'],
                 ['label' => 'Stock Report', 'route' => 'stock-report.index', 'active' => 'stock-report.*'],
                 ['label' => 'Sales Report', 'route' => 'reports.sales.index', 'active' => 'reports.sales.*'],
                 ['label' => 'Purchase Report', 'route' => 'purchase-report.index', 'active' => 'purchase-report.*'],
@@ -243,14 +293,38 @@
                 ['label' => 'Daily Closing', 'route' => 'reports.closing.index', 'active' => 'reports.closing.*'],
                 ['label' => 'Profit Report', 'route' => 'profit-report.index', 'active' => 'profit-report.*'],
                 ['label' => 'Asset Value', 'route' => 'reports.asset_value.index', 'active' => 'reports.asset_value.*'],
+                ['label' => 'Financial Reports', 'route' => 'accounting.reports.index', 'active' => 'accounting.reports.*'],
                 ['label' => 'Balance Sheet', 'route' => 'reports.balance_sheet.index', 'active' => 'reports.balance_sheet.*'],
             ],
         ],
     ];
 
     $moduleType = \App\StorePanel\Helpers\storeConfigHelper::moduleType();
+
+    // Restaurant stores use Menu/Order/Kitchen workflows, not the generic retail Sales/POS workflow.
+    if ($moduleType === 'restaurant') {
+        foreach ($sidebarGroups as &$restaurantGroup) {
+            if (($restaurantGroup['key'] ?? null) === 'product') {
+                $restaurantGroup['label'] = 'Ingredients & Products';
+            }
+            if (($restaurantGroup['label'] ?? '') === 'Reports') {
+                $restaurantGroup['items'] = [
+                    ['label' => 'Restaurant Reports', 'route' => 'restaurant.reports.index', 'active' => 'restaurant.reports.*'],
+                ];
+            }
+        }
+        unset($restaurantGroup);
+        $sidebarGroups = array_values(array_filter($sidebarGroups, static fn (array $group): bool => ($group['label'] ?? '') !== 'Sales & POS'));
+    }
+
+    if ($moduleType === 'ecommerce') {
+        $sidebarGroups = array_values(array_filter(
+            $sidebarGroups,
+            static fn (array $group): bool => ($group['label'] ?? '') !== 'Sales & POS'
+        ));
+    }
+
     $specialGroups = [
-        'Sales & POS' => ['grocery', 'food', 'b2b', 'ecommerce'],
         'Restaurant' => ['restaurant'],
         'Pharmacy' => ['pharmacy'],
         'Courier Service' => ['courier'],
@@ -285,6 +359,13 @@
         unset($group);
     }
 
+    try {
+        $rapidReportGroups = class_exists(RapidReportCatalog::class) ? RapidReportCatalog::groups() : [];
+    } catch (\Throwable $e) {
+        $rapidReportGroups = [];
+    }
+    $activeRapidReport = (string) request()->route('report', '');
+
     $sidebarUser = \App\StorePanel\Helpers\storeConfigHelper::actor();
     $sidebarStore = \App\StorePanel\Helpers\storeConfigHelper::store();
     $sidebarLoggedIn = \App\StorePanel\Helpers\storeConfigHelper::authenticated();
@@ -312,10 +393,13 @@
         @foreach ($sidebarGroups as $group)
             @php
                 $items = $visibleItems($group['items']);
-                $open = $groupIsOpen($items);
+                $isReportsGroup = ($group['label'] ?? '') === 'Reports';
+                $showRapidReports = $isReportsGroup && $moduleType !== 'restaurant';
+                $rapidOpen = $showRapidReports && request()->routeIs('store-panel.rapid_reports.*');
+                $open = $groupIsOpen($items) || $rapidOpen;
             @endphp
 
-            @if (count(($items) ?? []) > 0)
+            @if (count(($items) ?? []) > 0 || ($showRapidReports && $routeIsAllowed('rapid_reports.show')))
                 <div class="sidebar-group {{ $open ? 'open' : '' }}" data-open="{{ $open ? 1 : 0 }}">
                     <button type="button"
                         class="sidebar-toggle w-full flex items-center justify-between gap-3 px-4 py-3 text-sm font-bold transition-colors rounded-md {{ $groupClass($open) }}"
@@ -324,24 +408,52 @@
                             <i data-lucide="{{ $group['icon'] }}" class="h-5 w-5"></i>
                             {{ $group['label'] }}
                         </span>
-
                         <i data-lucide="chevron-down" class="h-4 w-4"></i>
                     </button>
 
                     <div class="sidebar-sub space-y-1 mt-1 pl-2">
-                        @foreach ($items as $item)
-                            @php
-                                $itemActive = $routeMatches($item['active'] ?? $item['route']);
-                                $target = $item['target'] ?? null;
-                            @endphp
-
-                            <a href="{{ route(str_starts_with($item['route'], 'store-panel.') ? $item['route'] : 'store-panel.' . $item['route']) }}"
-                                class="sidebar-link flex items-center gap-3 px-4 py-2 text-sm font-medium transition-colors rounded-md {{ $activeClass($item['active'] ?? $item['route']) }}"
-                                @if ($target) target="{{ $target }}" rel="noopener noreferrer" @endif
-                                @if ($itemActive) aria-current="page" @endif>
-                                {{ $item['label'] }}
+                        @if ($showRapidReports && $routeIsAllowed('rapid_reports.show'))
+                            <a href="{{ route('store-panel.rapid_reports.show') }}"
+                                class="sidebar-link flex items-center gap-3 px-4 py-2 text-sm font-medium transition-colors rounded-md {{ request()->routeIs('store-panel.rapid_reports.*') && !$activeRapidReport ? 'active bg-[var(--primary-soft)] text-white' : 'text-white/80 hover:bg-white/10' }}">
+                                All Reports
                             </a>
-                        @endforeach
+                            @foreach ($rapidReportGroups as $reportGroup => $reports)
+                                @php
+                                    $reportGroupOpen = request()->routeIs('store-panel.rapid_reports.*')
+                                        && array_key_exists($activeRapidReport, $reports);
+                                @endphp
+                                <div class="sidebar-report-subgroup {{ $reportGroupOpen ? 'open' : '' }}">
+                                    <button type="button" data-report-subtoggle>
+                                        <span>{{ $reportGroup }}</span><span>›</span>
+                                    </button>
+                                    <div class="report-sub-links">
+                                        @foreach ($reports as $slug => $label)
+                                            <a href="{{ route('store-panel.rapid_reports.show', $slug) }}" class="{{ $activeRapidReport === $slug ? 'active' : '' }}" @if($activeRapidReport === $slug) aria-current="page" @endif>{{ $label }}</a>
+                                        @endforeach
+                                    </div>
+                                </div>
+                            @endforeach
+                        @else
+                            @foreach (($items ?? []) as $sidebarItem)
+                                @php
+                                    $itemRoute = $sidebarItem['route'] ?? null;
+                                @endphp
+                                @continue(blank($itemRoute))
+                                @php
+                                    $itemActive = $routeMatches($sidebarItem['active'] ?? $itemRoute);
+                                    $target = $sidebarItem['target'] ?? null;
+                                    $resolvedRoute = str_starts_with($itemRoute, 'store-panel.') ? $itemRoute : 'store-panel.' . $itemRoute;
+                                @endphp
+                                @if (Route::has($resolvedRoute))
+                                    <a href="{{ route($resolvedRoute) }}"
+                                        class="sidebar-link flex items-center gap-3 px-4 py-2 text-sm font-medium transition-colors rounded-md {{ $activeClass($sidebarItem['active'] ?? $itemRoute) }}"
+                                        @if ($target) target="{{ $target }}" rel="noopener noreferrer" @endif
+                                        @if ($itemActive) aria-current="page" @endif>
+                                        {{ $sidebarItem['label'] ?? 'Menu' }}
+                                    </a>
+                                @endif
+                            @endforeach
+                        @endif
                     </div>
                 </div>
             @endif

@@ -22,7 +22,7 @@
 
         body {
             margin: 0;
-            font-family: ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, Arial;
+            font-family: ui-sans-serif, system-ui, -apple-system, Segoe UI, Inter, Arial;
             color: var(--ink);
             background: #fff;
         }
@@ -420,7 +420,7 @@
             <div class="card">
                 <h3>Filter</h3>
                 <div class="kv">
-                    <div class="k">Expense Type</div>
+                    <div class="k">Expense Account</div>
                     <div class="v">
                         @if ($typeId)
                             {{ optional($types->firstWhere('id', (int) $typeId))->name ?? 'Selected' }}
@@ -438,14 +438,14 @@
         {{-- CATEGORY SUMMARY --}}
         <div class="section">
             <div class="section-h">
-                <div>Category Summary</div>
-                <div class="badge">Categories: {{ count($byTypeSimple ?? []) }}</div>
+                <div>Expense Account Summary</div>
+                <div class="badge">Accounts: {{ count($byTypeSimple ?? []) }}</div>
             </div>
 
             <table>
                 <thead>
                     <tr>
-                        <th>Category</th>
+                        <th>Expense Account</th>
                         <th class="right" style="width:25%;">Amount</th>
                     </tr>
                 </thead>
@@ -487,7 +487,7 @@
                 <thead>
                     <tr>
                         <th style="width:55px;">SL</th>
-                        <th style="width:170px;">Category</th>
+                        <th style="width:170px;">Expense Account</th>
                         <th>Description</th>
                         <th style="width:150px;">Payment</th>
                         <th class="right" style="width:120px;">Amount</th>
@@ -505,7 +505,7 @@
                         @foreach ($g['items'] as $e)
                             <tr>
                                 <td>{{ $sl++ }}</td>
-                                <td>{{ $e->type?->name ?? '—' }}</td>
+                                <td>{{ $e->ledgerAccount?->name ?? '—' }}</td>
                                 <td>
                                     <div style="font-weight:900;">{{ $e->description }}</div>
                                     <div class="muted-line">

@@ -60,18 +60,38 @@ class CurrencySeeder extends Seeder
             ['currency_code' => 'ADA', 'currency_symbol' => 'ADA', 'country' => 'Cardano', 'exchange_rate' => 2.5000, 'decimal_places' => 6, 'is_cryptocurrency' => true, 'crypto_network' => 'ADA', 'crypto_decimals' => 6],
             ['currency_code' => 'DOT', 'currency_symbol' => 'DOT', 'country' => 'Polkadot', 'exchange_rate' => 0.0650, 'decimal_places' => 8, 'is_cryptocurrency' => true, 'crypto_network' => 'DOT', 'crypto_decimals' => 10],
             ['currency_code' => 'USDT', 'currency_symbol' => 'USDT', 'country' => 'Tether', 'exchange_rate' => 1.0000, 'decimal_places' => 6, 'is_cryptocurrency' => true, 'crypto_network' => 'ETH', 'crypto_decimals' => 6, 'contract_address' => '0xdAC17F958D2ee523a2206206994597C13D831ec7'],
-            ['currency_code' => 'USDC', 'currency_symbol' => 'USDC', 'country' => 'USD Coin', 'exchange_rate' => 1.0000, 'decimal_places' => 6, 'is_cryptocurrency' => true, 'crypto_network' => 'ETH', 'crypto_decimals' => 6, 'contract_address' => '0xA0b86a33E6441b8C4505B6B8C0E4F7c3C4b4C4b4'],
+            ['currency_code' => 'USDC', 'currency_symbol' => 'USDC', 'country' => 'USD Coin', 'exchange_rate' => 1.0000, 'decimal_places' => 6, 'is_cryptocurrency' => true, 'crypto_network' => 'ETH', 'crypto_decimals' => 6],
         ];
 
+        $defaultCode = strtoupper((string) env('DEFAULT_CURRENCY', 'AED'));
+        $hasDefault = Currency::query()->where('is_default', true)->exists();
+
         foreach ($currencies as $currencyData) {
-            Currency::updateOrCreate(
-                ['currency_code' => $currencyData['currency_code']],
-                array_merge($currencyData, [
+            $currency = Currency::query()->firstOrNew([
+                'currency_code' => $currencyData['currency_code'],
+            ]);
+
+            if (! $currency->exists) {
+                $currency->fill(array_merge($currencyData, [
                     'is_active' => true,
+                    'is_default' => ! $hasDefault && $currencyData['currency_code'] === $defaultCode,
                     'rate_updated_at' => Carbon::now(),
-                    'rate_source' => 'seeder'
-                ])
-            );
+                    'rate_source' => 'initial_seed',
+                ]));
+                $currency->save();
+                $hasDefault = $hasDefault || (bool) $currency->is_default;
+
+                continue;
+            }
+
+            // Never overwrite a live exchange rate or the operator's active/default
+            // selection with static bootstrap data.
+            foreach (['country', 'currency_symbol', 'decimal_places', 'is_cryptocurrency', 'crypto_network', 'crypto_decimals', 'contract_address'] as $field) {
+                if (($currency->{$field} === null || $currency->{$field} === '') && array_key_exists($field, $currencyData)) {
+                    $currency->{$field} = $currencyData[$field];
+                }
+            }
+            $currency->save();
         }
 
         $this->command->info('✅ Currency seeder completed successfully!');

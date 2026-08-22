@@ -3,9 +3,9 @@
 @push('style')
     <style>
         :root {
-            --dash-primary: #00645f;
-            --dash-primary-dark: #004e4a;
-            --dash-soft: rgba(0, 100, 95, .08);
+            --dash-primary: #107980;
+            --dash-primary-dark: #0d665d;
+            --dash-soft: rgba(0, 134, 143, .08);
             --dash-line: #dbe3ea;
             --dash-text: #0f172a;
             --dash-muted: #64748b;
@@ -780,8 +780,8 @@
             buildChart('salesChart', data.labels, [{
                     label: 'Sales',
                     data: data.sales.total,
-                    backgroundColor: 'rgba(0, 100, 95, .78)',
-                    borderColor: '#00645f',
+                    backgroundColor: 'rgba(0, 134, 143, .78)',
+                    borderColor: '#107980',
                     borderWidth: 1,
                     borderRadius: 8
                 },

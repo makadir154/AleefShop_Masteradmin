@@ -130,13 +130,13 @@
             <div class="border-2 border-gray-200 bg-white md:col-span-2">
                 <div class="p-4 border-b border-gray-200">
                     <h3 class="font-bold">Expense Breakdown (by Type)</h3>
-                    <p class="text-xs text-gray-500">From expenses + expense_types</p>
+                    <p class="text-xs text-gray-500">From expenses + Chart of Accounts expense ledgers</p>
                 </div>
                 <div class="overflow-x-auto">
                     <table class="w-full text-sm">
                         <thead class="bg-gray-50 border-b">
                             <tr>
-                                <th class="text-left py-2 px-3 font-bold">Expense Type</th>
+                                <th class="text-left py-2 px-3 font-bold">Expense Account</th>
                                 <th class="text-left py-2 px-3 font-bold">Account</th>
                                 <th class="text-right py-2 px-3 font-bold">Amount</th>
                             </tr>

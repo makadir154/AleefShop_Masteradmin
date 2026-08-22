@@ -1,6 +1,6 @@
 @forelse($items as $m)
 <tr class="border-b border-gray-200 hover:bg-gray-50">
-    <td class="py-3 px-4 font-medium">{{ $m->name }}</td>
+    <td class="py-3 px-4 font-medium">{{ $m->name }} @if((int)($m->store_id ?? 0) === 0)<span class="ml-2 text-[10px] font-black uppercase text-gray-400">Shared</span>@endif</td>
 
     <td class="py-3 px-4">
         <span class="text-xs font-mono px-2 py-1 border border-gray-200 bg-gray-50">
@@ -24,19 +24,22 @@
 
     <td class="py-3 px-4 text-right">
         <div class="inline-flex gap-2">
-            <button class="p-2 hover:bg-gray-100 rounded"
-                data-edit
-                data-row='@json([
-                    "id"=>$m->id,
-                    "name"=>$m->name,
-                    "code"=>$m->code,
-                    "type"=>$m->type,
-                    "status"=>($m->is_active ? "active" : "inactive"),
-                ])'>✎</button>
-
-            <button class="p-2 text-red-600 hover:bg-red-50 rounded"
-                data-delete data-id="{{ $m->id }}"
-                data-name="{{ e($m->name) }}">🗑</button>
+            @if((int)($m->store_id ?? 0) === 0)
+                <span class="text-xs font-bold text-gray-400">Read only</span>
+            @else
+                <button class="p-2 hover:bg-gray-100 rounded"
+                    data-edit aria-label="Edit {{ $m->name }}"
+                    data-row='@json([
+                        "id"=>$m->id,
+                        "name"=>$m->name,
+                        "code"=>$m->code,
+                        "type"=>$m->type,
+                        "status"=>($m->is_active ? "active" : "inactive"),
+                    ])'>Edit</button>
+                <button class="p-2 text-red-600 hover:bg-red-50 rounded"
+                    data-delete data-id="{{ $m->id }}"
+                    data-name="{{ e($m->name) }}" aria-label="Delete {{ $m->name }}">Delete</button>
+            @endif
         </div>
     </td>
 </tr>

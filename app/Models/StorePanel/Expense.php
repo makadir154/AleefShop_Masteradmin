@@ -7,6 +7,7 @@ class Expense extends StoreScopedModel
     protected $fillable = [
         'store_id',
         'account_id',
+        'ledger_account_id',
 
         'type',
         'expense_type_id',
@@ -49,6 +50,11 @@ class Expense extends StoreScopedModel
     public function account()
     {
         return $this->belongsTo(Account::class, 'account_id');
+    }
+
+    public function ledgerAccount()
+    {
+        return $this->belongsTo(Account::class, 'ledger_account_id');
     }
 
 

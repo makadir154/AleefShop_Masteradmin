@@ -19,6 +19,12 @@ class StoreConfig extends StoreScopedModel
         'point_per_currency',
         'courier_point_applicable',
         'courier_point_per_currency',
+        'vat_enabled',
+        'vat_name',
+        'vat_registration_no',
+        'vat_rate',
+        'vat_price_mode',
+        'vat_rounding',
     ];
 
     protected $casts = [
@@ -33,6 +39,9 @@ class StoreConfig extends StoreScopedModel
         'point_per_currency' => 'decimal:3',
         'courier_point_applicable' => 'boolean',
         'courier_point_per_currency' => 'decimal:3',
+        'vat_enabled' => 'boolean',
+        'vat_rate' => 'decimal:3',
+        'vat_rounding' => 'integer',
     ];
 
     public function store()

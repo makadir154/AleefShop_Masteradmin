@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 1100">
+  <defs><linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#fff4f8"/><stop offset="1" stop-color="#ef9dbd"/></linearGradient></defs>
+  <rect width="900" height="1100" rx="60" fill="url(#bg)"/>
+  <circle cx="170" cy="190" r="115" fill="#fff" opacity=".35"/><circle cx="735" cy="865" r="160" fill="#fff" opacity=".22"/>
+  <g transform="translate(170 170)">
+    <rect x="65" y="185" width="240" height="440" rx="55" fill="#fff" stroke="#7e1e48" stroke-width="13"/>
+    <rect x="122" y="90" width="126" height="110" rx="26" fill="#7e1e48"/>
+    <path d="M415 180c90 75 120 185 82 290-33 92-21 175 35 250" fill="none" stroke="#7e1e48" stroke-width="42" stroke-linecap="round"/>
+    <path d="M530 215l145 40M505 265l150 42M488 320l145 40M480 375l130 36" stroke="#7e1e48" stroke-width="18" stroke-linecap="round"/>
+    <path d="M135 405c55-80 105-80 155 0-47 70-103 70-155 0Z" fill="#ef9dbd"/>
+  </g>
+  <text x="450" y="900" text-anchor="middle" font-family="Arial, sans-serif" font-size="78" font-weight="800" fill="#6f193e">HAIR CARE</text>
+  <text x="450" y="970" text-anchor="middle" font-family="Arial, sans-serif" font-size="30" font-weight="600" fill="#9b5070">Nadira Shop</text>
+</svg>

@@ -166,6 +166,7 @@
             $sub = (float) ($sale->sub_total ?? ($sale->subtotal ?? 0));
             $discount = (float) ($sale->discount ?? 0);
             $vat = (float) ($sale->vat ?? 0);
+            $shipping = (float) ($sale->shipping_charge ?? 0);
             $grand = (float) ($sale->grand_total ?? ($sale->total ?? 0));
 
             $paid = (float) ($sale->paid_total ?? ($sale->paid_amount ?? 0));
@@ -192,6 +193,13 @@
                 <tr>
                     <td>VAT</td>
                     <td class="right">{{ number_format($vat, 2) }}</td>
+                </tr>
+            @endif
+
+            @if ($shipping > 0)
+                <tr>
+                    <td>Shipping / Online Charge</td>
+                    <td class="right">{{ number_format($shipping, 2) }}</td>
                 </tr>
             @endif
 

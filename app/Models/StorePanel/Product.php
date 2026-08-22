@@ -57,6 +57,7 @@ class Product extends StoreScopedModel
         'stock',
         'min_stock',
         'track_stock',
+        'restaurant_direct_menu',
         'maximum_cart_quantity',
 
         // Batch / expiry
@@ -112,7 +113,7 @@ class Product extends StoreScopedModel
         'unit_id' => 'integer',
         'medicin_form_id' => 'integer',
         'generic_id' => 'integer',
-        'stock' => 'integer',
+        'stock' => 'decimal:6',
         'maximum_cart_quantity' => 'integer',
         'order_count' => 'integer',
         'rating_count' => 'integer',
@@ -120,6 +121,7 @@ class Product extends StoreScopedModel
         // Boolean
         'status' => 'boolean',
         'track_stock' => 'boolean',
+        'restaurant_direct_menu' => 'boolean',
         'is_taxable' => 'boolean',
         'veg' => 'boolean',
         'recommended' => 'boolean',
@@ -297,15 +299,9 @@ class Product extends StoreScopedModel
 
     public function getCurrentStockAttribute(): float
     {
-        $in = (float) $this->movements()
-            ->where('type', 'in')
-            ->sum('quantity');
-
-        $out = (float) $this->movements()
-            ->where('type', 'out')
-            ->sum('quantity');
-
-        return (float) $this->stock + $in - $out;
+        // items.stock is the aggregate on-hand mirror used by both storefront and ERP.
+        // Warehouse stock/movements are the detailed ledger and must not be added again.
+        return (float) ($this->stock ?? 0);
     }
 
     public function getEffectivePriceAttribute(): float

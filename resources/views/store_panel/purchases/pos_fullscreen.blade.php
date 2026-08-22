@@ -13,9 +13,9 @@
 
     <style>
         :root {
-            --primary: #006a62;
-            --primary-dark: #00564f;
-            --primary-soft: rgba(0, 106, 98, .10);
+            --primary: #107980;
+            --primary-dark: #0d665d;
+            --primary-soft: rgba(0, 134, 143, .10);
             --soft: #f5f8f7;
             --border: #dfe7e5;
             --border-soft: #edf3f2;
@@ -24,8 +24,8 @@
             --success: #16a34a;
             --danger: #dc2626;
             --warning: #d97706;
-            --ring: rgba(0, 106, 98, .14);
-            --gradient: linear-gradient(135deg, #006a62 0%, #00564f 100%);
+            --ring: rgba(0, 134, 143, .14);
+            --gradient: linear-gradient(135deg, #107980 0%, #0d665d 100%);
         }
 
         * {
@@ -219,8 +219,8 @@
         }
 
         .search-input {
-            height: 34px !important;
-            min-height: 34px !important;
+            height: 30px !important;
+            min-height: 30px !important;
             font-size: 13px !important;
             padding-left: 9px !important;
         }
@@ -566,6 +566,15 @@
             }
         }
     </style>
+
+<style id="store-panel-unified-controls">
+body,button,input,select,textarea{font-family:Inter,ui-sans-serif,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif!important}
+button:not(.search-select-toggle),.btn:not(.search-select-toggle),a.btn,a[role="button"],input[type="button"],input[type="submit"]{height:30px!important;min-height:30px!important;max-height:30px!important;padding:3px 9px!important;background:#107980!important;border-color:#107980!important;color:#fff!important;border-radius:3px!important;box-shadow:none!important;display:inline-flex!important;align-items:center!important;justify-content:center!important;line-height:22px!important}
+button:not(.search-select-toggle):hover,.btn:not(.search-select-toggle):hover,a.btn:hover,a[role="button"]:hover,input[type="button"]:hover,input[type="submit"]:hover{background:#0d665d!important;border-color:#0d665d!important;color:#fff!important}
+input:not([type="checkbox"]):not([type="radio"]):not([type="file"]):not([type="hidden"]),select,.form-control:not(textarea),.form-select,.search-input{height:30px!important;min-height:30px!important;max-height:30px!important;border-radius:3px!important}
+table th,table td{padding-top:4px!important;padding-bottom:4px!important}
+</style>
+    <link rel="stylesheet" href="{{ asset('store-panel/assets/standalone-theme.css') }}">
 </head>
 
 <body>
@@ -575,7 +584,7 @@
             {{-- TITLE BAR --}}
             <header class="pos-titlebar">
                 <div>
-                    <div class="brand">{{ restaurant('name', 'My Shop') }} • Purchase POS <span id="modeLabel">{{ !empty($initialPoNumber) ? '• EDIT' : '' }}</span></div>
+                    <div class="brand">{{ restaurant('name', 'My Shop') }} • Purchase POS</div>
                     <div class="subtitle">
                         Scan/Search product • Supplier purchase • Receive stock • <span class="mono">F2</span> search • <span class="mono">F4</span> save
                     </div>
@@ -756,7 +765,7 @@
                     </div>
 
                     <div class="actions-sticky">
-                        <button id="btnSave" type="button" class="btn btn-pos" style="height:34px!important;min-height:34px!important">
+                        <button id="btnSave" type="button" class="btn btn-pos" style="height:30px!important;min-height:30px!important">
                             Save Purchase <span class="kbd ml-1">F4</span>
                         </button>
 
@@ -847,7 +856,28 @@
                 if (popup) {
                     popup.document.open();
                     popup.document.write(`<!doctype html><html><head><title>Preparing purchase invoice…</title>
-                        <style>body{font-family:Arial,sans-serif;display:grid;place-items:center;min-height:95vh;margin:0;color:#374151} .box{text-align:center} .spin{width:34px;height:34px;border:4px solid #e5e7eb;border-top-color:#111827;border-radius:50%;animation:s 1s linear infinite;margin:0 auto 14px}@keyframes s{to{transform:rotate(360deg)}}</style>
+                        <style>body{font-family:Inter,"Segoe UI",Arial,sans-serif;display:grid;place-items:center;min-height:95vh;margin:0;color:#374151} .box{text-align:center} .spin{width:34px;height:34px;border:4px solid #e5e7eb;border-top-color:#111827;border-radius:50%;animation:s 1s linear infinite;margin:0 auto 14px}@keyframes s{to{transform:rotate(360deg)}}
+        /* Compact Store Panel controls */
+        input:not([type="checkbox"]):not([type="radio"]):not([type="file"]),
+        select, .form-control:not(textarea), .form-select, .search-input {
+            height:30px!important; min-height:30px!important; max-height:30px!important;
+            padding-top:2px!important; padding-bottom:2px!important;
+        }
+        .btn:not(.search-select-toggle) {
+            min-height:30px!important; max-height:30px!important; height:30px!important;
+        }
+
+        /* Unified Store Panel action/control standard */
+        input:not([type="checkbox"]):not([type="radio"]):not([type="file"]), select, .form-control:not(textarea), .form-select, .search-input {
+            height:30px!important; min-height:30px!important; max-height:30px!important;
+        }
+        .btn:not(.search-select-toggle) {
+            height:30px!important; min-height:30px!important; max-height:30px!important;
+            background:var(--primary)!important; border-color:var(--primary)!important; color:#fff!important;
+            padding:2px 8px!important;
+        }
+        .btn:not(.search-select-toggle):hover { background:var(--primary-dark)!important; border-color:var(--primary-dark)!important; color:#fff!important; }
+</style>
                         </head><body><div class="box"><div class="spin"></div><strong>Preparing purchase invoice…</strong></div></body></html>`);
                     popup.document.close();
                 }
@@ -1568,18 +1598,21 @@
             });
 
             // init
-            const INITIAL_PO = @json($initialPoNumber ?? null);
-            if (INITIAL_PO) {
-                $('#poInputTop').val(INITIAL_PO);
-                loadPO(INITIAL_PO);
-            }
             setHeader();
             renderCart();
-            $("#quickProduct").focus();
+            const initialPoNumber = @json($initialPoNumber ?? '');
+            if (initialPoNumber) {
+                $("#poInputTop").val(initialPoNumber);
+                loadPO(initialPoNumber);
+            } else {
+                $("#quickProduct").focus();
+            }
 
         })();
     </script>
 
+
+    @include('store-panel::layouts.partials.footer')
 </body>
 
 </html>

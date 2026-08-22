@@ -11,11 +11,18 @@ class DatabaseSeeder extends Seeder
      *
      * @return void
      */
-    public function run()
+    public function run(): void
     {
-        // \App\Models\User::factory(10)->create();
+        // Reference seeders are idempotent. AdminSeeder deliberately requires
+        // explicit ADMIN_EMAIL and ADMIN_PASSWORD values.
         $this->call([
-            UserSeeder::class
+            CountrySeeder::class,
+            CurrencySeeder::class,
+            AdminSeeder::class,
         ]);
+
+        if (app()->environment(['local', 'testing'])) {
+            $this->call(UserSeeder::class);
+        }
     }
 }

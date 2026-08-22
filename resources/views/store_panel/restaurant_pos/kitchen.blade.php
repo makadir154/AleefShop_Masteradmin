@@ -1,9 +1,119 @@
-<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="csrf-token" content="{{ csrf_token() }}"><title>Kitchen Orders</title><script src="https://cdn.tailwindcss.com"></script><link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800;900&display=swap" rel="stylesheet">
-<style>
-:root{--p:#00645f;--pd:#004e4a;--bg:#f4f7fb;--line:#e2e8f0;--text:#0f172a;--muted:#64748b}
-*{box-sizing:border-box}body{margin:0;background:var(--bg);font-family:Inter,system-ui,Arial;color:var(--text);font-size:14px}.r-wrap{min-height:100vh;padding:14px}.r-card{background:#fff;border:1px solid var(--line);border-radius:18px;box-shadow:0 10px 28px rgba(15,23,42,.06)}.r-btn{height:40px;border-radius:12px;border:1px solid var(--line);background:#fff;padding:0 14px;font-weight:900;font-size:13px}.r-btn:hover{background:#f8fafc}.r-btn-p{background:var(--p);border-color:var(--p);color:#fff}.r-btn-p:hover{background:var(--pd);color:#fff}.r-btn-d{background:#fff1f2;color:#be123c;border-color:#fecdd3}.r-in{height:40px;border:1px solid var(--line);border-radius:12px;padding:0 12px;width:100%;outline:0;font-weight:700}.r-in:focus{border-color:var(--p);box-shadow:0 0 0 3px rgba(0,100,95,.1)}.r-topnav{display:flex;gap:10px;margin-bottom:14px;flex-wrap:wrap}.r-topnav a{text-decoration:none;color:#334155;border:1px solid var(--line);background:#fff;border-radius:14px;padding:11px 16px;font-weight:900}.r-topnav a.active{background:var(--p);border-color:var(--p);color:#fff}.r-title{font-size:24px;font-weight:900;letter-spacing:-.03em}.r-sub{font-size:12px;color:var(--muted);font-weight:700}.grid-pos{display:grid;grid-template-columns:300px minmax(0,1fr)430px;gap:14px}.food-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:12px}.food{border:1px solid var(--line);border-radius:16px;background:#fff;overflow:hidden}.food-img{height:88px;background:linear-gradient(135deg,#fde68a,#fecaca,#dbeafe);display:flex;align-items:center;justify-content:center;overflow:hidden}.food-img img{width:100%;height:100%;object-fit:cover}.table-pill,.cat-pill{border:1px solid var(--line);background:#fff;border-radius:12px;padding:9px 12px;font-size:12px;font-weight:900}.cat-pill.active,.table-pill.active{background:rgba(0,100,95,.1);color:var(--p);border-color:rgba(0,100,95,.25)}.order-row{border:1px solid var(--line);border-radius:14px;padding:10px;background:#fff}.qty{display:grid;grid-template-columns:30px 50px 30px;border:1px solid var(--line);border-radius:10px;overflow:hidden}.qty button{border:0;font-weight:900;background:#f8fafc}.qty input{border:0;text-align:center;font-weight:900;outline:0}.money{display:flex;justify-content:space-between;margin-bottom:8px}.grand{background:#0f172a;color:#fff;border-radius:14px;padding:12px;display:flex;justify-content:space-between;font-weight:900;font-size:18px}.badge{display:inline-flex;border:1px solid var(--line);border-radius:999px;padding:5px 10px;font-size:11px;font-weight:900}.b-red{background:#fef2f2;color:#b91c1c;border-color:#fecaca}.b-green{background:#ecfdf5;color:#047857;border-color:#bbf7d0}.b-warn{background:#fffbeb;color:#b45309;border-color:#fde68a}.b-blue{background:#eff6ff;color:#1d4ed8;border-color:#bfdbfe}.modal{position:fixed;inset:0;background:rgba(0,0,0,.45);display:none;z-index:9999}.modal.show{display:block}.modal-box{background:#fff;border-radius:20px;border:1px solid var(--line);width:min(620px,94vw);margin:50px auto;padding:18px;box-shadow:0 30px 80px rgba(0,0,0,.25)}.dd{position:absolute;z-index:3000;left:0;right:0;top:42px;background:#fff;border:1px solid var(--line);border-radius:14px;box-shadow:0 20px 50px rgba(15,23,42,.12);max-height:260px;overflow:auto;display:none}.dd.show{display:block}.dd-item{padding:9px 12px;border-bottom:1px solid #f1f5f9;cursor:pointer}.dd-item:hover{background:rgba(0,100,95,.08)}.point-box{border:1px solid rgba(0,100,95,.22);background:rgba(0,100,95,.06);border-radius:14px;padding:10px}.toast{position:fixed;right:18px;top:18px;z-index:99999;background:var(--p);color:#fff;padding:12px 14px;border-radius:14px;font-weight:900;box-shadow:0 18px 40px rgba(15,23,42,.18)}@media(max-width:1200px){.grid-pos{grid-template-columns:1fr}.sticky{position:static!important}}
-</style>
-</head><body><div class="r-wrap">@include('store-panel::restaurant_pos.nav')
-<div class="r-card p-4 mb-4 flex justify-between items-center"><div><div class="r-title">Kitchen Order System</div><div class="r-sub">Manage sent, preparing, ready and served food</div></div><button id="refresh" class="r-btn r-btn-p">Refresh</button></div>
-<div id="cards" class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4"></div></div>
-<script>const CSRF=document.querySelector('meta[name="csrf-token"]').content;function load(){fetch("{{ route('store-panel.restaurant.pos.kitchen.orders') }}").then(r=>r.json()).then(res=>cards.innerHTML=res.html)}document.addEventListener('click',e=>{let b=e.target.closest('[data-kitchen-status]');if(!b)return;fetch("{{ url('/store-erp/restaurant-pos/orders') }}/"+b.dataset.kitchenStatus+"/kitchen-status",{method:'POST',headers:{'Content-Type':'application/json','X-CSRF-TOKEN':CSRF,'Accept':'application/json'},body:JSON.stringify({kitchen_status:b.dataset.status})}).then(r=>r.json()).then(()=>load())});refresh.onclick=load;load();setInterval(load,30000);</script></body></html>
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width,initial-scale=1">
+    <meta name="csrf-token" content="{{ csrf_token() }}">
+    <title>Restaurant Kitchen</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="{{ asset('store-panel/assets/standalone-theme.css') }}">
+    <style>
+        :root{--p:#107980;--pd:#0d665d;--bg:#f4f7fb;--line:#d7dee8;--text:#0f172a;--muted:#64748b}
+        *{box-sizing:border-box}html,body{margin:0;min-height:100%;background:var(--bg);font-family:Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif;color:var(--text);font-size:13px}
+        .r-wrap{min-height:100vh;padding:10px}.r-topnav{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px}.r-topnav a{text-decoration:none;color:#334155;border:1px solid var(--line);background:#fff;border-radius:8px;padding:6px 11px;font-weight:800;min-height:30px;display:inline-flex;align-items:center}.r-topnav a.active{background:var(--p);border-color:var(--p);color:#fff}
+        .r-card{background:#fff;border:1px solid var(--line);border-radius:10px;box-shadow:0 4px 14px rgba(15,23,42,.04)}
+        .r-toolbar{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;padding:9px 10px;margin-bottom:8px}.r-title{font-size:19px;font-weight:900;letter-spacing:-.02em}.r-sub{font-size:12px;color:var(--muted);font-weight:650}.r-btn{height:30px;border-radius:6px;border:1px solid var(--p);background:var(--p);color:#fff;padding:0 10px;font:800 12px/1 Inter,system-ui;display:inline-flex;align-items:center;justify-content:center;gap:5px}.r-btn:hover{background:var(--pd);border-color:var(--pd)}.r-btn-light{background:#fff;color:#334155;border-color:var(--line)}.r-btn-light:hover{background:#f8fafc;color:#0f172a;border-color:#cbd5e1}.r-btn-light.active{background:var(--p);color:#fff;border-color:var(--p)}
+        .badge{display:inline-flex;border:1px solid var(--line);border-radius:999px;padding:3px 7px;font-size:12px;font-weight:800}.b-green{background:#ecfdf5;color:#047857;border-color:#bbf7d0}.b-blue{background:#eff6ff;color:#1d4ed8;border-color:#bfdbfe}.b-warn{background:#fffbeb;color:#b45309;border-color:#fde68a}
+        #cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(320px,1fr));gap:8px}.loading,.empty,.error{grid-column:1/-1;padding:28px 12px;text-align:center;background:#fff;border:1px solid var(--line);border-radius:10px;color:var(--muted)}.error{color:#b91c1c;background:#fff7f7;border-color:#fecaca}
+        .k-filter{display:flex;gap:5px;flex-wrap:wrap}.count-pill{border:1px solid var(--line);background:#f8fafc;border-radius:999px;padding:4px 8px;font-weight:800;color:#475569}
+        table,th,td{border:1px solid var(--line);border-collapse:collapse}button,input,select{font-size:12px!important}
+    </style>
+</head>
+<body>
+<div class="r-wrap">
+    @include('store-panel::restaurant_pos.nav')
+
+    <section class="r-card r-toolbar">
+        <div>
+            <div class="r-title">Kitchen Order System</div>
+            <div class="r-sub">{{ $restaurantStore->name ?? 'Restaurant' }} · only this store's active kitchen orders</div>
+        </div>
+        <div class="flex items-center gap-2 flex-wrap">
+            <span id="orderCount" class="count-pill">0 orders</span>
+            <div class="k-filter" id="statusFilters">
+                <button type="button" class="r-btn r-btn-light active" data-filter="">All</button>
+                <button type="button" class="r-btn r-btn-light" data-filter="sent">Sent</button>
+                <button type="button" class="r-btn r-btn-light" data-filter="preparing">Preparing</button>
+                <button type="button" class="r-btn r-btn-light" data-filter="ready">Ready</button>
+            </div>
+            <button id="refresh" type="button" class="r-btn">Refresh</button>
+        </div>
+    </section>
+
+    <div id="cards"><div class="loading">Loading kitchen orders…</div></div>
+</div>
+
+<script>
+const CSRF = document.querySelector('meta[name="csrf-token"]')?.content || '';
+const ENDPOINT = @json(route('store-panel.restaurant.pos.kitchen.orders'));
+const STATUS_URL = @json(url('/store-erp/restaurant-pos/orders'));
+let selectedStatus = '';
+let loading = false;
+
+function errorText(data, fallback='Request failed') {
+    if (data?.message) return data.message;
+    if (data?.errors) {
+        const first = Object.values(data.errors)[0];
+        if (Array.isArray(first) && first[0]) return first[0];
+    }
+    return fallback;
+}
+
+async function loadKitchen() {
+    if (loading) return;
+    loading = true;
+    refresh.disabled = true;
+    try {
+        const url = new URL(ENDPOINT, window.location.origin);
+        if (selectedStatus) url.searchParams.set('status', selectedStatus);
+        const response = await fetch(url, {headers:{'Accept':'application/json','X-Requested-With':'XMLHttpRequest'}, credentials:'same-origin'});
+        const data = await response.json().catch(() => ({}));
+        if (!response.ok || !data.ok) throw new Error(errorText(data, 'Failed to load kitchen orders.'));
+        cards.innerHTML = data.html || '<div class="empty">No kitchen orders.</div>';
+        orderCount.textContent = `${Number(data.total || 0)} order${Number(data.total || 0) === 1 ? '' : 's'}`;
+    } catch (error) {
+        cards.innerHTML = `<div class="error">${String(error.message || 'Failed to load kitchen orders.')}</div>`;
+        orderCount.textContent = 'Load failed';
+    } finally {
+        loading = false;
+        refresh.disabled = false;
+    }
+}
+
+document.getElementById('statusFilters').addEventListener('click', event => {
+    const button = event.target.closest('[data-filter]');
+    if (!button) return;
+    selectedStatus = button.dataset.filter || '';
+    document.querySelectorAll('[data-filter]').forEach(el => el.classList.toggle('active', el === button));
+    loadKitchen();
+});
+
+document.addEventListener('click', async event => {
+    const button = event.target.closest('[data-kitchen-status]');
+    if (!button) return;
+    const orderId = button.dataset.kitchenStatus;
+    const status = button.dataset.status;
+    button.disabled = true;
+    try {
+        const response = await fetch(`${STATUS_URL}/${orderId}/kitchen-status`, {
+            method:'POST',
+            headers:{'Content-Type':'application/json','X-CSRF-TOKEN':CSRF,'Accept':'application/json','X-Requested-With':'XMLHttpRequest'},
+            credentials:'same-origin',
+            body:JSON.stringify({kitchen_status:status})
+        });
+        const data = await response.json().catch(() => ({}));
+        if (!response.ok || !data.ok) throw new Error(errorText(data, 'Could not update kitchen status.'));
+        await loadKitchen();
+    } catch (error) {
+        alert(error.message || 'Could not update kitchen status.');
+        button.disabled = false;
+    }
+});
+
+refresh.addEventListener('click', loadKitchen);
+loadKitchen();
+setInterval(loadKitchen, 30000);
+</script>
+@include('store-panel::layouts.partials.footer')
+</body>
+</html>

@@ -7,7 +7,7 @@
             <h1 class="text-2xl font-black text-gray-900">Vehicles</h1>
             <p class="text-sm text-gray-500">Manage delivery vehicles and assign them to delivery men.</p>
         </div>
-        <a href="{{ route('store-panel.vehicles.create') }}" class="inline-flex items-center justify-center px-4 py-2 rounded-lg bg-[#006a62] text-white font-bold">+ Add Vehicle</a>
+        <a href="{{ route('store-panel.vehicles.create') }}" class="inline-flex items-center justify-center px-4 py-2 rounded-lg bg-[#107980] text-white font-bold">+ Add Vehicle</a>
     </div>
 
     @if(session('success'))

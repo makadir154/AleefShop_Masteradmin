@@ -14,13 +14,13 @@
       <style>
 
         :root {
-            --primary: #006a62;
-            --primary-dark: #00564f;
+            --primary: #107980;
+            --primary-dark: #0d665d;
             --primary-soft: #14766e;
             --primary-hover: #1b7f76;
-            --primary-bg: rgba(0, 106, 98, .08);
-            --primary-ring: rgba(0, 106, 98, .18);
-            --primary-border: rgba(0, 106, 98, .24);
+            --primary-bg: rgba(0, 134, 143, .08);
+            --primary-ring: rgba(0, 134, 143, .18);
+            --primary-border: rgba(0, 134, 143, .24);
         }
 
         input[type="checkbox"] {
@@ -66,7 +66,7 @@
             background: #dc2626 !important;
         }
         body {
-            font-family: Inter, ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, Arial;
+            font-family: Inter, ui-sans-serif, system-ui, -apple-system, "Segoe UI", Inter, Arial;
             font-synthesis-weight: none
         }
 

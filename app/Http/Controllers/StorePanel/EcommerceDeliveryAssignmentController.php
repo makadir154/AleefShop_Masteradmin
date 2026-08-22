@@ -36,22 +36,22 @@ class EcommerceDeliveryAssignmentController extends Controller
 
         $query = EcommerceOrder::query();
 
-        if (Schema::hasColumn('ecommerce_orders', 'delivery_status') && $deliveryStatus !== null && $deliveryStatus !== '') {
+        if (Schema::hasColumn('orders', 'delivery_status') && $deliveryStatus !== null && $deliveryStatus !== '') {
             $query->where('delivery_status', $deliveryStatus);
         }
 
         if ($q !== '') {
             $query->where(function ($w) use ($q) {
                 foreach (['order_no', 'customer_name', 'customer_phone', 'customer_email', 'tracking_no'] as $column) {
-                    if (Schema::hasColumn('ecommerce_orders', $column)) {
+                    if (Schema::hasColumn('orders', $column)) {
                         $w->orWhere($column, 'like', "%{$q}%");
                     }
                 }
             });
         }
 
-        if (Schema::hasColumn('ecommerce_orders', 'order_status')) {
-            $query->whereNotIn('order_status', ['cancelled', 'returned']);
+        if (Schema::hasColumn('orders', 'order_status')) {
+            $query->whereNotIn('order_status', ['canceled', 'cancelled', 'returned']);
         }
 
         $items = $query
@@ -90,7 +90,7 @@ class EcommerceDeliveryAssignmentController extends Controller
                 $trackingNo = $this->existingOrderTrackingNo($order) ?: $this->generateTrackingNo($order);
             }
 
-            $orderPayload = $this->onlyExistingColumns('ecommerce_orders', [
+            $orderPayload = $this->onlyExistingColumns('orders', [
                 'delivery_man_id' => $deliveryManId,
                 'assigned_delivery_man_id' => $deliveryManId,
                 'delivery_status' => $deliveryStatus,
@@ -103,7 +103,7 @@ class EcommerceDeliveryAssignmentController extends Controller
 
             if (!empty($orderPayload)) {
                 $orderPayload['updated_at'] = now();
-                DB::table('ecommerce_orders')->where('id', $order->id)->update($orderPayload);
+                DB::table('orders')->where('id', $order->id)->update($orderPayload);
             }
 
             $this->upsertShipment($order, $deliveryStatus, $deliveryManId, $trackingNo, $note);
@@ -157,9 +157,7 @@ class EcommerceDeliveryAssignmentController extends Controller
             return;
         }
 
-        $orderColumn = Schema::hasColumn('ecommerce_shipments', 'ecommerce_order_id')
-            ? 'ecommerce_order_id'
-            : (Schema::hasColumn('ecommerce_shipments', 'order_id') ? 'order_id' : null);
+        $orderColumn = Schema::hasColumn('ecommerce_shipments', 'order_id') ? 'order_id' : null;
 
         if (!$orderColumn) {
             return;
@@ -220,22 +218,14 @@ class EcommerceDeliveryAssignmentController extends Controller
 
     private function currentStoreId(): ?int
     {
-        foreach ([
-            'App\\Helpers\\storeConfigHelper',
-            'App\\Helpers\\StoreConfigHelper',
-        ] as $class) {
-            if (class_exists($class) && method_exists($class, 'storeId')) {
-                return $class::storeId() ? (int) $class::storeId() : null;
-            }
-        }
-
-        return null;
+        $storeId = storeConfigHelper::storeId();
+        return $storeId ? (int) $storeId : null;
     }
 
     private function orderDeliveryManId(EcommerceOrder $order): ?int
     {
         foreach (['delivery_man_id', 'assigned_delivery_man_id'] as $column) {
-            if (Schema::hasColumn('ecommerce_orders', $column) && !empty($order->{$column})) {
+            if (Schema::hasColumn('orders', $column) && !empty($order->{$column})) {
                 return (int) $order->{$column};
             }
         }
@@ -245,14 +235,12 @@ class EcommerceDeliveryAssignmentController extends Controller
 
     private function existingOrderTrackingNo(EcommerceOrder $order): ?string
     {
-        if (Schema::hasColumn('ecommerce_orders', 'tracking_no') && !empty($order->tracking_no)) {
+        if (Schema::hasColumn('orders', 'tracking_no') && !empty($order->tracking_no)) {
             return (string) $order->tracking_no;
         }
 
         if (Schema::hasTable('ecommerce_shipments')) {
-            $orderColumn = Schema::hasColumn('ecommerce_shipments', 'ecommerce_order_id')
-                ? 'ecommerce_order_id'
-                : (Schema::hasColumn('ecommerce_shipments', 'order_id') ? 'order_id' : null);
+            $orderColumn = Schema::hasColumn('ecommerce_shipments', 'order_id') ? 'order_id' : null;
 
             if ($orderColumn && Schema::hasColumn('ecommerce_shipments', 'tracking_no')) {
                 $tracking = DB::table('ecommerce_shipments')->where($orderColumn, $order->id)->value('tracking_no');
@@ -290,9 +278,12 @@ class EcommerceDeliveryAssignmentController extends Controller
         foreach ($deliveryManIds as $deliveryManId) {
             $count = 0;
 
-            if (Schema::hasColumn('ecommerce_orders', 'delivery_man_id')) {
-                $query = DB::table('ecommerce_orders')->where('delivery_man_id', $deliveryManId);
-                if (Schema::hasColumn('ecommerce_orders', 'delivery_status')) {
+            if (Schema::hasColumn('orders', 'delivery_man_id')) {
+                $query = DB::table('orders')->where('delivery_man_id', $deliveryManId);
+                if ($this->currentStoreId()) {
+                    $query->where('store_id', $this->currentStoreId());
+                }
+                if (Schema::hasColumn('orders', 'delivery_status')) {
                     $query->whereNotIn('delivery_status', ['delivered', 'failed', 'returned']);
                 }
                 $count += $query->count();

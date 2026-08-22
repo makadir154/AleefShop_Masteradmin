@@ -1,0 +1,84 @@
+{
+  "brand": "Nadira Shop",
+  "facebook_page": "https://www.facebook.com/nadirasshop/",
+  "email": "nadirasshop06@gmail.com",
+  "phone": "01317-429905",
+  "theme": "Theme 2",
+  "primary_color": "#e9568a",
+  "deep_pink": "#bd2b65",
+  "soft_pink": "#fff4f8",
+  "demo_average_price_bdt": 675,
+  "average_basis": [
+    850,
+    600,
+    570
+  ],
+  "note": "Exact Facebook media bulk download was not available. The homepage embeds the live public Facebook Page timeline; local catalog visuals are demo images packaged with this UI.",
+  "products": [
+    {
+      "name": "Trendy Ladies Tops & Skirt Set",
+      "slug": "trendy-ladies-top-skirt",
+      "facebook_url": "https://www.facebook.com/61591346387840/photos/122110542843378212/",
+      "indexed_price_bdt": 850,
+      "demo_price_bdt": 850,
+      "image": "assets/frontend/theme2/img/nadira-demo/trendy-ladies-top-skirt.jpg"
+    },
+    {
+      "name": "Premium Half Sleeve Shirt",
+      "slug": "premium-half-sleeve-shirt",
+      "facebook_url": "https://www.facebook.com/61591346387840/posts/122109805593378212/",
+      "indexed_price_bdt": 600,
+      "demo_price_bdt": 600,
+      "image": "assets/frontend/theme2/img/nadira-demo/premium-mens-shirt.jpg"
+    },
+    {
+      "name": "Co-Ords Two Piece",
+      "slug": "co-ords-two-piece",
+      "facebook_url": "https://www.facebook.com/61591346387840/posts/122108222673378212/",
+      "indexed_price_bdt": 570,
+      "demo_price_bdt": 570,
+      "image": "assets/frontend/theme2/img/nadira-demo/co-ords-two-piece.jpg"
+    },
+    {
+      "name": "Boys Shirt & Pant Set",
+      "slug": "boys-shirt-pant-set",
+      "facebook_url": "https://www.facebook.com/61591346387840/posts/122108064309378212/",
+      "indexed_price_bdt": null,
+      "demo_price_bdt": 675,
+      "image": "assets/frontend/theme2/img/nadira-demo/boys-shirt-pant.jpg"
+    },
+    {
+      "name": "Digital Print Three Piece",
+      "slug": "digital-print-three-piece",
+      "facebook_url": "https://www.facebook.com/61591346387840/posts/122108431959378212/",
+      "indexed_price_bdt": null,
+      "demo_price_bdt": 675,
+      "image": "assets/frontend/theme2/img/nadira-demo/digital-print-three-piece.jpg"
+    },
+    {
+      "name": "Mash T-Shirt & Short Pant Set",
+      "slug": "mash-tshirt-short-pant-set",
+      "facebook_url": "https://www.facebook.com/61591346387840/posts/122109031101378212/",
+      "indexed_price_bdt": null,
+      "demo_price_bdt": 675,
+      "image": "assets/frontend/theme2/img/nadira-demo/mash-tshirt-short-pant.jpg"
+    },
+    {
+      "name": "Floral Canvas Bag",
+      "slug": "floral-canvas-bag",
+      "facebook_url": "https://www.facebook.com/61591346387840/posts/122107161111378212/",
+      "indexed_price_bdt": null,
+      "demo_price_bdt": 675,
+      "image": "assets/frontend/theme2/img/nadira-demo/floral-canvas-bag.jpg"
+    },
+    {
+      "name": "Premium Purse Bag",
+      "slug": "premium-purse-bag",
+      "facebook_url": "https://www.facebook.com/61591346387840/posts/122109255897378212/",
+      "indexed_price_bdt": null,
+      "demo_price_bdt": 675,
+      "image": "assets/frontend/theme2/img/nadira-demo/premium-purse-bag.jpg"
+    }
+  ],
+  "average_note": "Rounded apparel average: (850 + 600 + 570) / 3 = 673.33, rounded to BDT 675 for demo pricing."
+}

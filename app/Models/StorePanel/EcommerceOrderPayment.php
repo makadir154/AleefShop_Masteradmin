@@ -1,9 +1,10 @@
 <?php
 namespace App\Models\StorePanel;
 use Illuminate\Database\Eloquent\Model;
-class EcommerceOrderPayment extends StoreScopedModel
+class EcommerceOrderPayment extends Model
 {
-    protected $fillable = ['ecommerce_order_id','payment_date','payment_method','amount','reference','note','created_by'];
-    protected $casts = ['payment_date'=>'date','amount'=>'decimal:2'];
-    public function order(){ return $this->belongsTo(EcommerceOrder::class,'ecommerce_order_id'); }
+    protected $table = 'order_payments';
+    protected $guarded = ['id'];
+    protected $casts = ['amount'=>'decimal:3','exchange_rate'=>'decimal:6','original_amount'=>'decimal:3'];
+    public function order(){ return $this->belongsTo(EcommerceOrder::class,'order_id'); }
 }

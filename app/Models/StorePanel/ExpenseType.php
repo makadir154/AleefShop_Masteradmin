@@ -2,9 +2,8 @@
 
 namespace App\Models\StorePanel;
 
-use Illuminate\Database\Eloquent\Model;
-
-class ExpenseType extends Model
+class ExpenseType extends StoreScopedModel
 {
-    protected $fillable = ['name','status'];
+    protected bool $includeGlobalStoreRecords = true;
+    protected $fillable = ['name','status','store_id'];
 }

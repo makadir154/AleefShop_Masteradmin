@@ -6,6 +6,7 @@ use App\StorePanel\Helpers\storeConfigHelper;
 use App\Models\StorePanel\Store;
 use App\Models\StorePanel\StoreConfig;
 use App\Models\StorePanel\StoreSchedule;
+use App\Models\Currency;
 use App\StorePanel\Services\LoyaltyPointService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -37,20 +38,15 @@ class StoreSettingController extends Controller
             ]
         );
 
-        $countryCodeMap = $this->countryCodeMap();
-
-        // allcurrency is the canonical currency source in this project.
-        // Duplicate currency codes are collapsed to one option for the store selector.
-        $currencies = DB::table('allcurrency')
-            ->whereNotNull('code')
-            ->selectRaw('MIN(id) as id, MIN(name) as country, code as currency_code, MIN(symbol) as currency_symbol')
-            ->groupBy('code')
-            ->orderBy('code')
+        // Store Panel uses the maintained currencies table as the single currency source.
+        $currencies = Currency::query()
+            ->active()
+            ->orderByDesc('is_default')
+            ->orderBy('currency_code')
             ->get()
-            ->map(function ($currency) use ($countryCodeMap) {
-                $currency->country_code = $countryCodeMap[$currency->currency_code]
+            ->map(function ($currency) {
+                $currency->country_code = $this->countryCodeMap()[$currency->currency_code]
                     ?? strtoupper(substr((string) $currency->currency_code, 0, 3));
-
                 return $currency;
             });
 
@@ -90,7 +86,7 @@ class StoreSettingController extends Controller
                 'nullable',
                 'string',
                 'max:3',
-                Rule::exists('allcurrency', 'code'),
+                Rule::exists('currencies', 'currency_code')->where('is_active', 1),
             ],
 
             'minimum_order' => ['nullable', 'numeric', 'min:0'],
@@ -121,6 +117,27 @@ class StoreSettingController extends Controller
         DB::transaction(function () use ($request, $storeId) {
             $store = Store::where('id', $storeId)->firstOrFail();
 
+            $newCurrency = strtoupper((string) ($request->input('currency_code') ?: $store->currency_code));
+            $oldCurrency = strtoupper((string) ($store->currency_code ?: $newCurrency));
+            if ($newCurrency !== $oldCurrency) {
+                $schema = \Illuminate\Support\Facades\Schema::class;
+                $hasFinancialActivity = DB::table('sales')->where('store_id', $store->id)->exists()
+                    || ($schema::hasTable('store_purchases') && DB::table('store_purchases')->where('store_id', $store->id)->exists())
+                    || ($schema::hasTable('purchase_orders') && DB::table('purchase_orders')->where('store_id', $store->id)->exists())
+                    || ($schema::hasTable('orders') && DB::table('orders')->where('store_id', $store->id)->exists())
+                    || ($schema::hasTable('expenses') && DB::table('expenses')->where('store_id', $store->id)->exists())
+                    || ($schema::hasTable('store_journals') && DB::table('store_journals')->where('store_id', $store->id)->exists());
+
+                if ($hasFinancialActivity) {
+                    throw \Illuminate\Validation\ValidationException::withMessages([
+                        'currency_code' => 'Store currency cannot be changed after sales, purchases or journal transactions exist. This protects historical financial values.',
+                    ]);
+                }
+
+                // Before first transaction it is safe to keep all product price metadata aligned to the new store currency.
+                DB::table('items')->where('store_id', $store->id)->update(['currency_code' => $newCurrency]);
+            }
+
             $deliveryFrom = $request->input('delivery_time_from', 30);
             $deliveryTo = $request->input('delivery_time_to', 60);
             $unit = strtolower($request->input('delivery_time_unit', 'Minutes'));
@@ -129,7 +146,7 @@ class StoreSettingController extends Controller
                 'store_category' => $request->input('store_category'),
 
                 'country_code' => $request->input('country_code'),
-                'currency_code' => $request->input('currency_code'),
+                'currency_code' => $newCurrency,
 
                 'schedule_order' => $request->boolean('schedule_order'),
                 'delivery' => $request->boolean('delivery'),

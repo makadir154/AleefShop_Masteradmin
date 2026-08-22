@@ -3,16 +3,16 @@
         <td class="px-4 py-3">{{ $key + 1 }}</td>
         <td class="px-4 py-3">{{ $r->expense_date?->format('Y-m-d') }}</td>
 
-        <td class="px-4 py-3">
-            <span class="inline-flex items-center px-2.5 py-0.5 border border-gray-200 text-xs font-medium text-gray-800">
-                {{ $r->type?->name ?? '-' }}
-            </span>
-        </td>
-
         {{-- ✅ NEW Account column --}}
         <td class="px-4 py-3">
             <span class="inline-flex items-center px-2.5 py-0.5 border border-gray-200 text-xs font-medium text-gray-800">
                 {{ $r->account?->name ?? '-' }}
+            </span>
+        </td>
+
+        <td class="px-4 py-3">
+            <span class="inline-flex items-center px-2.5 py-0.5 border border-gray-200 text-xs font-medium text-gray-800">
+                {{ $r->ledgerAccount?->name ?? 'General Expense' }}
             </span>
         </td>
 

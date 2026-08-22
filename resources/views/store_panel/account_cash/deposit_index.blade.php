@@ -6,7 +6,7 @@
     <div class="flex items-center justify-between">
       <div>
         <h1 class="text-3xl font-bold">Cash Deposits</h1>
-        <p class="text-gray-500">All cash deposits</p>
+        <p class="text-gray-500">Cash / Mobile Bank to Bank deposits</p>
       </div>
       <a href="{{ route('store-panel.cash.deposits.create') }}" class="h-10 px-5 bg-green-900 text-white inline-flex items-center">+ Add Deposit</a>
     </div>
@@ -17,7 +17,7 @@
 
     <form class="bg-white border-2 border-gray-200 p-4 flex flex-col md:flex-row gap-2 md:items-end">
       <div class="flex-1">
-        <label class="text-xs font-bold text-gray-600">Account</label>
+        <label class="text-xs font-bold text-gray-600">To Bank Account</label>
         <select name="account_id" class="w-full h-10 px-3 border-2 border-gray-200">
           <option value="">All</option>
           @foreach($accounts as $a)
@@ -41,8 +41,8 @@
         <thead class="bg-gray-50 border-b-2 border-gray-200">
           <tr>
             <th class="text-left py-3 px-4">Date</th>
-            <th class="text-left py-3 px-4">Deposit Account</th>
-            <th class="text-left py-3 px-4">From Account</th>
+            <th class="text-left py-3 px-4">To Bank Account</th>
+            <th class="text-left py-3 px-4">From Cash / Mobile</th>
             <th class="text-left py-3 px-4">Ref</th>
             <th class="text-left py-3 px-4">Remark</th>
             <th class="text-right py-3 px-4">Amount</th>

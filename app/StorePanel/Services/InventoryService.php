@@ -6,6 +6,7 @@ use App\StorePanel\Helpers\storeConfigHelper;
 use App\Models\StorePanel\InventoryAlert;
 use App\Models\StorePanel\Product;
 use App\Models\StorePanel\ProductBatch;
+use App\Models\StorePanel\ProductVariant;
 use App\Models\StorePanel\PurchaseOrder;
 use App\Models\StorePanel\StockMovement;
 use App\Models\StorePanel\StockTransfer;
@@ -16,10 +17,10 @@ use InvalidArgumentException;
 
 class InventoryService
 {
-    public const IN_TYPES = ['purchase', 'transfer_in', 'return', 'adjustment_in'];
-    public const OUT_TYPES = ['sale', 'transfer_out', 'damage', 'scrap', 'expiry', 'adjustment_out'];
+    public const IN_TYPES = ['purchase', 'transfer_in', 'return', 'adjustment_in', 'opening'];
+    public const OUT_TYPES = ['sale', 'transfer_out', 'damage', 'scrap', 'expiry', 'adjustment_out', 'production'];
 
-    public static function stockRow(int $warehouseId, int $productId, ?int $variantId = null): WarehouseStock
+    public static function stockRow(int $warehouseId, int $productId, ?int $variantId = null, ?float $bootstrapQty = null): WarehouseStock
     {
         $keys = [
             'warehouse_id' => $warehouseId,
@@ -33,10 +34,28 @@ class InventoryService
             return $stock;
         }
 
+        // Legacy/core orders historically updated items.stock without a warehouse row.
+        // Bootstrap the first warehouse row from that aggregate exactly once so StorePanel
+        // inventory can take over without making existing stock disappear.
+        $hasAnyWarehouseStock = WarehouseStock::query()
+            ->where('product_id', $productId)
+            ->when($variantId !== null, fn ($q) => $q->where('product_variant_id', $variantId))
+            ->when($variantId === null, fn ($q) => $q->whereNull('product_variant_id'))
+            ->exists();
+
+        $openingQty = 0.0;
+        if (! $hasAnyWarehouseStock) {
+            $openingQty = $bootstrapQty !== null
+                ? max(0, $bootstrapQty)
+                : ($variantId
+                    ? (float) (ProductVariant::withoutGlobalScopes()->whereKey($variantId)->value('stock') ?? 0)
+                    : (float) (Product::withoutGlobalScopes()->whereKey($productId)->value('stock') ?? 0));
+        }
+
         return WarehouseStock::create($keys + [
-            'qty' => 0,
+            'qty' => $openingQty,
             'reserved_qty' => 0,
-            'available_qty' => 0,
+            'available_qty' => $openingQty,
             'avg_cost' => 0,
             'reorder_point' => 0,
             'reorder_qty' => 0,
@@ -76,12 +95,23 @@ class InventoryService
             // WarehouseStock row and prevents duplicate base-product stock rows under
             // concurrent purchase/transfer requests on databases where UNIQUE + NULL
             // permits more than one row.
-            $warehouse = Warehouse::query()->whereKey($warehouseId)->lockForUpdate()->first();
+            $warehouseQuery = Warehouse::withoutGlobalScope('current_store')->whereKey($warehouseId);
+            if (! empty($data['store_id'])) {
+                $warehouseQuery->where('store_id', (int) $data['store_id']);
+            } else {
+                $warehouseQuery->where('store_id', (int) storeConfigHelper::storeId());
+            }
+            $warehouse = $warehouseQuery->lockForUpdate()->first();
             if (!$warehouse) {
                 throw new InvalidArgumentException('Selected warehouse is invalid or outside the current store.');
             }
 
-            $stock = self::stockRow($warehouseId, $productId, $variantId);
+            $stock = self::stockRow(
+                $warehouseId,
+                $productId,
+                $variantId,
+                array_key_exists('bootstrap_qty', $data) ? (float) $data['bootstrap_qty'] : null
+            );
 
             if ($signedQty < 0 && ((float) $stock->qty + $signedQty) < 0) {
                 throw new InvalidArgumentException('Insufficient stock for this warehouse.');
@@ -105,6 +135,9 @@ class InventoryService
                 'last_movement_at' => now(),
             ]);
 
+            if (($data['sync_aggregate'] ?? true) !== false) {
+                self::syncAggregateStock($productId, $variantId, $signedQty);
+            }
 
             $movement = StockMovement::create([
                 'store_id' => $data['store_id'] ?? self::warehouseStoreId($warehouseId) ?? 0,
@@ -177,6 +210,17 @@ class InventoryService
                     'avg_cost' => $newAvg,
                     'last_movement_at' => now(),
                 ]);
+
+                // Movements created by InventoryService normally mirror into items.stock.
+                // Online-order conversion movements are explicitly marked as already applied.
+                $alreadyApplied = str_contains((string) $movement->note, '[aggregate-already-applied]');
+                if (! $alreadyApplied) {
+                    self::syncAggregateStock(
+                        (int) $movement->product_id,
+                        $variantId ? (int) $variantId : null,
+                        -$signedQty
+                    );
+                }
 
                 $movement->delete();
                 self::syncStockAlert($stock);
@@ -468,6 +512,132 @@ class InventoryService
         return $count;
     }
 
+
+    public static function defaultWarehouseIdForStore(int $storeId, ?int $vendorId = null): int
+    {
+        $warehouse = Warehouse::withoutGlobalScope('current_store')
+            ->where('store_id', $storeId)
+            ->when($vendorId, fn ($q) => $q->where(function ($w) use ($vendorId) {
+                $w->where('vendor_id', $vendorId)->orWhereNull('vendor_id');
+            }))
+            ->where('is_active', true)
+            ->orderByDesc('is_default')
+            ->orderBy('id')
+            ->first();
+
+        if (! $warehouse) {
+            $warehouse = Warehouse::withoutGlobalScope('current_store')->create([
+                'store_id' => $storeId,
+                'vendor_id' => $vendorId,
+                'name' => 'Main Warehouse',
+                'code' => 'MAIN-' . $storeId,
+                'type' => 'main',
+                'is_default' => true,
+                'is_active' => true,
+            ]);
+        }
+
+        return (int) $warehouse->id;
+    }
+
+    /**
+     * Mirror a stock change that another subsystem has already applied to items.stock.
+     * Used by the public storefront order engine so the ERP warehouse ledger stays in sync
+     * without decrementing/incrementing the aggregate twice.
+     */
+    public static function mirrorAlreadyApplied(
+        int $storeId,
+        int $productId,
+        float $qty,
+        string $direction,
+        string $source,
+        int $sourceId,
+        ?int $vendorId = null,
+        ?string $note = null
+    ): ?StockMovement {
+        if ($qty <= 0 || !in_array($direction, ['in', 'out'], true)) {
+            return null;
+        }
+
+        $warehouseId = self::defaultWarehouseIdForStore($storeId, $vendorId);
+
+        // The aggregate stock has already been changed by the external subsystem.
+        // If this is the first warehouse movement, bootstrap the warehouse at the
+        // PRE-change quantity so applying the ledger movement lands exactly on the
+        // already-updated aggregate value (no first-order double decrement/increment).
+        $aggregateNow = (float) (Product::withoutGlobalScopes()->whereKey($productId)->value('stock') ?? 0);
+        $signedQty = $direction === 'out' ? -$qty : $qty;
+        $preChangeQty = max(0, $aggregateNow - $signedQty);
+
+        return self::move([
+            'store_id' => $storeId,
+            'warehouse_id' => $warehouseId,
+            'product_id' => $productId,
+            'movement_type' => $direction === 'out' ? 'sale' : 'return',
+            'qty' => $qty,
+            'source' => $source,
+            'source_id' => $sourceId,
+            'sync_aggregate' => false,
+            'bootstrap_qty' => $preChangeQty,
+            'user_id' => null,
+            'note' => trim(($note ?: 'External stock mirror') . ' [aggregate-already-applied]'),
+        ]);
+    }
+
+    public static function defaultWarehouseId(?int $storeId = null): int
+    {
+        $storeId = $storeId ?: (int) storeConfigHelper::storeId();
+        $vendorId = (int) storeConfigHelper::vendorId();
+
+        $warehouse = Warehouse::query()
+            ->where('store_id', $storeId)
+            ->when($vendorId, fn ($q) => $q->where(function ($w) use ($vendorId) {
+                $w->where('vendor_id', $vendorId)->orWhereNull('vendor_id');
+            }))
+            ->where('is_active', true)
+            ->orderByDesc('is_default')
+            ->orderBy('id')
+            ->first();
+
+        if (! $warehouse) {
+            $warehouse = Warehouse::create([
+                'store_id' => $storeId,
+                'vendor_id' => $vendorId ?: null,
+                'name' => 'Main Warehouse',
+                'code' => 'MAIN-' . $storeId,
+                'type' => 'main',
+                'is_default' => true,
+                'is_active' => true,
+            ]);
+        }
+
+        return (int) $warehouse->id;
+    }
+
+    /**
+     * Mirror the warehouse ledger into the legacy/core aggregate stock columns.
+     * This keeps storefront order logic and StorePanel ERP stock on the same number.
+     */
+    private static function syncAggregateStock(int $productId, ?int $variantId, float $delta): void
+    {
+        if (abs($delta) < 0.0000001) {
+            return;
+        }
+
+        $product = Product::withoutGlobalScopes()->whereKey($productId)->lockForUpdate()->first();
+        if ($product) {
+            $next = max(0, (float) $product->stock + $delta);
+            $product->forceFill(['stock' => $next])->save();
+        }
+
+        if ($variantId) {
+            $variant = ProductVariant::withoutGlobalScopes()->whereKey($variantId)->lockForUpdate()->first();
+            if ($variant) {
+                $variant->forceFill(['stock' => max(0, (float) $variant->stock + $delta)])->save();
+            }
+        }
+    }
+
     private static function movementSign(string $movementType): int
     {
         if (in_array($movementType, self::IN_TYPES, true)) {
@@ -507,6 +677,6 @@ class InventoryService
 
     private static function warehouseStoreId(int $warehouseId): ?int
     {
-        return Warehouse::whereKey($warehouseId)->value('store_id');
+        return Warehouse::withoutGlobalScope('current_store')->whereKey($warehouseId)->value('store_id');
     }
 }

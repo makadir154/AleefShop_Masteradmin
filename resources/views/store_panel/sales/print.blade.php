@@ -20,7 +20,7 @@
 
         body {
             margin: 0;
-            font-family: ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial;
+            font-family: ui-sans-serif, system-ui, -apple-system, Segoe UI, Inter, Helvetica, Arial;
             color: var(--ink);
             background: #F3F4F6;
         }
@@ -335,6 +335,9 @@
                     <div class="summary">
                         <div class="sumrow"><span>Subtotal</span><span
                                 class="mono"><b>{{ number_format($sale->subtotal, 2) }}</b></span></div>
+                        @if((float)($sale->shipping_charge ?? 0) > 0)
+                            <div class="sumrow"><span>Shipping / Online Charge</span><span class="mono"><b>{{ number_format($sale->shipping_charge, 2) }}</b></span></div>
+                        @endif
                         <div class="sumrow"><span>Paid</span><span
                                 class="mono"><b>{{ number_format($sale->paid_amount, 2) }}</b></span></div>
                         <div class="sumrow"><span>Due</span><span

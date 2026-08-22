@@ -25,15 +25,15 @@ class EcommerceShipmentController extends Controller
         $status = trim((string) $request->get('status', ''));
 
         $items = EcommerceShipment::query()
-            ->leftJoin('ecommerce_orders', 'ecommerce_shipments.ecommerce_order_id', '=', 'ecommerce_orders.id')
+            ->leftJoin('orders', 'ecommerce_shipments.order_id', '=', 'orders.id')
             ->select([
                 'ecommerce_shipments.*',
-                'ecommerce_orders.order_no as order_no',
-                'ecommerce_orders.customer_name as customer_name',
-                'ecommerce_orders.customer_phone as customer_phone',
-                'ecommerce_orders.total as order_total',
-                'ecommerce_orders.payment_status as payment_status',
-                'ecommerce_orders.delivery_status as order_delivery_status',
+                'orders.order_no as order_no',
+                'orders.customer_name as customer_name',
+                'orders.customer_phone as customer_phone',
+                'orders.order_amount as order_total',
+                'orders.payment_status as payment_status',
+                'orders.delivery_status as order_delivery_status',
             ])
             ->when($status, fn ($qr) => $qr->where('ecommerce_shipments.status', $status))
             ->when($q, function ($qr) use ($q) {
@@ -41,9 +41,9 @@ class EcommerceShipmentController extends Controller
                     $w->where('ecommerce_shipments.shipment_no', 'like', "%{$q}%")
                         ->orWhere('ecommerce_shipments.tracking_no', 'like', "%{$q}%")
                         ->orWhere('ecommerce_shipments.courier_name', 'like', "%{$q}%")
-                        ->orWhere('ecommerce_orders.order_no', 'like', "%{$q}%")
-                        ->orWhere('ecommerce_orders.customer_name', 'like', "%{$q}%")
-                        ->orWhere('ecommerce_orders.customer_phone', 'like', "%{$q}%");
+                        ->orWhere('orders.order_no', 'like', "%{$q}%")
+                        ->orWhere('orders.customer_name', 'like', "%{$q}%")
+                        ->orWhere('orders.customer_phone', 'like', "%{$q}%");
                 });
             })
             ->orderByDesc('ecommerce_shipments.id')
@@ -74,26 +74,10 @@ class EcommerceShipmentController extends Controller
                         ->orWhere('customer_phone', 'like', "%{$q}%");
                 });
             })
-            ->whereNotIn('order_status', ['cancelled', 'returned'])
+            ->whereNotIn('order_status', ['canceled', 'cancelled', 'returned'])
             ->latest('id')
             ->limit(30)
-            ->get([
-                'id',
-                'order_no',
-                'order_date',
-                'customer_name',
-                'customer_phone',
-                'shipping_address',
-                'shipping_city',
-                'shipping_area',
-                'shipping_charge',
-                'total',
-                'paid_amount',
-                'due_amount',
-                'payment_status',
-                'delivery_status',
-                'order_status',
-            ]);
+            ->get();
 
         return response()->json([
             'ok' => true,
@@ -126,7 +110,7 @@ class EcommerceShipmentController extends Controller
         return DB::transaction(function () use ($data) {
             $order = EcommerceOrder::lockForUpdate()->findOrFail($data['ecommerce_order_id']);
 
-            $exists = EcommerceShipment::where('ecommerce_order_id', $order->id)->exists();
+            $exists = EcommerceShipment::where('order_id', $order->id)->exists();
             if ($exists) {
                 return response()->json([
                     'ok' => false,
@@ -137,6 +121,8 @@ class EcommerceShipmentController extends Controller
             $data['shipment_no'] = $data['shipment_no'] ?: $this->generateShipmentNo();
             $data['shipping_charge'] = $data['shipping_charge'] ?? (float) ($order->shipping_charge ?? 0);
 
+            $data['order_id'] = $order->id;
+            $data['ecommerce_order_id'] = $order->id;
             $shipment = EcommerceShipment::create($data);
 
             $this->syncOrderFromShipment($order, $shipment);
@@ -156,7 +142,7 @@ class EcommerceShipmentController extends Controller
         return DB::transaction(function () use ($data, $shipment) {
             $order = EcommerceOrder::lockForUpdate()->findOrFail($data['ecommerce_order_id']);
 
-            $exists = EcommerceShipment::where('ecommerce_order_id', $order->id)
+            $exists = EcommerceShipment::where('order_id', $order->id)
                 ->where('id', '!=', $shipment->id)
                 ->exists();
 
@@ -170,6 +156,8 @@ class EcommerceShipmentController extends Controller
             $data['shipment_no'] = $data['shipment_no'] ?: $shipment->shipment_no;
             $data['shipping_charge'] = $data['shipping_charge'] ?? (float) ($order->shipping_charge ?? 0);
 
+            $data['order_id'] = $order->id;
+            $data['ecommerce_order_id'] = $order->id;
             $shipment->update($data);
 
             $this->syncOrderFromShipment($order, $shipment->fresh());
@@ -185,12 +173,12 @@ class EcommerceShipmentController extends Controller
     public function destroy(EcommerceShipment $shipment)
     {
         return DB::transaction(function () use ($shipment) {
-            $order = EcommerceOrder::find($shipment->ecommerce_order_id);
+            $order = EcommerceOrder::find($shipment->order_id);
             $shipmentNo = $shipment->shipment_no;
 
             $shipment->delete();
 
-            if ($order && !in_array($order->order_status, ['cancelled', 'returned'], true)) {
+            if ($order && !in_array($order->order_status, ['canceled', 'cancelled', 'returned'], true)) {
                 $order->update(['delivery_status' => 'pending']);
             }
 
@@ -203,7 +191,7 @@ class EcommerceShipmentController extends Controller
 
     public function print(EcommerceShipment $shipment)
     {
-        $order = EcommerceOrder::with(['items', 'payments'])->findOrFail($shipment->ecommerce_order_id);
+        $order = EcommerceOrder::with(['items', 'payments'])->findOrFail($shipment->order_id);
 
         return view('store-panel::ecommerce.shipments.print', compact('shipment', 'order'));
     }
@@ -211,7 +199,10 @@ class EcommerceShipmentController extends Controller
     private function validatedData(Request $request, ?int $id = null): array
     {
         return $request->validate([
-            'ecommerce_order_id' => ['required', 'exists:ecommerce_orders,id'],
+            'ecommerce_order_id' => [
+                'required',
+                Rule::exists('orders', 'id')->where(fn ($query) => $query->where('store_id', storeConfigHelper::storeId())),
+            ],
             'shipment_no'        => ['nullable', 'string', 'max:80', Rule::unique('ecommerce_shipments', 'shipment_no')->ignore($id)],
             'courier_name'       => ['nullable', 'string', 'max:120'],
             'tracking_no'        => ['nullable', 'string', 'max:160'],
@@ -237,7 +228,7 @@ class EcommerceShipmentController extends Controller
 
         if ($shipment->status === 'shipped') {
             $deliveryStatus = 'shipped';
-            if (!in_array($orderStatus, ['cancelled', 'returned', 'delivered'], true)) {
+            if (!in_array($orderStatus, ['canceled', 'cancelled', 'returned', 'delivered'], true)) {
                 $orderStatus = 'shipped';
             }
         }
@@ -262,7 +253,7 @@ class EcommerceShipmentController extends Controller
 
         $payload = ['delivery_status' => $deliveryStatus];
 
-        if (Schema::hasColumn('ecommerce_orders', 'order_status')) {
+        if (Schema::hasColumn('orders', 'order_status')) {
             $payload['order_status'] = $orderStatus;
         }
 

@@ -12,10 +12,18 @@ class UserSeeder extends Seeder
      *
      * @return void
      */
-    public function run()
+    public function run(): void
     {
+        if (! app()->environment(['local', 'testing'])) {
+            $this->command?->warn('UserSeeder skipped outside local/testing.');
+
+            return;
+        }
+
+        $count = min(5000, max(0, (int) env('DEMO_USER_COUNT', 50)));
+
         User::factory()
-        ->count(5000)
-        ->create();
+            ->count($count)
+            ->create();
     }
 }

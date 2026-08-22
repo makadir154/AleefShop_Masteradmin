@@ -2,9 +2,9 @@
 @push('style')
     <style>
         :root {
-            --c-p: #00645f;
-            --c-pd: #004e4a;
-            --c-soft: rgba(0, 100, 95, .08);
+            --c-p: #107980;
+            --c-pd: #0d665d;
+            --c-soft: rgba(0, 134, 143, .08);
             --c-line: #dbe3ea;
             --c-text: #0f172a;
             --c-muted: #64748b
@@ -174,7 +174,6 @@
 @endpush
 @section('content')
     <div class="flex-1 overflow-auto bg-[#f4f7fb] p-4 lg:p-6">
-        <meta name="csrf-token" content="{{ csrf_token() }}">
         <div id="toastContainer" class="fixed top-4 right-4 z-[9999] space-y-2"></div>
 
 
@@ -273,7 +272,7 @@
                         <div><label class="c-sub">Sender Points</label><input id="payPoints"
                                 class="c-in text-right font-mono" readonly></div>
                     </div>
-                    <label class="flex items-center gap-2 font-black text-[#00645f]"><input type="checkbox"
+                    <label class="flex items-center gap-2 font-black text-[#107980]"><input type="checkbox"
                             id="payUsePoints"> Use sender point wallet</label>
                     <div class="grid grid-cols-12 gap-2"><input id="payRedeemPoints"
                             class="c-in col-span-8 text-right font-mono" type="number" min="0" step="1"
@@ -287,12 +286,11 @@
                     <div class="grid grid-cols-2 gap-3">
                         <div><label class="c-sub">Paid Amount</label><input id="payPaid"
                                 class="c-in text-right font-mono" type="number" min="0" step="0.01"></div>
-                        <div><label class="c-sub">Payment Method</label><select id="payMethod" class="c-sel">
-                                <option value="cash">Cash</option>
-                                <option value="bkash">bKash</option>
-                                <option value="nagad">Nagad</option>
-                                <option value="card">Card</option>
-                                <option value="bank">Bank</option>
+                        <div><label class="c-sub">Payment Account</label><select id="payAccount" class="c-sel">
+                                <option value="">Select cash / bank / mobile bank account</option>
+                                @foreach (($paymentAccounts ?? collect()) as $account)
+                                    <option value="{{ $account->id }}">{{ $account->name }}{{ $account->account_no ? ' · '.$account->account_no : '' }}{{ $account->provider ? ' · '.$account->provider : '' }}</option>
+                                @endforeach
                             </select></div>
                     </div>
                     <div><label class="c-sub">Reference</label><input id="payRef" class="c-in"
@@ -575,7 +573,7 @@
                     },
                     body: JSON.stringify({
                         paid_amount: payPaid.value,
-                        payment_method: payMethod.value,
+                        payment_account_id: payAccount.value || null,
                         payment_reference: payRef.value,
                         point_redeemed: p.pts,
                         point_discount_amount: p.disc

@@ -8,18 +8,14 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use App\StorePanel\Helpers\storeConfigHelper;
+use App\StorePanel\Support\DateRangeFilter;
 
 class ProfitReportController extends Controller
 {
     private function filters(Request $request): array
     {
-        $from = $request->get('from_date');
-        $to   = $request->get('to_date');
-
-        $fromDate = $from ? Carbon::parse($from)->startOfDay() : now()->startOfMonth()->startOfDay();
-        $toDate   = $to ? Carbon::parse($to)->endOfDay() : now()->endOfDay();
-
-        return [$fromDate, $toDate];
+        $range = DateRangeFilter::from($request);
+        return [$range['from'], $range['to'], $range];
     }
 
     private function prevPeriod(Carbon $fromDate, Carbon $toDate): array
@@ -36,46 +32,48 @@ class ProfitReportController extends Controller
      * - Salary Advance: you don't have separate "advance payout" table here,
      *   so keep it 0 (or implement staff_advances table later).
      */
-    private function salarySums(Carbon $fromDate, Carbon $toDate): array
-    {
-        $salaryPaid = (float) DB::table('salary_payments')
-            ->where('store_id', (int) storeConfigHelper::storeId())
-            ->whereBetween('payment_date', [$fromDate->toDateString(), $toDate->toDateString()])
-            ->sum('total_amount');
-
-        $salaryAdvance = 0.0; // no table/column provided for this yet
-
-        return [$salaryPaid, (float) $salaryAdvance];
-    }
-
+    /**
+     * Profit is calculated from the posted double-entry journal. This keeps the
+     * result aligned with grocery/pharmacy/restaurant/e-commerce/courier sales,
+     * returns, COGS, salary, loyalty and other operating expenses.
+     */
     private function sums(Carbon $fromDate, Carbon $toDate): array
     {
+        $storeId = storeConfigHelper::storeId();
         $from = $fromDate->toDateString();
-        $to   = $toDate->toDateString();
+        $to = $toDate->toDateString();
 
-        // ✅ Revenue = confirmed sales total (exclude draft/cancelled)
-        $sales = (float) Sale::query()
-            ->whereBetween('sale_date', [$from, $to])
-            ->where('status', 'confirmed')
-            ->sum('total');
+        $base = DB::table('store_journal_entries as e')
+            ->join('store_journals as j', 'j.id', '=', 'e.journal_id')
+            ->join('accounts as a', 'a.id', '=', 'e.account_id')
+            ->where('e.store_id', $storeId)
+            ->where('j.store_id', $storeId)
+            ->where('j.status', 'posted')
+            ->whereBetween('j.journal_date', [$from, $to]);
 
-        // ✅ COGS = sum of buy_total of items for confirmed sales in date range
-        $cogs = (float) DB::table('sale_items')
-            ->join('sales', 'sale_items.sale_id', '=', 'sales.id')
-            ->where('sales.store_id', (int) storeConfigHelper::storeId())
-            ->whereBetween('sales.sale_date', [$from, $to])
-            ->where('sales.status', 'confirmed')
-            ->sum('sale_items.buy_total');
+        $income = (float) (clone $base)
+            ->where('a.type', 'income')
+            ->selectRaw('COALESCE(SUM(e.credit - e.debit),0) as amount')
+            ->value('amount');
 
-        // ✅ Operating Expenses (non-salary) - you may want to exclude non-approved later
-        $expenses = (float) Expense::query()
-            ->whereBetween('expense_date', [$from, $to])
-            ->sum('amount');
+        $cogs = (float) (clone $base)
+            ->where('a.code', 'COGS')
+            ->selectRaw('COALESCE(SUM(e.debit - e.credit),0) as amount')
+            ->value('amount');
 
-        // ✅ Salary expense from salary_payments (cash-out)
-        [$salaryPaid, $salaryAdvance] = $this->salarySums($fromDate, $toDate);
+        $salaryPaid = (float) (clone $base)
+            ->where('a.code', 'SALARY-EXPENSE')
+            ->selectRaw('COALESCE(SUM(e.debit - e.credit),0) as amount')
+            ->value('amount');
 
-        return [$sales, $cogs, $expenses, (float) $salaryPaid, (float) $salaryAdvance];
+        $expenseTotal = (float) (clone $base)
+            ->where('a.type', 'expense')
+            ->selectRaw('COALESCE(SUM(e.debit - e.credit),0) as amount')
+            ->value('amount');
+
+        $otherOperatingExpenses = $expenseTotal - $cogs - $salaryPaid;
+
+        return [$income, $cogs, $otherOperatingExpenses, $salaryPaid, 0.0];
     }
 
     private function buildReport(Carbon $fromDate, Carbon $toDate): array
@@ -179,7 +177,7 @@ class ProfitReportController extends Controller
 
     public function index(Request $request)
     {
-        [$fromDate, $toDate] = $this->filters($request);
+        [$fromDate, $toDate, $range] = $this->filters($request);
 
         $report = $this->buildReport($fromDate, $toDate);
 
@@ -190,13 +188,13 @@ class ProfitReportController extends Controller
         $breakdown = $this->buildBreakdown($report);
 
         return view('store-panel::reports.profit.index', compact(
-            'fromDate', 'toDate', 'report', 'growth', 'breakdown'
-        ));
+            'fromDate', 'toDate', 'report', 'growth', 'breakdown', 'range'
+        ) + ['dateModes' => DateRangeFilter::modes()]);
     }
 
     public function print(Request $request)
     {
-        [$fromDate, $toDate] = $this->filters($request);
+        [$fromDate, $toDate, $range] = $this->filters($request);
 
         $report = $this->buildReport($fromDate, $toDate);
 
@@ -213,7 +211,7 @@ class ProfitReportController extends Controller
 
     public function export(Request $request)
     {
-        [$fromDate, $toDate] = $this->filters($request);
+        [$fromDate, $toDate, $range] = $this->filters($request);
         $report = $this->buildReport($fromDate, $toDate);
 
         $filename = "profit-report-{$fromDate->format('Ymd')}-{$toDate->format('Ymd')}.csv";

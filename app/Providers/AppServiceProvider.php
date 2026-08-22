@@ -42,6 +42,21 @@ class AppServiceProvider extends ServiceProvider
         $this->registerStorePanelModuleConfiguration();
         $this->loadViewsFrom(resource_path('views/store_panel'), 'store-panel');
 
+        // Keep Store Panel operational documents and the Rapid-style double-entry
+        // ledger synchronized from one central accounting bridge. Accounting is an
+        // optional StorePanel extension, so a partial deployment, stale cache or
+        // pending migration must never prevent /store-erp from loading.
+        try {
+            if (class_exists(\App\StorePanel\Services\Accounting\AccountingEventBridge::class)) {
+                \App\StorePanel\Services\Accounting\AccountingEventBridge::register();
+            }
+        } catch (\Throwable $e) {
+            \Illuminate\Support\Facades\Log::warning('StorePanel accounting bridge was skipped during boot', [
+                'message' => $e->getMessage(),
+                'exception' => get_class($e),
+            ]);
+        }
+
         // Addon modules are optional. Always expose array defaults so Blade and
         // controller loops remain safe when the Modules directory is absent or an
         // addon contains an invalid configuration file.

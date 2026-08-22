@@ -13,6 +13,9 @@
     $deliveryTimeType = old('delivery_time_type', 'min');
     $createDefaultWarehouse = (bool) old('create_default_warehouse', 1);
     $createDefaultCashAccount = (bool) old('create_default_cash_account', 1);
+    $selectedModuleId = (int) old('module_id', $currentModule?->id ?? $modules->first()?->id ?? 0);
+    $selectedCurrencyCode = strtoupper((string) old('currency_code', $defaultCurrency ?? 'BDT'));
+    $selectedModule = $modules->firstWhere('id', $selectedModuleId);
 @endphp
 
 @push('css_or_js')
@@ -195,7 +198,7 @@
 
             <div class="module-badge">
                 <i class="tio-apps"></i>
-                <span>{{ $currentModule?->module_name ?? translate('No module selected') }}</span>
+                <span id="selected-module-badge">{{ $selectedModule?->module_name ?? translate('Choose a module') }}</span>
             </div>
         </div>
 
@@ -586,6 +589,56 @@
                         <div class="card-header">
                             <div>
                                 <h4 class="card-title mb-1">
+                                    <i class="tio-apps mr-1"></i>
+                                    {{ translate('Store Module & Currency') }}
+                                </h4>
+                                <p class="section-note mb-0">
+                                    {{ translate('Choose exactly which business module this store will use. The Store Panel will automatically open the matching Grocery, Pharmacy, Restaurant, Ecommerce, Courier or other workflow.') }}
+                                </p>
+                            </div>
+                        </div>
+                        <div class="card-body">
+                            <div class="form-group">
+                                <label class="input-label">{{ translate('Store Module') }} <span class="required-mark">*</span></label>
+                                <div class="row mx-n1">
+                                    @forelse($modules as $moduleOption)
+                                        <div class="col-6 px-1 mb-2">
+                                            <label class="module-choice w-100 h-100 mb-0 p-2 border rounded" style="cursor:pointer;">
+                                                <div class="d-flex align-items-start">
+                                                    <input type="radio" name="module_id" value="{{ $moduleOption->id }}" class="mt-1 mr-2 store-module-radio" data-module-name="{{ $moduleOption->module_name }}" @checked($selectedModuleId === (int)$moduleOption->id) required>
+                                                    <span>
+                                                        <strong class="d-block">{{ $moduleOption->module_name }}</strong>
+                                                        <small class="text-muted text-uppercase">{{ $moduleOption->module_type }}</small>
+                                                    </span>
+                                                </div>
+                                            </label>
+                                        </div>
+                                    @empty
+                                        <div class="col-12"><div class="alert alert-danger mb-0">{{ translate('No active modules are available. Create or activate a module first.') }}</div></div>
+                                    @endforelse
+                                </div>
+                                @error('module_id')<div class="text-danger small mt-1">{{ $message }}</div>@enderror
+                            </div>
+
+                            <div class="form-group mb-0">
+                                <label class="input-label" for="store_currency_code">{{ translate('Store Currency') }} <span class="required-mark">*</span></label>
+                                <select name="currency_code" id="store_currency_code" class="form-control" required>
+                                    @foreach($currencies as $currency)
+                                        <option value="{{ $currency->currency_code }}" @selected($selectedCurrencyCode === strtoupper((string)$currency->currency_code))>
+                                            {{ $currency->currency_code }} @if($currency->currency_symbol) - {{ $currency->currency_symbol }} @endif {{ $currency->country ? '(' . $currency->country . ')' : '' }}
+                                        </option>
+                                    @endforeach
+                                </select>
+                                <small class="text-muted d-block mt-1">{{ translate('All Store Panel prices, POS sales, purchases, accounts and reports use this store currency.') }}</small>
+                                @error('currency_code')<div class="text-danger small mt-1">{{ $message }}</div>@enderror
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="card mb-3">
+                        <div class="card-header">
+                            <div>
+                                <h4 class="card-title mb-1">
                                     <i class="tio-tune mr-1"></i>
                                     {{ translate('Initial Store Setup') }}
                                 </h4>
@@ -800,7 +853,7 @@
                     <button type="reset" id="reset_btn" class="btn btn--reset">
                         <i class="tio-refresh mr-1"></i>{{ translate('messages.reset') }}
                     </button>
-                    <button type="submit" id="save-store-button" class="btn btn--primary px-4" @disabled(!$currentModule)>
+                    <button type="submit" id="save-store-button" class="btn btn--primary px-4" @disabled($modules->isEmpty() || $currencies->isEmpty())>
                         <span class="save-button-text">
                             <i class="tio-save mr-1"></i>{{ translate('Save Store') }}
                         </span>
@@ -1143,4 +1196,15 @@
                 src="https://maps.googleapis.com/maps/api/js?key={{ urlencode($mapApiKey) }}&libraries=places&callback=initStoreMap&v=weekly&loading=async">
         </script>
     @endif
+@endpush
+
+@push('script_2')
+<script>
+    document.addEventListener('change', function (event) {
+        if (event.target.classList.contains('store-module-radio')) {
+            const badge = document.getElementById('selected-module-badge');
+            if (badge) badge.textContent = event.target.dataset.moduleName || 'Selected Module';
+        }
+    });
+</script>
 @endpush

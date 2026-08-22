@@ -13,13 +13,13 @@
 
     <style>
         :root {
-            --primary: #006a62;
-            --primary-dark: #00564f;
+            --primary: #107980;
+            --primary-dark: #0d665d;
             --primary-soft: #14766e;
             --primary-hover: #1b7f76;
-            --primary-bg: rgba(0, 106, 98, .08);
-            --primary-ring: rgba(0, 106, 98, .18);
-            --primary-border: rgba(0, 106, 98, .24);
+            --primary-bg: rgba(0, 134, 143, .08);
+            --primary-ring: rgba(0, 134, 143, .18);
+            --primary-border: rgba(0, 134, 143, .24);
         }
 
         input[type="checkbox"] {
@@ -27,7 +27,7 @@
         }
 
         body {
-            font-family: Inter, ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, Arial;
+            font-family: Inter, ui-sans-serif, system-ui, -apple-system, "Segoe UI", Inter, Arial;
             font-synthesis-weight: none;
         }
 
@@ -195,7 +195,26 @@
                 display: none !important;
             }
         }
-    </style>
+    
+        /* Compact Store Panel controls */
+        input:not([type="checkbox"]):not([type="radio"]):not([type="file"]),
+        select, .form-control:not(textarea), .form-select, .search-input {
+            height:30px!important; min-height:30px!important; max-height:30px!important;
+            padding-top:2px!important; padding-bottom:2px!important;
+        }
+        .btn:not(.search-select-toggle) {
+            min-height:30px!important; max-height:30px!important; height:30px!important;
+        }
+</style>
+
+<style id="store-panel-unified-controls">
+body,button,input,select,textarea{font-family:Inter,ui-sans-serif,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif!important}
+button:not(.search-select-toggle),.btn:not(.search-select-toggle),a.btn,a[role="button"],input[type="button"],input[type="submit"]{height:30px!important;min-height:30px!important;max-height:30px!important;padding:3px 9px!important;background:#107980!important;border-color:#107980!important;color:#fff!important;border-radius:3px!important;box-shadow:none!important;display:inline-flex!important;align-items:center!important;justify-content:center!important;line-height:22px!important}
+button:not(.search-select-toggle):hover,.btn:not(.search-select-toggle):hover,a.btn:hover,a[role="button"]:hover,input[type="button"]:hover,input[type="submit"]:hover{background:#0d665d!important;border-color:#0d665d!important;color:#fff!important}
+input:not([type="checkbox"]):not([type="radio"]):not([type="file"]):not([type="hidden"]),select,.form-control:not(textarea),.form-select,.search-input{height:30px!important;min-height:30px!important;max-height:30px!important;border-radius:3px!important}
+table th,table td{padding-top:4px!important;padding-bottom:4px!important}
+</style>
+    <link rel="stylesheet" href="{{ asset('store-panel/assets/standalone-theme.css') }}">
 </head>
 
 <body class="h-full overflow-hidden bg-[#eef2f7] text-slate-900">
@@ -213,6 +232,7 @@
                     <div class="text-slate-500 text-xs px-2 py-2">No holds</div>
                 </div>
             </div>
+            <a class="btn btn-dark" href="{{ route('store-panel.online-orders.index') }}" title="Online Orders">🌐 Online Orders</a>
             <button class="btn btn-dark" id="btnReload" title="Reload (Ctrl+R)">↻ Reload</button>
             <button class="btn btn-dark" id="btnKiosk" title="Toggle Fullscreen (F11)">⛶ Kiosk</button>
         </div>
@@ -396,7 +416,7 @@
                         <span class="text-slate-500">Payable</span><span id="tPayable"
                             class="amount text-lg text-[var(--primary)]">@storeCurrency()0.00</span>
                     </div>
-                    <div class="flex justify-between gap-3 text-sm"><span class="text-slate-500">Cash/Card Paid <span
+                    <div class="flex justify-between gap-3 text-sm"><span class="text-slate-500">Account Paid <span
                                 class="text-xs">(F8)</span></span><span id="tPaid"
                             class="amount font-bold">@storeCurrency()0.00</span></div>
                     <div class="flex justify-between gap-3 text-sm"><span class="text-slate-500">Change</span><span
@@ -435,7 +455,7 @@
             <div class="p-4 theme-topbar text-white flex items-center justify-between">
                 <div>
                     <h5 class="font-black text-lg">💳 Payment</h5>
-                    <div class="text-xs opacity-80">Customer points, cash/card account and final confirmation</div>
+                    <div class="text-xs opacity-80">Customer points, payment account and final confirmation</div>
                 </div>
                 <button class="font-black text-xl" data-close-modal="paymentModal">✕</button>
             </div>
@@ -484,14 +504,15 @@
                 </div>
 
                 <div class="lg:col-span-4 rounded-2xl border border-slate-200 bg-white p-4">
-                    <h6 class="font-black text-sm mb-3">Payment Method</h6>
+                    <h6 class="font-black text-sm mb-3">Payment Account</h6>
 
                     <div class="mb-3">
                         <label class="block mb-1 text-sm font-semibold text-slate-700">Account</label>
+                        <input id="accountSearch" class="pos-input w-full h-10 text-sm mb-2" placeholder="Search cash / bank / mobile bank account">
                         <select id="selAccount" class="pos-input w-full h-10 text-sm">
                             @if (isset($accounts) && $accounts->count())
                                 @foreach ($accounts as $a)
-                                    <option value="{{ $a->id }}" data-type="{{ $a->type ?? 'cash' }}">
+                                    <option value="{{ $a->id }}" data-type="{{ $a->method?->type ?? $a->type ?? 'cash' }}">
                                         {{ $a->name }} — {{ ucfirst($a->type ?? 'cash') }}</option>
                                 @endforeach
                             @else
@@ -503,7 +524,7 @@
                     </div>
 
                     <div>
-                        <label class="block mb-1 text-sm font-semibold text-slate-700">Cash/Card Paid</label>
+                        <label class="block mb-1 text-sm font-semibold text-slate-700">Account Paid</label>
                         <div class="flex">
                             <span
                                 class="h-10 w-10 rounded-l-lg border border-r-0 border-slate-300 bg-slate-50 flex items-center justify-center text-sm">{{ $pos['sales']['currency_symbol'] ?? \App\StorePanel\Helpers\storeConfigHelper::currencySymbol() }}</span>
@@ -531,7 +552,7 @@
                         <div class="flex justify-between gap-3 border-t border-dashed border-slate-300 pt-2"><span
                                 class="text-slate-500">Payable</span><span id="payPayable"
                                 class="font-black amount text-lg text-[var(--primary)]">@storeCurrency()0.00</span></div>
-                        <div class="flex justify-between gap-3"><span class="text-slate-500">Cash/Card
+                        <div class="flex justify-between gap-3"><span class="text-slate-500">Account
                                 Paid</span><span id="payPaid" class="font-black amount">@storeCurrency()0.00</span></div>
                         <div class="flex justify-between gap-3"><span class="text-slate-500">Change</span><span
                                 id="payChange" class="font-black amount">@storeCurrency()0.00</span></div>
@@ -604,13 +625,15 @@
             const ROUND_TO = Number('{{ $pos['sales']['round_to'] ?? 1 }}' || 1);
             const ROUND_MODE = '{{ $pos['sales']['round_mode'] ?? 'nearest' }}';
             const POINT_RATE = Number('{{ $pos['sales']['point_rate'] ?? 100 }}' || 100);
+            const INITIAL_ONLINE_ORDER_ID = Number('{{ $initialOnlineOrderId ?? 0 }}' || 0);
             const routes = {
                 suggest: "{{ route('store-panel.pharmacy.suggest') }}",
                 customers: "{{ url('/store-erp/pharmacy/customers') }}",
                 store: "{{ route('store-panel.pharmacy.store') }}",
                 hold: "{{ route('store-panel.pharmacy.hold') }}",
                 holds: "{{ route('store-panel.pharmacy.holds') }}",
-                resumeHoldBase: "{{ url('/store-erp/pharmacy/hold') }}"
+                resumeHoldBase: "{{ url('/store-erp/pharmacy/hold') }}",
+                onlineDataBase: "{{ url('/store-erp/online-orders') }}"
             };
 
             let cart = [],
@@ -622,7 +645,9 @@
                 suggestTimer = null,
                 customerTimer = null,
                 lastSuggestAbort = null,
-                lastCustomerAbort = null;
+                lastCustomerAbort = null,
+                onlineOrderId = null,
+                onlineOrderTax = null;
 
             const qs = id => document.getElementById(id);
             const qsa = s => Array.from(document.querySelectorAll(s));
@@ -918,7 +943,7 @@
                 const dVal = Math.max(0, parseFloat(qs('inpDiscount').value) || 0);
                 const disc = qs('selDiscType').value === 'percent' ? subtotal * (dVal / 100) : Math.min(dVal, subtotal);
                 const after = Math.max(0, subtotal - disc);
-                const tax = after * (TAX_RATE / 100);
+                const tax = onlineOrderId && onlineOrderTax !== null ? Number(onlineOrderTax || 0) : after * (TAX_RATE / 100);
                 return {
                     subtotal,
                     disc,
@@ -1040,7 +1065,6 @@
                 const paid = Math.min(sumPaid(), t.payable);
                 const due = Math.max(0, t.payable - paid);
                 const accId = qs('selAccount').value;
-                const method = methodFromAccountType(currentAccountType());
                 const custId = qs('selCustomer').value || null;
                 if (t.pointRedeemed > 0 && !custId) return toast('Select customer before using points', 'warning');
                 if (((currentAccountType() === 'credit') || due > 0) && !custId) return toast(
@@ -1048,6 +1072,7 @@
                 if (paid > 0 && !accId) return toast('Select payment account', 'warning');
 
                 const payload = {
+                    online_order_id: onlineOrderId,
                     items: cart.map(i => ({
                         id: i.id,
                         quantity: i.qty,
@@ -1061,9 +1086,7 @@
                     delivery_man_id: qs('selDeliveryMan').value ? parseInt(qs('selDeliveryMan').value, 10) :
                         null,
                     paid_amount: paid,
-                    paid_amount: paid,
                     account_id: paid > 0 && accId ? parseInt(accId, 10) : null,
-                    payment_method: paid > 0 ? method : (t.pointRedeemed > 0 ? 'point_wallet' : method),
                     point_redeemed: t.pointRedeemed,
                     point_discount_amount: t.pointDiscount,
                     reference: '',
@@ -1105,6 +1128,8 @@
                         pickCustomer(selectedCustomer);
                     }
                     cart = [];
+                    onlineOrderId = null;
+                    onlineOrderTax = null;
                     renderCart();
                     qs('inpDiscount').value = '';
                     qs('inpPaid').value = '';
@@ -1352,6 +1377,13 @@
                 autoPaid = (this.value === '' || this.value === null);
                 recalcTotals();
             };
+            qs('accountSearch').oninput = function() {
+                const q = this.value.trim().toLowerCase();
+                Array.from(qs('selAccount').options).forEach((opt, index) => {
+                    if (index === 0 && !opt.value) return;
+                    opt.hidden = q !== '' && !opt.textContent.toLowerCase().includes(q);
+                });
+            };
             qs('selAccount').onchange = () => {
                 if (currentAccountType() === 'credit') {
                     qs('inpPaid').value = '';
@@ -1428,6 +1460,41 @@
                 recalcTotals();
             };
 
+            async function loadOnlineOrder(id) {
+                if (!id) return;
+                try {
+                    const res = await fetch(routes.onlineDataBase + '/' + encodeURIComponent(id) + '/pos-data', {
+                        headers: {Accept:'application/json','X-Requested-With':'XMLHttpRequest'},
+                        credentials: 'same-origin'
+                    });
+                    const data = await res.json().catch(() => ({}));
+                    if (!res.ok || !data.ok || !data.order) throw new Error(data.message || 'Could not load online order');
+                    const o = data.order;
+                    onlineOrderId = Number(o.id);
+                    onlineOrderTax = Number(o.vat || 0);
+                    cart = (o.cart || []).map(item => ({
+                        key: `${item.product_id || item.id}|${Number(item.price || item.unit_price || 0)}|${item.expiry_date || ''}`,
+                        id: item.product_id || item.id,
+                        name: item.name || item.product_name,
+                        price: Number(item.price || item.unit_price || 0),
+                        qty: Math.max(1, Number(item.qty || item.quantity || 1)),
+                        exp: item.expiry_date || null,
+                        stock: item.stock ?? null,
+                        total: Number(item.price || item.unit_price || 0) * Math.max(1, Number(item.qty || item.quantity || 1))
+                    }));
+                    qs('inpDiscount').value = Number(o.discount || 0).toFixed(2);
+                    qs('selDiscType').value = 'fixed';
+                    if (o.customer) pickCustomer(o.customer); else clearCustomer();
+                    qs('inpPaid').value = Number(o.prepaid_amount || 0).toFixed(2);
+                    autoPaid = false;
+                    renderCart();
+                    recalcTotals();
+                    toast('Online order #' + o.id + ' loaded into Pharmacy POS', 'success');
+                } catch (e) {
+                    toast(e.message || 'Failed to load online order', 'danger');
+                }
+            }
+
             window.addEventListener('keydown', e => {
                 if (e.key === 'F2') {
                     e.preventDefault();
@@ -1470,8 +1537,11 @@
             });
 
             renderCart();
+            if (INITIAL_ONLINE_ORDER_ID > 0) loadOnlineOrder(INITIAL_ONLINE_ORDER_ID);
         })();
     </script>
+
+    @include('store-panel::layouts.partials.footer')
 </body>
 
 </html>

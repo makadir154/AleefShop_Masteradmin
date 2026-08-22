@@ -2,7 +2,6 @@
 
 @section('content')
     <div class="flex-1 overflow-auto p-4 lg:p-8">
-        <meta name="csrf-token" content="{{ csrf_token() }}">
         <div id="toastContainer" class="fixed top-4 right-4 z-[9999] space-y-2"></div>
 
         <div class="max-w-7xl mx-auto space-y-6">
@@ -35,13 +34,13 @@
                             </div>
 
                             <div class="space-y-2">
-                                <label class="text-sm font-medium">Account</label>
+                                <label class="text-sm font-medium">Paid From Account</label>
                                 <select name="account_id"
-                                    class="w-full h-10 border-2 border-gray-200 px-3 focus:outline-none focus:border-gray-900">
+                                    class="w-full h-10 border-2 border-gray-200 px-3 focus:outline-none focus:border-gray-900 searchable" data-searchable data-placeholder="Search cash / bank / mobile bank account">
                                     <option value="" disabled>Select account</option>
                                     @foreach ($accounts as $a)
                                         <option value="{{ $a->id }}" @selected($expense->account_id == $a->id)>
-                                            {{ $a->name }}
+                                            {{ $a->name }}{{ $a->account_no?' · '.$a->account_no:'' }}{{ $a->provider?' · '.$a->provider:'' }}
                                         </option>
                                     @endforeach
                                 </select>
@@ -50,17 +49,18 @@
                         </div>
 
                         <div class="space-y-2">
-                            <label class="text-sm font-medium">Expense Type</label>
-                            <select name="expense_type_id"
+                            <label class="text-sm font-medium">Expense Account (Chart of Accounts)</label>
+                            <select name="ledger_account_id"
                                 class="w-full h-10 border-2 border-gray-200 px-3 focus:outline-none focus:border-gray-900">
-                                <option value="" disabled>Select type</option>
-                                @foreach ($types as $t)
-                                    <option value="{{ $t->id }}" @selected($expense->expense_type_id == $t->id)>
-                                        {{ $t->name }}
+                                <option value="" disabled>Select expense ledger</option>
+                                @foreach ($expenseLedgers as $ledger)
+                                    <option value="{{ $ledger->id }}" @selected((int)($expense->ledger_account_id ?: 0) === (int)$ledger->id)>
+                                        {{ $ledger->code }} — {{ $ledger->name }}
                                     </option>
                                 @endforeach
                             </select>
-                            <p class="text-sm text-red-600 hidden" data-err="expense_type_id"></p>
+                            <p class="text-xs text-gray-500">Existing records without a mapped ledger use General Expense.</p>
+                            <p class="text-sm text-red-600 hidden" data-err="ledger_account_id"></p>
                         </div>
 
                         <div class="space-y-2">
@@ -84,18 +84,6 @@
                                     class="w-full h-10 border-2 border-gray-200 px-3 focus:outline-none focus:border-gray-900">
                                 <p class="text-sm text-red-600 hidden" data-err="paid_to"></p>
                             </div>
-                        </div>
-
-                        <div class="space-y-2">
-                            <label class="text-sm font-medium">Payment Method</label>
-                            <select name="payment_method"
-                                class="w-full h-10 border-2 border-gray-200 px-3 focus:outline-none focus:border-gray-900">
-                                <option value="cash" @selected($expense->payment_method === 'cash')>Cash</option>
-                                <option value="bank_transfer" @selected($expense->payment_method === 'bank_transfer')>Bank Transfer</option>
-                                <option value="check" @selected($expense->payment_method === 'check')>Check</option>
-                                <option value="credit_card" @selected($expense->payment_method === 'credit_card')>Credit Card</option>
-                            </select>
-                            <p class="text-sm text-red-600 hidden" data-err="payment_method"></p>
                         </div>
 
                         <div class="space-y-2">

@@ -4,6 +4,7 @@ namespace App\Http\Controllers\StorePanel;
 
 use App\StorePanel\Helpers\storeConfigHelper;
 use App\Models\StorePanel\AddOn;
+use App\Models\StorePanel\Brand;
 use App\Models\StorePanel\Category;
 use App\Models\StorePanel\Generic;
 use App\Models\StorePanel\MedicinForm;
@@ -11,10 +12,12 @@ use App\Models\StorePanel\Product;
 use App\Models\StorePanel\ProductAttribute;
 use App\Models\StorePanel\ProductUnit;
 use App\Models\StorePanel\StockMovement;
+use App\StorePanel\Services\Restaurant\RestaurantMenuService;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\File;
+use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 
@@ -111,7 +114,7 @@ class ProductController extends Controller
             ->fromSub($base, 't')
             ->selectRaw('
                 t.*,
-                (COALESCE(t.opening_stock,0) + COALESCE(t.purchased_qty,0) - COALESCE(t.sold_qty,0)) as calc_stock
+                COALESCE(t.opening_stock,0) as calc_stock
             ')
             ->orderByDesc('t.id');
 
@@ -171,6 +174,11 @@ class ProductController extends Controller
             ->orderBy('name')
             ->get(['id', 'name']);
 
+        $brands = Brand::query()
+            ->where('status', 1)
+            ->orderBy('name')
+            ->get(['id', 'name']);
+
         $addOns = AddOn::query()
             ->where('store_id', $storeId)
             ->where('status', 1)
@@ -194,6 +202,7 @@ class ProductController extends Controller
             'categories',
             'units',
             'attributes',
+            'brands',
             'addOns',
             'medicinForms',
             'generics',
@@ -232,8 +241,10 @@ class ProductController extends Controller
                 ]
                 : [];
 
-            DB::transaction(function () use ($payload) {
-                Product::create($payload);
+            DB::transaction(function () use ($payload, $validated) {
+                $product = Product::create($payload);
+                $this->syncEcommerceBrand($product->id, $validated['brand_id'] ?? null);
+                RestaurantMenuService::syncDirectProduct($product->fresh());
             });
         } catch (\Throwable $exception) {
             if ($imageName) {
@@ -357,6 +368,11 @@ class ProductController extends Controller
             ->orderBy('name')
             ->get(['id', 'name']);
 
+        $brands = Brand::query()
+            ->where('status', 1)
+            ->orderBy('name')
+            ->get(['id', 'name']);
+
         $addOns = AddOn::query()
             ->where('store_id', $storeId)
             ->where('status', 1)
@@ -454,6 +470,9 @@ class ProductController extends Controller
         $existingChoiceOptions = $this->normalizeArrayValue($product->choice_options);
         $existingVariations = $this->normalizeArrayValue($product->variations);
         $existingFoodVariations = $this->normalizeArrayValue($product->food_variations);
+        $selectedBrandId = Schema::hasTable('ecommerce_item_details')
+            ? DB::table('ecommerce_item_details')->where('item_id', $product->id)->value('brand_id')
+            : null;
 
         $choiceMap = [];
 
@@ -477,6 +496,7 @@ class ProductController extends Controller
             'categories',
             'units',
             'attributes',
+            'brands',
             'addOns',
             'medicinForms',
             'generics',
@@ -495,7 +515,8 @@ class ProductController extends Controller
             'affiliateExpiresAtValue',
             'availableTimeStartsValue',
             'availableTimeEndsValue',
-            'currentImageUrl'
+            'currentImageUrl',
+            'selectedBrandId'
         ));
     }
 
@@ -538,8 +559,10 @@ class ProductController extends Controller
                 $payload['images'] = $product->images ?: [];
             }
 
-            DB::transaction(function () use ($product, $payload) {
+            DB::transaction(function () use ($product, $payload, $validated) {
                 $product->update($payload);
+                $this->syncEcommerceBrand($product->id, $validated['brand_id'] ?? null);
+                RestaurantMenuService::syncDirectProduct($product->fresh());
             });
         } catch (\Throwable $exception) {
             if ($newImageName) {
@@ -567,6 +590,13 @@ class ProductController extends Controller
 
         $this->deletePublicFile($product->image);
 
+        if (Schema::hasTable('ecommerce_item_details')) {
+            DB::table('ecommerce_item_details')->where('item_id', $product->id)->delete();
+        }
+        if (Schema::hasColumn('items', 'restaurant_direct_menu')) {
+            $product->restaurant_direct_menu = false;
+            RestaurantMenuService::syncDirectProduct($product);
+        }
         $product->delete();
 
         return response()->json([
@@ -611,6 +641,22 @@ class ProductController extends Controller
         ]);
     }
 
+    private function syncEcommerceBrand(int $productId, ?int $brandId): void
+    {
+        if (! Schema::hasTable('ecommerce_item_details')) {
+            return;
+        }
+
+        DB::table('ecommerce_item_details')->updateOrInsert(
+            ['item_id' => $productId],
+            [
+                'brand_id' => $brandId ?: null,
+                'created_at' => now(),
+                'updated_at' => now(),
+            ]
+        );
+    }
+
     private function validatedData(Request $request, ?Product $product = null, ?int $moduleId = null): array
     {
         $productId = $product?->id;
@@ -626,8 +672,9 @@ class ProductController extends Controller
             'product_unit_id' => ['nullable', 'exists:units,id'],
             'unit_id' => ['nullable', 'exists:units,id'],
 
-            'medicin_form_id' => ['nullable', 'exists:medicin_forms,id'],
-            'generic_id' => ['nullable', 'exists:generics,id'],
+            'medicin_form_id' => ['nullable', MedicinForm::existsRuleForCurrentOrGlobalStore()],
+            'generic_id' => ['nullable', Generic::existsRuleForCurrentOrGlobalStore()],
+            'brand_id' => ['nullable', 'integer', 'exists:brands,id'],
 
             'name' => ['required', 'string', 'max:255'],
 
@@ -675,6 +722,7 @@ class ProductController extends Controller
             'stock' => ['nullable', 'numeric', 'min:0'],
             'min_stock' => ['nullable', 'numeric', 'min:0'],
             'track_stock' => ['nullable', 'boolean'],
+            'restaurant_direct_menu' => ['nullable', 'boolean'],
             'maximum_cart_quantity' => ['nullable', 'integer', 'min:1'],
 
             'batch_no' => ['nullable', 'string', 'max:50'],
@@ -786,6 +834,7 @@ class ProductController extends Controller
             'stock' => $validated['stock'] ?? 0,
             'min_stock' => $validated['min_stock'] ?? 0,
             'track_stock' => $request->boolean('track_stock', true),
+            'restaurant_direct_menu' => storeConfigHelper::moduleType() === 'restaurant' ? $request->boolean('restaurant_direct_menu', false) : false,
             'maximum_cart_quantity' => $validated['maximum_cart_quantity'] ?? null,
 
             'batch_no' => $validated['batch_no'] ?? null,

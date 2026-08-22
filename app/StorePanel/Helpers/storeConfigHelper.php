@@ -208,9 +208,24 @@ class storeConfigHelper
 
     public static function currencyCode(): string
     {
-        return (string) (self::store()?->currency_code
-            ?: session('selected_currency')
-            ?: config('currency.default', 'BDT'));
+        $store = self::store();
+        $code = strtoupper(trim((string) ($store?->currency_code ?: '')));
+
+        if ($code === '' && $store?->country_code) {
+            try {
+                $code = strtoupper((string) (\App\Models\Country::query()
+                    ->where('iso2', strtoupper((string) $store->country_code))
+                    ->value('currency_code') ?: ''));
+            } catch (\Throwable $exception) {
+                $code = '';
+            }
+        }
+
+        if ($code === '') {
+            $code = strtoupper((string) (session('selected_currency') ?: config('currency.default', 'BDT')));
+        }
+
+        return substr($code ?: 'BDT', 0, 3);
     }
 
 
@@ -309,7 +324,7 @@ class storeConfigHelper
         return match (self::moduleType()) {
             'pharmacy' => 'store-panel.pharmacy.pos',
             'restaurant' => 'store-panel.restaurant.pos.order',
-            'grocery', 'food', 'b2b', 'ecommerce' => 'store-panel.pos.index',
+            'grocery', 'food', 'b2b' => 'store-panel.pos.index',
             default => null,
         };
     }
@@ -319,7 +334,7 @@ class storeConfigHelper
         $type = self::moduleType();
 
         $map = [
-            'general_pos' => ['grocery', 'food', 'b2b', 'ecommerce'],
+            'general_pos' => ['grocery', 'food', 'b2b'],
             'b2b' => ['b2b'],
             'pharmacy' => ['pharmacy'],
             'restaurant' => ['restaurant'],

@@ -24,7 +24,7 @@
 
         body {
             margin: 0;
-            font-family: ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, Arial;
+            font-family: ui-sans-serif, system-ui, -apple-system, Segoe UI, Inter, Arial;
             color: var(--ink);
             background: #fff;
             -webkit-print-color-adjust: exact;

@@ -31,13 +31,15 @@ abstract class StoreScopedModel extends Model
         });
 
         static::creating(function ($model) {
-            if (empty($model->store_id)) {
+            // store_id=0 is an intentional shared/global reference row. Only a
+            // truly missing value should be replaced with the current store.
+            if ($model->getAttribute('store_id') === null) {
                 $model->store_id = storeConfigHelper::storeId();
             }
         });
 
         static::updating(function ($model) {
-            if (empty($model->store_id)) {
+            if ($model->getAttribute('store_id') === null) {
                 $model->store_id = storeConfigHelper::storeId();
             }
         });
@@ -52,5 +54,15 @@ abstract class StoreScopedModel extends Model
     {
         return Rule::exists((new static())->getTable(), $column)
             ->where(fn ($query) => $query->where('store_id', storeConfigHelper::storeId()));
+    }
+
+    public static function existsRuleForCurrentOrGlobalStore(string $column = 'id')
+    {
+        $storeId = (int) storeConfigHelper::storeId();
+
+        return Rule::exists((new static())->getTable(), $column)
+            ->where(fn ($query) => $query->where(function ($where) use ($storeId) {
+                $where->where('store_id', $storeId)->orWhere('store_id', 0);
+            }));
     }
 }

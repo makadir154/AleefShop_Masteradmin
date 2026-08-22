@@ -2,7 +2,6 @@
 
 @section('content')
     <div class="flex-1 overflow-auto bg-slate-50 p-4 lg:p-6">
-        <meta name="csrf-token" content="{{ csrf_token() }}">
         @include('store-panel::ecommerce.partials.toast')
 
         <style>

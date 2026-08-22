@@ -1,4 +1,5 @@
 @extends('store-panel::layouts.app')
+@include('store-panel::accounting.partials.report_style')
 
 @section('content')
     <div class="flex-1 overflow-auto p-4 lg:p-8">
@@ -33,20 +34,9 @@
                 </div>
             </div>
 
-            <form method="GET" class="border-2 border-gray-200 p-4 bg-white no-print">
-                <div class="grid grid-cols-1 md:grid-cols-4 gap-4">
-                    <div>
-                        <label class="block text-sm font-medium mb-2">From Date</label>
-                        <input type="date" name="from_date"
-                            value="{{ request('from_date', $fromDate->format('Y-m-d')) }}"
-                            class="w-full h-10 px-3 border-2 border-gray-200 focus:border-gray-900 focus:outline-none">
-                    </div>
-                    <div>
-                        <label class="block text-sm font-medium mb-2">To Date</label>
-                        <input type="date" name="to_date" value="{{ request('to_date', $toDate->format('Y-m-d')) }}"
-                            class="w-full h-10 px-3 border-2 border-gray-200 focus:border-gray-900 focus:outline-none">
-                    </div>
-                    <div></div>
+            <form method="GET" class="rs-report-toolbar border-2 border-gray-200 p-4 bg-white no-print">
+                <div class="grid grid-cols-1 md:grid-cols-6 gap-4">
+                    @include('store-panel::accounting.partials.date_fields')
                     <div class="flex items-end">
                         <button class="w-full h-10 px-6 font-medium text-white bg-green-900 hover:bg-gray-800 transition-colors">
                             Generate Report
@@ -64,7 +54,7 @@
             {{-- KPI Cards --}}
             <div class="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
                 <div class="border-2 border-gray-200 p-6 bg-white">
-                    <div class="text-sm font-medium text-gray-500">Revenue (Sales)</div>
+                    <div class="text-sm font-medium text-gray-500">Net Income (Journal)</div>
                     <div class="text-3xl font-bold mt-2">{{ number_format((float)$report['sales'], 2) }}</div>
                     <p class="text-xs text-gray-500 mt-1">{{ $fromDate->format('M d, Y') }} - {{ $toDate->format('M d, Y') }}</p>
                 </div>
@@ -72,7 +62,7 @@
                 <div class="border-2 border-gray-200 p-6 bg-white">
                     <div class="text-sm font-medium text-gray-500">COGS (Sold Items Cost)</div>
                     <div class="text-3xl font-bold mt-2">{{ number_format((float)$report['cogs'], 2) }}</div>
-                    <p class="text-xs text-gray-500 mt-1">From sale_items.buy_total (confirmed sales)</p>
+                    <p class="text-xs text-gray-500 mt-1">From COGS journal account</p>
                 </div>
 
                 <div class="border-2 border-gray-200 p-6 bg-white">
@@ -111,7 +101,7 @@
                         </div>
                     </div>
                     <p class="text-xs text-gray-500 mt-2">
-                        Salary is calculated from salary_payments.total_amount within date range.
+                        Salary and operating expenses are calculated from posted journal accounts.
                     </p>
                 </div>
 
@@ -125,7 +115,7 @@
             </div>
 
             {{-- Profit Calculation Table --}}
-            <div class="border-2 border-gray-200 bg-white">
+            <div class="rs-report-frame border-2 border-gray-200 bg-white">
                 <div class="p-6 border-b border-gray-200">
                     <h3 class="text-lg font-bold">Profit Calculation</h3>
                 </div>
@@ -140,7 +130,7 @@
                         </thead>
                         <tbody>
                             <tr class="border-b border-gray-200">
-                                <td class="py-3 px-4 font-semibold">Revenue (Sales)</td>
+                                <td class="py-3 px-4 font-semibold">Net Income (Journal)</td>
                                 <td class="py-3 px-4 text-right font-mono font-bold">{{ number_format((float)$report['sales'], 2) }}</td>
                             </tr>
 

@@ -1,0 +1,71 @@
+@extends('store-panel::layouts.app')
+@section('content')
+@php
+    $isCustomer=$kind==='customer';
+    $editing=(bool)$payment;
+    $pageTitle=($editing?'Edit ':'New ').($isCustomer?'Customer Payment':'Supplier Payment');
+@endphp
+<div class="sp-payment-page">
+    <div class="mb-2 flex items-center justify-between gap-2">
+        <div><h1 class="text-3xl font-black">{{ $pageTitle }}</h1><p class="sp-muted">Rapid Sale-style payment allocation. Any unallocated amount remains as party advance.</p></div>
+        <a href="{{ route('store-panel.'.$kind.'_payments.index') }}" class="sp-action-ghost">Payment List</a>
+    </div>
+    @if($errors->any())<div class="mb-2 border border-red-300 bg-red-50 p-2 text-red-700"><ul class="list-disc pl-5">@foreach($errors->all() as $e)<li>{{ $e }}</li>@endforeach</ul></div>@endif
+
+    <form method="POST" enctype="multipart/form-data" action="{{ $payment?route('store-panel.'.$kind.'_payments.update',$payment):route('store-panel.'.$kind.'_payments.store') }}" class="sp-payment-editor" data-payment-form>
+        @csrf @if($payment)@method('PUT')@endif
+        <div class="sp-payment-grid">
+            <div class="sp-payment-fields">
+                <div><label class="block font-bold">Date *</label><input type="date" name="payment_date" value="{{ old('payment_date',$payment?->payment_date?->format('Y-m-d')??now()->toDateString()) }}" class="w-full border" required></div>
+                <div><label class="block font-bold">{{ $partyLabel }} *</label><select id="party" name="{{ $partyField }}" class="w-full border searchable" data-searchable data-placeholder="Select {{ $partyLabel }}" required><option value="">Select {{ $partyLabel }}</option>@foreach($parties as $p)<option value="{{ $p->id }}" @selected((string)old($partyField,$partyId)===(string)$p->id)>{{ $p->name }}{{ ($p->code??null)?' · '.$p->code:'' }}{{ ($p->phone??null)?' · '.$p->phone:'' }}</option>@endforeach</select></div>
+                <div><label class="block font-bold">Payment Account *</label><select id="account" name="account_id" class="w-full border searchable" data-searchable data-placeholder="Search cash / bank / mobile bank account" required><option value="">Select Account</option>@foreach($accounts as $a)<option value="{{ $a->id }}" data-code="{{ strtolower((string)($a->method?->code ?? $a->method?->type ?? $a->type ?? '')) }}" data-provider="{{ strtolower((string)($a->provider ?? '')) }}" @selected((string)old('account_id',$payment?->account_id)===(string)$a->id)>{{ $a->code }} - {{ $a->name }}{{ $a->account_no?' · '.$a->account_no:'' }}{{ $a->provider?' · '.$a->provider:'' }}</option>@endforeach</select><div class="sp-muted mt-1">Cash, bank and mobile-bank transaction accounts only.</div></div>
+                <div><label class="block font-bold">{{ $isCustomer?'Received Amount':'Paid Amount' }} *</label><input id="amount" type="number" step="0.01" min="0.01" name="amount" value="{{ old('amount',$payment?->amount) }}" class="w-full border text-right font-black" required><div class="sp-muted mt-1">Amount above selected dues will be saved as advance.</div></div>
+                <div><label class="block font-bold">Reference / Slip No</label><input name="reference" value="{{ old('reference',$payment?->reference) }}" class="w-full border"></div>
+                <div class="mobile-extra"><label class="block font-bold">Mobile Number</label><input name="mobile_number" value="{{ old('mobile_number',$payment?->mobile_number) }}" class="w-full border"></div>
+                <div class="mobile-extra"><label class="block font-bold">Transaction No</label><input name="transaction_no" value="{{ old('transaction_no',$payment?->transaction_no) }}" class="w-full border"></div>
+                <div class="cheque-extra"><label class="block font-bold">Cheque No</label><input name="cheque_no" value="{{ old('cheque_no',$payment?->cheque_no) }}" class="w-full border"></div>
+                <div class="cheque-extra"><label class="block font-bold">Bank Name</label><input name="cheque_bank_name" value="{{ old('cheque_bank_name',$payment?->cheque_bank_name) }}" class="w-full border"></div>
+                <div class="cheque-extra"><label class="block font-bold">Branch Name</label><input name="cheque_branch_name" value="{{ old('cheque_branch_name',$payment?->cheque_branch_name) }}" class="w-full border"></div>
+                <div class="cheque-extra grid grid-cols-2 gap-2"><div><label class="block font-bold">Issue Date</label><input type="date" name="cheque_issue_date" value="{{ old('cheque_issue_date',$payment?->cheque_issue_date?->format('Y-m-d')) }}" class="w-full border"></div><div><label class="block font-bold">Encash Date</label><input type="date" name="cheque_encash_date" value="{{ old('cheque_encash_date',$payment?->cheque_encash_date?->format('Y-m-d')) }}" class="w-full border"></div></div>
+                <div><label class="block font-bold">Note</label><textarea name="notes" class="w-full border">{{ old('notes',$payment?->notes) }}</textarea></div>
+                <div><label class="block font-bold">Attachment</label><input type="file" name="attachment" class="w-full border text-xs"></div>
+            </div>
+
+            <div class="sp-payment-allocation">
+                <div class="mb-1 flex items-center justify-between gap-2">
+                    <div><strong>Outstanding Allocation</strong><div id="partyDueSummary" class="sp-muted">Select a {{ strtolower($partyLabel) }} to see outstanding documents.</div></div>
+                    <button id="autoAllocate" type="button">Auto Allocate FIFO</button>
+                </div>
+                <div class="sp-table-scroll border"><table class="w-full"><thead class="bg-gray-100"><tr><th class="text-left">Date</th><th class="text-left">{{ $isCustomer?'Invoice No':'Purchase No' }}</th><th class="text-right">Total</th><th class="text-right">Due</th><th class="text-right">Amount</th>@if($isCustomer)<th class="text-right">Discount</th>@endif</tr></thead><tbody id="allocationRows"><tr><td colspan="{{ $isCustomer?6:5 }}" class="text-center text-gray-400">No party selected.</td></tr></tbody></table></div>
+            </div>
+        </div>
+
+        <div class="sp-payment-summary">
+            <div><div class="sp-muted">Payment Amount</div><strong id="sumPayment">0.00</strong></div>
+            <div><div class="sp-muted">Allocated</div><strong id="sumAllocated">0.00</strong></div>
+            <div><div class="sp-muted">Advance / Unallocated</div><strong id="sumAdvance">0.00</strong></div>
+        </div>
+        <div class="sp-payment-actions">
+            <a href="{{ route('store-panel.'.$kind.'_payments.index') }}" class="sp-action-ghost">Cancel</a>
+            <button type="submit">{{ $editing?'Update':'Save' }}</button>
+            @unless($editing)<button type="submit" name="save_new" value="1">Save &amp; New</button>@endunless
+        </div>
+    </form>
+</div>
+@endsection
+
+@push('script')
+<script>
+(function(){
+ const kind=@json($kind), partyField=@json($partyField), paymentId=@json($payment?->id), party=document.getElementById('party'), amount=document.getElementById('amount'), account=document.getElementById('account'), body=document.getElementById('allocationRows'), dueSummary=document.getElementById('partyDueSummary');
+ let docs=@json($documents->values());
+ function accountUI(){const opt=account.options[account.selectedIndex],code=((opt?.dataset.code||'')+' '+(opt?.dataset.provider||'')).toLowerCase();const mobile=['mobile','bkash','nagad','rocket'].some(x=>code.includes(x));const cheque=['cheque','check'].some(x=>code.includes(x));document.querySelectorAll('.mobile-extra').forEach(x=>x.style.display=mobile?'block':'none');document.querySelectorAll('.cheque-extra').forEach(x=>x.style.display=cheque?'block':'none');}
+ function render(){body.innerHTML='';let due=0;docs.forEach((d,i)=>{due+=Number(d.due||0);const tr=document.createElement('tr');tr.className='border-t';tr.innerHTML=`<td>${esc(d.date||'')}</td><td class="font-semibold">${esc(d.label)}<input type="hidden" name="allocations[${i}][key]" value="${esc(d.key)}"></td><td class="text-right">${money(d.total)}</td><td class="text-right font-bold">${money(d.due)}</td><td><input class="alloc w-[95px] border text-right float-right" type="number" step="0.01" min="0" max="${d.due}" name="allocations[${i}][amount]" value="${d.current_amount||''}"></td>${kind==='customer'?`<td><input class="disc w-[85px] border text-right float-right" type="number" step="0.01" min="0" max="${d.due}" name="allocations[${i}][discount]" value="${d.current_discount||''}"></td>`:''}`;body.appendChild(tr);});if(!docs.length)body.innerHTML=`<tr><td colspan="${kind==='customer'?6:5}" class="text-center text-gray-400">No outstanding document found.</td></tr>`;dueSummary.textContent=party.value?`Outstanding: ${money(due)} · ${docs.length} document(s)`:`Select a ${kind} to see outstanding documents.`;body.querySelectorAll('input').forEach(x=>x.addEventListener('input',summary));summary();}
+ async function loadDocs(){if(!party.value){docs=[];render();return;}const base=kind==='customer'?@json(route('store-panel.customer_payments.documents')):@json(route('store-panel.supplier_payments.documents'));const u=new URL(base,location.origin);u.searchParams.set(partyField,party.value);if(paymentId)u.searchParams.set('payment_id',paymentId);const r=await fetch(u,{headers:{'Accept':'application/json'}});const j=await r.json();docs=j.items||[];render();}
+ function summary(){const pay=parseFloat(amount.value)||0, allocated=[...document.querySelectorAll('.alloc')].reduce((s,x)=>s+(parseFloat(x.value)||0),0);document.getElementById('sumPayment').textContent=money(pay);document.getElementById('sumAllocated').textContent=money(allocated);document.getElementById('sumAdvance').textContent=money(Math.max(0,pay-allocated));}
+ function auto(){let left=parseFloat(amount.value)||0;document.querySelectorAll('.alloc').forEach((x,i)=>{const take=Math.min(left,parseFloat(docs[i]?.due)||0);x.value=take>0?take.toFixed(2):'';left-=take;});summary();}
+ function money(v){return Number(v||0).toFixed(2)} function esc(v){return String(v??'').replace(/[&<>'"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;',"'":'&#39;','"':'&quot;'}[c]));}
+ party.addEventListener('change',loadDocs);amount.addEventListener('input',summary);account.addEventListener('change',accountUI);document.getElementById('autoAllocate').addEventListener('click',auto);accountUI();render();if(party.value&&!docs.length)loadDocs();
+})();
+</script>
+@endpush

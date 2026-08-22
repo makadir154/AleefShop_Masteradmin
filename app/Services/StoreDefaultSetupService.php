@@ -79,8 +79,9 @@ class StoreDefaultSetupService
         }
 
         $currencyCode = strtoupper((string) (
-            BusinessSetting::where('key', 'currency')->value('value')
-            ?? config('currency', '')
+            $store->currency_code
+            ?: BusinessSetting::where('key', 'currency')->value('value')
+            ?: config('currency.default', 'BDT')
         ));
 
         $warehouse = new Warehouse();

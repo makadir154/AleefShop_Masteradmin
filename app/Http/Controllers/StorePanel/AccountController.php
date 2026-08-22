@@ -4,6 +4,8 @@ namespace App\Http\Controllers\StorePanel;
 
 use App\Models\StorePanel\Account;
 use App\Models\StorePanel\PaymentMethod;
+use App\StorePanel\Services\Accounting\ChartOfAccountsService;
+use App\Models\StorePanel\StoreJournalEntry;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
@@ -11,10 +13,27 @@ use Illuminate\Validation\Rule;
 
 class AccountController extends Controller
 {
-    public function index()
+    public function index(ChartOfAccountsService $coa)
     {
-        $methods = PaymentMethod::where('is_active', 1)->orderBy('name')->get(['id', 'name']);
-        return view('store-panel::accounts.index', compact('methods'));
+        $coa->ensureDefaults();
+        $methods = PaymentMethod::where('is_active', 1)->orderBy('name')->get(['id', 'name', 'code', 'type']);
+        $tabs = ChartOfAccountsService::accountTabs();
+        $groups = [];
+        foreach (array_keys($tabs) as $tab) {
+            $groups[$tab] = $coa->rootsForTab($tab);
+        }
+        $parents = Account::query()->where('allow_posting', 0)->whereNull('parent_id')->where('status', 'active')->orderBy('name')->get();
+        $settings = $coa->settingMap();
+        return view('store-panel::accounts.index', compact('methods', 'tabs', 'groups', 'parents', 'settings'));
+    }
+
+    public function create(ChartOfAccountsService $coa)
+    {
+        $coa->ensureDefaults();
+        $methods = PaymentMethod::where('is_active', 1)->orderBy('name')->get(['id', 'name', 'code', 'type']);
+        $parents = Account::query()->where('allow_posting', 0)->whereNull('parent_id')->where('status', 'active')->orderBy('type')->orderBy('name')->get();
+
+        return view('store-panel::accounts.create', compact('methods', 'parents'));
     }
 
     public function fetch(Request $request)
@@ -38,13 +57,7 @@ class AccountController extends Controller
             })
             ->select('accounts.*')
             ->addSelect(DB::raw('COALESCE(payment_methods.name, "-") as method_name'))
-            ->addSelect(DB::raw("
-        (
-            COALESCE(accounts.opening_balance,0)
-            + COALESCE((SELECT SUM(t.amount) FROM store_account_transactions t WHERE t.account_id = accounts.id AND t.store_id = accounts.store_id AND t.dc='credit'),0)
-            - COALESCE((SELECT SUM(t.amount) FROM store_account_transactions t WHERE t.account_id = accounts.id AND t.store_id = accounts.store_id AND t.dc='debit'),0)
-        ) as balance
-    "))
+            ->addSelect(DB::raw('COALESCE(accounts.current_balance, accounts.opening_balance, 0) as balance'))
             ->orderByDesc('accounts.id')
             ->paginate(10)
             ->appends([
@@ -64,137 +77,117 @@ class AccountController extends Controller
         ]);
     }
 
-    public function store(Request $request)
+    public function store(Request $request, ChartOfAccountsService $coa)
     {
         $v = $request->validate([
-            'payment_method_id' => ['required', 'exists:payment_methods,id'],
+            'account_kind' => ['nullable', Rule::in(['ledger', 'group'])],
+            'parent_id' => ['nullable', Account::existsRuleForCurrentStore()],
+            'payment_method_id' => ['nullable', PaymentMethod::existsRuleForCurrentOrGlobalStore()],
             'name' => ['required', 'string', 'max:120'],
+            'code' => ['nullable', 'string', 'max:80'],
+            'type' => ['required', Rule::in(['asset','cash','bank','liability','equity','income','expense'])],
             'account_no' => ['nullable', 'string', 'max:80'],
             'provider' => ['nullable', 'string', 'max:80'],
             'opening_balance' => ['nullable', 'numeric'],
             'note' => ['nullable', 'string', 'max:255'],
             'status' => ['required', Rule::in(['active', 'inactive'])],
-            'is_primary' => ['nullable', 'boolean'],
         ]);
 
-        $v['opening_balance'] = $v['opening_balance'] ?? 0;
-
-        // map status => is_active
-        $v['is_active'] = ($v['status'] === 'active') ? 1 : 0;
-        unset($v['status']);
-
-        // checkbox handling
-        $v['is_primary'] = !empty($v['is_primary']) ? 1 : 0;
-
-        return DB::transaction(function () use ($v) {
-            // if setting this one primary, reset others
-            if (!empty($v['is_primary'])) {
-                Account::query()->update(['is_primary' => 0]);
-            } else {
-                // if no primary exists yet, make first one primary automatically (optional)
-                $hasPrimary = Account::where('is_primary', 1)->exists();
-                if (!$hasPrimary) {
-                    $v['is_primary'] = 1;
-                    Account::query()->update(['is_primary' => 0]);
-                }
+        $kind = $v['account_kind'] ?? 'ledger';
+        $parent = null;
+        if ($kind === 'ledger') {
+            if (empty($v['parent_id'])) {
+                return back()->withInput()->withErrors(['parent_id' => 'Select a parent group for a ledger account.']);
             }
+            $parent = Account::query()->whereKey((int) $v['parent_id'])->whereNull('parent_id')->where('allow_posting', 0)->first();
+            if (! $parent) {
+                return back()->withInput()->withErrors(['parent_id' => 'Select a valid Chart of Accounts group.']);
+            }
+            if ($parent->code === 'GROUP-ASSET-CASH'
+                && Account::query()->where('parent_id', $parent->id)->where('allow_posting', 1)->exists()) {
+                return back()->withInput()->withErrors([
+                    'parent_id' => 'Only one cash account is allowed. Edit the existing cash account instead.',
+                ]);
+            }
+        } elseif (in_array($v['type'], ['cash', 'bank'], true)) {
+            return back()->withInput()->withErrors(['type' => 'Cash and Bank are posting ledger types. Use Asset for a custom group.']);
+        }
 
-            Account::create($v);
+        $opening = $kind === 'ledger' ? round((float)($v['opening_balance'] ?? 0), 2) : 0.0;
+        $code = strtoupper(trim((string)($v['code'] ?? '')));
+        if ($code === '') {
+            $prefix = $kind === 'group' ? 'CUSTOM-GROUP-' : 'CUSTOM-';
+            $code = $prefix.str_pad((string)((int)Account::query()->max('id') + 1), 5, '0', STR_PAD_LEFT);
+        }
+        if (Account::query()->where('code', $code)->exists()) {
+            return back()->withInput()->withErrors(['code' => 'Account code already exists for this store.']);
+        }
 
-            return response()->json([
-                'ok' => true,
-                'message' => 'Account created successfully.',
-            ]);
-        });
+        Account::create([
+            'parent_id' => $parent?->id,
+            'payment_method_id' => $kind === 'ledger' ? ($v['payment_method_id'] ?? null) : null,
+            'name' => $v['name'],
+            'code' => $code,
+            'type' => $v['type'],
+            'account_no' => $kind === 'ledger' ? ($v['account_no'] ?? null) : null,
+            'provider' => $kind === 'ledger' ? ($v['provider'] ?? null) : null,
+            'opening_balance' => $opening,
+            'journal_opening_balance' => $opening,
+            'current_balance' => $opening,
+            'note' => $v['note'] ?? null,
+            'status' => $v['status'],
+            'is_active' => $v['status'] === 'active',
+            'is_primary' => 0,
+            'is_system' => 0,
+            'allow_posting' => $kind === 'ledger',
+        ]);
+
+        $coa->ensureDefaults();
+
+        return redirect()->route('store-panel.accounts.index')->with('success', ucfirst($kind).' account created successfully.');
     }
 
     public function update(Request $request, Account $account)
     {
+        abort_if(!$account->allow_posting, 422, 'Group accounts are controlled by the Chart of Accounts.');
         $v = $request->validate([
-            'payment_method_id' => ['required', 'exists:payment_methods,id'],
+            'parent_id' => ['required', Account::existsRuleForCurrentStore()],
+            'payment_method_id' => ['nullable', PaymentMethod::existsRuleForCurrentOrGlobalStore()],
             'name' => ['required', 'string', 'max:120'],
-            'account_no' => ['nullable', 'string', 'max:80'],
-            'provider' => ['nullable', 'string', 'max:80'],
-            'opening_balance' => ['nullable', 'numeric'],
-            'note' => ['nullable', 'string', 'max:255'],
-            'status' => ['required', Rule::in(['active', 'inactive'])],
-            'is_primary' => ['nullable', 'boolean'],
+            'type' => ['required', Rule::in(['asset','cash','bank','liability','equity','income','expense'])],
+            'account_no' => ['nullable', 'string', 'max:80'], 'provider' => ['nullable', 'string', 'max:80'],
+            'note' => ['nullable', 'string', 'max:255'], 'status' => ['required', Rule::in(['active','inactive'])],
         ]);
-
-        $v['opening_balance'] = $v['opening_balance'] ?? 0;
-
-        $v['is_active'] = ($v['status'] === 'active') ? 1 : 0;
-        unset($v['status']);
-
-        $v['is_primary'] = !empty($v['is_primary']) ? 1 : 0;
-
-        return DB::transaction(function () use ($account, $v) {
-
-            // if making primary, reset all others
-            if (!empty($v['is_primary'])) {
-                Account::query()->where('id', '!=', $account->id)->update(['is_primary' => 0]);
-            } else {
-                // optional: prevent "no primary" situation
-                $wasPrimary = (bool)$account->is_primary;
-                if ($wasPrimary) {
-                    // keep it primary if user tries to uncheck and no other primary exists
-                    // (you can remove this if you want allow no-primary)
-                    $v['is_primary'] = 1;
-                }
-            }
-
-            $account->update($v);
-
-            return response()->json([
-                'ok' => true,
-                'message' => 'Account updated successfully.',
+        $parent = Account::query()->whereKey($v['parent_id'])->whereNull('parent_id')->where('allow_posting',0)->firstOrFail();
+        if ($parent->code === 'GROUP-ASSET-CASH'
+            && Account::query()->where('parent_id', $parent->id)->where('allow_posting', 1)->where('id', '!=', $account->id)->exists()) {
+            return back()->withInput()->withErrors([
+                'parent_id' => 'Only one cash account is allowed. Edit the existing cash account instead.',
             ]);
-        });
+        }
+        $account->update([
+            'parent_id'=>$parent->id,'payment_method_id'=>$v['payment_method_id']??null,'name'=>$v['name'],'type'=>$v['type'],
+            'account_no'=>$v['account_no']??null,'provider'=>$v['provider']??null,'note'=>$v['note']??null,'status'=>$v['status'],'is_active'=>$v['status']==='active',
+        ]);
+        return redirect()->route('store-panel.accounts.index')->with('success', 'Ledger account updated successfully.');
     }
     
 
     public function destroy(Account $account)
     {
-        return DB::transaction(function () use ($account) {
-            $account = Account::query()->lockForUpdate()->findOrFail($account->id);
-            $hasTransactions = DB::table('store_account_transactions')
-                ->where('account_id', $account->id)
-                ->exists();
-
-            if ($hasTransactions) {
-                return response()->json([
-                    'ok' => false,
-                    'message' => 'This account has ledger transactions and cannot be deleted. Mark it inactive instead.',
-                ], 422);
-            }
-
-            $wasPrimary = (bool) $account->is_primary;
-            $account->delete();
-
-            if ($wasPrimary) {
-                $next = Account::query()->where('is_active', 1)->orderBy('id')->first();
-                if ($next) {
-                    Account::query()->update(['is_primary' => 0]);
-                    $next->update(['is_primary' => 1]);
-                }
-            }
-
-            return response()->json([
-                'ok' => true,
-                'message' => 'Account deleted successfully.',
-            ]);
-        });
+        if ($account->is_system) return back()->withErrors(['account' => 'System chart accounts cannot be deleted.']);
+        $hasTransactions = DB::table('store_account_transactions')->where('account_id',$account->id)->exists()
+            || StoreJournalEntry::query()->where('account_id',$account->id)->exists();
+        if ($hasTransactions) return back()->withErrors(['account' => 'This account has ledger transactions. Mark it inactive instead.']);
+        $account->delete();
+        return back()->with('success', 'Account deleted.');
     }
 
     public function ledger(Account $account, Request $request)
     {
-        $from = $request->get('from_date');
-        $to   = $request->get('to_date');
-
-        $fromDate = $from ? Carbon::parse($from)->startOfDay() : now()->startOfMonth();
-        $toDate   = $to   ? Carbon::parse($to)->endOfDay() : now()->endOfDay();
-
-        return view('store-panel::accounts.ledger', compact('account', 'fromDate', 'toDate'));
+        return redirect()->route('store-panel.accounting.reports.index', array_merge($request->query(), [
+            'report' => 'general-ledger', 'account_id' => $account->id,
+        ]));
     }
 
     // AJAX fetch for ledger table

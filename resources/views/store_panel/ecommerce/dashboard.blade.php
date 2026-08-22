@@ -9,7 +9,7 @@
                 <p class="text-sm font-semibold text-slate-500">Orders, stock, payments and delivery assignment overview.</p>
             </div>
             <div class="flex gap-2">
-                <a href="{{ route('store-panel.ecommerce.orders.create') }}" class="inline-flex h-11 items-center rounded-xl bg-[#00645f] px-4 text-sm font-black text-white hover:bg-[#004e4a]">+ New Order</a>
+                <a href="{{ route('store-panel.ecommerce.orders.create') }}" class="inline-flex h-11 items-center rounded-xl bg-[#107980] px-4 text-sm font-black text-white hover:bg-[#0d665d]">+ New Order</a>
                 <a href="{{ route('store-panel.ecommerce.delivery_assignments.index') }}" class="inline-flex h-11 items-center rounded-xl border bg-white px-4 text-sm font-black text-slate-700 hover:bg-slate-50">Delivery Assign</a>
             </div>
         </div>

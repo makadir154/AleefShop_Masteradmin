@@ -22,7 +22,7 @@
 
         body {
             margin: 0;
-            font-family: ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, Arial, "Noto Sans", "Helvetica Neue";
+            font-family: ui-sans-serif, system-ui, -apple-system, Segoe UI, Inter, Arial, "Noto Sans", "Helvetica Neue";
             color: var(--ink);
             background: #fff;
         }

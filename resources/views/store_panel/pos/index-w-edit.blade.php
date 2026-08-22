@@ -13,9 +13,6 @@
     <script src="https://cdn.tailwindcss.com"></script>
 
     {{-- Optional: better font --}}
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800;900&display=swap" rel="stylesheet">
 
     <style>
         html,
@@ -24,7 +21,7 @@
         }
 
         body {
-            font-family: Inter, ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, Arial;
+            font-family: Inter, ui-sans-serif, system-ui, -apple-system, "Segoe UI", Inter, Arial;
         }
 
         .pos-shadow {
@@ -142,8 +139,19 @@
             border-color: #fdba74;
             color: #9a3412;
         }
-    </style>
+    
+        /* Compact Store Panel controls */
+        input:not([type="checkbox"]):not([type="radio"]):not([type="file"]),
+        select, .form-control:not(textarea), .form-select, .search-input {
+            height:30px!important; min-height:30px!important; max-height:30px!important;
+            padding-top:2px!important; padding-bottom:2px!important;
+        }
+        .btn:not(.search-select-toggle) {
+            min-height:30px!important; max-height:30px!important; height:30px!important;
+        }
+</style>
 
+    <link rel="stylesheet" href="{{ asset('store-panel/assets/standalone-theme.css') }}">
 </head>
 
 <body class="h-full bg-gray-50">
@@ -2167,6 +2175,8 @@
             })();
         </script>
     </div>
+
+    @include('store-panel::layouts.partials.footer')
 </body>
 
 </html>

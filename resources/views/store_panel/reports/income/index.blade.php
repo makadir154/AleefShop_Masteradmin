@@ -1,4 +1,5 @@
 @extends('store-panel::layouts.app')
+@include('store-panel::accounting.partials.report_style')
 
 @section('content')
     <div class="flex-1 overflow-auto p-4 lg:p-8">
@@ -23,22 +24,9 @@
                 </div>
             </div>
 
-            <form method="GET" class="border-2 border-gray-200 p-4 bg-white no-print">
-                <div class="grid grid-cols-1 md:grid-cols-4 gap-4">
-                    <div>
-                        <label class="block text-sm font-medium mb-2">From Date</label>
-                        <input type="date" name="from_date"
-                            value="{{ request('from_date', $fromDate->format('Y-m-d')) }}"
-                            class="w-full h-10 px-3 border-2 border-gray-200 focus:border-gray-900 focus:outline-none">
-                    </div>
-                    <div>
-                        <label class="block text-sm font-medium mb-2">To Date</label>
-                        <input type="date" name="to_date"
-                            value="{{ request('to_date', $toDate->format('Y-m-d')) }}"
-                            class="w-full h-10 px-3 border-2 border-gray-200 focus:border-gray-900 focus:outline-none">
-                    </div>
-
-                    <div class="hidden md:block"></div>
+            <form method="GET" class="rs-report-toolbar border-2 border-gray-200 p-4 bg-white no-print">
+                <div class="grid grid-cols-1 md:grid-cols-6 gap-4">
+                    @include('store-panel::accounting.partials.date_fields')
 
                     <div class="flex items-end">
                         <button
@@ -62,7 +50,7 @@
                 <div class="border-2 border-gray-200 p-6 bg-white">
                     <div class="text-sm font-medium text-gray-500">Total Days</div>
                     <div class="text-3xl font-bold mt-2">{{ number_format((int)$totalDays) }}</div>
-                    <p class="text-xs text-gray-500 mt-1">Days with at least 1 payment received</p>
+                    <p class="text-xs text-gray-500 mt-1">Days with posted income journal activity</p>
                 </div>
 
                 <div class="border-2 border-gray-200 p-6 bg-white">
@@ -73,12 +61,12 @@
             </div>
 
             {{-- Table --}}
-            <div class="border-2 border-gray-200 bg-white">
+            <div class="rs-report-frame border-2 border-gray-200 bg-white">
                 <div class="p-6 border-b border-gray-200 flex items-center justify-between gap-4">
                     <div>
                         <h3 class="text-lg font-bold">Daily Income</h3>
                         <p class="text-sm text-gray-500 mt-1">
-                            Showing daily cash-in totals grouped by payment date.
+                            Showing daily net income from posted journal entries.
                         </p>
                     </div>
 
@@ -92,7 +80,7 @@
                         <thead class="bg-gray-50 border-b-2 border-gray-200">
                             <tr>
                                 <th class="text-left py-3 px-4 font-bold text-sm">Date</th>
-                                <th class="text-right py-3 px-4 font-bold text-sm">Invoices</th>
+                                <th class="text-right py-3 px-4 font-bold text-sm">Journals</th>
                                 <th class="text-right py-3 px-4 font-bold text-sm">Income</th>
                             </tr>
                         </thead>

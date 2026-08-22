@@ -12,10 +12,16 @@ class ReviewSeeder extends Seeder
      *
      * @return void
      */
-    public function run()
+    public function run(): void
     {
+        if (! app()->environment(['local', 'testing'])) {
+            $this->command?->warn('ReviewSeeder skipped outside local/testing.');
+
+            return;
+        }
+
         Review::factory()
-        ->count(20000)
-        ->create();
+            ->count(min(20000, max(0, (int) env('DEMO_REVIEW_COUNT', 50))))
+            ->create();
     }
 }

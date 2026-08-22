@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\StorePanel;
 
 use App\Models\StorePanel\ProductUnit;
+use App\StorePanel\Helpers\storeConfigHelper;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
@@ -38,7 +39,7 @@ class ProductUnitController extends Controller
     public function store(Request $request)
     {
         $validated = $request->validate([
-            'unit' => ['required', 'string', 'max:191', 'unique:units,unit'],
+            'unit' => ['required', 'string', 'max:191', Rule::unique('units','unit')->where(fn ($q) => $q->whereIn('store_id', [0, (int) storeConfigHelper::storeId()]))],
         ]);
 
         $unit = ProductUnit::create([
@@ -54,12 +55,18 @@ class ProductUnitController extends Controller
 
     public function update(Request $request, ProductUnit $product_unit)
     {
+        if ((int) $product_unit->store_id === 0) {
+            return response()->json(['ok'=>false,'message'=>'Shared units are read-only. Create a store-specific unit instead.'], 422);
+        }
+        if (DB::table('items')->where('unit_id', $product_unit->id)->where('store_id', '!=', (int) storeConfigHelper::storeId())->exists()) {
+            return response()->json(['ok'=>false,'message'=>'This shared unit is used by another store and cannot be renamed here.'], 422);
+        }
         $validated = $request->validate([
             'unit' => [
                 'required',
                 'string',
                 'max:191',
-                Rule::unique('units', 'unit')->ignore($product_unit->id),
+                Rule::unique('units', 'unit')->where(fn ($q) => $q->whereIn('store_id', [0, (int) storeConfigHelper::storeId()]))->ignore($product_unit->id),
             ],
         ]);
 
@@ -76,6 +83,9 @@ class ProductUnitController extends Controller
 
     public function destroy(ProductUnit $product_unit)
     {
+        if ((int) $product_unit->store_id === 0) {
+            return response()->json(['ok'=>false,'message'=>'Shared units cannot be deleted.'], 422);
+        }
         $unitId = $product_unit->id;
         $isUsed = DB::table('items')->where('unit_id', $unitId)->exists()
             || DB::table('sale_items')->where('product_unit_id', $unitId)->exists()

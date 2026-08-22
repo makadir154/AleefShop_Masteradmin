@@ -2,11 +2,11 @@
 
 namespace App\Http\Controllers\StorePanel;
 
+use App\StorePanel\Helpers\storeConfigHelper;
 use App\Models\StorePanel\Product;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
-use App\StorePanel\Helpers\storeConfigHelper;
 
 class StockReportController extends Controller
 {
@@ -25,91 +25,57 @@ class StockReportController extends Controller
 
     private function movementBaseQuery()
     {
-        $storeId=(int) storeConfigHelper::storeId();
-        return DB::table('stock_movements')->join('items as smi','stock_movements.product_id','=','smi.id')->where('smi.store_id',$storeId)
-;
+        return DB::table('stock_movements')
+            ->where('stock_movements.store_id', (int) storeConfigHelper::storeId());
     }
 
     private function reportRows(Carbon $fromDate, Carbon $toDate, $productId = null)
     {
+        $storeId = (int) storeConfigHelper::storeId();
         $fromStr = $fromDate->toDateString();
-        $toStr   = $toDate->toDateString();
+        $toStr = $toDate->toDateString();
 
-        // items.stock is the live/current quantity. Reconstruct opening stock by
-        // subtracting every movement from the requested start date through now.
-        $netSinceFromSub = $this->movementBaseQuery()
-            ->whereDate('stock_movements.date', '>=', $fromStr)
+        // items.stock is the canonical current on-hand quantity. Historical
+        // balances are reconstructed backwards from the movement ledger so we
+        // never add movements to the current aggregate a second time.
+        $afterSub = $this->movementBaseQuery()
+            ->whereDate('stock_movements.date', '>', $toStr)
             ->selectRaw("
                 stock_movements.product_id,
-                COALESCE(SUM(CASE
-                    WHEN stock_movements.type = 'in' THEN stock_movements.quantity
-                    WHEN stock_movements.type = 'out' THEN -stock_movements.quantity
-                    ELSE 0 END), 0) AS net_since_from
+                COALESCE(SUM(COALESCE(stock_movements.signed_qty, CASE WHEN stock_movements.type = 'in' THEN stock_movements.quantity ELSE -stock_movements.quantity END)), 0) AS net_after
             ")
             ->groupBy('stock_movements.product_id');
 
-        $inSub = $this->movementBaseQuery()
+        $periodSub = $this->movementBaseQuery()
             ->whereBetween('stock_movements.date', [$fromStr, $toStr])
-            ->where('stock_movements.type', 'in')
-            ->selectRaw('
+            ->selectRaw("
                 stock_movements.product_id,
-                COALESCE(SUM(stock_movements.quantity), 0) as stock_in
-            ')
+                COALESCE(SUM(CASE WHEN stock_movements.type = 'in' THEN stock_movements.quantity ELSE 0 END), 0) AS stock_in,
+                COALESCE(SUM(CASE WHEN stock_movements.type = 'out' THEN stock_movements.quantity ELSE 0 END), 0) AS stock_out
+            ")
             ->groupBy('stock_movements.product_id');
 
-        $outSub = $this->movementBaseQuery()
-            ->whereBetween('stock_movements.date', [$fromStr, $toStr])
-            ->where('stock_movements.type', 'out')
-            ->selectRaw('
-                stock_movements.product_id,
-                COALESCE(SUM(stock_movements.quantity), 0) as stock_out
-            ')
-            ->groupBy('stock_movements.product_id');
-
-        $storeId=(int) storeConfigHelper::storeId();
         return DB::table('items')
-            ->where('items.store_id',$storeId)
             ->leftJoin('units', 'items.unit_id', '=', 'units.id')
-
-            ->leftJoinSub($netSinceFromSub, 'nsf', fn ($j) => $j->on('items.id', '=', 'nsf.product_id'))
-            ->leftJoinSub($inSub, 'pin', fn ($j) => $j->on('items.id', '=', 'pin.product_id'))
-            ->leftJoinSub($outSub, 'pout', fn ($j) => $j->on('items.id', '=', 'pout.product_id'))
-
-            ->when($productId, fn ($q) => $q->where('items.id', $productId))
-
-            ->selectRaw('
+            ->leftJoinSub($afterSub, 'aft', fn ($join) => $join->on('items.id', '=', 'aft.product_id'))
+            ->leftJoinSub($periodSub, 'prd', fn ($join) => $join->on('items.id', '=', 'prd.product_id'))
+            ->where('items.store_id', $storeId)
+            ->when($productId, fn ($query) => $query->where('items.id', $productId))
+            ->selectRaw(<<<'SQL'
                 items.id,
                 items.name,
                 items.sku,
                 items.buy_price,
                 items.product_code,
                 items.barcode,
-
-                COALESCE(items.stock, 0) as base_opening,
-                COALESCE(nsf.net_since_from, 0) as net_since_from,
-
-                (COALESCE(items.stock, 0) - COALESCE(nsf.net_since_from, 0)) as opening_balance,
-
-                COALESCE(pin.stock_in, 0) as stock_in,
-                COALESCE(pout.stock_out, 0) as stock_out,
-
-                (
-                    (COALESCE(items.stock, 0) - COALESCE(nsf.net_since_from, 0))
-                    + COALESCE(pin.stock_in, 0)
-                    - COALESCE(pout.stock_out, 0)
-                ) as closing_balance,
-
-                (
-                    (
-                        (COALESCE(items.stock, 0) - COALESCE(nsf.net_since_from, 0))
-                        + COALESCE(pin.stock_in, 0)
-                        - COALESCE(pout.stock_out, 0)
-                    ) * COALESCE(items.buy_price, 0)
-                ) as stock_value,
-
-                COALESCE(units.unit, "-") as unit_name,
-                "" as unit_short
-            ')
+                COALESCE(prd.stock_in, 0) AS stock_in,
+                COALESCE(prd.stock_out, 0) AS stock_out,
+                (COALESCE(items.stock, 0) - COALESCE(aft.net_after, 0)) AS closing_balance,
+                ((COALESCE(items.stock, 0) - COALESCE(aft.net_after, 0)) - COALESCE(prd.stock_in, 0) + COALESCE(prd.stock_out, 0)) AS opening_balance,
+                ((COALESCE(items.stock, 0) - COALESCE(aft.net_after, 0)) * COALESCE(items.buy_price, 0)) AS stock_value,
+                COALESCE(units.unit, "-") AS unit_name,
+                COALESCE(units.unit, "-") AS unit_short
+            SQL)
             ->orderBy('items.name')
             ->get();
     }
