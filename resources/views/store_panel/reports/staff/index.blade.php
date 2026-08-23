@@ -140,6 +140,7 @@
                     <table class="w-full">
                         <thead class="bg-gray-50 border-b-2 border-gray-200">
                             <tr>
+                                <th class="text-left py-3 px-4 font-bold text-sm">SL</th>
                                 <th class="text-left py-3 px-4 font-bold text-sm">Employee</th>
                                 <th class="text-left py-3 px-4 font-bold text-sm">Position</th>
                                 <th class="text-left py-3 px-4 font-bold text-sm">Contact</th>
@@ -174,6 +175,7 @@
                                 @endphp
 
                                 <tr class="border-b border-gray-200 hover:bg-gray-50">
+                                    <td class="py-3 px-4 font-mono font-bold">{{ $rows->firstItem() + $loop->index }}</td>
                                     <td class="py-3 px-4">
                                         <div class="font-medium">{{ trim($s->first_name . ' ' . $s->last_name) }}</div>
                                         <div class="text-xs text-gray-500 font-mono">{{ $s->employee_code }}</div>
@@ -211,7 +213,7 @@
                                 </tr>
                             @empty
                                 <tr>
-                                    <td colspan="11" class="py-10 px-4 text-center text-gray-500">No staff found</td>
+                                    <td colspan="12" class="py-10 px-4 text-center text-gray-500">No staff found</td>
                                 </tr>
                             @endforelse
                         </tbody>

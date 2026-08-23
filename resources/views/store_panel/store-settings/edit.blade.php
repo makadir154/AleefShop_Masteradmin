@@ -88,6 +88,15 @@
                             <input type="checkbox" name="halal_tag_status" value="1" class="accent-emerald-700"
                                 @checked(old('halal_tag_status', $config->halal_tag_status))>
                         </label>
+
+                        <label class="flex items-center justify-between gap-4 border rounded-lg px-4 py-3">
+                            <span>
+                                <span class="block font-semibold text-sm">Allow Negative Stock Sale</span>
+                                <span class="block text-xs text-gray-500 mt-1">Permit Grocery POS and Pharmacy POS to sell beyond available quantity.</span>
+                            </span>
+                            <input type="checkbox" name="allow_negative_stock_sale" value="1" class="accent-emerald-700"
+                                @checked(old('allow_negative_stock_sale', $config->allow_negative_stock_sale ?? false))>
+                        </label>
                     </div>
                 </div>
 

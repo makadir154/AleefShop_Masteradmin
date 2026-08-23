@@ -85,6 +85,7 @@
                     <table class="w-full text-sm">
                         <thead class="bg-gray-100">
                             <tr>
+                                <th class="p-3 text-left">SL</th>
                                 <th class="p-3 text-left">Banner</th>
                                 <th class="p-3 text-left">Position</th>
                                 <th class="p-3 text-center">Status</th>
@@ -137,7 +138,7 @@
         currentPage = page;
         const q = document.getElementById('searchInput').value.trim();
         const status = document.getElementById('statusFilter').value;
-        tbody.innerHTML = '<tr><td colspan="4" class="p-6 text-center text-gray-500">Loading...</td></tr>';
+        tbody.innerHTML = '<tr><td colspan="5" class="p-6 text-center text-gray-500">Loading...</td></tr>';
         const response = await fetch(`${fetchUrl}?page=${page}&q=${encodeURIComponent(q)}&status=${encodeURIComponent(status)}`, {
             headers: { Accept: 'application/json' }
         });

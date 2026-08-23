@@ -19,8 +19,8 @@
 
     <div class="bg-white border-2 border-gray-200 overflow-x-auto">
         <table class="min-w-full text-sm">
-            <thead class="bg-gray-50 text-left"><tr><th class="p-3">Name</th><th class="p-3">Slug</th><th class="p-3">Status</th></tr></thead>
-            <tbody id="categoryRows"><tr><td colspan="3" class="p-6 text-center text-gray-500">Loading…</td></tr></tbody>
+            <thead class="bg-gray-50 text-left"><tr><th class="p-3">SL</th><th class="p-3">Name</th><th class="p-3">Slug</th><th class="p-3">Status</th></tr></thead>
+            <tbody id="categoryRows"><tr><td colspan="4" class="p-6 text-center text-gray-500">Loading…</td></tr></tbody>
         </table>
         <div id="categoryPagination" class="p-4 border-t border-gray-200"></div>
     </div>
@@ -51,7 +51,7 @@
         event.preventDefault();
         load(link.href).catch(error => alert(error.message));
     });
-    load().catch(error => { rows.innerHTML = `<tr><td colspan="3" class="p-6 text-center text-red-600">${error.message}</td></tr>`; });
+    load().catch(error => { rows.innerHTML = `<tr><td colspan="4" class="p-6 text-center text-red-600">${error.message}</td></tr>`; });
 })();
 </script>
 @endpush

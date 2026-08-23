@@ -29,6 +29,7 @@
                         <table class="w-full text-sm text-left">
                             <thead class="bg-gray-100 text-gray-900">
                                 <tr>
+                                    <th class="px-4 py-3 font-bold">SL</th>
                                     <th class="px-4 py-3 font-bold">Month</th>
                                     <th class="px-4 py-3 font-bold">Date</th>
                                     <th class="px-4 py-3 font-bold">Remark</th>
@@ -50,6 +51,7 @@
                                     @endphp
 
                                     <tr class="hover:bg-gray-50">
+                                        <td class="px-4 py-3 font-mono font-bold">{{ $sheets->firstItem() + $loop->index }}</td>
                                         <td class="px-4 py-3 font-mono font-medium">
                                             {{ $s->salary_month }}
                                         </td>
@@ -112,7 +114,7 @@
                                     </tr>
                                 @empty
                                     <tr>
-                                        <td colspan="7" class="px-4 py-8 text-center text-gray-500">
+                                        <td colspan="8" class="px-4 py-8 text-center text-gray-500">
                                             No sheets found
                                         </td>
                                     </tr>

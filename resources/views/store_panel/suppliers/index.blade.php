@@ -24,9 +24,8 @@
                     <h3 class="text-lg font-bold">Supplier Directory</h3>
 
                     <div class="relative w-64">
-                        <span class="absolute left-2 top-2.5 h-4 w-4 text-gray-500">🔍</span>
                         <input id="searchInput" type="text" placeholder="Search suppliers..."
-                            class="w-full h-10 pl-8 border-2 border-gray-200 focus:outline-none focus:border-gray-900">
+                            class="w-full h-10 px-3 border-2 border-gray-200 focus:outline-none focus:border-gray-900">
                     </div>
                 </div>
 
@@ -35,6 +34,7 @@
                         <table class="w-full text-sm text-left">
                             <thead class="bg-gray-100 text-gray-900">
                                 <tr>
+                                    <th class="px-4 py-3 font-bold">SL</th>
                                     <th class="px-4 py-3 font-bold">Supplier</th>
                                     <th class="px-4 py-3 font-bold">Contact</th>
 
@@ -117,7 +117,7 @@
                 if (req) req.abort();
 
                 $("#supplierTbody").html(
-                    `<tr><td colspan="0" class="px-4 py-6 text-center text-gray-500">Loading...</td></tr>`);
+                    `<tr><td colspan="10" class="px-4 py-6 text-center text-gray-500">Loading...</td></tr>`);
 
                 req = $.get("{{ route('store-panel.suppliers.fetch') }}", {
                         page: currentPage,

@@ -15,6 +15,7 @@ use App\Models\StorePanel\PosRegister;
 use App\Models\StorePanel\PosRegisterSession;
 use App\Models\StorePanel\PosHold;
 use App\Models\StorePanel\RegisterCashTransaction;
+use App\Models\StorePanel\RestaurantOrder;
 use App\Models\StorePanel\User;
 use App\StorePanel\Services\StoreDocumentNumberService;
 use App\StorePanel\Services\InventoryService;
@@ -39,8 +40,19 @@ class POSController extends Controller
 
         // Register sessions are explicitly opened/submitted by the cashier.
         // Never auto-open a new session after a cashier has submitted one.
-        $openSession = $this->currentOpenRegisterSession();
         $registers = PosRegister::query()->where('store_id', $storeId)->where('status', 'active')->orderBy('name')->get();
+        $requestedSessionId = max(0, (int) $request->query('register_session_id', 0));
+        if ($requestedSessionId <= 0 && $registers->count() > 1) {
+            return redirect()->route('store-panel.pos-register-flow.start', array_filter([
+                'online_order_id' => (int) $request->query('online_order_id', 0) ?: null,
+            ]));
+        }
+        $openSession = $this->currentOpenRegisterSession($requestedSessionId ?: null);
+        if (! $openSession) {
+            return redirect()->route('store-panel.pos-register-flow.start', array_filter([
+                'online_order_id' => (int) $request->query('online_order_id', 0) ?: null,
+            ]));
+        }
 
         $accounts = Account::query()
             ->paymentTransaction()
@@ -86,11 +98,11 @@ class POSController extends Controller
         ]);
     }
 
-    public function registerStatus()
+    public function registerStatus(Request $request)
     {
         return response()->json([
             'ok' => true,
-            'session' => $this->currentOpenRegisterSession(),
+            'session' => $this->currentOpenRegisterSession((int) $request->query('session_id', 0) ?: null),
         ]);
     }
 
@@ -116,33 +128,24 @@ class POSController extends Controller
                 ->lockForUpdate()
                 ->firstOrFail();
 
-            $alreadyQuery = PosRegisterSession::query()
-                ->where('store_id', $storeId)
-                ->where('opened_by', $actorId);
-            if (Schema::hasColumn('pos_register_sessions', 'opened_by_type')) {
-                $alreadyQuery->where('opened_by_type', $actorType);
-            }
-            $already = $alreadyQuery
-                ->where('status', 'open')
-                ->lockForUpdate()
-                ->first();
-
-            if ($already) {
-                return response()->json([
-                    'ok' => true,
-                    'message' => 'Your register session is already open.',
-                    'session' => $already,
-                ]);
-            }
-
             $occupied = PosRegisterSession::query()
                 ->where('store_id', $storeId)
                 ->where('pos_register_id', (int) $v['pos_register_id'])
                 ->where('status', 'open')
                 ->lockForUpdate()
-                ->exists();
+                ->first();
 
             if ($occupied) {
+                $sameActor = (int) $occupied->opened_by === $actorId
+                    && (! Schema::hasColumn('pos_register_sessions', 'opened_by_type')
+                        || (string) $occupied->opened_by_type === $actorType);
+                if ($sameActor) {
+                    return response()->json([
+                        'ok' => true,
+                        'message' => 'This register is already open. Continuing its current session.',
+                        'session' => $occupied,
+                    ]);
+                }
                 return response()->json([
                     'ok' => false,
                     'message' => 'This register is already open by another cashier.',
@@ -170,18 +173,36 @@ class POSController extends Controller
         });
     }
 
-    private function currentOpenRegisterSession(): ?PosRegisterSession
+    private function currentOpenRegisterSession(?int $sessionId = null): ?PosRegisterSession
     {
         $query = PosRegisterSession::query()
             ->where('store_id', $this->currentStoreId())
             ->where('opened_by', (int) storeConfigHelper::actorId())
             ->where('status', 'open');
 
+        if ($sessionId) {
+            $query->whereKey($sessionId);
+        }
+
         if (Schema::hasColumn('pos_register_sessions', 'opened_by_type')) {
             $query->where('opened_by_type', (string) storeConfigHelper::authType());
         }
 
         return $query->latest('id')->first();
+    }
+
+    public function registerPreview(Request $request)
+    {
+        $session = $this->currentOpenRegisterSession((int) $request->query('session_id', 0) ?: null);
+        if (! $session) {
+            return response()->json(['ok' => false, 'message' => 'Open register session not found.'], 404);
+        }
+
+        return response()->json([
+            'ok' => true,
+            'session' => $session->load('register:id,name,location'),
+            'summary' => $this->registerSummary($session, $this->currentStoreId()),
+        ]);
     }
 
     public function closeRegister(Request $request)
@@ -208,35 +229,7 @@ class POSController extends Controller
                 ->lockForUpdate()
                 ->firstOrFail();
 
-            $salesTotal = (float) Sale::query()
-                ->where('store_id', $storeId)
-                ->where('pos_register_session_id', $session->id)
-                ->where('status', 'confirmed')
-                ->sum('total');
-
-            $cashSalesTotal = (float) DB::table('sale_payments as sp')
-                ->join('sales as s', 's.id', '=', 'sp.sale_id')
-                ->leftJoin('payment_methods as pm', 'pm.id', '=', 'sp.payment_method_id')
-                ->where('s.store_id', $storeId)
-                ->where('s.pos_register_session_id', $session->id)
-                ->where('s.status', 'confirmed')
-                ->where(function ($q) {
-                    $q->where('pm.type', 'cash')->orWhere('pm.code', 'cash')->orWhere('sp.method', 'cash');
-                })
-                ->sum('sp.amount');
-
-            $refundTotal = Schema::hasTable('sale_returns')
-                ? (float) DB::table('sale_returns')->where('store_id', $storeId)
-                    ->where('pos_register_session_id', $session->id)
-                    ->where('status', 'confirmed')->sum('refund_amount')
-                : 0.0;
-
-            $cashIn = (float) RegisterCashTransaction::query()
-                ->where('pos_register_session_id', $session->id)->where('type', 'in')->sum('amount');
-            $cashOut = (float) RegisterCashTransaction::query()
-                ->where('pos_register_session_id', $session->id)->where('type', 'out')->sum('amount');
-
-            $expectedCash = round((float) $session->opening_cash + $cashSalesTotal + $cashIn - $cashOut - $refundTotal, 2);
+            $summary = $this->registerSummary($session, $storeId);
             $closingCash = round((float) $v['closing_cash'], 2);
 
             $session->update([
@@ -244,13 +237,13 @@ class POSController extends Controller
                 ...(Schema::hasColumn('pos_register_sessions', 'closed_by_type') ? ['closed_by_type' => $actorType] : []),
                 'closed_at' => now(),
                 'closing_cash' => $closingCash,
-                'sales_total' => round($salesTotal, 2),
-                'cash_sales_total' => round($cashSalesTotal, 2),
-                'refund_total' => round($refundTotal, 2),
-                'cash_in' => round($cashIn, 2),
-                'cash_out' => round($cashOut, 2),
-                'expected_cash' => $expectedCash,
-                'cash_difference' => round($closingCash - $expectedCash, 2),
+                'sales_total' => $summary['sales_total'],
+                'cash_sales_total' => $summary['cash_sales_total'],
+                'refund_total' => $summary['refund_total'],
+                'cash_in' => $summary['cash_in'],
+                'cash_out' => $summary['cash_out'],
+                'expected_cash' => $summary['expected_cash'],
+                'cash_difference' => round($closingCash - $summary['expected_cash'], 2),
                 'closing_note' => $v['closing_note'] ?? null,
                 'submitted_at' => now(),
                 'status' => 'closed',
@@ -259,18 +252,99 @@ class POSController extends Controller
             return response()->json([
                 'ok' => true,
                 'message' => 'Register submitted and closed. Open a new register session before the next sale.',
-                'summary' => [
-                    'sales_total' => round($salesTotal, 2),
-                    'cash_sales_total' => round($cashSalesTotal, 2),
-                    'refund_total' => round($refundTotal, 2),
-                    'cash_in' => round($cashIn, 2),
-                    'cash_out' => round($cashOut, 2),
-                    'expected_cash' => $expectedCash,
+                'summary' => array_merge($summary, [
                     'closing_cash' => $closingCash,
-                    'cash_difference' => round($closingCash - $expectedCash, 2),
-                ],
+                    'cash_difference' => round($closingCash - $summary['expected_cash'], 2),
+                ]),
+                'report_url' => route('store-panel.pos-register-flow.report', $session->id),
+                'print_url' => route('store-panel.pos-register-flow.report.print', $session->id),
             ]);
         });
+    }
+
+    private function registerSummary(PosRegisterSession $session, int $storeId): array
+    {
+        $salesQuery = Sale::query()
+            ->where('store_id', $storeId)
+            ->where('pos_register_session_id', $session->id)
+            ->where('status', '!=', 'cancelled');
+        $salesTotal = (float) (clone $salesQuery)->sum('total');
+        $transactionCount = (int) (clone $salesQuery)->count();
+
+        $regularCollection = (float) DB::table('sale_payments as sp')
+            ->join('sales as s', 's.id', '=', 'sp.sale_id')
+            ->where('s.store_id', $storeId)
+            ->where('s.pos_register_session_id', $session->id)
+            ->where('s.status', '!=', 'cancelled')
+            ->sum('sp.amount');
+
+        $cashSalesTotal = (float) DB::table('sale_payments as sp')
+            ->join('sales as s', 's.id', '=', 'sp.sale_id')
+            ->leftJoin('payment_methods as pm', 'pm.id', '=', 'sp.payment_method_id')
+            ->leftJoin('accounts as a', 'a.id', '=', 'sp.account_id')
+            ->where('s.store_id', $storeId)
+            ->where('s.pos_register_session_id', $session->id)
+            ->where('s.status', '!=', 'cancelled')
+            ->where(function ($q) {
+                $q->where('pm.type', 'cash')
+                    ->orWhere('pm.code', 'cash')
+                    ->orWhere('a.type', 'cash');
+            })
+            ->sum('sp.amount');
+
+        $restaurantCollection = 0.0;
+        $restaurantCashTotal = 0.0;
+        if (Schema::hasTable('restaurant_orders')
+            && Schema::hasColumn('restaurant_orders', 'pos_register_session_id')) {
+            $restaurantQuery = RestaurantOrder::query()
+                ->where('store_id', $storeId)
+                ->where('pos_register_session_id', $session->id)
+                ->where('status', '!=', 'cancelled');
+            $salesTotal += (float) (clone $restaurantQuery)->sum('total');
+            $transactionCount += (int) (clone $restaurantQuery)->count();
+
+            if (Schema::hasTable('store_account_transactions')
+                && Schema::hasColumn('store_account_transactions', 'pos_register_session_id')) {
+                $restaurantTransactions = DB::table('store_account_transactions as sat')
+                    ->leftJoin('accounts as a', 'a.id', '=', 'sat.account_id')
+                    ->leftJoin('payment_methods as pm', 'pm.id', '=', 'a.payment_method_id')
+                    ->where('sat.store_id', $storeId)
+                    ->where('sat.pos_register_session_id', $session->id)
+                    ->where('sat.reference_table', 'restaurant_orders')
+                    ->where('sat.dc', 'credit');
+                $restaurantCollection = (float) (clone $restaurantTransactions)->sum('sat.amount');
+                $restaurantCashTotal = (float) (clone $restaurantTransactions)
+                    ->where(function ($q) {
+                        $q->where('pm.type', 'cash')
+                            ->orWhere('pm.code', 'cash')
+                            ->orWhere('a.type', 'cash');
+                    })->sum('sat.amount');
+            }
+        }
+
+        $cashSalesTotal += $restaurantCashTotal;
+        $refundTotal = Schema::hasTable('sale_returns')
+            ? (float) DB::table('sale_returns')->where('store_id', $storeId)
+                ->where('pos_register_session_id', $session->id)
+                ->where('status', 'confirmed')->sum('refund_amount')
+            : 0.0;
+        $cashIn = (float) RegisterCashTransaction::query()
+            ->where('pos_register_session_id', $session->id)->where('type', 'in')->sum('amount');
+        $cashOut = (float) RegisterCashTransaction::query()
+            ->where('pos_register_session_id', $session->id)->where('type', 'out')->sum('amount');
+        $expectedCash = (float) $session->opening_cash + $cashSalesTotal + $cashIn - $cashOut - $refundTotal;
+
+        return [
+            'opening_cash' => round((float) $session->opening_cash, 2),
+            'sales_total' => round($salesTotal, 2),
+            'collection_total' => round($regularCollection + $restaurantCollection, 2),
+            'cash_sales_total' => round($cashSalesTotal, 2),
+            'refund_total' => round($refundTotal, 2),
+            'cash_in' => round($cashIn, 2),
+            'cash_out' => round($cashOut, 2),
+            'expected_cash' => round($expectedCash, 2),
+            'transaction_count' => $transactionCount,
+        ];
     }
 
     public function cashTransaction(Request $request)
@@ -469,8 +543,8 @@ class POSController extends Controller
             'grand_total'  => ['required', 'numeric', 'min:0'],
         ]);
 
-        $session = $this->currentOpenRegisterSession();
-        if (! $session || (int) $session->id !== (int) $v['session_id']) {
+        $session = $this->currentOpenRegisterSession((int) $v['session_id']);
+        if (! $session) {
             return response()->json(['ok' => false, 'message' => 'Open your POS register before holding an order.'], 422);
         }
 
@@ -808,7 +882,7 @@ class POSController extends Controller
             }
 
             $affectsStock = (int) ($v['affects_stock'] ?? 1);
-            $allowOOS     = (int) ($v['allow_out_of_stock'] ?? 0);
+            $allowOOS     = storeConfigHelper::allowNegativeStockSale() ? 1 : 0;
 
             $sale = Sale::create($this->onlyExistingColumns('sales', [
                 'invoice_no'              => $invoiceNo,
@@ -950,6 +1024,7 @@ class POSController extends Controller
                         'product_unit_id' => $item->product_unit_id ?: $this->resolveCartProductUnitId($it, $product),
                         'movement_type' => 'sale',
                         'qty' => $qty,
+                        'allow_negative' => (bool) $allowOOS,
                         'cost' => $buy,
                         'date' => now()->toDateString(),
                         'source' => 'sale',
@@ -957,7 +1032,7 @@ class POSController extends Controller
                         'reference_type' => Sale::class,
                         'reference_id' => $sale->id,
                         'user_id' => storeConfigHelper::actorId(),
-                        'note' => $invoiceNo,
+                        'note' => $invoiceNo . ($allowOOS ? ' [allow-negative]' : ''),
                     ]);
                 }
             }
@@ -1168,7 +1243,7 @@ class POSController extends Controller
             }
 
             $affectsStock = (int) ($v['affects_stock'] ?? 1);
-            $allowOOS     = (int) ($v['allow_out_of_stock'] ?? 0);
+            $allowOOS     = storeConfigHelper::allowNegativeStockSale() ? 1 : 0;
 
             InventoryService::reverseSource('sale', (int) $sale->id, $storeId);
 
@@ -1176,6 +1251,7 @@ class POSController extends Controller
                 if ($p->account_id) {
                     AccountTransaction::create([
                         'account_id'      => $p->account_id,
+                        'pos_register_session_id' => $sale->pos_register_session_id,
                         'dc'              => 'debit',
                         'amount'          => (float) $p->amount,
                         'type'            => 'sale_edit_reverse',
@@ -1321,6 +1397,7 @@ class POSController extends Controller
                         'product_unit_id' => $item->product_unit_id ?: $this->resolveCartProductUnitId($it, $product),
                         'movement_type' => 'sale',
                         'qty' => $qty,
+                        'allow_negative' => (bool) $allowOOS,
                         'cost' => $buy,
                         'date' => now()->toDateString(),
                         'source' => 'sale',
@@ -1328,7 +1405,7 @@ class POSController extends Controller
                         'reference_type' => Sale::class,
                         'reference_id' => $sale->id,
                         'user_id' => storeConfigHelper::actorId(),
-                        'note' => $sale->invoice_no . ' (updated)',
+                        'note' => $sale->invoice_no . ' (updated)' . ($allowOOS ? ' [allow-negative]' : ''),
                     ]);
                 }
             }
@@ -1363,6 +1440,7 @@ class POSController extends Controller
 
                 AccountTransaction::create([
                     'account_id'       => $refundAccountId,
+                    'pos_register_session_id' => $sale->pos_register_session_id,
                     'dc'               => 'debit',
                     'amount'           => $refundAmt,
                     'type'             => 'sale_refund',
@@ -1422,6 +1500,7 @@ class POSController extends Controller
                 if ($p->account_id) {
                     AccountTransaction::create([
                         'account_id'      => $p->account_id,
+                        'pos_register_session_id' => $sale->pos_register_session_id,
                         'dc'              => 'debit',
                         'amount'          => (float) $p->amount,
                         'type'            => 'sale_return',
@@ -1634,6 +1713,7 @@ class POSController extends Controller
 
         AccountTransaction::create($this->onlyExistingColumns('store_account_transactions', [
             'account_id'       => $account->id,
+            'pos_register_session_id' => $sale->pos_register_session_id,
             'dc'               => 'credit',
             'amount'           => $amount,
             'type'             => $type,

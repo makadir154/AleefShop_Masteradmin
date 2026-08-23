@@ -215,6 +215,71 @@ input:not([type="checkbox"]):not([type="radio"]):not([type="file"]):not([type="h
 table th,table td{padding-top:4px!important;padding-bottom:4px!important}
 </style>
     <link rel="stylesheet" href="{{ asset('store-panel/assets/standalone-theme.css') }}">
+    <style>
+        #searchDropdown {
+            width: min(760px, calc(100vw - 32px));
+            min-width: 100%;
+        }
+        #searchDropdown .dd-item {
+            display: grid;
+            grid-template-columns: minmax(180px, 1fr) minmax(150px, .75fr) auto;
+            align-items: center;
+            gap: 12px;
+            min-height: 54px;
+        }
+        #pharmacyCartTable {
+            table-layout: fixed;
+        }
+        #pharmacyCartTable th,
+        #pharmacyCartTable td {
+            vertical-align: middle !important;
+        }
+        #pharmacyCartTable .cart-product-cell {
+            min-width: 0;
+            overflow-wrap: anywhere;
+        }
+        #pharmacyCartTable .btn-del,
+        #pharmacyCartTable .btn-del:hover,
+        #pharmacyCartTable .btn-del:focus {
+            width: 30px !important;
+            height: 30px !important;
+            min-width: 30px !important;
+            min-height: 30px !important;
+            padding: 0 !important;
+            border: 0 !important;
+            border-radius: 0 !important;
+            background: transparent !important;
+            box-shadow: none !important;
+            color: #dc2626 !important;
+        }
+        .pharmacy-summary-rows {
+            display: grid;
+            gap: 6px;
+        }
+        .pharmacy-summary-rows > div {
+            min-height: 20px;
+            align-items: center;
+            line-height: 1.35;
+        }
+        #paymentModal > .payment-modal-shell {
+            width: min(1120px, calc(100vw - 32px)) !important;
+            max-width: 1120px !important;
+            max-height: calc(100vh - 32px);
+            margin-top: 16px;
+            overflow-y: auto;
+        }
+        #onlineOrdersModal > .online-orders-shell {
+            width: min(1040px, calc(100vw - 32px)) !important;
+            max-width: 1040px !important;
+        }
+        @media (max-width: 767px) {
+            #searchDropdown .dd-item {
+                grid-template-columns: 1fr;
+                gap: 3px;
+            }
+        }
+    </style>
+    @include('store-panel::layouts.partials.suggestion-readability')
 </head>
 
 <body class="h-full overflow-hidden bg-[#eef2f7] text-slate-900">
@@ -225,6 +290,9 @@ table th,table td{padding-top:4px!important;padding-bottom:4px!important}
             <span class="ml-2 text-sm">Cashier: {{ \App\StorePanel\Helpers\storeConfigHelper::actor()->name ?? 'Admin' }}</span>
         </div>
         <div class="flex items-center gap-2">
+            <button class="btn btn-dark" id="btnRegisterPanel" type="button" title="POS Register">
+                🧾 Register: <span id="registerTopStatus">{{ $openSession ? 'Open #' . $openSession->id : 'Closed' }}</span>
+            </button>
             <div class="relative">
                 <button class="btn btn-dark" id="btnHoldsDD" title="Holds (F10)">📥 Holds</button>
                 <div id="holdsMenu"
@@ -232,7 +300,6 @@ table th,table td{padding-top:4px!important;padding-bottom:4px!important}
                     <div class="text-slate-500 text-xs px-2 py-2">No holds</div>
                 </div>
             </div>
-            <a class="btn btn-dark" href="{{ route('store-panel.online-orders.index') }}" title="Online Orders">🌐 Online Orders</a>
             <button class="btn btn-dark" id="btnReload" title="Reload (Ctrl+R)">↻ Reload</button>
             <button class="btn btn-dark" id="btnKiosk" title="Toggle Fullscreen (F11)">⛶ Kiosk</button>
         </div>
@@ -243,19 +310,17 @@ table th,table td{padding-top:4px!important;padding-bottom:4px!important}
             <div class="p-3 pb-0">
                 <div class="relative">
                     <div class="grid grid-cols-12 gap-2 items-end">
-                        <div class="col-span-12 lg:col-span-5">
+                        <div class="relative col-span-12 lg:col-span-5">
                             <label class="block mb-1 text-sm font-semibold text-slate-700">Search product / barcode /
                                 item code
                                 <span class="text-slate-500 text-xs font-normal">(Enter to add)</span></label>
                             <div class="flex">
-                                <span
-                                    class="h-10 w-11 rounded-l-xl border border-r-0 border-slate-300 bg-slate-50 flex items-center justify-center text-slate-500">🔍</span>
-                                <input id="inpSearch" class="pos-input rounded-l-none w-full"
+                                <input id="inpSearch" class="pos-input w-full"
                                     placeholder="Type name / scan barcode / SKU / item code" autocomplete="off"
                                     autofocus>
                             </div>
                             <div id="searchDropdown"
-                                class="hidden absolute z-[2000] left-0 right-0 top-[72px] bg-white border border-slate-200 rounded-xl mt-1 max-h-[280px] overflow-auto shadow-2xl scroll-slim">
+                                class="hidden absolute z-[4000] left-0 top-full bg-white border border-slate-200 rounded-xl mt-1 max-h-[320px] overflow-auto shadow-2xl scroll-slim">
                             </div>
                         </div>
                         <div class="col-span-6 lg:col-span-2">
@@ -283,6 +348,9 @@ table th,table td{padding-top:4px!important;padding-bottom:4px!important}
                             Image</label>
                         <label class="inline-flex items-center gap-2 text-sm"><input type="checkbox" id="autoQtyToggle"
                                 checked> Auto-qty 1</label>
+                        <span class="inline-flex items-center text-xs font-bold {{ \App\StorePanel\Helpers\storeConfigHelper::allowNegativeStockSale() ? 'text-emerald-700' : 'text-slate-500' }}">
+                            Negative stock: {{ \App\StorePanel\Helpers\storeConfigHelper::allowNegativeStockSale() ? 'Allowed' : 'Blocked' }}
+                        </span>
                         <div class="ml-auto flex gap-2">
                             <button class="btn btn-outline" id="btnVoice" title="Voice">🎙</button>
                             <button class="btn btn-outline" id="btnImage" title="Image">🖼</button>
@@ -293,15 +361,23 @@ table th,table td{padding-top:4px!important;padding-bottom:4px!important}
             </div>
 
             <div class="p-2 pt-2 overflow-auto min-h-0 flex-1 scroll-slim">
-                <table class="w-full text-sm">
+                <table id="pharmacyCartTable" class="w-full text-sm">
+                    <colgroup>
+                        <col style="width:54px">
+                        <col>
+                        <col style="width:112px">
+                        <col style="width:112px">
+                        <col style="width:122px">
+                        <col style="width:54px">
+                    </colgroup>
                     <thead class="sticky top-0 z-10 bg-slate-50">
                         <tr class="border-b border-slate-200 text-slate-700">
-                            <th class="w-[34px] px-2 py-3"></th>
+                            <th class="px-2 py-3 text-center font-black">SL</th>
                             <th class="text-left px-2 py-3 font-black">Product</th>
-                            <th class="text-right px-2 py-3 font-black w-[120px]">Expire</th>
+                            <th class="text-right px-2 py-3 font-black w-[110px]">Quantity</th>
                             <th class="text-right px-2 py-3 font-black w-[110px]">Price</th>
-                            <th class="text-right px-2 py-3 font-black w-[110px]">Qty</th>
                             <th class="text-right px-2 py-3 font-black w-[120px]">Line Total</th>
+                            <th class="px-2 py-3 text-center font-black">Action</th>
                         </tr>
                     </thead>
                     <tbody id="tbodySale" class="divide-y divide-slate-100"></tbody>
@@ -313,6 +389,40 @@ table th,table td{padding-top:4px!important;padding-bottom:4px!important}
 
         <div
             class="bg-white border border-slate-200 rounded-2xl shadow-lg shadow-slate-900/5 p-3 min-w-[340px] flex flex-col min-h-0 overflow-auto scroll-slim">
+            <div id="registerPanel" class="rounded-xl border border-slate-200 bg-slate-50 p-3 mb-3">
+                <div class="flex items-center justify-between gap-2 mb-2">
+                    <h6 class="font-black text-sm">🧾 POS Register</h6>
+                    <span id="registerBadge" class="px-2 py-1 rounded-full text-xs font-black {{ $openSession ? 'bg-emerald-100 text-emerald-700' : 'bg-slate-200 text-slate-600' }}">
+                        {{ $openSession ? 'Open' : 'Closed' }}
+                    </span>
+                </div>
+                <select id="registerSelect" class="pos-input w-full mb-2" {{ $openSession ? 'disabled' : '' }}>
+                    @forelse ($registers ?? [] as $register)
+                        <option value="{{ $register->id }}" @selected((int) ($defaultRegisterId ?? 0) === (int) $register->id)>{{ $register->name }}</option>
+                    @empty
+                        <option value="">No active register configured</option>
+                    @endforelse
+                </select>
+                <div id="registerOpenControls" class="{{ $openSession ? 'hidden' : '' }}">
+                    <label class="block mb-1 text-xs font-semibold text-slate-600">Opening Cash</label>
+                    <input id="openingCash" class="pos-input w-full text-right mb-2" type="number" min="0" step="0.01" value="0">
+                    <button id="btnOpenRegister" type="button" class="btn btn-success w-full" @disabled(empty($registers) || $registers->isEmpty())>Open Register</button>
+                </div>
+                <div id="registerActiveControls" class="{{ $openSession ? '' : 'hidden' }}">
+                    <div class="text-xs text-slate-500 mb-2">Session <b id="registerSessionNo">{{ $openSession ? '#' . $openSession->id : '-' }}</b> is tracking this cashier.</div>
+                    <button id="btnCloseRegister" type="button" class="btn btn-outline w-full">Submit / Close Register</button>
+                </div>
+            </div>
+
+            <div id="onlineOrderPanel" class="rounded-xl border border-slate-200 bg-slate-50 p-3 mb-3">
+                <div class="flex items-center justify-between gap-2 mb-2">
+                    <h6 class="font-black text-sm">🌐 Online Orders</h6>
+                    <span class="px-2 py-1 rounded-full text-[11px] font-black bg-cyan-100 text-cyan-800">Orders</span>
+                </div>
+                <div id="activeOnlineOrderBox" class="text-xs text-slate-500 mb-2">No online order loaded.</div>
+                <button id="btnOnlineOrders" type="button" class="btn btn-outline w-full">Open Online Orders</button>
+            </div>
+
             <div class="flex items-center justify-between mb-2">
                 <h6 class="font-black text-sm">👤 Customer</h6>
                 <button class="btn btn-outline h-8 px-2" id="btnClearCustomer" title="Clear">Walk-in</button>
@@ -397,7 +507,7 @@ table th,table td{padding-top:4px!important;padding-bottom:4px!important}
                         🧾 Summary</div>
                     <span id="lblItemsCount" class="text-slate-500 text-xs">0 items</span>
                 </div>
-                <div class="mt-2 space-y-1">
+                <div class="mt-2 pharmacy-summary-rows">
                     <div class="flex justify-between gap-3 text-sm"><span class="text-slate-500">Subtotal</span><span
                             id="tSub" class="amount font-bold">@storeCurrency()0.00</span></div>
                     <div class="flex justify-between gap-3 text-sm"><span class="text-slate-500">Discount</span><span
@@ -451,7 +561,7 @@ table th,table td{padding-top:4px!important;padding-bottom:4px!important}
 
 
     <div id="paymentModal" class="hidden fixed inset-0 z-[9999] modal-backdrop p-4">
-        <div class="bg-white rounded-2xl shadow-2xl w-full max-w-5xl mx-auto mt-8 overflow-hidden">
+        <div class="payment-modal-shell sp-modal-wide bg-white rounded-2xl shadow-2xl mx-auto overflow-hidden">
             <div class="p-4 theme-topbar text-white flex items-center justify-between">
                 <div>
                     <h5 class="font-black text-lg">💳 Payment</h5>
@@ -569,6 +679,51 @@ table th,table td{padding-top:4px!important;padding-bottom:4px!important}
         </div>
     </div>
 
+    <div id="registerCloseModal" class="hidden fixed inset-0 z-[9999] modal-backdrop p-4">
+        <div class="bg-white rounded-2xl shadow-2xl w-full max-w-3xl mx-auto mt-12 overflow-hidden">
+            <div class="p-4 theme-topbar text-white flex items-center justify-between">
+                <div>
+                    <h5 class="font-black text-lg">Submit Pharmacy POS Register</h5>
+                    <div class="text-xs opacity-80">Count cash and close the current cashier session.</div>
+                </div>
+                <button type="button" class="font-black text-xl" data-close-modal="registerCloseModal">✕</button>
+            </div>
+            <div class="p-4 space-y-4">
+                <div>
+                    <label class="block mb-1 text-sm font-semibold text-slate-700">Closing Cash</label>
+                    <input id="closingCash" class="pos-input w-full text-right" type="number" min="0" step="0.01" value="0">
+                </div>
+                <div>
+                    <label class="block mb-1 text-sm font-semibold text-slate-700">Closing Note</label>
+                    <textarea id="closingNote" class="w-full min-h-[90px] border border-slate-300 rounded-xl p-3" placeholder="Optional shift note"></textarea>
+                </div>
+                <div id="registerCloseSummary" class="rounded-xl border border-teal-200 bg-teal-50 p-4 text-sm">Loading current collection…</div>
+            </div>
+            <div class="p-4 border-t border-slate-200 flex justify-end gap-2">
+                <button type="button" class="btn btn-outline" data-close-modal="registerCloseModal">Cancel</button>
+                <button id="btnConfirmCloseRegister" type="button" class="btn btn-success">Submit Register</button>
+            </div>
+        </div>
+    </div>
+
+    <div id="onlineOrdersModal" class="hidden fixed inset-0 z-[9999] modal-backdrop p-4">
+        <div class="online-orders-shell bg-white rounded-2xl shadow-2xl mx-auto mt-8 overflow-hidden">
+            <div class="p-4 theme-topbar text-white flex items-center justify-between gap-3">
+                <div>
+                    <h5 class="font-black text-lg">🌐 Online Orders</h5>
+                    <div class="text-xs opacity-80">Load an unconverted order from the store orders table into Pharmacy POS.</div>
+                </div>
+                <div class="flex items-center gap-2">
+                    <a class="btn btn-dark" href="{{ route('store-panel.online-orders.index') }}">Full Order List</a>
+                    <button type="button" class="font-black text-xl" data-close-modal="onlineOrdersModal">✕</button>
+                </div>
+            </div>
+            <div id="onlineOrderList" class="p-4 max-h-[70vh] overflow-auto scroll-slim">
+                <div class="text-center text-slate-500 py-8">Loading...</div>
+            </div>
+        </div>
+    </div>
+
     <div id="calcModal" class="hidden fixed inset-0 z-[9999] modal-backdrop p-4">
         <div class="bg-white rounded-2xl shadow-2xl w-full max-w-sm mx-auto mt-24 overflow-hidden">
             <div class="p-4 border-b flex items-center justify-between">
@@ -630,9 +785,14 @@ table th,table td{padding-top:4px!important;padding-bottom:4px!important}
                 suggest: "{{ route('store-panel.pharmacy.suggest') }}",
                 customers: "{{ url('/store-erp/pharmacy/customers') }}",
                 store: "{{ route('store-panel.pharmacy.store') }}",
+                registerStatus: "{{ route('store-panel.pharmacy.register.status', ['session_id' => $openSession?->id]) }}",
+                registerOpen: "{{ route('store-panel.pharmacy.register.open') }}",
+                registerClose: "{{ route('store-panel.pharmacy.register.close') }}",
+                registerPreview: "{{ route('store-panel.pos-register-flow.preview', ['session_id' => $openSession?->id]) }}",
                 hold: "{{ route('store-panel.pharmacy.hold') }}",
                 holds: "{{ route('store-panel.pharmacy.holds') }}",
                 resumeHoldBase: "{{ url('/store-erp/pharmacy/hold') }}",
+                onlineRecent: "{{ route('store-panel.online-orders.recent') }}",
                 onlineDataBase: "{{ url('/store-erp/online-orders') }}"
             };
 
@@ -647,7 +807,8 @@ table th,table td{padding-top:4px!important;padding-bottom:4px!important}
                 lastSuggestAbort = null,
                 lastCustomerAbort = null,
                 onlineOrderId = null,
-                onlineOrderTax = null;
+                onlineOrderTax = null,
+                openSession = @json($openSession ?? null);
 
             const qs = id => document.getElementById(id);
             const qsa = s => Array.from(document.querySelectorAll(s));
@@ -746,7 +907,7 @@ table th,table td{padding-top:4px!important;padding-bottom:4px!important}
                     const div = document.createElement('div');
                     div.className = 'dd-item px-3 py-2 border-b border-slate-100 cursor-pointer';
                     div.innerHTML =
-                        `<div class="font-bold text-slate-900 break-words">${escapeHtml(item.display_name || item.name || '—')}</div><div class="text-xs text-slate-500">${item.barcode ? 'Barcode: '+escapeHtml(item.barcode) : 'No barcode'} · Code: ${escapeHtml(item.product_code || item.sku || '—')} · Stock: ${item.stock ?? 0} · ${money(item.sell_price ?? item.price ?? 0)}</div><div class="text-[11px] text-slate-400">${item.category ? escapeHtml(item.category)+' · ' : ''}${item.batch_no ? 'Batch: '+escapeHtml(item.batch_no) : ''}</div>`;
+                        `<div class="min-w-0"><div class="font-bold text-slate-900 break-words">${escapeHtml(item.display_name || item.name || '—')}</div><div class="text-xs text-slate-500">${item.category ? escapeHtml(item.category) : 'Uncategorized'}${item.batch_no ? ' · Batch: '+escapeHtml(item.batch_no) : ''}</div></div><div class="text-xs text-slate-500"><div>Code: <b class="text-slate-700">${escapeHtml(item.product_code || item.sku || '—')}</b></div><div>${item.barcode ? 'Barcode: '+escapeHtml(item.barcode) : 'No barcode'}</div></div><div class="text-right"><div class="font-black text-[var(--primary)]">${money(item.sell_price ?? item.price ?? 0)}</div><div class="text-xs text-slate-500">Stock: ${Number(item.stock ?? 0)}</div></div>`;
                     div.onmouseenter = () => setActive(ddItems().indexOf(div));
                     div.onclick = () => pickSuggestion(item);
                     box.appendChild(div);
@@ -838,7 +999,12 @@ table th,table td{padding-top:4px!important;padding-bottom:4px!important}
                 cart.forEach((it, idx) => {
                     const tr = document.createElement('tr');
                     tr.innerHTML =
-                        `<td class="px-2 py-2 text-center"><button class="btn btn-danger-outline h-8 w-8 px-0 btn-del" data-idx="${idx}">🗑</button></td><td class="px-2 py-2"><div class="font-bold">${escapeHtml(it.name)}</div><div class="text-xs text-slate-500">${it.exp ? 'EXP: '+escapeHtml(it.exp) : 'No expiry'} ${it.stock !== null ? ' · Stock: '+it.stock : ''}</div></td><td class="px-2 py-2 text-right"><input type="date" class="pos-input h-8 text-xs inp-exp w-[118px]" data-idx="${idx}" value="${it.exp || ''}"></td><td class="px-2 py-2 text-right"><input type="number" min="0" step="0.01" class="pos-input h-8 text-xs text-right inp-price w-[105px]" data-idx="${idx}" value="${Number(it.price).toFixed(2)}"></td><td class="px-2 py-2 text-right"><input type="number" min="1" step="1" class="pos-input h-8 text-xs text-right inp-qty w-[105px]" data-idx="${idx}" value="${it.qty}"></td><td class="px-2 py-2 text-right amount font-bold">${money(it.total)}</td>`;
+                        `<td class="px-2 py-2 text-center font-bold text-slate-600">${idx + 1}</td>
+                         <td class="cart-product-cell px-3 py-2"><div class="font-bold text-slate-900 break-words">${escapeHtml(it.name)}</div><div class="mt-1 text-xs text-slate-500">${it.exp ? 'EXP: '+escapeHtml(it.exp) : 'No expiry'}${it.stock !== null ? ' · Stock: '+Number(it.stock) : ''}</div></td>
+                         <td class="px-2 py-2"><input type="number" min="1" step="1" class="pos-input h-8 text-xs text-right inp-qty w-full" data-idx="${idx}" value="${it.qty}"></td>
+                         <td class="px-2 py-2"><input type="number" min="0" step="0.01" class="pos-input h-8 text-xs text-right inp-price w-full" data-idx="${idx}" value="${Number(it.price).toFixed(2)}"></td>
+                         <td class="cart-line-total px-3 py-2 text-right amount font-black text-slate-900">${money(it.total)}</td>
+                         <td class="px-2 py-2 text-center"><button type="button" class="btn-del" data-idx="${idx}" title="Remove item" aria-label="Remove item"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="M19 6l-1 14H6L5 6"/><path d="M10 11v5M14 11v5"/></svg></button></td>`;
                     tb.appendChild(tr);
                 });
                 qs('lblItemsCount').innerText = `${cart.reduce((s, i) => s + Number(i.qty || 0), 0)} items`;
@@ -1041,12 +1207,153 @@ table th,table td{padding-top:4px!important;padding-bottom:4px!important}
                 qs('payCustomerPointValue').innerText = money(selectedCustomer?.point_value || 0);
             }
 
-            function openPaymentModal() {
+            async function openPaymentModal() {
                 if (!cart.length) return toast('Cart is empty', 'warning');
+                if (!openSession) await checkRegister();
+                if (!openSession) {
+                    qs('registerPanel').scrollIntoView({behavior: 'smooth', block: 'start'});
+                    return toast('Open Pharmacy POS register before payment', 'warning');
+                }
                 updatePaidAuto();
                 updatePaymentModal();
                 qs('paymentModal').classList.remove('hidden');
                 setTimeout(() => qs('inpPaid')?.focus(), 80);
+            }
+
+            function refreshRegisterUi() {
+                const isOpen = !!openSession;
+                qs('registerTopStatus').innerText = isOpen ? `Open #${openSession.id}` : 'Closed';
+                qs('registerBadge').innerText = isOpen ? 'Open' : 'Closed';
+                qs('registerBadge').className = isOpen
+                    ? 'px-2 py-1 rounded-full text-xs font-black bg-emerald-100 text-emerald-700'
+                    : 'px-2 py-1 rounded-full text-xs font-black bg-slate-200 text-slate-600';
+                qs('registerOpenControls').classList.toggle('hidden', isOpen);
+                qs('registerActiveControls').classList.toggle('hidden', !isOpen);
+                qs('registerSelect').disabled = isOpen;
+                qs('registerSessionNo').innerText = isOpen ? `#${openSession.id}` : '-';
+                if (isOpen && openSession.pos_register_id) {
+                    qs('registerSelect').value = String(openSession.pos_register_id);
+                }
+            }
+
+            async function checkRegister() {
+                try {
+                    const res = await fetch(routes.registerStatus, {
+                        headers: {Accept: 'application/json', 'X-Requested-With': 'XMLHttpRequest'},
+                        credentials: 'same-origin'
+                    });
+                    const data = await res.json().catch(() => ({}));
+                    if (!res.ok) throw new Error(data.message || 'Could not check register');
+                    openSession = data.session || null;
+                } catch (e) {
+                    openSession = null;
+                }
+                refreshRegisterUi();
+                return openSession;
+            }
+
+            async function openRegister() {
+                const registerId = Number(qs('registerSelect').value || 0);
+                if (!registerId) return toast('Create or select an active POS register first', 'warning');
+                const button = qs('btnOpenRegister');
+                button.disabled = true;
+                try {
+                    const res = await fetch(routes.registerOpen, {
+                        method: 'POST',
+                        headers: {'Content-Type': 'application/json', 'X-CSRF-TOKEN': CSRF, Accept: 'application/json'},
+                        credentials: 'same-origin',
+                        body: JSON.stringify({
+                            pos_register_id: registerId,
+                            opening_cash: Math.max(0, Number(qs('openingCash').value || 0))
+                        })
+                    });
+                    const data = await res.json().catch(() => ({}));
+                    if (!res.ok || data.ok === false) throw new Error(data.message || 'Could not open register');
+                    openSession = data.session || null;
+                    refreshRegisterUi();
+                    toast(data.message || 'Pharmacy POS register opened', 'success');
+                } catch (e) {
+                    toast(e.message || 'Could not open register', 'danger');
+                    await checkRegister();
+                } finally {
+                    button.disabled = false;
+                }
+            }
+
+            async function closeRegister() {
+                if (!openSession) return toast('No open register session', 'warning');
+                const button = qs('btnConfirmCloseRegister');
+                const reportTab = window.open('', '_blank');
+                button.disabled = true;
+                try {
+                    const res = await fetch(routes.registerClose, {
+                        method: 'POST',
+                        headers: {'Content-Type': 'application/json', 'X-CSRF-TOKEN': CSRF, Accept: 'application/json'},
+                        credentials: 'same-origin',
+                        body: JSON.stringify({
+                            session_id: openSession.id,
+                            closing_cash: Math.max(0, Number(qs('closingCash').value || 0)),
+                            closing_note: qs('closingNote').value.trim() || null
+                        })
+                    });
+                    const data = await res.json().catch(() => ({}));
+                    if (!res.ok || data.ok === false) throw new Error(data.message || 'Could not close register');
+                    openSession = null;
+                    refreshRegisterUi();
+                    toast(data.message || 'Register submitted', 'success');
+                    if (reportTab) reportTab.location.href = data.report_url;
+                    else window.open(data.report_url, '_blank');
+                    window.location.assign("{{ route('store-panel.pos-register-flow.start') }}");
+                } catch (e) {
+                    if (reportTab) reportTab.close();
+                    toast(e.message || 'Could not close register', 'danger');
+                } finally {
+                    button.disabled = false;
+                }
+            }
+
+            async function loadRegisterClosePreview() {
+                const box = qs('registerCloseSummary');
+                box.className = 'rounded-xl border border-teal-200 bg-teal-50 p-4 text-sm';
+                box.textContent = 'Loading current collection…';
+                try {
+                    const res = await fetch(routes.registerPreview, {
+                        headers: {Accept: 'application/json', 'X-Requested-With': 'XMLHttpRequest'},
+                        credentials: 'same-origin'
+                    });
+                    const data = await res.json().catch(() => ({}));
+                    if (!res.ok || data.ok === false) throw new Error(data.message || 'Could not load register collection');
+                    const s = data.summary || {};
+                    box.innerHTML = `<div class="grid grid-cols-2 gap-x-6 gap-y-2"><span>Transactions</span><b class="text-right">${s.transaction_count || 0}</b><span>Total Sales</span><b class="text-right">${money(s.sales_total)}</b><span class="text-base font-black text-teal-800">Total Collection</span><b class="text-right text-base text-teal-800">${money(s.collection_total)}</b><span>Cash Collection</span><b class="text-right">${money(s.cash_sales_total)}</b><span>Opening Cash</span><b class="text-right">${money(s.opening_cash)}</b><span>Expected Drawer Cash</span><b class="text-right">${money(s.expected_cash)}</b></div>`;
+                    qs('closingCash').value = Number(s.expected_cash || 0).toFixed(2);
+                } catch (error) {
+                    box.className = 'rounded-xl border border-red-200 bg-red-50 p-4 text-sm font-bold text-red-700';
+                    box.textContent = error.message;
+                }
+            }
+
+            async function showOnlineOrders() {
+                qs('onlineOrdersModal').classList.remove('hidden');
+                qs('onlineOrderList').innerHTML = '<div class="text-center text-slate-500 py-8">Loading...</div>';
+                try {
+                    const res = await fetch(routes.onlineRecent, {
+                        headers: {Accept: 'application/json', 'X-Requested-With': 'XMLHttpRequest'},
+                        credentials: 'same-origin'
+                    });
+                    const data = await res.json().catch(() => ({}));
+                    if (!res.ok || data.ok === false) throw new Error(data.message || 'Could not load online orders');
+                    const items = data.items || [];
+                    if (!items.length) {
+                        qs('onlineOrderList').innerHTML = '<div class="text-center text-slate-500 py-8">No unconverted online orders for this pharmacy store.</div>';
+                        return;
+                    }
+                    qs('onlineOrderList').innerHTML = `<div class="overflow-x-auto"><table class="w-full text-sm"><thead><tr><th class="text-left">SL</th><th class="text-left">Order</th><th class="text-left">Customer</th><th class="text-left">Status</th><th class="text-left">Payment</th><th class="text-right">Amount</th><th class="text-right">Action</th></tr></thead><tbody>${items.map((o, i) => `<tr><td class="font-mono font-black">${i + 1}</td><td><b>#${o.id}</b><div class="text-xs text-slate-500">${escapeHtml(o.created_at || '')}</div></td><td><b>${escapeHtml(o.customer || 'Guest')}</b><div class="text-xs text-slate-500">${escapeHtml(o.phone || '')}</div></td><td>${escapeHtml(o.status || '')}</td><td>${escapeHtml(o.payment_status || '')}</td><td class="text-right font-black">${money(o.amount)}</td><td class="text-right"><button type="button" class="btn btn-success" data-load-online="${o.id}">Load to Cart</button></td></tr>`).join('')}</tbody></table></div>`;
+                    qs('onlineOrderList').querySelectorAll('[data-load-online]').forEach(button => {
+                        button.addEventListener('click', () => loadOnlineOrder(button.dataset.loadOnline));
+                    });
+                } catch (e) {
+                    qs('onlineOrderList').innerHTML = `<div class="text-center text-red-600 py-8">${escapeHtml(e.message || 'Could not load online orders')}</div>`;
+                }
             }
 
             function updatePaidAuto() {
@@ -1061,6 +1368,8 @@ table th,table td{padding-top:4px!important;padding-bottom:4px!important}
 
             async function processSale() {
                 if (!cart.length) return toast('Cart is empty', 'warning');
+                if (!openSession) await checkRegister();
+                if (!openSession) return toast('Open Pharmacy POS register before completing the sale', 'warning');
                 const t = totals();
                 const paid = Math.min(sumPaid(), t.payable);
                 const due = Math.max(0, t.payable - paid);
@@ -1072,6 +1381,7 @@ table th,table td{padding-top:4px!important;padding-bottom:4px!important}
                 if (paid > 0 && !accId) return toast('Select payment account', 'warning');
 
                 const payload = {
+                    session_id: openSession.id,
                     online_order_id: onlineOrderId,
                     items: cart.map(i => ({
                         id: i.id,
@@ -1130,6 +1440,7 @@ table th,table td{padding-top:4px!important;padding-bottom:4px!important}
                     cart = [];
                     onlineOrderId = null;
                     onlineOrderTax = null;
+                    qs('activeOnlineOrderBox').innerHTML = 'No online order loaded.';
                     renderCart();
                     qs('inpDiscount').value = '';
                     qs('inpPaid').value = '';
@@ -1342,16 +1653,17 @@ table th,table td{padding-top:4px!important;padding-bottom:4px!important}
             };
 
             document.addEventListener('input', e => {
-                if (e.target.classList.contains('inp-price') || e.target.classList.contains('inp-qty') || e
-                    .target.classList.contains('inp-exp')) {
+                if (e.target.classList.contains('inp-price') || e.target.classList.contains('inp-qty')) {
                     const i = Number(e.target.dataset.idx);
                     if (e.target.classList.contains('inp-price')) cart[i].price = Math.max(0, parseFloat(e
                         .target.value) || 0);
                     if (e.target.classList.contains('inp-qty')) cart[i].qty = Math.max(1, parseInt(e.target
                         .value) || 1);
-                    if (e.target.classList.contains('inp-exp')) cart[i].exp = e.target.value || null;
                     cart[i].total = cart[i].price * cart[i].qty;
-                    renderCart();
+                    const row = e.target.closest('tr');
+                    const lineTotal = row?.querySelector('.cart-line-total');
+                    if (lineTotal) lineTotal.innerText = money(cart[i].total);
+                    qs('lblItemsCount').innerText = `${cart.reduce((sum, item) => sum + Number(item.qty || 0), 0)} items`;
                     updatePaidAuto();
                 }
             });
@@ -1392,6 +1704,16 @@ table th,table td{padding-top:4px!important;padding-bottom:4px!important}
                 recalcTotals();
             };
             qs('btnReload').onclick = () => location.reload();
+            qs('btnRegisterPanel').onclick = () => qs('registerPanel').scrollIntoView({behavior: 'smooth', block: 'start'});
+            qs('btnOpenRegister').onclick = openRegister;
+            qs('btnCloseRegister').onclick = () => {
+                qs('closingCash').value = '0';
+                qs('closingNote').value = '';
+                qs('registerCloseModal').classList.remove('hidden');
+                loadRegisterClosePreview();
+            };
+            qs('btnConfirmCloseRegister').onclick = closeRegister;
+            qs('btnOnlineOrders').onclick = showOnlineOrders;
             qs('btnKiosk').onclick = () => {
                 if (!document.fullscreenElement) document.documentElement.requestFullscreen?.();
                 else document.exitFullscreen?.();
@@ -1415,6 +1737,9 @@ table th,table td{padding-top:4px!important;padding-bottom:4px!important}
             };
             qs('btnClear').onclick = () => {
                 cart = [];
+                onlineOrderId = null;
+                onlineOrderTax = null;
+                qs('activeOnlineOrderBox').innerHTML = 'No online order loaded.';
                 renderCart();
                 qs('inpDiscount').value = '';
                 qs('inpPaid').value = '';
@@ -1487,8 +1812,10 @@ table th,table td{padding-top:4px!important;padding-bottom:4px!important}
                     if (o.customer) pickCustomer(o.customer); else clearCustomer();
                     qs('inpPaid').value = Number(o.prepaid_amount || 0).toFixed(2);
                     autoPaid = false;
+                    qs('activeOnlineOrderBox').innerHTML = `<b class="text-slate-800">Order #${escapeHtml(o.id)}</b><br>${escapeHtml(o.status || '')} · ${escapeHtml(o.payment_status || '')} · Total ${money(o.order_amount || 0)}`;
                     renderCart();
                     recalcTotals();
+                    qs('onlineOrdersModal').classList.add('hidden');
                     toast('Online order #' + o.id + ' loaded into Pharmacy POS', 'success');
                 } catch (e) {
                     toast(e.message || 'Failed to load online order', 'danger');
@@ -1537,6 +1864,8 @@ table th,table td{padding-top:4px!important;padding-bottom:4px!important}
             });
 
             renderCart();
+            refreshRegisterUi();
+            checkRegister();
             if (INITIAL_ONLINE_ORDER_ID > 0) loadOnlineOrder(INITIAL_ONLINE_ORDER_ID);
         })();
     </script>

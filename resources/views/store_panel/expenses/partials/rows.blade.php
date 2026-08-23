@@ -1,6 +1,6 @@
 @forelse($items as $key=>$r)
     <tr class="hover:bg-gray-50">
-        <td class="px-4 py-3">{{ $key + 1 }}</td>
+        <td class="px-4 py-3 text-center font-mono w-[56px] min-w-[56px]">{{ $items->firstItem() + $key }}</td>
         <td class="px-4 py-3">{{ $r->expense_date?->format('Y-m-d') }}</td>
 
         {{-- ✅ NEW Account column --}}

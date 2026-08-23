@@ -9,7 +9,7 @@
                 <p class="mt-1 text-sm text-gray-500">Cashier opening, sales, cash movement, submission and cash-difference history.</p>
             </div>
             <div class="flex gap-2">
-                <a href="{{ route('store-panel.pos.index') }}" class="inline-flex h-10 items-center border border-gray-200 bg-white px-4 text-sm font-black hover:bg-gray-50">Open POS</a>
+                <a href="{{ route('store-panel.pos-register-flow.start') }}" class="inline-flex h-10 items-center border border-gray-200 bg-white px-4 text-sm font-black hover:bg-gray-50">Open POS</a>
                 <a href="{{ route('store-panel.pos-registers.index') }}" class="inline-flex h-10 items-center bg-green-900 px-4 text-sm font-black text-white hover:bg-gray-800">Manage Registers</a>
             </div>
         </div>
@@ -50,6 +50,7 @@
                             <th class="px-3 py-3 text-right font-black">Counted</th>
                             <th class="px-3 py-3 text-right font-black">Difference</th>
                             <th class="px-3 py-3 font-black">Status / Closed</th>
+                            <th class="px-3 py-3 text-right font-black">Report</th>
                         </tr>
                     </thead>
                     <tbody class="divide-y divide-gray-100">
@@ -87,9 +88,13 @@
                                         <div class="mt-1 max-w-[220px] text-xs text-gray-500">{{ $session->closing_note }}</div>
                                     @endif
                                 </td>
+                                <td class="px-3 py-3 text-right whitespace-nowrap">
+                                    <a href="{{ route('store-panel.pos-register-flow.report', $session) }}" class="font-black text-teal-700">View</a>
+                                    <a href="{{ route('store-panel.pos-register-flow.report.print', $session) }}" target="_blank" class="ml-2 font-black text-slate-700">Print</a>
+                                </td>
                             </tr>
                         @empty
-                            <tr><td colspan="13" class="px-4 py-10 text-center text-gray-500">No register session found.</td></tr>
+                            <tr><td colspan="14" class="px-4 py-10 text-center text-gray-500">No register session found.</td></tr>
                         @endforelse
                     </tbody>
                 </table>

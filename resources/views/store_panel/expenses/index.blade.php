@@ -30,10 +30,10 @@
 
                 <div class="p-6">
                     <div class="border-2 border-gray-200 overflow-x-auto">
-                        <table class="w-full text-sm text-left">
+                        <table class="w-full text-sm text-left" data-no-sl="1">
                             <thead class="bg-gray-100 text-gray-900">
                                 <tr>
-                                    <th class="px-4 py-3 font-bold">#</th>
+                                    <th class="px-4 py-3 font-bold text-center w-[56px] min-w-[56px]">SL</th>
                                     <th class="px-4 py-3 font-bold">Date</th>
                                     <th class="px-4 py-3 font-bold">Paid From</th>
                                     <th class="px-4 py-3 font-bold">Expense Ledger</th>

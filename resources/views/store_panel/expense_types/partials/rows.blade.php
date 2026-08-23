@@ -1,6 +1,6 @@
 @forelse($items as $r)
     <tr class="hover:bg-gray-50">
-        <td class="px-4 py-3 font-medium">{{ $loop->iteration }}</td>
+        <td class="px-4 py-3 font-medium">{{ $items->firstItem() + $loop->index }}</td>
         <td class="px-4 py-3 font-medium">{{ $r->name }} @if((int)($r->store_id ?? 0) === 0)<span class="ml-2 text-[10px] font-black uppercase text-gray-400">Shared</span>@endif</td>
         <td class="px-4 py-3">
             @if ($r->status === 'active')
@@ -26,6 +26,6 @@
     </tr>
 @empty
     <tr>
-        <td colspan="3" class="px-4 py-6 text-center text-gray-500">No expense types found.</td>
+        <td colspan="4" class="px-4 py-6 text-center text-gray-500">No expense types found.</td>
     </tr>
 @endforelse

@@ -152,6 +152,7 @@
 </style>
 
     <link rel="stylesheet" href="{{ asset('store-panel/assets/standalone-theme.css') }}">
+    @include('store-panel::layouts.partials.suggestion-readability')
 </head>
 
 <body class="h-full bg-gray-50">

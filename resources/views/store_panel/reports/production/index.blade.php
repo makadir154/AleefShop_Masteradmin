@@ -74,6 +74,7 @@
                     <table class="w-full">
                         <thead class="bg-gray-50 border-b-2 border-gray-200">
                             <tr>
+                                <th class="text-left py-3 px-4 font-bold text-sm">SL</th>
                                 <th class="text-left py-3 px-4 font-bold text-sm">Date</th>
                                 <th class="text-right py-3 px-4 font-bold text-sm">Total Amount</th>
                                 <th class="text-right py-3 px-4 font-bold text-sm">Entries</th>
@@ -83,6 +84,7 @@
                         <tbody>
                             @forelse($daily as $d)
                                 <tr class="border-b border-gray-200 hover:bg-gray-50">
+                                    <td class="py-3 px-4 font-mono font-bold">{{ $loop->iteration }}</td>
                                     <td class="py-3 px-4 font-medium">
                                         {{ \Illuminate\Support\Carbon::parse($d->production_date)->format('M d, Y') }}
                                     </td>
@@ -98,13 +100,13 @@
                                 </tr>
                             @empty
                                 <tr>
-                                    <td colspan="4" class="py-8 text-center text-gray-500">No daily data</td>
+                                    <td colspan="5" class="py-8 text-center text-gray-500">No daily data</td>
                                 </tr>
                             @endforelse
                         </tbody>
                         <tfoot class="bg-gray-50 border-t-2 border-gray-200">
                             <tr>
-                                <td class="py-3 px-4 font-bold">Total</td>
+                                <td colspan="2" class="py-3 px-4 font-bold">Total</td>
                                 <td class="py-3 px-4 text-right font-mono font-bold">{{ number_format($totalAmount, 2) }}</td>
                                 <td class="py-3 px-4 text-right font-mono font-bold">{{ number_format($totalRows) }}</td>
                                 <td class="py-3 px-4 text-right font-mono font-bold">
@@ -125,6 +127,7 @@
                     <table class="w-full">
                         <thead class="bg-gray-50 border-b-2 border-gray-200">
                             <tr>
+                                <th class="text-left py-3 px-4 font-bold text-sm">SL</th>
                                 <th class="text-left py-3 px-4 font-bold text-sm">Date</th>
                                 <th class="text-right py-3 px-4 font-bold text-sm">Amount</th>
                                 <th class="text-left py-3 px-4 font-bold text-sm">Status</th>
@@ -134,6 +137,7 @@
                         <tbody>
                             @forelse($recent as $r)
                                 <tr class="border-b border-gray-200 hover:bg-gray-50">
+                                    <td class="py-3 px-4 font-mono font-bold">{{ $loop->iteration }}</td>
                                     <td class="py-3 px-4 font-medium">{{ $r->production_date?->format('M d, Y') }}</td>
                                     <td class="py-3 px-4 text-right font-mono font-bold">{{ number_format((float)$r->amount, 2) }}</td>
                                     <td class="py-3 px-4">
@@ -151,7 +155,7 @@
                                 </tr>
                             @empty
                                 <tr>
-                                    <td colspan="4" class="py-8 text-center text-gray-500">No entries found</td>
+                                    <td colspan="5" class="py-8 text-center text-gray-500">No entries found</td>
                                 </tr>
                             @endforelse
                         </tbody>

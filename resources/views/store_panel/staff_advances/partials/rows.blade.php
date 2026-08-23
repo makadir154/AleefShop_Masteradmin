@@ -1,5 +1,6 @@
 @forelse($items as $i => $r)
     <tr class="hover:bg-gray-50">
+        <td class="px-4 py-3 font-mono font-bold">{{ $items->firstItem() + $loop->index }}</td>
         <td class="px-4 py-3 font-mono">{{ $r->salary_month }}</td>
         <td class="px-4 py-3">{{ \Illuminate\Support\Carbon::parse($r->advance_date)->format('Y-m-d') }}</td>
         <td class="px-4 py-3">
@@ -18,6 +19,6 @@
     </tr>
 @empty
     <tr>
-        <td colspan="6" class="px-4 py-6 text-center text-gray-500">No advances found.</td>
+        <td colspan="7" class="px-4 py-6 text-center text-gray-500">No advances found.</td>
     </tr>
 @endforelse

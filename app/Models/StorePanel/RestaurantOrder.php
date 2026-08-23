@@ -8,6 +8,8 @@ class RestaurantOrder extends StoreScopedModel
 {
     protected $fillable = [
         'order_no',
+        'pos_register_id',
+        'pos_register_session_id',
         'online_order_id',
         'restaurant_table_id',
         'waiter_id',
@@ -23,6 +25,7 @@ class RestaurantOrder extends StoreScopedModel
         'service_charge',
         'vat',
         'total',
+        'prepaid_amount',
         'paid_amount',
         'due_amount',
         'payment_method',
@@ -41,11 +44,14 @@ class RestaurantOrder extends StoreScopedModel
 
     protected $casts = [
         'online_order_id' => 'integer',
+        'pos_register_id' => 'integer',
+        'pos_register_session_id' => 'integer',
         'subtotal' => 'decimal:2',
         'discount' => 'decimal:2',
         'service_charge' => 'decimal:2',
         'vat' => 'decimal:2',
         'total' => 'decimal:2',
+        'prepaid_amount' => 'decimal:2',
         'paid_amount' => 'decimal:2',
         'due_amount' => 'decimal:2',
         'point_earned' => 'decimal:3',

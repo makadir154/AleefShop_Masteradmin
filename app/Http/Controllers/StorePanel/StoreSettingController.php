@@ -31,6 +31,7 @@ class StoreSettingController extends Controller
                 'extra_packaging_status' => false,
                 'extra_packaging_amount' => 0,
                 'minimum_stock_for_warning' => 0,
+                'allow_negative_stock_sale' => false,
                 'default_point_applicable' => false,
                 'point_per_currency' => 1,
                 'courier_point_applicable' => false,
@@ -92,6 +93,7 @@ class StoreSettingController extends Controller
             'minimum_order' => ['nullable', 'numeric', 'min:0'],
             'tax' => ['nullable', 'numeric', 'min:0'],
             'minimum_stock_for_warning' => ['nullable', 'integer', 'min:0'],
+            'allow_negative_stock_sale' => ['nullable', 'boolean'],
             'minimum_processing_time' => ['nullable', 'integer', 'min:0'],
             'default_point_applicable' => ['nullable', 'boolean'],
             'point_per_currency' => ['nullable', 'numeric', 'min:0'],
@@ -172,6 +174,7 @@ class StoreSettingController extends Controller
                 [
                     'halal_tag_status' => $request->boolean('halal_tag_status'),
                     'minimum_stock_for_warning' => $request->input('minimum_stock_for_warning', 0),
+                    'allow_negative_stock_sale' => $request->boolean('allow_negative_stock_sale'),
                     'default_point_applicable' => $request->boolean('default_point_applicable'),
                     'point_per_currency' => $request->input('point_per_currency', 1),
                     'courier_point_applicable' => $request->boolean('courier_point_applicable'),

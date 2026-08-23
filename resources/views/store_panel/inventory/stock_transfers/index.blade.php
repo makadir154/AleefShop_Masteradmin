@@ -26,9 +26,8 @@
                 <div class="w-full">
                     <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-3">
                         <div class="relative w-full">
-                            <span class="absolute left-2 top-2.5 h-4 w-4 text-gray-500">🔍</span>
                             <input id="searchInput" type="text" placeholder="Search transfer number..."
-                                class="w-full h-10 pl-8 border-2 border-gray-200 focus:outline-none focus:border-gray-900">
+                                class="w-full h-10 px-3 border-2 border-gray-200 focus:outline-none focus:border-gray-900">
                         </div>
 
                         <select id="transferTypeFilter" class="w-full h-10 px-3 border-2 border-gray-200 bg-white font-semibold focus:outline-none focus:border-gray-900">

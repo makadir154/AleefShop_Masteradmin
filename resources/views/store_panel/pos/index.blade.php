@@ -632,7 +632,7 @@
         }
 
         #registerSubmitModal .modal-dialog {
-            max-width: 520px !important;
+            max-width: 720px !important;
         }
 
         #onlineOrdersModal .modal-dialog {
@@ -721,6 +721,7 @@
             }
         }
     </style>
+    @include('store-panel::layouts.partials.suggestion-readability')
 </head>
 
 <body>
@@ -753,7 +754,11 @@
                             <label class="flag"><input id="scanMode" type="checkbox" checked> Scan Mode</label>
                             <label class="flag"><input id="creditToggle" type="checkbox"> Credit</label>
                             <label class="flag"><input id="affectsStock" type="checkbox" checked> Stock Out</label>
-                            <label class="flag"><input id="allowOOS" type="checkbox"> Allow OOS</label>
+                            <label class="flag" title="Controlled from Store Configuration">
+                                <input id="allowOOS" type="checkbox" disabled
+                                    @checked(\App\StorePanel\Helpers\storeConfigHelper::allowNegativeStockSale())>
+                                Negative Stock {{ \App\StorePanel\Helpers\storeConfigHelper::allowNegativeStockSale() ? 'Allowed' : 'Blocked' }}
+                            </label>
                             <label class="flag"><input id="autoPrint" type="checkbox" checked> Auto Print</label>
                         </div>
 
@@ -781,16 +786,17 @@
                             <table class="table cart-table">
                                 <thead>
                                     <tr>
+                                        <th style="width:54px">SL</th>
                                         <th>Product</th>
-                                        <th class="text-end" style="width:105px">Price</th>
                                         <th class="text-end" style="width:105px">Qty</th>
-                                        <th class="text-end" style="width:120px">Total</th>
-                                        <th class="text-end" style="width:48px">×</th>
+                                        <th class="text-end" style="width:105px">Price</th>
+                                        <th class="text-end" style="width:120px">Line Total</th>
+                                        <th class="text-end" style="width:48px">Action</th>
                                     </tr>
                                 </thead>
                                 <tbody id="cartBody">
                                     <tr>
-                                        <td colspan="5" class="pos-empty">No items in cart.</td>
+                                        <td colspan="6" class="pos-empty">No items in cart.</td>
                                     </tr>
                                 </tbody>
                             </table>
@@ -1045,7 +1051,7 @@
                     <input id="closingCash" class="form-control mono text-end mb-3" type="number" min="0" step="0.01" value="0">
                     <label class="mini-label">Closing Note</label>
                     <textarea id="closingNote" class="form-control" rows="3" placeholder="Optional shift note"></textarea>
-                    <div id="registerSubmitSummary" class="alert alert-light border mt-3 mb-0 small d-none"></div>
+                    <div id="registerSubmitSummary" class="alert border border-success-subtle bg-success-subtle mt-3 mb-0 small">Loading current collection…</div>
                 </div>
                 <div class="modal-footer">
                     <button type="button" class="btn btn-soft" data-bs-dismiss="modal">Cancel</button>
@@ -1094,10 +1100,11 @@
                     : url('/store-erp/pos/accounts/by-method/:id')),
             registerStatus: @json(
                 \Illuminate\Support\Facades\Route::has('store-panel.pos.register.status')
-                    ? route('store-panel.pos.register.status')
+                    ? route('store-panel.pos.register.status', ['session_id' => $openSession?->id])
                     : url('/store-erp/pos/register/status')),
             registerOpen: @json(route('store-panel.pos.register.open')),
             registerClose: @json(route('store-panel.pos.register.close')),
+            registerPreview: @json(route('store-panel.pos-register-flow.preview', ['session_id' => $openSession?->id])),
             onlineOrdersRecent: @json(route('store-panel.online-orders.recent')),
             onlineOrderData: @json(route('store-panel.online-orders.pos-data', ':id')),
             saleStore: @json(\Illuminate\Support\Facades\Route::has('store-panel.pos.sale.store') ? route('store-panel.pos.sale.store') : url('/store-erp/pos/sales/store'))
@@ -1309,18 +1316,19 @@
         function renderCart() {
             const body = $('cartBody');
             if (!cart.length) {
-                body.innerHTML = '<tr><td colspan="5" class="pos-empty">No items in cart.</td></tr>';
+                body.innerHTML = '<tr><td colspan="6" class="pos-empty">No items in cart.</td></tr>';
                 recalc();
                 return;
             }
             body.innerHTML = cart.map((it, i) => `
             <tr>
+                <td class="mono fw-bold">${i + 1}</td>
                 <td>
                     <div class="cart-product-title">${escapeHtml(it.name)}</div>
                     <div class="cart-meta">Code: ${escapeHtml(it.product_code || '-')} • SKU: ${escapeHtml(it.sku || '-')} • Barcode: ${escapeHtml(it.barcode || '-')} • Unit: ${escapeHtml(it.unit_short || 'pc')}</div>
                 </td>
-                <td><input data-price="${i}" class="form-control mono text-end" type="number" min="0" step="0.01" value="${money(it.price)}"></td>
                 <td><input data-qty="${i}" class="form-control mono text-end" type="number" min="0.001" step="0.001" value="${qtyFmt(it.qty)}"></td>
+                <td><input data-price="${i}" class="form-control mono text-end" type="number" min="0" step="0.01" value="${money(it.price)}"></td>
                 <td class="text-end mono fw-bold">${money(Number(it.price) * Number(it.qty))}</td>
                 <td class="text-end"><button type="button" data-remove="${i}" class="btn btn-danger-soft">×</button></td>
             </tr>`).join('');
@@ -1614,6 +1622,7 @@
         async function submitRegister() {
             if (!openSession) return toast('No open register session.', 'err');
             const closingCash = Number($('closingCash').value || 0);
+            const reportTab = window.open('', '_blank');
             $('btnConfirmSubmitRegister').disabled = true;
             try {
                 const data = await api(POS_ROUTES.registerClose, {
@@ -1624,17 +1633,32 @@
                         closing_note: $('closingNote').value.trim() || null
                     })
                 });
-                const x = data.summary || {};
-                $('registerSubmitSummary').classList.remove('d-none');
-                $('registerSubmitSummary').innerHTML = `Expected cash: <b>${money(x.expected_cash)}</b> • Counted: <b>${money(x.closing_cash)}</b> • Difference: <b>${money(x.cash_difference)}</b>`;
                 openSession = null;
                 refreshRegisterUi();
                 toast(data.message || 'Register submitted.');
-                setTimeout(() => registerSubmitModal.hide(), 900);
+                if (reportTab) reportTab.location.href = data.report_url;
+                else window.open(data.report_url, '_blank');
+                window.location.assign("{{ route('store-panel.pos-register-flow.start') }}");
             } catch (e) {
+                if (reportTab) reportTab.close();
                 toast(e.message, 'err');
             } finally {
                 $('btnConfirmSubmitRegister').disabled = false;
+            }
+        }
+
+        async function loadRegisterClosePreview() {
+            const box = $('registerSubmitSummary');
+            box.className = 'alert border border-success-subtle bg-success-subtle mt-3 mb-0 small';
+            box.textContent = 'Loading current collection…';
+            try {
+                const data = await api(POS_ROUTES.registerPreview, {method: 'GET'});
+                const x = data.summary || {};
+                box.innerHTML = `<div class="row g-2"><div class="col-6 text-secondary">Transactions</div><div class="col-6 text-end fw-bold">${x.transaction_count || 0}</div><div class="col-6 text-secondary">Total Sales</div><div class="col-6 text-end fw-bold">${money(x.sales_total)}</div><div class="col-6 fs-6 fw-bold text-success">Total Collection</div><div class="col-6 fs-6 text-end fw-bold text-success">${money(x.collection_total)}</div><div class="col-6 text-secondary">Cash Collection</div><div class="col-6 text-end fw-bold">${money(x.cash_sales_total)}</div><div class="col-6 text-secondary">Opening Cash</div><div class="col-6 text-end fw-bold">${money(x.opening_cash)}</div><div class="col-6 text-secondary">Expected Drawer Cash</div><div class="col-6 text-end fw-bold">${money(x.expected_cash)}</div></div>`;
+                $('closingCash').value = money(x.expected_cash);
+            } catch (error) {
+                box.className = 'alert alert-danger mt-3 mb-0 small';
+                box.textContent = error.message;
             }
         }
 
@@ -1683,7 +1707,7 @@
                     $('onlineOrderList').innerHTML = '<div class="text-center text-muted py-4">No unconverted online orders.</div>';
                     return;
                 }
-                $('onlineOrderList').innerHTML = `<table class="table align-middle mb-0"><thead><tr><th>Order</th><th>Customer</th><th>Status</th><th>Payment</th><th class="text-end">Amount</th><th></th></tr></thead><tbody>${items.map(o => `<tr><td><b>#${o.id}</b><div class="small text-muted">${escapeHtml(o.created_at || '')}</div></td><td>${escapeHtml(o.customer || 'Guest')}<div class="small text-muted">${escapeHtml(o.phone || '')}</div></td><td>${escapeHtml(o.status || '')}</td><td>${escapeHtml(o.payment_status || '')}</td><td class="text-end fw-bold">${money(o.amount)}</td><td class="text-end"><button class="btn btn-sm btn-pos" data-load-online="${o.id}">Load to Cart</button></td></tr>`).join('')}</tbody></table>`;
+                $('onlineOrderList').innerHTML = `<table class="table align-middle mb-0"><thead><tr><th>SL</th><th>Order</th><th>Customer</th><th>Status</th><th>Payment</th><th class="text-end">Amount</th><th></th></tr></thead><tbody>${items.map((o, i) => `<tr><td class="mono fw-bold">${i + 1}</td><td><b>#${o.id}</b><div class="small text-muted">${escapeHtml(o.created_at || '')}</div></td><td>${escapeHtml(o.customer || 'Guest')}<div class="small text-muted">${escapeHtml(o.phone || '')}</div></td><td>${escapeHtml(o.status || '')}</td><td>${escapeHtml(o.payment_status || '')}</td><td class="text-end fw-bold">${money(o.amount)}</td><td class="text-end"><button class="btn btn-sm btn-pos" data-load-online="${o.id}">Load to Cart</button></td></tr>`).join('')}</tbody></table>`;
                 $('onlineOrderList').querySelectorAll('[data-load-online]').forEach(btn => btn.addEventListener('click', () => loadOnlineOrder(btn.dataset.loadOnline)));
             } catch (e) {
                 $('onlineOrderList').innerHTML = '<div class="text-center text-danger py-4">' + escapeHtml(e.message) + '</div>';
@@ -1807,8 +1831,8 @@
             $('btnSubmitRegister').addEventListener('click', () => {
                 $('closingCash').value = '0';
                 $('closingNote').value = '';
-                $('registerSubmitSummary').classList.add('d-none');
                 registerSubmitModal.show();
+                loadRegisterClosePreview();
             });
             $('btnConfirmSubmitRegister').addEventListener('click', submitRegister);
             $('btnOnlineOrders').addEventListener('click', showOnlineOrders);

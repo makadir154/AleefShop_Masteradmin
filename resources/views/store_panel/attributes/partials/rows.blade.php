@@ -1,6 +1,6 @@
 @forelse($items as $attribute)
     <tr class="hover:bg-gray-50">
-         <td class="px-4 py-3">{{ $loop->iteration }}</td>
+        <td class="px-4 py-3">{{ $items->firstItem() + $loop->index }}</td>
         <td class="px-4 py-3">
             <div class="font-semibold text-gray-900">
                 {{ $attribute->name ?: '-' }}

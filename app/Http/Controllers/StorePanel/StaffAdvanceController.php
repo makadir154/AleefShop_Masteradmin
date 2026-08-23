@@ -9,6 +9,7 @@ use App\Models\StorePanel\AccountTransaction;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 
 class StaffAdvanceController extends Controller
 {
@@ -73,7 +74,8 @@ class StaffAdvanceController extends Controller
                 'status',
             ]);
 
-        $accounts = Account::where('is_active', 1)
+        $accounts = Account::query()
+            ->paymentTransaction()
             ->orderBy('name')
             ->get(['id', 'name']);
 
@@ -100,7 +102,8 @@ class StaffAdvanceController extends Controller
                 'status',
             ]);
 
-        $accounts = Account::where('is_active', 1)
+        $accounts = Account::query()
+            ->paymentTransaction()
             ->orderBy('name')
             ->get(['id', 'name']);
 
@@ -211,7 +214,7 @@ class StaffAdvanceController extends Controller
 
     private function validateData(Request $request): array
     {
-        return $request->validate([
+        $data = $request->validate([
             'staff_id' => ['required', 'integer', VendorEmployee::existsRuleForCurrentStore()],
             'salary_month' => ['required', 'date_format:Y-m'],
             'advance_date' => ['required', 'date'],
@@ -219,6 +222,19 @@ class StaffAdvanceController extends Controller
             'amount' => ['required', 'numeric', 'min:0.01'],
             'note' => ['nullable', 'string', 'max:255'],
         ]);
+
+        $validPaymentAccount = Account::query()
+            ->paymentTransaction()
+            ->whereKey($data['account_id'])
+            ->exists();
+
+        if (! $validPaymentAccount) {
+            throw ValidationException::withMessages([
+                'account_id' => ['Select a valid cash, bank or mobile bank account.'],
+            ]);
+        }
+
+        return $data;
     }
 
     private function generateAdvanceNo(): string

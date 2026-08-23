@@ -51,6 +51,7 @@
                 <table class="w-full">
                     <thead class="bg-gray-50 border-b-2 border-gray-200">
                         <tr>
+                            <th class="text-left py-3 px-4 font-bold text-sm w-[60px]">SL</th>
                             <th class="text-left py-3 px-4 font-bold text-sm">Name</th>
                             <th class="text-left py-3 px-4 font-bold text-sm">Code</th>
                             <th class="text-left py-3 px-4 font-bold text-sm">Type</th>
@@ -214,7 +215,7 @@
         const id=$(this).data("id"), name=$(this).data("name");
         if(!confirm(`Delete "${name}"?`)) return;
         try{
-            const res = await $.ajax({ url: "{{ url('payment-methods') }}/"+id, type:"DELETE" });
+            const res = await $.ajax({ url: "{{ url('/store-erp/payment-methods') }}/"+id, type:"DELETE" });
             if(res.ok){ showToast(res.message,"success"); load(); }
         }catch{ showToast("Delete failed.","error"); }
     });
@@ -233,7 +234,7 @@
 
         try{
             let url="{{ route('store-panel.payment_methods.store') }}", type="POST";
-            if(method==="PUT"){ url="{{ url('payment-methods') }}/"+id; type="PUT"; }
+            if(method==="PUT"){ url="{{ url('/store-erp/payment-methods') }}/"+id; type="PUT"; }
 
             const res = await $.ajax({ url, type, data: payload });
             if(res.ok){ showToast(res.message,"success"); closeModal(); load(); }

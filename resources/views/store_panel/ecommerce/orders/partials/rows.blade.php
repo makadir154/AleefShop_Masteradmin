@@ -1,5 +1,6 @@
 @forelse($items as $o)
 <tr class="border-b hover:bg-slate-50">
+    <td class="p-3 font-mono font-black">{{ $items->firstItem() + $loop->index }}</td>
     <td class="p-3">
         <a href="{{ route('store-panel.ecommerce.orders.show', $o) }}" class="font-mono font-black text-[#107980] underline">{{ $o->order_no }}</a>
         <div class="text-xs font-semibold text-slate-500">{{ $o->order_date ? \Carbon\Carbon::parse($o->order_date)->format('Y-m-d') : '-' }} • {{ $o->order_source ?? $o->order_channel ?? 'admin' }}</div>
@@ -28,5 +29,5 @@
     </td>
 </tr>
 @empty
-<tr><td colspan="8" class="p-6 text-center text-slate-500">No order found.</td></tr>
+<tr><td colspan="9" class="p-6 text-center text-slate-500">No order found.</td></tr>
 @endforelse

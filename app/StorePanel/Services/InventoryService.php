@@ -82,6 +82,7 @@ class InventoryService
         }
         $qty = abs((float) ($data['qty'] ?? $data['quantity'] ?? 0));
         $cost = isset($data['cost']) ? (float) $data['cost'] : null;
+        $allowNegative = (bool) ($data['allow_negative'] ?? false);
 
         if (!$warehouseId || !$productId || $qty <= 0) {
             throw new InvalidArgumentException('Warehouse, product and positive quantity are required.');
@@ -90,7 +91,7 @@ class InventoryService
         $sign = self::movementSign($movementType);
         $signedQty = $sign * $qty;
 
-        return DB::transaction(function () use ($data, $warehouseId, $productId, $variantId, $movementType, $qty, $cost, $signedQty) {
+        return DB::transaction(function () use ($data, $warehouseId, $productId, $variantId, $movementType, $qty, $cost, $signedQty, $allowNegative) {
             // Lock the warehouse first. This serializes creation of the nullable-variant
             // WarehouseStock row and prevents duplicate base-product stock rows under
             // concurrent purchase/transfer requests on databases where UNIQUE + NULL
@@ -113,7 +114,7 @@ class InventoryService
                 array_key_exists('bootstrap_qty', $data) ? (float) $data['bootstrap_qty'] : null
             );
 
-            if ($signedQty < 0 && ((float) $stock->qty + $signedQty) < 0) {
+            if (! $allowNegative && $signedQty < 0 && ((float) $stock->qty + $signedQty) < 0) {
                 throw new InvalidArgumentException('Insufficient stock for this warehouse.');
             }
 
@@ -136,7 +137,7 @@ class InventoryService
             ]);
 
             if (($data['sync_aggregate'] ?? true) !== false) {
-                self::syncAggregateStock($productId, $variantId, $signedQty);
+                self::syncAggregateStock($productId, $variantId, $signedQty, $allowNegative);
             }
 
             $movement = StockMovement::create([
@@ -189,12 +190,15 @@ class InventoryService
                     : ((string) $movement->type === 'out' ? -(float) $movement->quantity : (float) $movement->quantity);
                 $oldQty = (float) $stock->qty;
                 $newQty = $oldQty - $signedQty;
+                $allowNegative = str_contains((string) $movement->note, '[allow-negative]');
 
-                if ($newQty < -0.000001) {
+                if (! $allowNegative && $newQty < -0.000001) {
                     throw new InvalidArgumentException('Cannot reverse inventory movement because warehouse stock has already been consumed.');
                 }
 
-                $newQty = max(0, $newQty);
+                if (! $allowNegative) {
+                    $newQty = max(0, $newQty);
+                }
                 $newAvg = (float) $stock->avg_cost;
 
                 if ($signedQty > 0 && $newQty > 0 && $movement->cost !== null) {
@@ -218,7 +222,8 @@ class InventoryService
                     self::syncAggregateStock(
                         (int) $movement->product_id,
                         $variantId ? (int) $variantId : null,
-                        -$signedQty
+                        -$signedQty,
+                        $allowNegative
                     );
                 }
 
@@ -618,7 +623,7 @@ class InventoryService
      * Mirror the warehouse ledger into the legacy/core aggregate stock columns.
      * This keeps storefront order logic and StorePanel ERP stock on the same number.
      */
-    private static function syncAggregateStock(int $productId, ?int $variantId, float $delta): void
+    private static function syncAggregateStock(int $productId, ?int $variantId, float $delta, bool $allowNegative = false): void
     {
         if (abs($delta) < 0.0000001) {
             return;
@@ -626,14 +631,21 @@ class InventoryService
 
         $product = Product::withoutGlobalScopes()->whereKey($productId)->lockForUpdate()->first();
         if ($product) {
-            $next = max(0, (float) $product->stock + $delta);
+            $next = (float) $product->stock + $delta;
+            if (! $allowNegative) {
+                $next = max(0, $next);
+            }
             $product->forceFill(['stock' => $next])->save();
         }
 
         if ($variantId) {
             $variant = ProductVariant::withoutGlobalScopes()->whereKey($variantId)->lockForUpdate()->first();
             if ($variant) {
-                $variant->forceFill(['stock' => max(0, (float) $variant->stock + $delta)])->save();
+                $next = (float) $variant->stock + $delta;
+                if (! $allowNegative) {
+                    $next = max(0, $next);
+                }
+                $variant->forceFill(['stock' => $next])->save();
             }
         }
     }

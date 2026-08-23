@@ -31,9 +31,8 @@
                     <div class="flex flex-col md:flex-row gap-3 w-full lg:w-auto">
 
                         <div class="relative w-full md:w-[320px]">
-                            <span class="absolute left-2 top-2.5 h-4 w-4 text-gray-500">🔍</span>
                             <input id="searchInput" type="text" placeholder="Search name / sku / code / barcode..."
-                                class="w-full h-10 pl-8 border-1 border-gray-200 focus:outline-none focus:border-gray-900">
+                                class="w-full h-10 px-3 border-1 border-gray-200 focus:outline-none focus:border-gray-900">
                         </div>
 
                         <div class="w-full md:w-[240px]">
@@ -70,6 +69,7 @@
                         <table class="w-full text-sm text-left">
                             <thead class="bg-gray-100 text-gray-900">
                                 <tr>
+                                    <th class="px-4 py-3 font-bold w-[60px]">SL</th>
                                     <th class="px-4 py-3 font-bold">Product</th>
                                     <th class="px-4 py-3 font-bold">Code</th>
                                     <th class="px-4 py-3 font-bold">Barcode</th>
@@ -135,7 +135,7 @@
                 if (req) req.abort();
 
                 $("#tbody").html(
-                    `<tr><td colspan="7" class="px-4 py-6 text-center text-gray-500">Loading...</td></tr>`
+                    `<tr><td colspan="8" class="px-4 py-6 text-center text-gray-500">Loading...</td></tr>`
                 );
 
                 req = $.get("{{ route('store-panel.products.quick_price.fetch') }}", {
@@ -226,7 +226,7 @@
                 const $btn = $(this);
                 $btn.prop("disabled", true).addClass("opacity-50");
 
-                $.post(`{{ url('products/quick-price') }}/${id}/update`, {
+                $.post(`{{ url('/store-erp/products/quick-price') }}/${id}/update`, {
                         sell_price: price
                     })
                     .done(res => {

@@ -29,9 +29,8 @@
 
                             {{-- Search --}}
                             <div class="relative">
-                                <span class="absolute left-2 top-2.5 h-4 w-4 text-gray-500">🔍</span>
                                 <input id="searchInput" type="text" placeholder="Name / SKU / Code / Barcode / Currency"
-                                    class="w-full h-10 pl-8 border-2 border-gray-200 focus:outline-none focus:border-gray-900">
+                                    class="w-full h-10 px-3 border-2 border-gray-200 focus:outline-none focus:border-gray-900">
                             </div>
 
                             {{-- Category --}}
@@ -94,7 +93,7 @@
                 <table class="w-full text-sm text-left">
                     <thead class="bg-gray-100 text-gray-900">
                         <tr>
-                            <th class="px-3 py-3 font-bold w-[55px] min-w-[55px]">Sl</th>
+                            <th class="px-3 py-3 font-bold w-[55px] min-w-[55px]">SL</th>
                             <th class="px-4 py-3 font-bold min-w-[220px]">Product</th>
                             <th class="px-4 py-3 font-bold min-w-[130px]">Code / SKU</th>
                             <th class="px-4 py-3 font-bold min-w-[120px]">Barcode</th>

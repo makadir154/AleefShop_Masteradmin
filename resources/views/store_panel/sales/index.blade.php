@@ -13,11 +13,14 @@
                 </div>
 
                 <div class="flex gap-2">
-                    <a href="{{ route('store-panel.pos.index') }}"
+                    @php($salePosRoute = \App\StorePanel\Helpers\storeConfigHelper::posRouteName())
+                    @if ($salePosRoute && \Illuminate\Support\Facades\Route::has($salePosRoute))
+                    <a href="{{ route($salePosRoute) }}"
                         class="inline-flex items-center justify-center h-10 px-4 font-medium text-white bg-green-900 hover:bg-gray-800 transition-colors"
                         target="_blank">
                         + New Sale
                     </a>
+                    @endif
                 </div>
             </div>
 
@@ -25,9 +28,8 @@
                 <div class="p-6 border-b border-gray-200 flex flex-col lg:flex-row lg:items-center justify-between gap-3">
                     <div class="flex flex-col md:flex-row gap-3 w-full lg:w-auto">
                         <div class="relative w-full md:w-[260px]">
-                            <span class="absolute left-2 top-2.5 h-4 w-4 text-gray-500">🔍</span>
                             <input id="searchInput" type="text" placeholder="Invoice no..."
-                                class="w-full h-10 pl-8 border-2 border-gray-200 focus:outline-none focus:border-gray-900">
+                                class="w-full h-10 px-3 border-2 border-gray-200 focus:outline-none focus:border-gray-900">
                         </div>
 
                         <div class="w-full md:w-[240px]">

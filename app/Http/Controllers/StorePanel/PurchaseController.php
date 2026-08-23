@@ -46,6 +46,7 @@ class PurchaseController extends Controller
         $items = Purchase::query()
             ->with(['supplier:id,name,phone'])
             ->withCount('items')
+            ->withSum('items as items_sum_line_total', 'line_total')
             ->where('store_id', $storeId)
             ->when($q, fn ($qr) => $qr->where('po_number', 'like', "%{$q}%"))
             ->when($status, fn ($qr) => $qr->where('status', $status))

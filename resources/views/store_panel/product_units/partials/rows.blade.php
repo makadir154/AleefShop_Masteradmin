@@ -1,6 +1,6 @@
 @forelse($items as $u)
     <tr>
-        <td class="px-4">{{ $loop->iteration }}</td>
+        <td class="px-4">{{ $items->firstItem() + $loop->index }}</td>
         <td class="px-4 py-3">
             <div class="font-semibold text-gray-900">{{ $u->unit }} @if((int)($u->store_id ?? 0) === 0)<span class="ml-2 text-[10px] font-black uppercase text-gray-400">Shared</span>@endif</div>
         </td>

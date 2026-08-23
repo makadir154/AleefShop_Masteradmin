@@ -8,6 +8,8 @@ use App\Models\StorePanel\Account;
 use App\Models\StorePanel\AccountTransaction;
 use App\Models\StorePanel\DeliveryMan;
 use App\Models\StorePanel\PharmacyHold;
+use App\Models\StorePanel\PosRegister;
+use App\Models\StorePanel\PosRegisterSession;
 use App\Models\StorePanel\Product;
 use App\Models\StorePanel\Sale;
 use App\Models\StorePanel\SaleItem;
@@ -54,6 +56,24 @@ class PharmacyPosController extends Controller
 
         $storeId = storeConfigHelper::storeId();
         $zoneId = storeConfigHelper::zoneId();
+        $registers = PosRegister::query()
+            ->where('store_id', $storeId)
+            ->where('status', 'active')
+            ->orderBy('name')
+            ->get(['id', 'name']);
+        $requestedSessionId = max(0, (int) $request->query('register_session_id', 0));
+        if ($requestedSessionId <= 0 && $registers->count() > 1) {
+            return redirect()->route('store-panel.pos-register-flow.start', array_filter([
+                'online_order_id' => (int) $request->query('online_order_id', 0) ?: null,
+            ]));
+        }
+        $openSession = $this->currentOpenRegisterSession($requestedSessionId ?: null);
+        if (! $openSession) {
+            return redirect()->route('store-panel.pos-register-flow.start', array_filter([
+                'online_order_id' => (int) $request->query('online_order_id', 0) ?: null,
+            ]));
+        }
+        $defaultRegisterId = $openSession?->pos_register_id ?: optional($registers->first())->id;
 
         $deliveryMen = DeliveryMan::query()
             ->when($storeId, fn($q) => $q->where('store_id', $storeId))
@@ -66,7 +86,16 @@ class PharmacyPosController extends Controller
 
 
         $initialOnlineOrderId = max(0, (int) $request->query('online_order_id', 0));
-        return view('store-panel::pharmacy.pos', compact('accounts', 'customers', 'pos', 'deliveryMen', 'initialOnlineOrderId'));
+        return view('store-panel::pharmacy.pos', compact(
+            'accounts',
+            'customers',
+            'pos',
+            'deliveryMen',
+            'initialOnlineOrderId',
+            'registers',
+            'openSession',
+            'defaultRegisterId'
+        ));
     }
 
     public function suggest(Request $request)
@@ -158,6 +187,7 @@ class PharmacyPosController extends Controller
     public function store(Request $request)
     {
         $data = $request->validate([
+            'session_id' => ['required', 'integer'],
             'customer_id' => ['nullable', User::existsRuleForCurrentStore()],
             'online_order_id' => ['nullable', 'integer'],
             'items' => ['required', 'array', 'min:1'],
@@ -192,6 +222,22 @@ class PharmacyPosController extends Controller
         ]);
 
         return DB::transaction(function () use ($data) {
+            $storeId = (int) storeConfigHelper::storeId();
+            $sessionQuery = PosRegisterSession::query()
+                ->where('store_id', $storeId)
+                ->where('opened_by', (int) storeConfigHelper::actorId())
+                ->whereKey((int) $data['session_id'])
+                ->where('status', 'open');
+            if (Schema::hasColumn('pos_register_sessions', 'opened_by_type')) {
+                $sessionQuery->where('opened_by_type', (string) storeConfigHelper::authType());
+            }
+            $session = $sessionQuery->lockForUpdate()->first();
+            if (! $session) {
+                throw ValidationException::withMessages([
+                    'session_id' => 'Open a Pharmacy POS register before completing the sale.',
+                ]);
+            }
+
             $onlineOrder = null;
             if (!empty($data['online_order_id'])) {
                 $onlineOrder = Order::withoutGlobalScopes()
@@ -220,13 +266,17 @@ class PharmacyPosController extends Controller
             $subtotal = 0;
             $earnedPoints = 0.0;
             $rows = [];
+            $allowNegativeStockSale = storeConfigHelper::allowNegativeStockSale();
 
             foreach ($data['items'] as $item) {
                 $product = Product::lockForUpdate()->where('store_id', (int) storeConfigHelper::storeId())->where('module_id', (int) storeConfigHelper::moduleId())->findOrFail($item['id']);
                 $qty = (float) $item['quantity'];
                 $stockNow = $this->currentProductStock($product);
 
-                if (!$onlineOrder && (int) ($product->track_stock ?? 1) === 1 && $stockNow < $qty) {
+                if (! $onlineOrder
+                    && ! $allowNegativeStockSale
+                    && (int) ($product->track_stock ?? 1) === 1
+                    && $stockNow < $qty) {
                     throw ValidationException::withMessages([
                         'items' => "Insufficient stock for {$product->name}. Available: {$stockNow}",
                     ]);
@@ -331,6 +381,8 @@ class PharmacyPosController extends Controller
                 'is_pos' => 1,
                 'customer_id' => $data['customer_id'] ?? null,
                 'delivery_man_id' => $data['delivery_man_id'] ?? null,
+                'pos_register_id' => $session->pos_register_id,
+                'pos_register_session_id' => $session->id,
                 'payment_type' => $due > 0 ? 'credit' : 'cash',
                 'payment_method' => $cashPaid > 0 ? $paymentLabel : ($pointDiscount > 0 ? 'point_wallet' : null),
                 'subtotal' => $subtotal,
@@ -392,11 +444,13 @@ class PharmacyPosController extends Controller
                         'product_unit_id' => $product->unit_id,
                         'movement_type' => 'sale',
                         'qty' => (float) $row['qty'],
+                        'allow_negative' => $allowNegativeStockSale,
                         'source' => 'pharmacy_sale',
                         'source_id' => (int) $sale->id,
                         'reference_type' => 'sales',
                         'reference_id' => (int) $sale->id,
-                        'note' => 'Pharmacy POS sale ' . $sale->invoice_no,
+                        'note' => 'Pharmacy POS sale ' . $sale->invoice_no
+                            . ($allowNegativeStockSale ? ' [allow-negative]' : ''),
                     ]);
                 }
             }
@@ -417,6 +471,7 @@ class PharmacyPosController extends Controller
 
                 $transactionPayload = [
                     'account_id' => $paymentAccount?->id,
+                    'pos_register_session_id' => $session->id,
                     'dc' => 'credit',
                     'direction' => 'credit',
                     'type' => 'sale_payment',
@@ -504,6 +559,24 @@ class PharmacyPosController extends Controller
                 'print_url' => route('store-panel.pharmacy.print', $sale),
             ]);
         });
+    }
+
+    private function currentOpenRegisterSession(?int $sessionId = null): ?PosRegisterSession
+    {
+        $query = PosRegisterSession::query()
+            ->where('store_id', (int) storeConfigHelper::storeId())
+            ->where('opened_by', (int) storeConfigHelper::actorId())
+            ->where('status', 'open');
+
+        if ($sessionId) {
+            $query->whereKey($sessionId);
+        }
+
+        if (Schema::hasColumn('pos_register_sessions', 'opened_by_type')) {
+            $query->where('opened_by_type', (string) storeConfigHelper::authType());
+        }
+
+        return $query->latest('id')->first();
     }
 
     public function customers(Request $request)

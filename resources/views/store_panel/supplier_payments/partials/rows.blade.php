@@ -1,5 +1,6 @@
 @forelse($items as $p)
     <tr class="hover:bg-gray-50">
+        <td class="px-4 py-3 font-mono font-bold">{{ $items->firstItem() + $loop->index }}</td>
         <td class="px-4 py-3 font-mono">
             {{ $p->payment_date?->format('Y-m-d') ?? $p->payment_date }}
         </td>
@@ -34,6 +35,6 @@
     </tr>
 @empty
     <tr>
-        <td colspan="6" class="px-4 py-6 text-center text-gray-500">No payments found.</td>
+        <td colspan="7" class="px-4 py-6 text-center text-gray-500">No payments found.</td>
     </tr>
 @endforelse

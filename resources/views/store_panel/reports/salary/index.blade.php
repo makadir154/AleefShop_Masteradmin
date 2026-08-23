@@ -95,6 +95,7 @@
                 <table class="w-full text-sm text-left">
                     <thead class="bg-gray-100 text-gray-900">
                         <tr>
+                            <th class="px-4 py-3 font-bold">SL</th>
                             <th class="px-4 py-3 font-bold">Month</th>
                             <th class="px-4 py-3 font-bold">Date</th>
                             <th class="px-4 py-3 font-bold">Employee</th>
@@ -123,6 +124,7 @@
                             @endphp
 
                             <tr class="hover:bg-gray-50">
+                                <td class="px-4 py-3 font-mono font-bold">{{ $rows->firstItem() + $loop->index }}</td>
                                 <td class="px-4 py-3 font-medium">{{ $monthLabel }}</td>
                                 <td class="px-4 py-3">{{ \Illuminate\Support\Carbon::parse($r->sheet_date)->format('Y-m-d') }}</td>
 
@@ -153,7 +155,7 @@
                             </tr>
                         @empty
                             <tr>
-                                <td colspan="12" class="px-4 py-10 text-center text-gray-500">No data found</td>
+                                <td colspan="13" class="px-4 py-10 text-center text-gray-500">No data found</td>
                             </tr>
                         @endforelse
                     </tbody>

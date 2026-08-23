@@ -47,7 +47,13 @@ class EnsureModuleFeature
         if ($this->startsWithAny($route, ['ecommerce.', 'delivery-men.', 'vehicles.'])) {
             return 'ecommerce';
         }
-        if ($this->startsWithAny($route, ['pos.', 'pos-registers.', 'pos_return.'])) {
+        if ($this->startsWithAny($route, ['pos-registers.', 'pos-register-flow.'])) {
+            return 'pos_register';
+        }
+        // Register setup/session pages are shared infrastructure for Grocery,
+        // Pharmacy and Restaurant POS. They must not be classified as the
+        // Grocery-only "general_pos" feature.
+        if ($this->startsWithAny($route, ['pos.', 'pos_return.'])) {
             return 'general_pos';
         }
 
@@ -59,6 +65,7 @@ class EnsureModuleFeature
         return $this->startsWithAny($route, [
             'pos.',
             'pos-registers.',
+            'pos-register-flow.',
             'pos_return.',
             'pharmacy.',
             'restaurant.pos.',

@@ -58,8 +58,8 @@
 
         <td class="py-3 px-4 text-right">
             <div class="inline-flex gap-2">
-                <a class="p-2 hover:bg-gray-100 rounded" href="{{ route('store-panel.accounts.ledger', $a->id) }}"
-                    title="Ledger">📒</a>
+                <a class="p-2 hover:bg-gray-100 rounded" href="{{ route('store-panel.accounting.reports.index', ['report' => 'general-ledger', 'account_id' => $a->id]) }}"
+                    title="View Ledger">📒 View Ledger</a>
                 <button type="button" class="p-2 hover:bg-gray-100 rounded" data-edit
                     data-row='@json($row)'>
                     ✎

@@ -7,7 +7,7 @@
     <tr class="hover:bg-gray-50">
         {{-- Category --}}
         <td class="px-4">
-            {{ $loop->iteration }}
+            {{ $items->firstItem() + $loop->index }}
         </td>
         <td class="px-4 py-3">
             <div class="flex items-center gap-3">

@@ -42,6 +42,7 @@
                                     <table class="w-full text-sm">
                                         <thead class="bg-gray-50 border-b-2 border-gray-200">
                                             <tr>
+                                                <th class="text-center py-2 px-3 w-14">SL</th>
                                                 <th class="text-left py-2 px-3">Product</th>
                                                 <th class="text-left py-2 px-3">Price</th>
                                                 <th class="text-left py-2 px-3 w-40">Qty</th>
@@ -50,7 +51,7 @@
                                         </thead>
                                         <tbody id="itemsTbody">
                                             <tr>
-                                                <td colspan="4" class="py-8 px-3 text-center text-gray-500">
+                                                <td colspan="5" class="py-8 px-3 text-center text-gray-500">
                                                     No product added yet.
                                                 </td>
                                             </tr>
@@ -178,7 +179,7 @@
             function render() {
                 if (items.size === 0) {
                     $tbody.html(
-                        `<tr><td colspan="4" class="py-8 px-3 text-center text-gray-500">No product added yet.</td></tr>`
+                        `<tr><td colspan="5" class="py-8 px-3 text-center text-gray-500">No product added yet.</td></tr>`
                         );
                     $hidden.html("");
                     return;
@@ -191,6 +192,7 @@
                 items.forEach((p) => {
                     html += `
             <tr class="border-b border-gray-200 hover:bg-gray-50">
+                <td class="py-2 px-3 text-center font-mono font-bold">${idx + 1}</td>
                 <td class="py-2 px-3">
                     <div class="font-medium">${escapeHtml(p.name)}</div>
                     <div class="text-xs text-gray-500 font-mono">
@@ -252,7 +254,7 @@
                     }
 
                     const list = res.items.map(p => `
-                <button type="button" class="w-full text-left px-3 py-2 hover:bg-gray-50 border-b border-gray-100"
+                <button type="button" style="background:#fff!important;color:#111827!important" class="w-full text-left px-3 py-2 hover:bg-teal-50 border-b border-gray-100"
                         data-p='${JSON.stringify(p).replaceAll("'","&#039;")}'>
                     <div class="font-medium">${escapeHtml(p.name)}</div>
                     <div class="text-xs text-gray-500 font-mono">

@@ -58,6 +58,7 @@
 
         <td class="px-4 py-3 text-right font-mono font-bold text-green-700">
             {{ number_format((float) $order->paid_amount, 2) }}
+            @if((float)($order->prepaid_amount ?? 0) > 0)<div class="text-[10px] text-teal-700 uppercase tracking-wide">Online prepaid</div>@endif
         </td>
 
         <td class="px-4 py-3 text-right font-mono font-bold">

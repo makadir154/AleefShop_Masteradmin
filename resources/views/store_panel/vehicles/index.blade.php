@@ -47,6 +47,7 @@
             <table class="min-w-full text-sm">
                 <thead class="bg-gray-50 text-gray-600">
                     <tr>
+                        <th class="text-left px-4 py-3">SL</th>
                         <th class="text-left px-4 py-3">Vehicle</th>
                         <th class="text-left px-4 py-3">Type</th>
                         <th class="text-left px-4 py-3">Reg / Plate</th>
@@ -59,6 +60,7 @@
                 <tbody class="divide-y divide-gray-100">
                     @forelse($vehicles as $vehicle)
                         <tr class="hover:bg-gray-50">
+                            <td class="px-4 py-3 font-mono font-bold">{{ $vehicles->firstItem() + $loop->index }}</td>
                             <td class="px-4 py-3">
                                 <div class="flex items-center gap-3">
                                     @if($vehicle->image)
@@ -101,7 +103,7 @@
                         </tr>
                     @empty
                         <tr>
-                            <td colspan="7" class="px-4 py-10 text-center text-gray-500">No vehicle found.</td>
+                            <td colspan="8" class="px-4 py-10 text-center text-gray-500">No vehicle found.</td>
                         </tr>
                     @endforelse
                 </tbody>

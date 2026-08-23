@@ -58,7 +58,7 @@
 
     <tr class="hover:bg-gray-50">
         <td class="px-3 py-3 w-[55px] min-w-[55px]">
-            {{ $loop->iteration }}
+            {{ $items->firstItem() + $loop->index }}
         </td>
 
         <td class="px-4 py-3 font-medium">

@@ -1,5 +1,6 @@
 @forelse($items as $p)
     <tr class="hover:bg-gray-50">
+        <td class="px-4 py-3 font-mono font-bold">{{ $items->firstItem() + $loop->index }}</td>
         <td class="px-4 py-3 font-medium">
             <div class="flex items-center gap-3">
                 @if ($p->image_path)
@@ -42,6 +43,6 @@
     </tr>
 @empty
     <tr>
-        <td colspan="7" class="px-4 py-6 text-center text-gray-500">No products found.</td>
+        <td colspan="8" class="px-4 py-6 text-center text-gray-500">No products found.</td>
     </tr>
 @endforelse

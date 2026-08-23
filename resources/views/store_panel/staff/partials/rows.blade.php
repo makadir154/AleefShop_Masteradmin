@@ -28,6 +28,7 @@
     @endphp
 
     <tr class="border-b border-gray-200 hover:bg-gray-50">
+        <td class="py-3 px-4 font-mono font-bold">{{ $items->firstItem() + $loop->index }}</td>
         <td class="py-3 px-4">
             <div class="flex items-center gap-3">
                 <div
@@ -103,7 +104,7 @@
     </tr>
 @empty
     <tr>
-        <td colspan="11" class="py-10 px-4 text-center text-gray-500">
+        <td colspan="12" class="py-10 px-4 text-center text-gray-500">
             No staff found
         </td>
     </tr>

@@ -36,9 +36,8 @@
                             {{-- Row 1 --}}
                             {{-- PO Search --}}
                             <div class="relative w-full">
-                                <span class="absolute left-2 top-2.5 h-4 w-4 text-gray-500">🔍</span>
                                 <input id="searchInput" type="text" placeholder="Search PO number..."
-                                    class="w-full h-10 pl-8 border-2 border-gray-200 focus:outline-none focus:border-gray-900">
+                                    class="w-full h-10 px-3 border-2 border-gray-200 focus:outline-none focus:border-gray-900">
                             </div>
 
                             {{-- Supplier --}}
@@ -102,10 +101,21 @@
 
                 <div class="p-4 lg:p-6">
                     <div class="border-2 border-gray-200 overflow-x-auto">
-                        <table class="w-full text-sm text-left">
+                        <table class="w-full min-w-[1180px] text-sm text-left" data-no-sl="1">
+                            <colgroup>
+                                <col style="width: 56px">
+                                <col style="width: 210px">
+                                <col style="width: 140px">
+                                <col style="width: 210px">
+                                <col style="width: 110px">
+                                <col style="width: 120px">
+                                <col>
+                                <col style="width: 160px">
+                                <col style="width: 150px">
+                            </colgroup>
                             <thead class="bg-gray-100 text-gray-900">
                                 <tr>
-                                    <th class="px-4 py-3 font-bold">#</th>
+                                    <th class="px-4 py-3 font-bold text-center whitespace-nowrap">SL</th>
                                     <th class="px-4 py-3 font-bold">PO</th>
                                     <th class="px-4 py-3 font-bold">Date</th>
                                     <th class="px-4 py-3 font-bold">Supplier</th>

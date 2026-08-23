@@ -557,6 +557,7 @@ input:not([type="checkbox"]):not([type="radio"]):not([type="file"]):not([type="h
 table th,table td{padding-top:4px!important;padding-bottom:4px!important}
 </style>
     <link rel="stylesheet" href="{{ asset('store-panel/assets/standalone-theme.css') }}">
+    @include('store-panel::layouts.partials.suggestion-readability')
 </head>
 
 <body>

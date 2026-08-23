@@ -1,5 +1,6 @@
 @forelse($items as $item)
     <tr class="hover:bg-gray-50">
+        <td class="px-4 py-3 font-mono font-bold">{{ $items->firstItem() + $loop->index }}</td>
         <td class="px-4 py-3">
             <div class="font-semibold">{{ $item->name }}</div>
             <div class="text-xs text-gray-500 font-mono">{{ $item->code }}</div>
@@ -35,5 +36,5 @@
         </td>
     </tr>
 @empty
-    <tr><td colspan="8" class="px-4 py-6 text-center text-gray-500">No services found.</td></tr>
+    <tr><td colspan="9" class="px-4 py-6 text-center text-gray-500">No services found.</td></tr>
 @endforelse

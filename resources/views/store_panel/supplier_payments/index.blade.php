@@ -124,9 +124,8 @@
                             </div>
 
                             <div class="relative w-56">
-                                <span class="absolute left-2 top-2.5 h-4 w-4 text-gray-500">🔍</span>
                                 <input id="searchInput" type="text" placeholder="Search..."
-                                    class="w-full h-10 pl-8 border-2 border-gray-200 focus:outline-none focus:border-gray-900">
+                                    class="w-full h-10 px-3 border-2 border-gray-200 focus:outline-none focus:border-gray-900">
                             </div>
                         </div>
 
@@ -135,6 +134,7 @@
                                 <table class="w-full text-sm text-left">
                                     <thead class="bg-gray-100 text-gray-900">
                                         <tr>
+                                            <th class="px-4 py-3 font-bold">SL</th>
                                             <th class="px-4 py-3 font-bold">Date</th>
                                             <th class="px-4 py-3 font-bold">Supplier</th>
                                             <th class="px-4 py-3 font-bold">Payment No</th>
@@ -264,7 +264,7 @@
                 if (req) req.abort();
 
                 $("#payTbody").html(
-                    `<tr><td colspan="6" class="px-4 py-6 text-center text-gray-500">Loading...</td></tr>`);
+                    `<tr><td colspan="7" class="px-4 py-6 text-center text-gray-500">Loading...</td></tr>`);
 
                 req = $.get("{{ route('store-panel.supplier_payments.fetch') }}", {
                         page: currentPage,

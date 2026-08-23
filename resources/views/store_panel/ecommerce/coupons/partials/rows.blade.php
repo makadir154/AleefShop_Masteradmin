@@ -4,6 +4,7 @@
     $typeLabel = in_array(strtolower((string) $item->discount_type), ['percent','percentage'], true) ? 'Percent' : 'Flat';
 @endphp
 <tr class="hover:bg-gray-50">
+    <td class="p-3 font-mono font-bold">{{ $items->firstItem() + $loop->index }}</td>
     <td class="p-3">
         <div class="font-bold">{{ $item->code }}</div>
         <div class="text-xs text-gray-500">{{ $item->title }}</div>
@@ -43,5 +44,5 @@
     </td>
 </tr>
 @empty
-<tr><td colspan="5" class="p-6 text-center text-gray-500">No coupon found.</td></tr>
+<tr><td colspan="6" class="p-6 text-center text-gray-500">No coupon found.</td></tr>
 @endforelse

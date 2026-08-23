@@ -194,6 +194,7 @@
                     <table class="w-full text-xs">
                         <thead class="bg-slate-100 text-slate-600">
                             <tr>
+                                <th class="p-2 text-left font-black">SL</th>
                                 <th class="p-2 text-left font-black">Order</th>
                                 <th class="p-2 text-left font-black">Customer</th>
                                 <th class="p-2 text-right font-black">Amount</th>
@@ -296,7 +297,7 @@
             async function load(p = 1) {
                 page = p;
                 el('tbody').innerHTML =
-                    '<tr><td colspan="7" class="p-6 text-center text-slate-500 font-bold">Loading...</td></tr>';
+                    '<tr><td colspan="8" class="p-6 text-center text-slate-500 font-bold">Loading...</td></tr>';
 
                 try {
                     const url = fetchUrl + '?page=' + encodeURIComponent(p) + '&q=' + encodeURIComponent(q) +
@@ -319,7 +320,7 @@
                     el('cardStatus').textContent = statusText(deliveryStatus);
                 } catch (e) {
                     el('tbody').innerHTML =
-                        '<tr><td colspan="7" class="p-6 text-center text-red-600 font-bold">Failed to load delivery assignments.</td></tr>';
+                        '<tr><td colspan="8" class="p-6 text-center text-red-600 font-bold">Failed to load delivery assignments.</td></tr>';
                     toast(e.message || 'Failed to load delivery assignments.', 'error');
                 }
             }

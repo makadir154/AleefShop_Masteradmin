@@ -13,6 +13,8 @@ use App\Models\StorePanel\RestaurantMenu;
 use App\Models\StorePanel\RestaurantMenuVariation;
 use App\StorePanel\Services\Restaurant\RestaurantMenuService;
 use App\Models\StorePanel\RestaurantTable;
+use App\Models\StorePanel\PosRegister;
+use App\Models\StorePanel\PosRegisterSession;
 use App\Models\StorePanel\StoreConfig;
 use App\Models\StorePanel\VendorEmployee;
 use App\Models\StorePanel\User;
@@ -27,24 +29,52 @@ use Illuminate\Validation\ValidationException;
 
 class ResturentPosController extends Controller
 {
-    public function order()
+    public function order(Request $request)
     {
-        return view('store-panel::restaurant_pos.order', $this->commonData());
+        $storeId = (int) storeConfigHelper::storeId();
+        $registerCount = PosRegister::query()
+            ->where('store_id', $storeId)->where('status', 'active')->count();
+        $requestedSessionId = max(0, (int) $request->query('register_session_id', 0));
+        if ($requestedSessionId <= 0 && $registerCount > 1) {
+            return redirect()->route('store-panel.pos-register-flow.start', array_filter([
+                'online_order_id' => (int) $request->query('online_order_id', 0) ?: null,
+                'edit' => (int) $request->query('edit', 0) ?: null,
+            ]));
+        }
+        $openSession = $this->currentOpenRegisterSession($requestedSessionId ?: null);
+        if (! $openSession) {
+            return redirect()->route('store-panel.pos-register-flow.start', array_filter([
+                'online_order_id' => (int) $request->query('online_order_id', 0) ?: null,
+                'edit' => (int) $request->query('edit', 0) ?: null,
+            ]));
+        }
+        return view('store-panel::restaurant_pos.order', $this->commonData($openSession));
     }
 
-    public function kitchen()
+    public function kitchen(Request $request)
     {
-        return view('store-panel::restaurant_pos.kitchen', $this->commonData());
+        abort_unless($this->restaurantWorkflowConfig()['kitchen_screen_enabled'], 403, 'Kitchen workflow is disabled for this Restaurant store.');
+
+        return view('store-panel::restaurant_pos.kitchen', $this->commonData(
+            $this->currentOpenRegisterSession((int) $request->query('register_session_id', 0) ?: null)
+        ));
     }
 
-    public function ongoing()
+    public function ongoing(Request $request)
     {
-        return view('store-panel::restaurant_pos.ongoing', $this->commonData());
+        abort_unless($this->restaurantWorkflowConfig()['ongoing_orders_enabled'], 403, 'Ongoing orders are disabled for this Restaurant store.');
+
+        return view('store-panel::restaurant_pos.ongoing', $this->commonData(
+            $this->currentOpenRegisterSession((int) $request->query('register_session_id', 0) ?: null)
+        ));
     }
 
-    private function commonData(): array
+    private function commonData(?PosRegisterSession $openSession = null): array
     {
         [$storeId, $moduleId] = $this->restaurantContext();
+        $restaurantWorkflow = $this->restaurantWorkflowConfig();
+        $openSession = $openSession ?: $this->currentOpenRegisterSession();
+        $openSession?->loadMissing('register:id,name,location');
 
         // Category is a module-level master in the core schema. Restaurant POS must not
         // show every category from every module/store, so only expose active categories
@@ -102,11 +132,12 @@ class ResturentPosController extends Controller
             }
         }
 
-        return compact('categories', 'tables', 'waiters', 'accounts', 'vatConfig') + [
+        return compact('categories', 'tables', 'waiters', 'accounts', 'vatConfig', 'restaurantWorkflow') + [
             'pointRate' => (float) LoyaltyPointService::config()['exchange_rate'],
             'currencySymbol' => storeConfigHelper::currencySymbol(),
             'defaultVatRate' => (float) ($vatConfig['enabled'] ? $vatConfig['rate'] : 0),
             'restaurantStore' => storeConfigHelper::store(),
+            'openRegisterSession' => $openSession,
         ];
     }
 
@@ -237,9 +268,11 @@ class ResturentPosController extends Controller
     public function storeOrder(Request $request)
     {
         [$storeId, $moduleId] = $this->restaurantContext();
+        $workflow = $this->restaurantWorkflowConfig();
         $v = $request->validate([
             'order_id' => ['nullable', Rule::exists('restaurant_orders', 'id')->where(fn ($q) => $q->where('store_id', $storeId))],
             'online_order_id' => ['nullable', 'integer'],
+            'register_session_id' => ['required', 'integer'],
             'restaurant_table_id' => ['nullable', Rule::exists('restaurant_tables', 'id')->where(fn ($q) => $q->where('store_id', $storeId))],
             'waiter_id' => ['nullable', VendorEmployee::existsRuleForCurrentStore()],
             'customer_id' => ['nullable', User::existsRuleForCurrentStore()],
@@ -258,7 +291,17 @@ class ResturentPosController extends Controller
             'items.*.note' => ['nullable', 'string', 'max:255'],
         ]);
 
-        return DB::transaction(function () use ($v, $storeId, $moduleId) {
+        if ($workflow['require_table_for_dine_in'] && $v['order_type'] === 'dine_in' && empty($v['restaurant_table_id'])) {
+            throw ValidationException::withMessages([
+                'restaurant_table_id' => 'Select a table before saving a dine-in order.',
+            ]);
+        }
+
+        return DB::transaction(function () use ($v, $storeId, $moduleId, $workflow) {
+            $registerSession = $this->currentOpenRegisterSession((int) $v['register_session_id']);
+            if (! $registerSession) {
+                throw ValidationException::withMessages(['register' => 'Open a Restaurant POS register before creating an order.']);
+            }
             $onlineOrder = null;
             if (! empty($v['online_order_id'])) {
                 $onlineOrder = Order::withoutGlobalScopes()
@@ -325,57 +368,75 @@ class ResturentPosController extends Controller
 
             $order = !empty($v['order_id']) ? RestaurantOrder::where('status','!=','paid')->findOrFail($v['order_id']) : new RestaurantOrder();
             if (!$order->exists) { $order->order_no=$this->nextOrderNo(); $order->created_by=storeConfigHelper::actorId(); }
-            $alreadyPaid=(float)($order->paid_amount??0);
+            $alreadyPaid=min($total,(float)($order->paid_amount??0));
             if(!$order->exists && $onlineOrder && (string)$onlineOrder->payment_status==='paid') $alreadyPaid=min($total,(float)$onlineOrder->order_amount);
+            $prepaidAmount = $order->exists
+                ? min($total, (float) ($order->prepaid_amount ?? 0))
+                : ($onlineOrder && (string) $onlineOrder->payment_status === 'paid' ? $alreadyPaid : 0);
             $due=max(0,round($total-$alreadyPaid,2));
 
             $order->fill($this->onlyExistingColumns('restaurant_orders',[
+                'pos_register_id'=>$order->pos_register_id ?: $registerSession->pos_register_id,
+                'pos_register_session_id'=>$order->pos_register_session_id ?: $registerSession->id,
                 'online_order_id'=>$onlineOrder?->id ?: ($order->online_order_id??null),
                 'restaurant_table_id'=>$v['restaurant_table_id']??null,'waiter_id'=>$v['waiter_id']??null,'customer_id'=>$v['customer_id']??null,
                 'order_type'=>$v['order_type'],'status'=>$order->exists && in_array($order->status,['sent_to_kitchen','preparing','ready','served'],true)?$order->status:'running',
                 'kitchen_status'=>$order->kitchen_status?:'pending','customer_name'=>$customerName,'customer_phone'=>$customerPhone,
                 'delivery_address'=>$v['delivery_address']??null,'subtotal'=>$subtotal,'discount'=>$discount,'service_charge'=>$service,'vat'=>$vat,'total'=>$total,
-                'paid_amount'=>$alreadyPaid,'due_amount'=>$due,'payment_method'=>$onlineOrder?->payment_method ?: ($order->payment_method??null),
+                'prepaid_amount'=>$prepaidAmount,'paid_amount'=>$alreadyPaid,'due_amount'=>$due,'payment_method'=>$onlineOrder?->payment_method ?: ($order->payment_method??null),
                 'payment_reference'=>$onlineOrder?->transaction_reference ?: ($order->payment_reference??null),
                 'stock_posted_at'=>$onlineOrder && Schema::hasColumn('restaurant_orders','stock_posted_at') ? ($order->stock_posted_at?:now()) : ($order->stock_posted_at??null),
                 'note'=>$v['note']??null,
             ]));
             $order->save(); $order->items()->delete();
 
-            foreach($normalized as $row){$menu=$row['menu'];$variation=$row['variation'];$direct=(bool)$menu->direct_product_id;$order->items()->create($this->onlyExistingColumns('restaurant_order_items',[
+            foreach($normalized as $row){$menu=$row['menu'];$variation=$row['variation'];$direct=(bool)$menu->direct_product_id;$sendToKitchen=$workflow['kitchen_screen_enabled'] && !$direct && (bool)$menu->send_to_kitchen;$order->items()->create($this->onlyExistingColumns('restaurant_order_items',[
                 'restaurant_menu_id'=>$menu->id,'restaurant_menu_variation_id'=>$variation?->id,'product_id'=>$menu->direct_product_id,
-                'source_type'=>$direct?'direct_product':'menu','send_to_kitchen'=>$direct?false:(bool)$menu->send_to_kitchen,
+                'source_type'=>$direct?'direct_product':'menu','send_to_kitchen'=>$sendToKitchen,
                 'product_name'=>$menu->name,'size'=>$variation?->name ?: 'Regular','qty'=>$row['qty'],'unit_price'=>$row['price'],
                 'buy_price'=>$row['unit_cost'],'buy_total'=>round($row['qty']*$row['unit_cost'],2),'total'=>$row['line_total'],
-                'kitchen_status'=>($direct || !$menu->send_to_kitchen)?'served':($order->kitchen_status?:'pending'),'note'=>$row['note'],
+                'kitchen_status'=>$sendToKitchen?($order->kitchen_status?:'pending'):'served','note'=>$row['note'],
             ]));}
+            if (! $workflow['kitchen_screen_enabled']) {
+                $order->update(['kitchen_status' => 'served']);
+            } elseif ($workflow['auto_send_to_kitchen']) {
+                $this->dispatchOrderToKitchen($order);
+            }
             $this->syncTableAmount($order);
-            return response()->json(['ok'=>true,'message'=>'Restaurant menu order saved successfully.','order'=>$this->orderResponse($order->fresh())]);
+            return response()->json([
+                'ok' => true,
+                'message' => $workflow['auto_send_to_kitchen'] && $workflow['kitchen_screen_enabled']
+                    ? 'Restaurant order saved and sent to kitchen.'
+                    : 'Restaurant menu order saved successfully.',
+                'order' => $this->orderResponse($order->fresh()),
+                'kitchen_slip_url' => $workflow['kitchen_screen_enabled']
+                    ? route('store-panel.restaurant.pos.kitchen_slip', $order)
+                    : null,
+                'ongoing_url' => $workflow['ongoing_orders_enabled']
+                    ? route('store-panel.restaurant.pos.ongoing', ['register_session_id' => $registerSession->id])
+                    : null,
+            ]);
         });
     }
 
     public function sendKitchen(RestaurantOrder $order)
     {
+        if (! $this->restaurantWorkflowConfig()['kitchen_screen_enabled']) {
+            return response()->json(['ok' => false, 'message' => 'Kitchen workflow is disabled for this Restaurant store.'], 422);
+        }
+
         if ($order->status === 'paid' || $order->status === 'cancelled') {
             return response()->json(['ok' => false, 'message' => 'This order cannot be sent to kitchen.'], 422);
         }
 
-        $kitchenCount = $order->items()->where('send_to_kitchen', 1)->count();
-        if ($kitchenCount <= 0) {
-            $order->update(['status' => 'served', 'kitchen_status' => 'served']);
-            $order->items()->update(['kitchen_status' => 'served']);
-            return response()->json(['ok' => true, 'message' => 'No kitchen items. Order marked served.']);
-        }
-
-        $order->update(['status' => 'sent_to_kitchen', 'kitchen_status' => 'sent']);
-        $order->items()->where('send_to_kitchen', 1)->update(['kitchen_status' => 'sent']);
-        $order->items()->where('send_to_kitchen', 0)->update(['kitchen_status' => 'served']);
-
-        return response()->json(['ok' => true, 'message' => 'Kitchen menu items sent successfully.']);
+        return response()->json(['ok' => true, 'message' => $this->dispatchOrderToKitchen($order)]);
     }
 
     public function kitchenOrders(Request $request)
     {
+        if (! $this->restaurantWorkflowConfig()['kitchen_screen_enabled']) {
+            return response()->json(['ok' => false, 'message' => 'Kitchen workflow is disabled for this Restaurant store.'], 403);
+        }
         $status = $request->get('status');
 
         $orders = RestaurantOrder::with(['items', 'table', 'waiter'])
@@ -392,6 +453,9 @@ class ResturentPosController extends Controller
 
     public function updateKitchenStatus(Request $request, RestaurantOrder $order)
     {
+        if (! $this->restaurantWorkflowConfig()['kitchen_screen_enabled']) {
+            return response()->json(['ok' => false, 'message' => 'Kitchen workflow is disabled for this Restaurant store.'], 403);
+        }
         $v = $request->validate([
             'kitchen_status' => ['required', Rule::in(['sent', 'preparing', 'ready', 'served'])],
         ]);
@@ -416,6 +480,9 @@ class ResturentPosController extends Controller
 
     public function ongoingOrders(Request $request)
     {
+        if (! $this->restaurantWorkflowConfig()['ongoing_orders_enabled']) {
+            return response()->json(['ok' => false, 'message' => 'Ongoing orders are disabled for this Restaurant store.'], 403);
+        }
         $q = trim((string) $request->get('q', ''));
         $status = trim((string) $request->get('status', ''));
         $orderType = trim((string) $request->get('order_type', ''));
@@ -423,7 +490,7 @@ class ResturentPosController extends Controller
         if ($status !== '' && ! in_array($status, ['running','sent_to_kitchen','preparing','ready','served'], true)) {
             $status = '';
         }
-        if ($orderType !== '' && ! in_array($orderType, ['dine_in','takeaway','delivery'], true)) {
+        if ($orderType !== '' && ! in_array($orderType, ['dine_in','takeaway','delivery','online_order'], true)) {
             $orderType = '';
         }
 
@@ -441,7 +508,8 @@ class ResturentPosController extends Controller
             ->latest('id')
             ->get();
 
-        $html = view('store-panel::restaurant_pos.partials.ongoing_cards', compact('orders'))->render();
+        $restaurantWorkflow = $this->restaurantWorkflowConfig();
+        $html = view('store-panel::restaurant_pos.partials.ongoing_cards', compact('orders', 'restaurantWorkflow'))->render();
 
         return response()->json(['ok' => true, 'html' => $html, 'total' => $orders->count()]);
     }
@@ -451,6 +519,19 @@ class ResturentPosController extends Controller
         return response()->json([
             'ok' => true,
             'order' => $this->orderResponse($order),
+        ]);
+    }
+
+    public function kitchenSlip(RestaurantOrder $order)
+    {
+        abort_unless(
+            $this->restaurantWorkflowConfig()['kitchen_screen_enabled'],
+            403,
+            'Kitchen workflow is disabled for this Restaurant store.'
+        );
+
+        return view('store-panel::restaurant_pos.kitchen_slip', [
+            'order' => $order->load(['items', 'table', 'waiter']),
         ]);
     }
 
@@ -490,6 +571,7 @@ class ResturentPosController extends Controller
     public function payOrder(Request $request, RestaurantOrder $order)
     {
         $v = $request->validate([
+            'register_session_id' => ['required', 'integer'],
             'paid_amount' => ['required', 'numeric', 'min:0'],
             'account_id' => ['nullable', Account::existsRuleForCurrentStore()],
             'payment_reference' => ['nullable', 'string', 'max:160'],
@@ -502,6 +584,10 @@ class ResturentPosController extends Controller
         }
 
         return DB::transaction(function () use ($v, $order) {
+            $registerSession = $this->currentOpenRegisterSession((int) $v['register_session_id']);
+            if (! $registerSession) {
+                throw ValidationException::withMessages(['register' => 'Open a Restaurant POS register before accepting payment.']);
+            }
             $order = RestaurantOrder::query()->whereKey($order->id)->lockForUpdate()->firstOrFail();
             $customer = $order->customer_id
                 ? User::query()->whereKey($order->customer_id)->lockForUpdate()->firstOrFail()
@@ -571,10 +657,17 @@ class ResturentPosController extends Controller
             $paymentLabel = $paymentAccount?->method?->name ?: $paymentAccount?->provider ?: $paymentAccount?->name;
 
             $totalPaidNow = min($cashPaid + $pointDiscount, $remainingBefore);
+            if (! $this->restaurantWorkflowConfig()['allow_partial_payment'] && $totalPaidNow + 0.000001 < $remainingBefore) {
+                throw ValidationException::withMessages([
+                    'paid_amount' => 'Partial payment is disabled. Receive the complete remaining amount.',
+                ]);
+            }
             $newPaid = min($total, round($existingPaid + $totalPaidNow, 2));
             $due = max(0, round($total - $newPaid, 2));
 
             $orderPayload = [
+                'pos_register_id' => $registerSession->pos_register_id,
+                'pos_register_session_id' => $registerSession->id,
                 'paid_amount' => $newPaid,
                 'due_amount' => $due,
                 'payment_method' => $cashPaid > 0 ? $paymentLabel : ($usedPoints > 0 ? 'point_wallet' : ($order->payment_method ?? null)),
@@ -596,6 +689,7 @@ class ResturentPosController extends Controller
             if ($cashPaid > 0) {
                 AccountTransaction::create($this->onlyExistingColumns('store_account_transactions', [
                     'account_id' => $paymentAccount?->id,
+                    'pos_register_session_id' => $registerSession->id,
                     'dc' => 'credit',
                     'type' => 'sale',
                     'amount' => $cashPaid,
@@ -687,8 +781,12 @@ class ResturentPosController extends Controller
             'service_charge' => (float) $order->service_charge,
             'vat' => (float) $order->vat,
             'total' => (float) $order->total,
+            'prepaid_amount' => (float) ($order->prepaid_amount ?? 0),
             'paid_amount' => (float) $order->paid_amount,
             'due_amount' => (float) $order->due_amount,
+            'payment_status' => (float) $order->due_amount <= 0 ? 'paid' : ((float) $order->paid_amount > 0 ? 'partially_paid' : 'unpaid'),
+            'payment_method' => $order->payment_method,
+            'payment_reference' => $order->payment_reference,
             'point_earned' => (float) ($order->point_earned ?? 0),
             'point_redeemed' => (float) ($order->point_redeemed ?? 0),
             'point_discount_amount' => (float) ($order->point_discount_amount ?? 0),
@@ -820,6 +918,57 @@ class ResturentPosController extends Controller
         abort_if($storeId <= 0 || $moduleId <= 0, 403, 'Restaurant store/module context is incomplete.');
 
         return [$storeId, $moduleId];
+    }
+
+    private function restaurantWorkflowConfig(): array
+    {
+        return [
+            'kitchen_screen_enabled' => (bool) restaurant('kitchen_screen_enabled', true),
+            'ongoing_orders_enabled' => (bool) restaurant('ongoing_orders_enabled', true),
+            'show_prepaid_payment' => (bool) restaurant('show_prepaid_payment', true),
+            'auto_send_to_kitchen' => (bool) restaurant('auto_send_to_kitchen', false),
+            'allow_partial_payment' => (bool) restaurant('allow_partial_payment', true),
+            'require_table_for_dine_in' => (bool) restaurant('require_table_for_dine_in', false),
+            'default_order_type' => in_array(restaurant('default_order_type', 'dine_in'), ['dine_in', 'takeaway', 'delivery'], true)
+                ? restaurant('default_order_type', 'dine_in')
+                : 'dine_in',
+            'kitchen_refresh_seconds' => max(5, min(300, (int) restaurant('kitchen_refresh_seconds', 30))),
+            'ongoing_refresh_seconds' => max(5, min(300, (int) restaurant('ongoing_refresh_seconds', 30))),
+        ];
+    }
+
+    private function dispatchOrderToKitchen(RestaurantOrder $order): string
+    {
+        $kitchenCount = $order->items()->where('send_to_kitchen', 1)->count();
+        if ($kitchenCount <= 0) {
+            $order->update(['status' => 'served', 'kitchen_status' => 'served']);
+            $order->items()->update(['kitchen_status' => 'served']);
+            return 'No kitchen items. Order marked served.';
+        }
+
+        $order->update(['status' => 'sent_to_kitchen', 'kitchen_status' => 'sent']);
+        $order->items()->where('send_to_kitchen', 1)->update(['kitchen_status' => 'sent']);
+        $order->items()->where('send_to_kitchen', 0)->update(['kitchen_status' => 'served']);
+
+        return 'Kitchen menu items sent successfully.';
+    }
+
+    private function currentOpenRegisterSession(?int $sessionId = null): ?PosRegisterSession
+    {
+        $query = PosRegisterSession::query()
+            ->where('store_id', (int) storeConfigHelper::storeId())
+            ->where('opened_by', (int) storeConfigHelper::actorId())
+            ->where('status', 'open');
+
+        if ($sessionId) {
+            $query->whereKey($sessionId);
+        }
+
+        if (Schema::hasColumn('pos_register_sessions', 'opened_by_type')) {
+            $query->where('opened_by_type', (string) storeConfigHelper::authType());
+        }
+
+        return $query->latest('id')->first();
     }
 
     private function restaurantCategoryIds(int $storeId, int $moduleId): array

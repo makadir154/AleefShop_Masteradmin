@@ -23,9 +23,8 @@
                 <div class="p-6 border-b border-gray-200 flex items-center justify-between">
                     <h3 class="text-lg font-bold">Adjustment History</h3>
                     <div class="relative w-64">
-                        <span class="absolute left-2 top-2.5 h-4 w-4 text-gray-500">🔍</span>
                         <input id="searchInput" type="text" placeholder="Search number..."
-                            class="w-full h-10 pl-8 border-2 border-gray-200 focus:outline-none focus:border-gray-900">
+                            class="w-full h-10 px-3 border-2 border-gray-200 focus:outline-none focus:border-gray-900">
                     </div>
                 </div>
 

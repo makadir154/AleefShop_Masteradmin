@@ -64,7 +64,7 @@
                                     <td class="text-gray-500">{{ $a->code }}</td>
                                     <td class="text-right font-bold">{{ number_format((float)$a->current_balance,2) }}</td>
                                     <td class="text-right whitespace-nowrap">
-                                        <a href="{{ route('store-panel.accounts.ledger',$a) }}" class="coa-action" title="Ledger">Ledger</a>
+                                        <a href="{{ route('store-panel.accounting.reports.index', ['report' => 'general-ledger', 'account_id' => $a->id]) }}" class="coa-action" title="View Ledger">View Ledger</a>
                                         @if(!$a->is_system)
                                             <button type="button" class="edit-account coa-action" data-account="{{ base64_encode(json_encode(['id'=>$a->id,'parent_id'=>$a->parent_id,'payment_method_id'=>$a->payment_method_id,'name'=>$a->name,'type'=>$a->type,'account_no'=>$a->account_no,'provider'=>$a->provider,'note'=>$a->note,'status'=>$a->status])) }}">Edit</button>
                                             <form method="POST" action="{{ route('store-panel.accounts.destroy',$a) }}" class="inline" onsubmit="return confirm('Delete this ledger account?')">@csrf @method('DELETE')<button type="submit" class="coa-action">Delete</button></form>

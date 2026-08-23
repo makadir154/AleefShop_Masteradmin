@@ -366,6 +366,18 @@
         .modal { position: fixed; inset: 0; background: rgba(0,0,0,.45); display: none; z-index: 9999; }
         .modal.show { display: block; }
         .modal-box { background: #fff; border-radius: 20px; border: 1px solid var(--line); width: min(620px, 94vw); margin: 50px auto; padding: 18px; box-shadow: 0 30px 80px rgba(0,0,0,.25); }
+        #payModal .modal-box { width: min(980px, 96vw); margin-top: 34px; }
+        #registerCloseModal .modal-box { width: min(760px, 96vw); margin-top: 38px; }
+        .payment-grid { display:grid; grid-template-columns:1.05fr 1fr .9fr; gap:12px; align-items:start; }
+        .payment-column { border:1px solid var(--line); border-radius:15px; padding:12px; background:#fff; min-height:100%; }
+        .payment-summary { display:grid; grid-template-columns:1fr auto; gap:8px 14px; font-size:12px; }
+        .payment-summary b { text-align:right; font-variant-numeric:tabular-nums; }
+        .payment-summary .total { padding-top:8px; border-top:1px solid var(--line); font-size:15px; font-weight:950; color:var(--p); }
+        .register-live { border-color:var(--soft-border); background:linear-gradient(145deg,#f0fdfa,#fff); }
+        .register-facts { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:7px; margin-top:9px; }
+        .register-fact { border:1px solid #ccfbf1; background:#fff; border-radius:10px; padding:7px; }
+        .register-fact span { display:block; color:var(--muted); font-size:9px; font-weight:800; text-transform:uppercase; }
+        .register-fact b { display:block; margin-top:3px; font-size:11px; }
 
         .toast { position: fixed; right: 18px; top: 18px; z-index: 99999; background: var(--p); color: #fff; padding: 12px 14px; border-radius: 14px; font-weight: 900; box-shadow: 0 18px 40px rgba(15,23,42,.18); }
 
@@ -380,6 +392,10 @@
             .center-workspace { grid-template-rows: auto auto auto; overflow: visible; }
             .r-panel, .food-grid, .cart-scroll, .right-scroll, .cat-list { overflow: visible; max-height: none; }
         }
+        @media(max-width:800px) {
+            .payment-grid { grid-template-columns:1fr; }
+            #payModal .modal-box,#registerCloseModal .modal-box { margin:12px auto; max-height:calc(100dvh - 24px); overflow:auto; }
+        }
     </style>
 
 <style id="store-panel-unified-controls">
@@ -390,6 +406,7 @@ input:not([type="checkbox"]):not([type="radio"]):not([type="file"]):not([type="h
 table th,table td{padding-top:4px!important;padding-bottom:4px!important}
 </style>
     <link rel="stylesheet" href="{{ asset('store-panel/assets/standalone-theme.css') }}">
+    @include('store-panel::layouts.partials.suggestion-readability')
 </head>
 
 <body>
@@ -460,6 +477,25 @@ table th,table td{padding-top:4px!important;padding-bottom:4px!important}
             {{-- RIGHT: Customer, table, bill --}}
             <aside class="r-panel right-stack">
                 <div class="r-body right-scroll slim">
+                    <div class="mini-card register-live">
+                        <div class="flex justify-between items-start gap-3">
+                            <div>
+                                <div class="r-title-sm">POS Register</div>
+                                <div class="r-sub">{{ $openRegisterSession?->register?->name ?? ('Counter #'.($openRegisterSession?->pos_register_id ?? '-')) }}</div>
+                            </div>
+                            <span class="px-2 py-1 rounded-full text-[10px] font-black bg-emerald-100 text-emerald-700">OPEN</span>
+                        </div>
+                        <div class="register-facts">
+                            <div class="register-fact"><span>Session</span><b>#{{ $openRegisterSession?->id }}</b></div>
+                            <div class="register-fact"><span>Opening Cash</span><b>{{ \App\StorePanel\Helpers\storeConfigHelper::formatAmount($openRegisterSession?->opening_cash ?? 0) }}</b></div>
+                            <div class="register-fact col-span-2"><span>Opened</span><b>{{ optional($openRegisterSession?->opened_at)->format('d M Y, h:i A') ?: '-' }}</b></div>
+                        </div>
+                        <div class="grid grid-cols-2 gap-2 mt-2">
+                            <a class="r-btn" href="{{ route('store-panel.pos-register-flow.start', ['manage'=>1,'register_session_id'=>$openRegisterSession?->id]) }}">Manage</a>
+                            <button id="btnCloseRestaurantRegister" class="r-btn r-btn-dark" type="button">Close Register</button>
+                        </div>
+                    </div>
+
                     <div class="mini-card">
                         <div class="r-title-sm">Customer</div>
                         <div class="r-sub mb-2">Search from users table or use walk-in</div>
@@ -529,9 +565,9 @@ table th,table td{padding-top:4px!important;padding-bottom:4px!important}
                             <div>
                                 <label class="r-label">Order Type</label>
                                 <select id="order_type" class="r-in">
-                                    <option value="dine_in">Dine In</option>
-                                    <option value="takeaway">Takeaway</option>
-                                    <option value="delivery">Delivery</option>
+                                    <option value="dine_in" @selected(($restaurantWorkflow['default_order_type'] ?? 'dine_in') === 'dine_in')>Dine In</option>
+                                    <option value="takeaway" @selected(($restaurantWorkflow['default_order_type'] ?? 'dine_in') === 'takeaway')>Takeaway</option>
+                                    <option value="delivery" @selected(($restaurantWorkflow['default_order_type'] ?? 'dine_in') === 'delivery')>Delivery</option>
                                     <option value="online_order">Online Order</option>
                                 </select>
                             </div>
@@ -567,9 +603,25 @@ table th,table td{padding-top:4px!important;padding-bottom:4px!important}
                         </div>
                         <div class="grand"><span>Total</span><span id="grandTotal">0.00</span></div>
 
-                        <div class="grid grid-cols-2 gap-2 mt-3">
+                        @if($restaurantWorkflow['show_prepaid_payment'] ?? true)
+                        <div id="orderPaymentStatusBox" class="hidden mt-2 rounded-xl border border-teal-200 bg-teal-50 p-3">
+                            <div class="flex items-center justify-between gap-2 mb-2">
+                                <div><b class="text-teal-900">Payment Status</b><div id="orderPaymentMethod" class="r-sub">No payment received</div></div>
+                                <span id="orderPaymentBadge" class="px-2 py-1 rounded-full text-[10px] font-black bg-slate-200 text-slate-700">UNPAID</span>
+                            </div>
+                            <div class="grid grid-cols-3 gap-2 text-center">
+                                <div class="rounded-lg border border-white bg-white p-2"><span class="r-sub block">Prepaid</span><b id="orderPrepaidAmount">@storeCurrency()0.00</b></div>
+                                <div class="rounded-lg border border-white bg-white p-2"><span class="r-sub block">Total Paid</span><b id="orderPaidAmount">@storeCurrency()0.00</b></div>
+                                <div class="rounded-lg border border-white bg-white p-2"><span class="r-sub block">Due</span><b id="orderDueAmount">@storeCurrency()0.00</b></div>
+                            </div>
+                        </div>
+                        @endif
+
+                        <div class="grid {{ ($restaurantWorkflow['kitchen_screen_enabled'] ?? true) && !($restaurantWorkflow['auto_send_to_kitchen'] ?? false) ? 'grid-cols-2' : 'grid-cols-1' }} gap-2 mt-3">
                             <button id="saveOrder" class="r-btn">Save Order</button>
+                            @if(($restaurantWorkflow['kitchen_screen_enabled'] ?? true) && !($restaurantWorkflow['auto_send_to_kitchen'] ?? false))
                             <button id="sendKitchen" class="r-btn r-btn-p">Send Kitchen</button>
+                            @endif
                         </div>
                         <button id="openPay" class="r-btn r-btn-p w-full mt-2">Payment</button>
                     </div>
@@ -593,39 +645,99 @@ table th,table td{padding-top:4px!important;padding-bottom:4px!important}
         <div class="modal-box">
             <div class="flex justify-between items-center mb-3">
                 <div>
-                    <div class="r-title">Payment</div>
-                    <div class="r-sub">Use cash/account and optional customer points</div>
+                    <div class="r-title">Restaurant POS Payment</div>
+                    <div class="r-sub">Customer points, payment account and final confirmation</div>
                 </div>
                 <button class="r-btn" onclick="payModal.classList.remove('show')">✕</button>
             </div>
             <input type="hidden" id="payOrderId">
-            <div class="grid grid-cols-2 gap-2 mb-2">
-                <div><label class="r-label">Due</label><input id="payDue" class="r-in" readonly></div>
-                <div><label class="r-label">Customer Points</label><input id="payPointBalance" class="r-in" readonly></div>
+            <input type="hidden" id="payDue">
+            <div class="payment-grid">
+                <section class="payment-column">
+                    <div class="r-title-sm">Selected Customer</div>
+                    <div class="mt-2 rounded-xl border border-slate-200 bg-slate-50 p-3">
+                        <div id="payCustomerName" class="font-black">Walk-in Customer</div>
+                        <div id="payCustomerContact" class="r-sub mt-1">No customer selected</div>
+                        <div class="grid grid-cols-2 gap-2 mt-3">
+                            <div class="bg-white border rounded-xl p-2"><div class="r-sub">Available Points</div><b id="payPointBalance" class="text-[var(--p)]">0.000</b></div>
+                            <div class="bg-white border rounded-xl p-2"><div class="r-sub">Point Value</div><b id="payPointValue" class="text-[var(--p)]">@storeCurrency()0.00</b></div>
+                        </div>
+                    </div>
+                    <div class="point-box mt-3">
+                        <label class="inline-flex items-center gap-2 font-black text-[var(--p)]">
+                            <input type="checkbox" id="usePoints"> Use customer point wallet
+                        </label>
+                        <label class="r-label mt-3">Points to Redeem</label>
+                        <div class="grid grid-cols-12 gap-2">
+                            <div class="col-span-8"><input id="redeemPoints" class="r-in text-right" type="number" min="0" step="1" value="0" disabled></div>
+                            <div class="col-span-4"><button id="maxPoints" class="r-btn w-full" type="button" disabled>Maximum</button></div>
+                        </div>
+                        <div class="r-sub mt-2">Point discount: <b id="pointDiscountTxt">@storeCurrency()0.00</b></div>
+                    </div>
+                </section>
+
+                <section class="payment-column">
+                    <div class="r-title-sm">Payment Account</div>
+                    <div class="r-sub mb-3">Select a cash, bank or mobile bank account</div>
+                    <label class="r-label">Account</label>
+                    <input id="accountSearch" class="r-in mb-3" list="paymentAccountOptions" placeholder="Type or select an account" autocomplete="off" value="{{ $accounts->first()?->name }}{{ $accounts->first()?->account_no ? ' — '.$accounts->first()->account_no : '' }}{{ $accounts->first()?->provider ? ' • '.$accounts->first()->provider : '' }}" data-default-value="{{ $accounts->first()?->name }}{{ $accounts->first()?->account_no ? ' — '.$accounts->first()->account_no : '' }}{{ $accounts->first()?->provider ? ' • '.$accounts->first()->provider : '' }}">
+                    <datalist id="paymentAccountOptions">
+                        @foreach ($accounts as $a)
+                            <option value="{{ $a->name }}{{ $a->account_no ? ' — '.$a->account_no : '' }}{{ $a->provider ? ' • '.$a->provider : '' }}" data-id="{{ $a->id }}"></option>
+                        @endforeach
+                    </datalist>
+                    <input id="account_id" type="hidden" value="{{ $accounts->first()?->id }}" data-default-id="{{ $accounts->first()?->id }}">
+
+                    <label class="r-label">Account Paid</label>
+                    <input id="paid_amount" class="r-in mb-3 text-right" type="number" min="0" step="0.01">
+                    <label class="r-label">Reference</label>
+                    <input id="payment_reference" class="r-in" placeholder="Transaction / reference number">
+                    <div class="r-sub mt-3">For point-only payment, selecting an account is not required.</div>
+                </section>
+
+                <section class="payment-column bg-slate-50">
+                    <div class="r-title-sm">Final Summary</div>
+                    <div class="payment-summary mt-4">
+                        <span>Grand Total</span><b id="payGrandTotal">@storeCurrency()0.00</b>
+                        <span>Previously Paid</span><b id="payPreviousPaid">@storeCurrency()0.00</b>
+                        <span>Due Before Payment</span><b id="payDueText">@storeCurrency()0.00</b>
+                        <span>Point Wallet</span><b id="payPointDiscount">@storeCurrency()0.00</b>
+                        <span>Account Paid</span><b id="payAccountPaid">@storeCurrency()0.00</b>
+                        <span>Change</span><b id="payChange">@storeCurrency()0.00</b>
+                        <span class="total">Remaining Due</span><b id="payRemainingDue" class="total">@storeCurrency()0.00</b>
+                        <span class="total">Payable</span><b id="payableTxt" class="total">@storeCurrency()0.00</b>
+                    </div>
+                    <button id="confirmPay" class="r-btn r-btn-p w-full mt-5">Confirm & Save</button>
+                    <button type="button" class="r-btn w-full mt-2" onclick="payModal.classList.remove('show')">Cancel</button>
+                </section>
             </div>
-            <div class="point-box mb-2">
-                <label class="inline-flex items-center gap-2 font-black text-[var(--p)]">
-                    <input type="checkbox" id="usePoints"> Use point wallet
-                </label>
-                <div class="grid grid-cols-12 gap-2 mt-2">
-                    <div class="col-span-8"><input id="redeemPoints" class="r-in" type="number" min="0" step="1" value="0" disabled></div>
-                    <div class="col-span-4"><button id="maxPoints" class="r-btn w-full" disabled>Max</button></div>
+        </div>
+    </div>
+
+    <div id="registerCloseModal" class="modal">
+        <div class="modal-box">
+            <div class="flex justify-between items-center mb-3">
+                <div>
+                    <div class="r-title">Close Restaurant POS Register</div>
+                    <div class="r-sub">Review total collection, count drawer cash, then close this session.</div>
                 </div>
-                <div class="r-sub mt-1">Point discount: <b id="pointDiscountTxt">@storeCurrency()0.00</b> • Payable: <b id="payableTxt">@storeCurrency()0.00</b></div>
+                <button id="btnDismissRegisterClose" class="r-btn" type="button">✕</button>
             </div>
-            <label class="r-label">Paid Amount</label>
-            <input id="paid_amount" class="r-in mb-2" type="number" min="0" step="0.01">
-            <label class="r-label">Payment Account</label>
-            <input id="accountSearch" class="r-in mb-2" placeholder="Search cash / bank / mobile bank account">
-            <select id="account_id" class="r-in mb-2">
-                <option value="">Select account</option>
-                @foreach ($accounts as $a)
-                    <option value="{{ $a->id }}">{{ $a->name }}{{ $a->account_no ? ' — ' . $a->account_no : '' }}{{ $a->provider ? ' • ' . $a->provider : '' }}</option>
-                @endforeach
-            </select>
-            <label class="r-label">Reference</label>
-            <input id="payment_reference" class="r-in mb-4" placeholder="Transaction reference optional">
-            <button id="confirmPay" class="r-btn r-btn-p w-full">Confirm Payment & Print Slip</button>
+            <div id="restaurantRegisterPreview" class="rounded-xl border border-teal-200 bg-teal-50 p-4 text-sm">Loading collection summary…</div>
+            <div class="grid grid-cols-2 gap-3 mt-4">
+                <div>
+                    <label class="r-label">Counted Closing Cash</label>
+                    <input id="restaurantClosingCash" class="r-in text-right" type="number" min="0" step="0.01" value="0">
+                </div>
+                <div>
+                    <label class="r-label">Closing Note</label>
+                    <input id="restaurantClosingNote" class="r-in" placeholder="Optional handover note">
+                </div>
+            </div>
+            <div class="flex justify-end gap-2 mt-4">
+                <button id="btnCancelRegisterClose" class="r-btn" type="button">Cancel</button>
+                <button id="btnConfirmRegisterClose" class="r-btn r-btn-dark" type="button">Close Register & Open Report</button>
+            </div>
         </div>
     </div>
 
@@ -643,13 +755,16 @@ table th,table td{padding-top:4px!important;padding-bottom:4px!important}
     <script>
         const CSRF = document.querySelector('meta[name="csrf-token"]').content,
             POINT_RATE = {{ $pointRate ?? 100 }},
-            VAT_CONFIG = {!! $restaurantVatConfigJs !!};
+            VAT_CONFIG = {!! $restaurantVatConfigJs !!},
+            WORKFLOW = @json($restaurantWorkflow ?? []),
+            REGISTER_SESSION_ID = Number(@json($openRegisterSession?->id));
         let cart = [],
             selectedTable = null,
             selectedCat = '',
             editOrderId = null,
             lastSavedOrderId = null,
             onlineOrderId = null,
+            activePrepaidAmount = 0,
             selectedCustomer = null,
             payOrder = null,
             menuCatalog = [];
@@ -662,11 +777,40 @@ table th,table td{padding-top:4px!important;padding-bottom:4px!important}
             show: "{{ url('/store-erp/restaurant-pos/orders') }}/",
             pay: "{{ url('/store-erp/restaurant-pos/orders') }}/",
             onlineData: "{{ url('/store-erp/online-orders') }}/",
-            onlineRecent: "{{ route('store-panel.online-orders.recent') }}"
+            onlineRecent: "{{ route('store-panel.online-orders.recent') }}",
+            registerPreview: "{{ route('store-panel.pos-register-flow.preview', ['session_id' => $openRegisterSession?->id]) }}",
+            registerClose: "{{ route('store-panel.pos-register-flow.close') }}",
+            registerStart: "{{ route('store-panel.pos-register-flow.start') }}"
         };
 
         function money(n) { return Number(n || 0).toFixed(2); }
         function taka(n) { return '@storeCurrency()' + money(n); }
+        function updateOrderPaymentStatus(data = null) {
+            const box = document.getElementById('orderPaymentStatusBox');
+            if (!data) {
+                if (box) box.classList.add('hidden');
+                openPay.disabled = false;
+                openPay.textContent = 'Payment';
+                return;
+            }
+            const total = Number(data.total ?? data.order_amount ?? 0);
+            const prepaid = Number(data.prepaid_amount ?? activePrepaidAmount ?? 0);
+            const paid = Number(data.paid_amount ?? prepaid);
+            const due = Number(data.due_amount ?? Math.max(0, total - paid));
+            const status = String(data.payment_status || (due <= 0 && total > 0 ? 'paid' : (paid > 0 ? 'partially_paid' : 'unpaid')));
+            const paymentComplete = due <= 0 && total > 0;
+            openPay.disabled = paymentComplete;
+            openPay.textContent = paymentComplete ? 'Paid — No Payment Needed' : 'Payment';
+            if (!box || !WORKFLOW.show_prepaid_payment) return;
+            activePrepaidAmount = prepaid;
+            orderPrepaidAmount.textContent = taka(prepaid);
+            orderPaidAmount.textContent = taka(paid);
+            orderDueAmount.textContent = taka(due);
+            orderPaymentMethod.textContent = [data.payment_method, data.payment_reference].filter(Boolean).join(' • ') || (prepaid > 0 ? 'Online prepaid payment' : 'No payment received');
+            orderPaymentBadge.textContent = status.replaceAll('_', ' ').toUpperCase();
+            orderPaymentBadge.className = 'px-2 py-1 rounded-full text-[10px] font-black ' + (status === 'paid' ? 'bg-emerald-100 text-emerald-700' : (paid > 0 ? 'bg-amber-100 text-amber-700' : 'bg-slate-200 text-slate-700'));
+            box.classList.remove('hidden');
+        }
         function toast(m) {
             let d = document.createElement('div');
             d.className = 'toast';
@@ -831,17 +975,31 @@ table th,table td{padding-top:4px!important;padding-bottom:4px!important}
 
         clearCustomer.onclick = () => setCustomer(null);
         clearCart.onclick = () => { cart = []; renderCart(); };
-        clearAllBtn.onclick = () => {
+        function resetOrderForm() {
             cart = [];
             editOrderId = null;
             lastSavedOrderId = null;
             onlineOrderId = null;
+            activePrepaidAmount = 0;
+            selectedTable = null;
+            document.querySelectorAll('[data-table]').forEach(button => button.classList.remove('active'));
+            setCustomer(null);
+            waiter_id.value = '';
+            discount.value = '0';
+            service_charge.value = '0';
+            vat.value = '0';
+            note.value = '';
             editText.innerText = 'New order';
+            activeOnlineOrderText.textContent = 'Only pending orders for this store';
+            order_type.value = WORKFLOW.default_order_type || 'dine_in';
+            updateOrderPaymentStatus(null);
             renderCart();
-        };
+        }
+        clearAllBtn.onclick = resetOrderForm;
 
         function payload() {
             return {
+                register_session_id: REGISTER_SESSION_ID,
                 order_id: editOrderId,
                 online_order_id: onlineOrderId,
                 restaurant_table_id: selectedTable,
@@ -859,44 +1017,77 @@ table th,table td{padding-top:4px!important;padding-bottom:4px!important}
             };
         }
 
-        async function saveCurrent() {
+        async function saveCurrent({ resetAfterSave = false, kitchenSlipTab = null } = {}) {
             if (!cart.length) {
                 toast('Add item first');
+                if (kitchenSlipTab) kitchenSlipTab.close();
                 return null;
             }
-            let res = await fetch(routes.store, {
-                method: 'POST',
-                headers: {
-                    'Content-Type': 'application/json',
-                    'X-CSRF-TOKEN': CSRF,
-                    'Accept': 'application/json'
-                },
-                body: JSON.stringify(payload())
-            });
-            let data = await res.json();
+            let res;
+            let data;
+            try {
+                res = await fetch(routes.store, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'X-CSRF-TOKEN': CSRF,
+                        'Accept': 'application/json'
+                    },
+                    body: JSON.stringify(payload())
+                });
+                data = await res.json().catch(() => ({}));
+            } catch (error) {
+                if (kitchenSlipTab) kitchenSlipTab.close();
+                toast('Could not save the order. Check the connection and try again.');
+                return null;
+            }
             if (!res.ok || !data.ok) {
+                if (kitchenSlipTab) kitchenSlipTab.close();
                 toast(data.message || Object.values(data.errors || {})?.[0]?.[0] || 'Failed');
                 return null;
             }
             lastSavedOrderId = data.order.id;
             editOrderId = data.order.id;
             editText.innerText = data.order.order_no;
+            updateOrderPaymentStatus(data.order);
+            localStorage.setItem('restaurant-order-updated', String(Date.now()));
+            if (kitchenSlipTab) {
+                if (data.kitchen_slip_url) kitchenSlipTab.location.href = data.kitchen_slip_url;
+                else kitchenSlipTab.close();
+            }
             toast(data.message);
-            return data.order;
+            const savedOrder = data.order;
+            if (resetAfterSave) resetOrderForm();
+            return savedOrder;
         }
 
-        saveOrder.onclick = saveCurrent;
-        sendKitchen.onclick = async () => {
+        saveOrder.onclick = async () => {
+            const kitchenSlipTab = WORKFLOW.kitchen_screen_enabled ? window.open('', '_blank') : null;
+            await saveCurrent({ resetAfterSave: true, kitchenSlipTab });
+        };
+        if (typeof sendKitchen !== 'undefined' && sendKitchen) sendKitchen.onclick = async () => {
+            const kitchenSlipTab = window.open('', '_blank');
             let id = lastSavedOrderId;
             if (!id) {
                 let o = await saveCurrent();
                 id = o && o.id;
             }
-            if (!id) return;
-            fetch(routes.send + id + '/send-kitchen', {
-                method: 'POST',
-                headers: { 'X-CSRF-TOKEN': CSRF, 'Accept': 'application/json' }
-            }).then(r => r.json()).then(res => toast(res.message || 'Done'));
+            if (!id) { kitchenSlipTab?.close(); return; }
+            try {
+                const response = await fetch(routes.send + id + '/send-kitchen', {
+                    method: 'POST',
+                    headers: { 'X-CSRF-TOKEN': CSRF, 'Accept': 'application/json' }
+                });
+                const data = await response.json().catch(() => ({}));
+                if (!response.ok || !data.ok) throw new Error(data.message || 'Could not send order to kitchen.');
+                kitchenSlipTab.location.href = routes.send + id + '/kitchen-slip';
+                localStorage.setItem('restaurant-order-updated', String(Date.now()));
+                toast(data.message || 'Sent to kitchen');
+                resetOrderForm();
+            } catch (error) {
+                kitchenSlipTab?.close();
+                toast(error.message || 'Could not send order to kitchen.');
+            }
         };
 
         function pointCalc() {
@@ -905,22 +1096,42 @@ table th,table td{padding-top:4px!important;padding-bottom:4px!important}
             let use = usePoints.checked ? Math.min(Number(redeemPoints.value || 0), bal, Math.floor(due * POINT_RATE)) : 0;
             let disc = use / POINT_RATE;
             let payable = Math.max(0, due - disc);
+            let tendered = Math.max(0, Number(paid_amount.value || 0));
+            let accountPaid = Math.min(tendered, payable);
+            let change = Math.max(0, tendered - payable);
+            let remaining = Math.max(0, payable - accountPaid);
             pointDiscountTxt.innerText = taka(disc);
             payableTxt.innerText = taka(payable);
-            if (Number(paid_amount.value || 0) > payable) paid_amount.value = payable.toFixed(2);
-            return { points: use, discount: disc, payable };
+            payPointDiscount.innerText = '- ' + taka(disc);
+            payAccountPaid.innerText = taka(accountPaid);
+            payChange.innerText = taka(change);
+            payRemainingDue.innerText = taka(remaining);
+            return { points: use, discount: disc, payable, accountPaid, change, remaining };
         }
 
         function openPayment(order) {
             payOrder = order;
             payOrderId.value = order.id;
             payDue.value = money(order.due_amount);
-            payPointBalance.value = order.customer ? Number(order.customer.point_balance || 0).toFixed(3) : '0';
+            payCustomerName.innerText = order.customer?.display_name || order.customer_name || 'Walk-in Customer';
+            payCustomerContact.innerText = order.customer
+                ? [order.customer.phone, order.customer.email].filter(Boolean).join(' • ') || 'Customer selected'
+                : 'No customer selected';
+            payPointBalance.innerText = order.customer ? Number(order.customer.point_balance || 0).toFixed(3) : '0.000';
+            payPointValue.innerText = taka(order.customer?.point_value || 0);
+            payGrandTotal.innerText = taka(order.total || 0);
+            payPreviousPaid.innerText = taka(order.paid_amount || 0);
+            payDueText.innerText = taka(order.due_amount || 0);
             usePoints.checked = false;
+            usePoints.disabled = !order.customer || Number(order.customer.point_balance || 0) <= 0;
             redeemPoints.value = 0;
             redeemPoints.disabled = true;
             maxPoints.disabled = true;
             paid_amount.value = money(order.due_amount);
+            payment_reference.value = '';
+            accountSearch.value = accountSearch.dataset.defaultValue || '';
+            account_id.value = account_id.dataset.defaultId || '';
+            syncPaymentAccount();
             pointCalc();
             payModal.classList.add('show');
         }
@@ -928,12 +1139,17 @@ table th,table td{padding-top:4px!important;padding-bottom:4px!important}
         openPay.onclick = async () => {
             let id = lastSavedOrderId;
             if (!id) {
-                let o = await saveCurrent();
+                let o = await saveCurrent({ resetAfterSave: false });
                 id = o && o.id;
             }
             if (!id) return;
             let res = await fetch(routes.show + id);
             let data = await res.json();
+            if (data.ok && Number(data.order?.due_amount || 0) <= 0) {
+                toast('This order is already fully paid.');
+                updateOrderPaymentStatus(data.order);
+                return;
+            }
             if (data.ok) openPayment(data.order);
         };
 
@@ -943,45 +1159,128 @@ table th,table td{padding-top:4px!important;padding-bottom:4px!important}
             pointCalc();
         };
         redeemPoints.oninput = pointCalc;
+        paid_amount.oninput = pointCalc;
         maxPoints.onclick = () => {
             let due = Number(payDue.value || 0), bal = payOrder?.customer?.point_balance || 0;
             redeemPoints.value = Math.min(bal, Math.floor(due * POINT_RATE));
             pointCalc();
         };
-        accountSearch.oninput = () => {
-            const q = accountSearch.value.trim().toLowerCase();
-            Array.from(account_id.options).forEach((opt, index) => {
-                if (index === 0) return;
-                opt.hidden = q !== '' && !opt.textContent.toLowerCase().includes(q);
-            });
+        function syncPaymentAccount() {
+            const typed = accountSearch.value.trim();
+            const match = Array.from(paymentAccountOptions.options).find(option => option.value === typed);
+            account_id.value = match ? String(match.dataset.id || '') : '';
+        }
+        accountSearch.oninput = syncPaymentAccount;
+        accountSearch.onchange = syncPaymentAccount;
+
+        confirmPay.onclick = async () => {
+            const p = pointCalc();
+            syncPaymentAccount();
+            if (p.accountPaid > 0 && !account_id.value) {
+                toast('Select a valid payment account.');
+                accountSearch.focus();
+                return;
+            }
+            confirmPay.disabled = true;
+            try {
+                const response = await fetch(routes.pay + payOrderId.value + '/pay', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'X-CSRF-TOKEN': CSRF,
+                        'Accept': 'application/json'
+                    },
+                    body: JSON.stringify({
+                        register_session_id: REGISTER_SESSION_ID,
+                        paid_amount: p.accountPaid,
+                        account_id: account_id.value || null,
+                        payment_reference: payment_reference.value,
+                        point_redeemed: p.points,
+                        point_discount_amount: p.discount
+                    })
+                });
+                const data = await response.json().catch(() => ({}));
+                if (!response.ok || !data.ok) {
+                    throw new Error(data.message || Object.values(data.errors || {})?.[0]?.[0] || 'Payment failed');
+                }
+                if (data.print_url) window.open(data.print_url, '_blank');
+                updateOrderPaymentStatus(data.order);
+                payModal.classList.remove('show');
+                localStorage.setItem('restaurant-order-updated', String(Date.now()));
+                toast(data.message || 'Paid');
+                if (Number(data.order?.due_amount || 0) <= 0) resetOrderForm();
+            } catch (error) {
+                toast(error.message || 'Payment failed.');
+            } finally {
+                confirmPay.disabled = false;
+            }
         };
 
-        confirmPay.onclick = () => {
-            let p = pointCalc();
-            fetch(routes.pay + payOrderId.value + '/pay', {
-                method: 'POST',
-                headers: {
-                    'Content-Type': 'application/json',
-                    'X-CSRF-TOKEN': CSRF,
-                    'Accept': 'application/json'
-                },
-                body: JSON.stringify({
-                    paid_amount: paid_amount.value,
-                    account_id: account_id.value || null,
-                    payment_reference: payment_reference.value,
-                    point_redeemed: p.points,
-                    point_discount_amount: p.discount
-                })
-            }).then(r => r.json()).then(res => {
-                if (!res.ok) {
-                    toast(res.message || Object.values(res.errors || {})?.[0]?.[0] || 'Payment failed');
-                    return;
+        function dismissRegisterClose() {
+            registerCloseModal.classList.remove('show');
+        }
+
+        async function showRegisterClose() {
+            registerCloseModal.classList.add('show');
+            restaurantRegisterPreview.className = 'rounded-xl border border-teal-200 bg-teal-50 p-4 text-sm';
+            restaurantRegisterPreview.textContent = 'Loading collection summary…';
+            restaurantClosingNote.value = '';
+            try {
+                const response = await fetch(routes.registerPreview, {
+                    credentials: 'same-origin',
+                    headers: {'Accept':'application/json','X-Requested-With':'XMLHttpRequest'}
+                });
+                const data = await response.json().catch(() => ({}));
+                if (!response.ok || !data.ok) throw new Error(data.message || 'Could not load register summary.');
+                const s = data.summary || {};
+                restaurantRegisterPreview.innerHTML =
+                    '<div class="grid grid-cols-2 gap-x-6 gap-y-2">' +
+                    '<span>Transactions</span><b class="text-right">' + (s.transaction_count || 0) + '</b>' +
+                    '<span>Total Sales</span><b class="text-right">' + taka(s.sales_total) + '</b>' +
+                    '<span class="text-base font-black text-[var(--p)]">Total Collection</span><b class="text-right text-base text-[var(--p)]">' + taka(s.collection_total) + '</b>' +
+                    '<span>Cash Collection</span><b class="text-right">' + taka(s.cash_sales_total) + '</b>' +
+                    '<span>Opening Cash</span><b class="text-right">' + taka(s.opening_cash) + '</b>' +
+                    '<span>Expected Drawer Cash</span><b class="text-right">' + taka(s.expected_cash) + '</b>' +
+                    '</div>';
+                restaurantClosingCash.value = money(s.expected_cash);
+            } catch (error) {
+                restaurantRegisterPreview.className = 'rounded-xl border border-red-200 bg-red-50 p-4 text-sm font-bold text-red-700';
+                restaurantRegisterPreview.textContent = error.message;
+            }
+        }
+
+        async function closeRestaurantRegister() {
+            const reportTab = window.open('', '_blank');
+            btnConfirmRegisterClose.disabled = true;
+            try {
+                const response = await fetch(routes.registerClose, {
+                    method: 'POST',
+                    credentials: 'same-origin',
+                    headers: {'Content-Type':'application/json','Accept':'application/json','X-CSRF-TOKEN':CSRF},
+                    body: JSON.stringify({
+                        session_id: REGISTER_SESSION_ID,
+                        closing_cash: Math.max(0, Number(restaurantClosingCash.value || 0)),
+                        closing_note: restaurantClosingNote.value.trim() || null
+                    })
+                });
+                const data = await response.json().catch(() => ({}));
+                if (!response.ok || !data.ok) {
+                    throw new Error(data.message || Object.values(data.errors || {})?.[0]?.[0] || 'Could not close register.');
                 }
-                if (res.print_url) window.open(res.print_url, '_blank');
-                payModal.classList.remove('show');
-                toast(res.message || 'Paid');
-            });
-        };
+                if (reportTab) reportTab.location.href = data.report_url;
+                else window.open(data.report_url, '_blank');
+                window.location.assign(routes.registerStart);
+            } catch (error) {
+                if (reportTab) reportTab.close();
+                toast(error.message);
+                btnConfirmRegisterClose.disabled = false;
+            }
+        }
+
+        btnCloseRestaurantRegister.onclick = showRegisterClose;
+        btnDismissRegisterClose.onclick = dismissRegisterClose;
+        btnCancelRegisterClose.onclick = dismissRegisterClose;
+        btnConfirmRegisterClose.onclick = closeRestaurantRegister;
 
         async function loadOnlineOrder(sourceId) {
             if (!sourceId) return false;
@@ -1011,6 +1310,16 @@ table th,table td{padding-top:4px!important;padding-bottom:4px!important}
                 discount.value = Number(o.discount || 0).toFixed(2);
                 service_charge.value = Number(o.shipping_charge || o.delivery_charge || 0).toFixed(2);
                 note.value = o.note || ('Online order #' + o.id);
+                activePrepaidAmount = Number(o.prepaid_amount || 0);
+                updateOrderPaymentStatus({
+                    total: Number(o.order_amount || 0),
+                    prepaid_amount: activePrepaidAmount,
+                    paid_amount: activePrepaidAmount,
+                    due_amount: Math.max(0, Number(o.order_amount || 0) - activePrepaidAmount),
+                    payment_status: o.payment_status || (activePrepaidAmount > 0 ? 'paid' : 'unpaid'),
+                    payment_method: o.payment_method,
+                    payment_reference: o.transaction_reference
+                });
 
                 if (o.customer) {
                     setCustomer(o.customer);
@@ -1092,6 +1401,8 @@ table th,table td{padding-top:4px!important;padding-bottom:4px!important}
                 discount.value = Number(o.discount || 0).toFixed(2);
                 service_charge.value = Number(o.service_charge || 0).toFixed(2);
                 note.value = o.note || '';
+                activePrepaidAmount = Number(o.prepaid_amount || 0);
+                updateOrderPaymentStatus(o);
 
                 selectedTable = o.restaurant_table_id || null;
                 document.querySelectorAll('[data-table]').forEach(button => {

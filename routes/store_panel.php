@@ -480,6 +480,17 @@ Route::middleware(['store-panel.auth', 'store-panel.context', 'store-panel.modul
         Route::get('/{order}/pos-data', [OnlineOrderController::class, 'posData'])->name('pos-data');
     });
 
+    Route::prefix('pos-register-flow')->name('pos-register-flow.')
+        ->middleware(CheckPermission::class . ':sales.view,restaurant.manage,pharmacy.manage')
+        ->group(function () {
+            Route::get('/start', [PosRegisterController::class, 'start'])->name('start');
+            Route::post('/open', [POSController::class, 'openRegister'])->name('open');
+            Route::get('/preview', [POSController::class, 'registerPreview'])->name('preview');
+            Route::post('/close', [POSController::class, 'closeRegister'])->name('close');
+            Route::get('/sessions/{session}', [PosRegisterController::class, 'sessionReport'])->name('report');
+            Route::get('/sessions/{session}/print', [PosRegisterController::class, 'sessionReport'])->name('report.print');
+        });
+
     Route::prefix('pos')->middleware(CheckPermission::class . ':sales.view')->group(function () {
         Route::get('/', [POSController::class, 'index'])->name('pos.index');
 
@@ -705,6 +716,7 @@ Route::middleware(['store-panel.auth', 'store-panel.context', 'store-panel.modul
         Route::get('/orders/ongoing', [ResturentPosController::class, 'ongoingOrders'])->name('ongoing.orders');
         Route::get('/orders/kitchen', [ResturentPosController::class, 'kitchenOrders'])->name('kitchen.orders');
 
+        Route::get('/orders/{order}/kitchen-slip', [ResturentPosController::class, 'kitchenSlip'])->name('kitchen_slip');
         Route::get('/orders/{order}', [ResturentPosController::class, 'showOrder'])->name('show');
         Route::post('/orders/{order}/send-kitchen', [ResturentPosController::class, 'sendKitchen'])->name('send_kitchen');
         Route::post('/orders/{order}/kitchen-status', [ResturentPosController::class, 'updateKitchenStatus'])->name('kitchen_status');
@@ -739,6 +751,9 @@ Route::middleware(['store-panel.auth', 'store-panel.context', 'store-panel.modul
 
     Route::prefix('pharmacy')->name('pharmacy.')->middleware(CheckPermission::class . ':pharmacy.manage')->group(function () {
         Route::get('/pos', [PharmacyPosController::class, 'index'])->name('pos');
+        Route::get('/register/status', [POSController::class, 'registerStatus'])->name('register.status');
+        Route::post('/register/open', [POSController::class, 'openRegister'])->name('register.open');
+        Route::post('/register/close', [POSController::class, 'closeRegister'])->name('register.close');
         Route::get('/suggest', [PharmacyPosController::class, 'suggest'])->name('suggest');
         Route::post('/sale', [PharmacyPosController::class, 'store'])->name('store');
         Route::get('/customers', [PharmacyPosController::class, 'customers'])->name('customers');

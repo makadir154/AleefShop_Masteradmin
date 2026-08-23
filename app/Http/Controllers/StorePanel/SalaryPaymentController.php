@@ -13,27 +13,72 @@ use App\StorePanel\Services\StoreDocumentNumberService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
-use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 
 class SalaryPaymentController extends Controller
 {
     public function index(Request $request)
     {
         $mode = $request->get('mode', 'unpaid'); // unpaid|due
+        $search = trim((string) $request->get('q', ''));
 
-        $q = SalarySheet::query()
+        // Salary sheets that can still receive a payment.
+        $sheetQuery = SalarySheet::query()
             ->withCount('items')
             ->orderByDesc('id');
 
         if ($mode === 'due') {
-            $q->where('total_due', '>', 0);
+            $sheetQuery->where('total_due', '>', 0);
         } else {
-            $q->where('total_payment', '=', 0);
+            $sheetQuery->where('total_payment', '=', 0)
+                ->where('total_due', '>', 0);
         }
 
-        $sheets = $q->paginate(10)->appends(['mode' => $mode]);
+        $sheets = $sheetQuery
+            ->paginate(10, ['*'], 'sheet_page')
+            ->appends([
+                'mode' => $mode,
+                'q' => $search,
+            ]);
 
-        return view('store-panel::salary_payments.index', compact('sheets', 'mode'));
+        // Actual salary-payment records. Previously these were never loaded on
+        // the Salary Payments index, so completed payments disappeared after save.
+        $paymentQuery = SalaryPayment::query()
+            ->with([
+                'sheet:id,salary_month',
+                'account:id,name',
+            ])
+            ->withCount('items')
+            ->when($search !== '', function ($query) use ($search) {
+                $query->where(function ($where) use ($search) {
+                    $where->where('payment_no', 'like', "%{$search}%")
+                        ->orWhere('payment_date', 'like', "%{$search}%")
+                        ->orWhere('total_amount', 'like', "%{$search}%")
+                        ->orWhere('remark', 'like', "%{$search}%")
+                        ->orWhereHas('sheet', function ($sheet) use ($search) {
+                            $sheet->where('salary_month', 'like', "%{$search}%");
+                        })
+                        ->orWhereHas('account', function ($account) use ($search) {
+                            $account->where('name', 'like', "%{$search}%");
+                        });
+                });
+            })
+            ->orderByDesc('payment_date')
+            ->orderByDesc('id');
+
+        $payments = $paymentQuery
+            ->paginate(10, ['*'], 'payment_page')
+            ->appends([
+                'mode' => $mode,
+                'q' => $search,
+            ]);
+
+        return view('store-panel::salary_payments.index', compact(
+            'sheets',
+            'payments',
+            'mode',
+            'search'
+        ));
     }
 
     public function create(SalarySheet $salary_sheet)
@@ -45,7 +90,7 @@ class SalaryPaymentController extends Controller
         $this->prepareStaffAliases($salary_sheet);
 
         $accounts = Account::query()
-            ->where('is_active', 1)
+            ->paymentTransaction()
             ->orderBy('name')
             ->get(['id', 'name']);
 
@@ -69,7 +114,7 @@ class SalaryPaymentController extends Controller
 
         $validated = $request->validate([
             'payment_date' => ['required', 'date'],
-            'account_id' => ['required', Rule::exists('accounts', 'id')],
+            'account_id' => ['required', 'integer', Account::existsRuleForCurrentStore()],
             'remark' => ['nullable', 'string', 'max:255'],
 
             'rows' => ['required', 'array', 'min:1'],
@@ -77,6 +122,17 @@ class SalaryPaymentController extends Controller
             'rows.*.staff_id' => ['required', 'integer', VendorEmployee::existsRuleForCurrentStore()],
             'rows.*.amount' => ['nullable', 'numeric', 'min:0'],
         ]);
+
+        $validPaymentAccount = Account::query()
+            ->paymentTransaction()
+            ->whereKey($validated['account_id'])
+            ->exists();
+
+        if (! $validPaymentAccount) {
+            throw ValidationException::withMessages([
+                'account_id' => ['Select a valid cash, bank or mobile bank account.'],
+            ]);
+        }
 
         $itemsById = $salary_sheet->items->keyBy('id');
 

@@ -22,6 +22,7 @@
     @endphp
 
     <tr class="hover:bg-gray-50">
+        <td class="px-4 py-3 font-mono font-bold">{{ $items->firstItem() + $loop->index }}</td>
         <td class="px-4 py-3">
             <div class="flex items-center gap-3">
                 <div class="h-10 w-10 shrink-0 border-2 border-gray-200 bg-gray-50 overflow-hidden flex items-center justify-center">
@@ -154,7 +155,7 @@
     </tr>
 @empty
     <tr>
-        <td colspan="12" class="px-4 py-8 text-center text-gray-500">
+        <td colspan="13" class="px-4 py-8 text-center text-gray-500">
             No customers found.
         </td>
     </tr>

@@ -63,6 +63,7 @@ class PaymentMethodController extends Controller
         ]);
 
         $v['is_active'] = $v['status'] === 'active';
+        $v['store_id'] = storeConfigHelper::storeId();
         unset($v['status']);
         PaymentMethod::create($v);
 

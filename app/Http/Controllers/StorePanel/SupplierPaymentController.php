@@ -48,13 +48,79 @@ class SupplierPaymentController extends Controller
     {
         $data=$request->validate(['supplier_id'=>['required',Supplier::existsRuleForCurrentStore()],'payment_date'=>['required','date'],'amount'=>['required','numeric','min:0.01'],'account_id'=>['required',Account::existsRuleForCurrentStore()],'reference'=>['nullable','string','max:120'],'mobile_number'=>['nullable','string','max:40'],'transaction_no'=>['nullable','string','max:120'],'cheque_no'=>['nullable','string','max:80'],'cheque_bank_name'=>['nullable','string','max:120'],'cheque_branch_name'=>['nullable','string','max:120'],'cheque_issue_date'=>['nullable','date'],'cheque_encash_date'=>['nullable','date'],'notes'=>['nullable','string','max:1000'],'attachment'=>['nullable','file','max:5120'],'allocations'=>['nullable','array'],'allocations.*.key'=>['nullable','string'],'allocations.*.amount'=>['nullable','numeric','min:0']]);
         $account=Account::query()->paymentTransaction()->whereKey($data['account_id'])->first();if(!$account)throw ValidationException::withMessages(['account_id'=>'Select a valid cash, bank or mobile bank account.']);$data['payment_method_id']=$account->payment_method_id;$editing=$payment->exists;$oldId=$editing?$payment->id:null;
-        return DB::transaction(function()use($request,$data,$payment,$oldId,$editing){if($editing){SupplierPaymentAllocation::where('supplier_payment_id',$payment->id)->delete();AccountTransaction::where('type','supplier_payment')->where('reference_table','supplier_payments')->where('reference_id',$payment->id)->delete();}$docs=$this->supplierDocuments((int)$data['supplier_id'],$oldId)->keyBy('key');$submitted=collect($data['allocations']??[])->filter(fn($x)=>(float)($x['amount']??0)>0);if($submitted->isEmpty())$submitted=$this->autoAllocations($docs,(float)$data['amount']);$allocated=0.0;$normalized=[];foreach($submitted as $row){$key=(string)($row['key']??'');$doc=$docs->get($key);if(!$doc)throw ValidationException::withMessages(['allocations'=>'One or more selected purchases are invalid.']);$cash=round((float)($row['amount']??0),2);if($cash>round((float)$doc['due']+.009,2))throw ValidationException::withMessages(['allocations'=>"Allocation exceeds due for {$doc['label']}."]);$allocated+=$cash;$normalized[]=[$doc,$cash];}$amount=round((float)$data['amount'],2);if($allocated>$amount+.009)throw ValidationException::withMessages(['amount'=>'Allocated amount cannot exceed paid amount.']);$advance=round(max(0,$amount-$allocated),2);$attachment=$payment->attachment_path;if($request->hasFile('attachment')){if($attachment)Storage::disk('public')->delete($attachment);$attachment=$request->file('attachment')->store('store-panel/payments','public');}$payment->fill($data);$payment->payment_no=$payment->payment_no?:$this->generatePaymentNo();$payment->apply_mode='manual';$payment->amount=$amount;$payment->advance_amount=$advance;$payment->attachment_path=$attachment;$payment->save();foreach($normalized as [$doc,$cash])if($cash>0)SupplierPaymentAllocation::create(['supplier_payment_id'=>$payment->id,'supplier_id'=>$data['supplier_id'],'kind'=>$doc['kind'],'purchase_id'=>$doc['purchase_id'],'amount'=>$cash,'alloc_date'=>$data['payment_date'],'note'=>'Rapid payment allocation']);AccountTransaction::create(['account_id'=>$data['account_id'],'dc'=>'debit','amount'=>$amount,'type'=>'supplier_payment','reference_no'=>$payment->payment_no,'reference_id'=>$payment->id,'reference_table'=>'supplier_payments','tx_date'=>$data['payment_date'],'remark'=>'Supplier payment '.$payment->payment_no,'created_by'=>storeConfigHelper::actorId()]);$url=route('store-panel.supplier_payments.print',$payment);if($request->expectsJson())return response()->json(['ok'=>true,'message'=>'Supplier payment saved successfully.','print_url'=>$url]);return redirect()->route($request->boolean('save_new') ? 'store-panel.supplier_payments.create' : 'store-panel.supplier_payments.index')->with('success','Supplier payment saved successfully.');});
+        return DB::transaction(function()use($request,$data,$payment,$oldId,$editing){if($editing){SupplierPaymentAllocation::where('supplier_payment_id',$payment->id)->delete();AccountTransaction::where('type','supplier_payment')->where('reference_table','supplier_payments')->where('reference_id',$payment->id)->delete();}$docs=$this->supplierDocuments((int)$data['supplier_id'],$oldId,true)->keyBy('key');$submitted=collect($data['allocations']??[])->filter(fn($x)=>(float)($x['amount']??0)>0);$allocated=0.0;$normalized=[];foreach($submitted as $row){$key=(string)($row['key']??'');$doc=$docs->get($key);if(!$doc)throw ValidationException::withMessages(['allocations'=>'One or more selected purchases are invalid.']);$cash=round((float)($row['amount']??0),2);if($cash>round((float)$doc['due']+.009,2))throw ValidationException::withMessages(['allocations'=>"Allocation exceeds due for {$doc['label']}."]);$allocated+=$cash;$normalized[]=[$doc,$cash];}$amount=round((float)$data['amount'],2);if($allocated>$amount+.009)throw ValidationException::withMessages(['amount'=>'Allocated amount cannot exceed paid amount.']);$advance=round(max(0,$amount-$allocated),2);$attachment=$payment->attachment_path;if($request->hasFile('attachment')){if($attachment)Storage::disk('public')->delete($attachment);$attachment=$request->file('attachment')->store('store-panel/payments','public');}$payment->fill($data);$payment->payment_no=$payment->payment_no?:$this->generatePaymentNo();$payment->apply_mode='manual';$payment->amount=$amount;$payment->advance_amount=$advance;$payment->attachment_path=$attachment;$payment->save();foreach($normalized as [$doc,$cash])if($cash>0)SupplierPaymentAllocation::create(['supplier_payment_id'=>$payment->id,'supplier_id'=>$data['supplier_id'],'kind'=>$doc['kind'],'purchase_id'=>$doc['purchase_id'],'amount'=>$cash,'alloc_date'=>$data['payment_date'],'note'=>'Selected purchase allocation']);AccountTransaction::create(['account_id'=>$data['account_id'],'dc'=>'debit','amount'=>$amount,'type'=>'supplier_payment','reference_no'=>$payment->payment_no,'reference_id'=>$payment->id,'reference_table'=>'supplier_payments','tx_date'=>$data['payment_date'],'remark'=>'Supplier payment '.$payment->payment_no,'created_by'=>storeConfigHelper::actorId()]);$url=route('store-panel.supplier_payments.print',$payment);if($request->expectsJson())return response()->json(['ok'=>true,'message'=>'Supplier payment saved successfully.','print_url'=>$url]);return redirect()->route($request->boolean('save_new') ? 'store-panel.supplier_payments.create' : 'store-panel.supplier_payments.index')->with('success','Supplier payment saved successfully.');});
     }
     public function destroy(SupplierPayment $supplierPayment){DB::transaction(function()use($supplierPayment){SupplierPaymentAllocation::where('supplier_payment_id',$supplierPayment->id)->delete();AccountTransaction::where('type','supplier_payment')->where('reference_table','supplier_payments')->where('reference_id',$supplierPayment->id)->delete();if($supplierPayment->attachment_path)Storage::disk('public')->delete($supplierPayment->attachment_path);$supplierPayment->delete();});return request()->expectsJson()?response()->json(['ok'=>true,'message'=>'Payment deleted.']):back()->with('success','Payment deleted.');}
     public function print(SupplierPayment $supplierPayment){$supplierPayment->load(['supplier','account','paymentMethod','allocations.purchase']);return view('store-panel::payments.print',['kind'=>'supplier','title'=>'Supplier Payment Voucher','payment'=>$supplierPayment,'party'=>$supplierPayment->supplier,'allocations'=>$supplierPayment->allocations]);}
-    private function supplierDocuments(int $supplierId,?int $excludePaymentId=null)
-    { $s=Supplier::findOrFail($supplierId);$out=collect();$openingPaid=(float)SupplierPaymentAllocation::where('supplier_id',$supplierId)->where('kind','opening')->when($excludePaymentId,fn($q,$id)=>$q->where('supplier_payment_id','!=',$id))->sum('amount');$openingDue=max(0,(float)$s->opening_balance-$openingPaid);if($openingDue>.009)$out->push(['key'=>'opening','kind'=>'opening','purchase_id'=>null,'label'=>'Opening Balance','date'=>'','total'=>(float)$s->opening_balance,'due'=>round($openingDue,2)]);foreach(Purchase::where('supplier_id',$supplierId)->where('status','!=','cancelled')->orderBy('purchase_date')->orderBy('id')->get(['id','po_number','purchase_date','total']) as $p){$paid=(float)SupplierPaymentAllocation::where('purchase_id',$p->id)->where('kind','purchase')->when($excludePaymentId,fn($q,$id)=>$q->where('supplier_payment_id','!=',$id))->sum('amount');$due=max(0,(float)$p->total-$paid);if($due>.009)$out->push(['key'=>'purchase_'.$p->id,'kind'=>'purchase','purchase_id'=>$p->id,'label'=>$p->po_number,'date'=>optional($p->purchase_date)->format('Y-m-d'),'total'=>(float)$p->total,'due'=>round($due,2)]);}if($excludePaymentId){$existing=SupplierPaymentAllocation::where('supplier_payment_id',$excludePaymentId)->get()->keyBy(fn($a)=>$a->kind==='opening'?'opening':'purchase_'.$a->purchase_id);$out=$out->map(function($d)use($existing){$a=$existing->get($d['key']);$d['current_amount']=(float)($a?->amount??0);return $d;});}return $out; }
-    private function autoAllocations($docs,float $amount){$left=$amount;$rows=collect();foreach($docs as $d){if($left<=0)break;$take=min($left,(float)$d['due']);if($take>0)$rows->push(['key'=>$d['key'],'amount'=>$take]);$left-=$take;}return $rows;}
+    private function supplierDocuments(int $supplierId, ?int $excludePaymentId = null, bool $lock = false)
+    {
+        $supplierQuery = Supplier::query()->whereKey($supplierId);
+        if ($lock) {
+            $supplierQuery->lockForUpdate();
+        }
+        $supplier = $supplierQuery->firstOrFail();
+
+        $out = collect();
+        $openingPaid = (float) SupplierPaymentAllocation::where('supplier_id', $supplierId)
+            ->where('kind', 'opening')
+            ->when($excludePaymentId, fn ($q, $id) => $q->where('supplier_payment_id', '!=', $id))
+            ->sum('amount');
+        $openingDue = max(0, (float) $supplier->opening_balance - $openingPaid);
+        if ($openingDue > .009) {
+            $out->push([
+                'key' => 'opening',
+                'kind' => 'opening',
+                'purchase_id' => null,
+                'label' => 'Opening Balance',
+                'date' => '',
+                'total' => (float) $supplier->opening_balance,
+                'due' => round($openingDue, 2),
+            ]);
+        }
+
+        $purchaseQuery = Purchase::query()
+            ->where('supplier_id', $supplierId)
+            ->where('status', '!=', 'cancelled')
+            ->withSum('items as items_sum_line_total', 'line_total')
+            ->orderBy('purchase_date')
+            ->orderBy('id');
+        if ($lock) {
+            $purchaseQuery->lockForUpdate();
+        }
+
+        foreach ($purchaseQuery->get() as $purchase) {
+            $paid = (float) SupplierPaymentAllocation::where('purchase_id', $purchase->id)
+                ->where('kind', 'purchase')
+                ->when($excludePaymentId, fn ($q, $id) => $q->where('supplier_payment_id', '!=', $id))
+                ->sum('amount');
+            $total = $purchase->effective_total;
+            $due = max(0, $total - $paid);
+            if ($due > .009) {
+                $out->push([
+                    'key' => 'purchase_'.$purchase->id,
+                    'kind' => 'purchase',
+                    'purchase_id' => $purchase->id,
+                    'label' => $purchase->po_number,
+                    'date' => optional($purchase->purchase_date)->format('Y-m-d'),
+                    'total' => $total,
+                    'due' => round($due, 2),
+                ]);
+            }
+        }
+
+        if ($excludePaymentId) {
+            $existing = SupplierPaymentAllocation::where('supplier_payment_id', $excludePaymentId)
+                ->get()
+                ->keyBy(fn ($allocation) => $allocation->kind === 'opening' ? 'opening' : 'purchase_'.$allocation->purchase_id);
+            $out = $out->map(function ($document) use ($existing) {
+                $allocation = $existing->get($document['key']);
+                $document['current_amount'] = (float) ($allocation?->amount ?? 0);
+                return $document;
+            });
+        }
+
+        return $out;
+    }
     private function generatePaymentNo(){return StoreDocumentNumberService::next(channel:'SPAY',targetTable:'supplier_payments',targetColumn:'payment_no',storeId:storeConfigHelper::storeId());}
     private function range(Request $r):array{$now=now();$mode=(string)$r->get('date_mode','monthly');if($mode==='today'){$f=$t=$now->toDateString();$label=$now->format('d M Y');}elseif($mode==='yearly'){$y=(int)$r->get('year',$now->year);$f=Carbon::create($y,1,1)->toDateString();$t=Carbon::create($y,12,31)->toDateString();$label=(string)$y;}elseif($mode==='custom'){$f=(string)$r->get('from',$now->copy()->startOfMonth()->toDateString());$t=(string)$r->get('to',$now->toDateString());$label="$f - $t";}else{$m=(string)$r->get('month',$now->format('Y-m'));try{$d=Carbon::createFromFormat('Y-m',$m);}catch(\Throwable){$d=$now;}$f=$d->copy()->startOfMonth()->toDateString();$t=$d->copy()->endOfMonth()->toDateString();$label=$d->format('F Y');}return[$f,$t,$label];}
 }

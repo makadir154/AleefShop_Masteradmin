@@ -10,6 +10,7 @@
         ][$s->status] ?? 'bg-gray-100 text-gray-700 border-gray-200';
     @endphp
     <tr class="hover:bg-gray-50">
+        <td class="px-4 py-3 font-mono font-bold">{{ $items->firstItem() + $loop->index }}</td>
         <td class="px-4 py-3 font-mono">
             <div class="font-bold">{{ $s->shipment_no }}</div>
             <div class="text-xs text-gray-500">
@@ -82,6 +83,6 @@
     </tr>
 @empty
     <tr>
-        <td colspan="6" class="px-4 py-6 text-center text-gray-500">No shipments found.</td>
+        <td colspan="7" class="px-4 py-6 text-center text-gray-500">No shipments found.</td>
     </tr>
 @endforelse

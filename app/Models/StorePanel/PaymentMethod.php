@@ -2,18 +2,14 @@
 
 namespace App\Models\StorePanel;
 
-use Illuminate\Database\Eloquent\Model;
-use Illuminate\Validation\Rule;
 
 /**
- * Payment methods are a global StorePanel reference table. The physical
- * payment_methods schema has no store_id column, so applying StoreScopedModel
- * would generate invalid SQL (payment_methods.store_id). Accounts remain
- * store-scoped; they simply point to these shared payment channels.
+ * Shared methods use store_id=0; each store may add its own payment methods.
  */
-class PaymentMethod extends Model
+class PaymentMethod extends StoreScopedModel
 {
-    protected $guarded = ['id'];
+    protected bool $includeGlobalStoreRecords = true;
+    protected $fillable = ['name', 'code', 'type', 'is_active', 'store_id'];
 
     public function accounts()
     {
@@ -22,11 +18,11 @@ class PaymentMethod extends Model
 
     public static function existsRuleForCurrentStore(string $column = 'id')
     {
-        return Rule::exists((new static())->getTable(), $column);
+        return parent::existsRuleForCurrentStore($column);
     }
 
     public static function existsRuleForCurrentOrGlobalStore(string $column = 'id')
     {
-        return Rule::exists((new static())->getTable(), $column);
+        return parent::existsRuleForCurrentOrGlobalStore($column);
     }
 }

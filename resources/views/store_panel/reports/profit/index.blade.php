@@ -124,37 +124,44 @@
                     <table class="w-full">
                         <thead class="bg-gray-50 border-b-2 border-gray-200">
                             <tr>
+                                <th class="text-left py-3 px-4 font-bold text-sm">SL</th>
                                 <th class="text-left py-3 px-4 font-bold text-sm">Metric</th>
                                 <th class="text-right py-3 px-4 font-bold text-sm">Amount</th>
                             </tr>
                         </thead>
                         <tbody>
                             <tr class="border-b border-gray-200">
+                                <td class="py-3 px-4 font-mono font-bold">1</td>
                                 <td class="py-3 px-4 font-semibold">Net Income (Journal)</td>
                                 <td class="py-3 px-4 text-right font-mono font-bold">{{ number_format((float)$report['sales'], 2) }}</td>
                             </tr>
 
                             <tr class="border-b border-gray-200">
+                                <td class="py-3 px-4 font-mono font-bold">2</td>
                                 <td class="py-3 px-4 font-semibold">COGS (Sold Items Cost)</td>
                                 <td class="py-3 px-4 text-right font-mono font-bold">{{ number_format((float)$report['cogs'], 2) }}</td>
                             </tr>
 
                             <tr class="border-b border-gray-200">
+                                <td class="py-3 px-4 font-mono font-bold">3</td>
                                 <td class="py-3 px-4 font-semibold">Gross Profit</td>
                                 <td class="py-3 px-4 text-right font-mono font-bold">{{ number_format((float)$report['grossProfit'], 2) }}</td>
                             </tr>
 
                             <tr class="border-b border-gray-200">
+                                <td class="py-3 px-4 font-mono font-bold">4</td>
                                 <td class="py-3 px-4 font-semibold">Operating Expenses (Expense)</td>
                                 <td class="py-3 px-4 text-right font-mono font-bold">{{ number_format((float)$report['opExpExpense'], 2) }}</td>
                             </tr>
 
                             <tr class="border-b border-gray-200">
+                                <td class="py-3 px-4 font-mono font-bold">5</td>
                                 <td class="py-3 px-4 font-semibold">Operating Expenses (Salary Paid)</td>
                                 <td class="py-3 px-4 text-right font-mono font-bold">{{ number_format((float)$report['opExpSalary'], 2) }}</td>
                             </tr>
 
                             <tr class="border-t-2 border-gray-900 bg-gray-50">
+                                <td class="py-4 px-4 font-mono font-bold">6</td>
                                 <td class="py-4 px-4 font-bold text-lg">Net Profit</td>
                                 <td class="py-4 px-4 text-right font-mono font-bold text-lg {{ $report['netProfit'] >= 0 ? 'text-green-600' : 'text-red-600' }}">
                                     {{ number_format((float)$report['netProfit'], 2) }}

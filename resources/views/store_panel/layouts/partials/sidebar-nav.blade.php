@@ -83,9 +83,12 @@
     $visibleItems = static function (array $items) use ($routeIsAllowed): array {
         return array_values(array_filter(
             $items,
-            static fn (array $item): bool => isset($item['route']) && $routeIsAllowed($item['route'])
+            static fn (array $item): bool => ($item['enabled'] ?? true) && isset($item['route']) && $routeIsAllowed($item['route'])
         ));
     };
+
+    $restaurantKitchenEnabled = (bool) restaurant('kitchen_screen_enabled', true);
+    $restaurantOngoingEnabled = (bool) restaurant('ongoing_orders_enabled', true);
 
     $groupIsOpen = static function (array $items) use ($routeMatches): bool {
         foreach ($items as $item) {
@@ -158,7 +161,8 @@
                 ['label' => 'POS', 'route' => 'pos.index', 'active' => 'pos.*'],
                 ['label' => 'Online Orders', 'route' => 'online-orders.index', 'active' => 'online-orders.*'],
                 ['label' => 'Sales List', 'route' => 'sales.index', 'active' => 'sales.*'],
-                ['label' => 'POS Registers', 'route' => 'pos-registers.index', 'active' => 'pos-registers.index'],
+                ['label' => 'POS Register', 'route' => 'pos-register-flow.start', 'active' => 'pos-register-flow.start'],
+                ['label' => 'Register Setup', 'route' => 'pos-registers.index', 'active' => 'pos-registers.index'],
                 ['label' => 'Register Sessions', 'route' => 'pos-registers.sessions', 'active' => 'pos-registers.sessions'],
                 ['label' => 'POS Return', 'route' => 'pos_return.screen', 'active' => 'pos_return.*'],
                 ['label' => 'Sale Returns', 'route' => 'sale_returns.index', 'active' => 'sale_returns.*'],
@@ -171,7 +175,7 @@
                 ['label' => 'Restaurant Menus', 'route' => 'restaurant.menus.index', 'active' => 'restaurant.menus.*'],
                 [
                     'label' => 'Order POS',
-                    'route' => 'restaurant.pos.order',
+                    'route' => 'pos-register-flow.start',
                     'active' => [
                         'restaurant.pos.order',
                         'restaurant.pos.show',
@@ -182,23 +186,14 @@
                         'restaurant.pos.print',
                     ],
                 ],
-                ['label' => 'Kitchen Screen', 'route' => 'restaurant.pos.kitchen', 'active' => ['restaurant.pos.kitchen', 'restaurant.pos.kitchen.*']],
-                ['label' => 'Ongoing Orders', 'route' => 'restaurant.pos.ongoing', 'active' => ['restaurant.pos.ongoing', 'restaurant.pos.ongoing.*']],
+                ['label' => 'POS Register', 'route' => 'pos-register-flow.start', 'active' => 'pos-register-flow.*'],
+                ['label' => 'Kitchen Screen', 'route' => 'restaurant.pos.kitchen', 'active' => ['restaurant.pos.kitchen', 'restaurant.pos.kitchen.*'], 'enabled' => $restaurantKitchenEnabled],
+                ['label' => 'Ongoing Orders', 'route' => 'restaurant.pos.ongoing', 'active' => ['restaurant.pos.ongoing', 'restaurant.pos.ongoing.*'], 'enabled' => $restaurantOngoingEnabled],
                 ['label' => 'Online Orders', 'route' => 'online-orders.index', 'active' => 'online-orders.*'],
                 ['label' => 'Food Orders', 'route' => 'restaurant.orders.index', 'active' => 'restaurant.orders.*'],
                 ['label' => 'Restaurant Tables', 'route' => 'restaurant.tables.index', 'active' => 'restaurant.tables.*'],
                 ['label' => 'Kitchen Production', 'route' => 'kitchen_production.index', 'active' => 'kitchen_production.*'],
                 ['label' => 'Restaurant Settings', 'route' => 'restaurant-settings.edit', 'active' => 'restaurant-settings.*'],
-            ],
-        ],
-        [
-            'label' => 'Pharmacy',
-            'icon' => 'pill',
-            'items' => [
-                ['label' => 'POS', 'route' => 'pharmacy.pos', 'active' => 'pharmacy.*'],
-                ['label' => 'Online Orders', 'route' => 'online-orders.index', 'active' => 'online-orders.*'],
-                ['label' => 'Medicine Forms', 'route' => 'medicin-forms.index', 'active' => 'medicin-forms.*'],
-                ['label' => 'Generic Medicines', 'route' => 'generics.index', 'active' => 'generics.*'],
             ],
         ],
         [
@@ -243,7 +238,6 @@
             'label' => 'Accounts',
             'icon' => 'wallet',
             'items' => [
-                ['label' => 'Payment Methods', 'route' => 'payment_methods.index', 'active' => 'payment_methods.*'],
                 ['label' => 'Chart of Accounts', 'route' => 'accounts.index', 'active' => 'accounts.*'],
                 ['label' => 'Journal / Voucher', 'route' => 'accounting.journals.index', 'active' => 'accounting.journals.*'],
                 ['label' => 'Cash Ledger', 'route' => 'cash.ledger', 'active' => 'cash.ledger'],
@@ -301,6 +295,60 @@
 
     $moduleType = \App\StorePanel\Helpers\storeConfigHelper::moduleType();
 
+    // Pharmacy-specific product master data should be available directly from
+    // the Product sidebar, but must stay hidden for every other store type.
+    if ($moduleType === 'pharmacy') {
+        foreach ($sidebarGroups as &$pharmacyProductGroup) {
+            if (($pharmacyProductGroup['key'] ?? null) !== 'product') {
+                continue;
+            }
+
+            $insertAfter = null;
+            foreach ($pharmacyProductGroup['items'] as $index => $item) {
+                if (($item['label'] ?? '') === 'Product Attributes') {
+                    $insertAfter = $index;
+                    break;
+                }
+            }
+
+            $pharmacyItems = [
+                ['label' => 'Medicine Forms', 'route' => 'medicin-forms.index', 'active' => 'medicin-forms.*'],
+                ['label' => 'Generics', 'route' => 'generics.index', 'active' => 'generics.*'],
+            ];
+
+            if ($insertAfter === null) {
+                $pharmacyProductGroup['items'] = array_merge($pharmacyProductGroup['items'], $pharmacyItems);
+            } else {
+                array_splice($pharmacyProductGroup['items'], $insertAfter + 1, 0, $pharmacyItems);
+            }
+
+            break;
+        }
+        unset($pharmacyProductGroup);
+    }
+
+    // Retail sale navigation must open the POS designed for the active module.
+    // Keep the Sales List/POS Register workflow shared between grocery and pharmacy.
+    if (in_array($moduleType, ['grocery', 'food', 'b2b', 'pharmacy'], true)) {
+        $modulePosRoute = 'pos-register-flow.start';
+        $modulePosActive = $moduleType === 'pharmacy' ? 'pharmacy.*' : 'pos.*';
+
+        foreach ($sidebarGroups as &$salesGroup) {
+            if (($salesGroup['label'] ?? '') !== 'Sales & POS') {
+                continue;
+            }
+
+            foreach ($salesGroup['items'] as &$salesItem) {
+                if (($salesItem['label'] ?? '') === 'POS') {
+                    $salesItem['route'] = $modulePosRoute;
+                    $salesItem['active'] = $modulePosActive;
+                }
+            }
+            unset($salesItem);
+        }
+        unset($salesGroup);
+    }
+
     // Restaurant stores use Menu/Order/Kitchen workflows, not the generic retail Sales/POS workflow.
     if ($moduleType === 'restaurant') {
         foreach ($sidebarGroups as &$restaurantGroup) {
@@ -326,7 +374,6 @@
 
     $specialGroups = [
         'Restaurant' => ['restaurant'],
-        'Pharmacy' => ['pharmacy'],
         'Courier Service' => ['courier'],
         'E-commerce' => ['ecommerce'],
     ];
@@ -349,6 +396,7 @@
 
                 return !in_array($route, [
                     'pos.index',
+                    'pos-register-flow.start',
                     'pos-registers.index',
                     'pos_return.screen',
                     'pharmacy.pos',

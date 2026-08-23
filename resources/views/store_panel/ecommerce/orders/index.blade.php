@@ -34,6 +34,7 @@
                 <table class="w-full text-sm">
                     <thead class="bg-slate-100 text-slate-700">
                         <tr>
+                            <th class="p-3 text-left">SL</th>
                             <th class="p-3 text-left">Order</th>
                             <th class="p-3 text-left">User / Customer</th>
                             <th class="p-3 text-right">Total</th>
@@ -60,7 +61,7 @@ let currentPage = 1, q = '', status = '';
 const fetchUrl = '{{ route('store-panel.ecommerce.orders.fetch') }}';
 async function load(page = 1){
     currentPage = page;
-    tbody.innerHTML = '<tr><td colspan="8" class="p-6 text-center text-slate-500">Loading...</td></tr>';
+    tbody.innerHTML = '<tr><td colspan="9" class="p-6 text-center text-slate-500">Loading...</td></tr>';
     const r = await fetch(fetchUrl + '?page=' + page + '&q=' + encodeURIComponent(q) + '&status=' + encodeURIComponent(status), {headers:{Accept:'application/json'}}).then(x=>x.json());
     tbody.innerHTML = r.rows_html;
     paginationWrap.innerHTML = r.pagination_html;

@@ -112,7 +112,7 @@ document.addEventListener('click', async event => {
 
 refresh.addEventListener('click', loadKitchen);
 loadKitchen();
-setInterval(loadKitchen, 30000);
+setInterval(loadKitchen, {{ max(5, (int)($restaurantWorkflow['kitchen_refresh_seconds'] ?? 30)) * 1000 }});
 </script>
 @include('store-panel::layouts.partials.footer')
 </body>

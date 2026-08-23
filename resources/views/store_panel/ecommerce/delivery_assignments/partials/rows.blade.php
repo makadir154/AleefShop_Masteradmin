@@ -26,6 +26,7 @@
     @endphp
 
     <tr class="border-b border-slate-100 hover:bg-slate-50">
+        <td class="p-2 font-mono font-black">{{ $items->firstItem() + $loop->index }}</td>
         <td class="p-2 align-top">
             <div class="font-black text-slate-900">{{ $order->order_no ?? ('#' . $order->id) }}</div>
             <div class="mt-0.5 text-[11px] font-semibold text-slate-500">
@@ -78,7 +79,7 @@
     </tr>
 @empty
     <tr>
-        <td colspan="7" class="p-8 text-center text-sm font-bold text-slate-500">
+        <td colspan="8" class="p-8 text-center text-sm font-bold text-slate-500">
             No orders found for delivery assignment.
         </td>
     </tr>

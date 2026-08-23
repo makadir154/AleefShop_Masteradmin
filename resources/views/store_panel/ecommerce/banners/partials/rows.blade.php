@@ -1,5 +1,6 @@
 @forelse($items as $item)
 <tr class="border-b hover:bg-gray-50">
+    <td class="p-3 font-mono font-bold">{{ $items->firstItem() + $loop->index }}</td>
     <td class="p-3">
         <div class="flex items-center gap-3">
             @if($item->image_url)
@@ -45,5 +46,5 @@
     </td>
 </tr>
 @empty
-<tr><td colspan="4" class="p-6 text-center text-gray-500">No banners found.</td></tr>
+<tr><td colspan="5" class="p-6 text-center text-gray-500">No banners found.</td></tr>
 @endforelse

@@ -1,5 +1,6 @@
 @forelse($items as $item)
 <tr class="border-b hover:bg-gray-50">
+    <td class="p-3 font-mono font-bold">{{ $items->firstItem() + $loop->index }}</td>
     <td class="p-3">
         <div class="font-bold">{{ $item->display_name }}</div>
         <div class="text-xs text-gray-500">{{ $item->code ?: 'No code' }}</div>
@@ -22,5 +23,5 @@
     </td>
 </tr>
 @empty
-<tr><td colspan="5" class="p-6 text-center text-gray-500">No customers found.</td></tr>
+<tr><td colspan="6" class="p-6 text-center text-gray-500">No customers found.</td></tr>
 @endforelse

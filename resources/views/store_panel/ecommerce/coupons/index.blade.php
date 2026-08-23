@@ -31,7 +31,7 @@
         </div>
         <div class="lg:col-span-2 border-2 border-gray-200 bg-white">
             <div class="p-5 border-b flex justify-between gap-3"><div class="font-bold">Coupon List</div><input id="searchInput" placeholder="Search code/title..." class="h-10 border-2 px-3"></div>
-            <div class="p-5 overflow-x-auto"><table class="w-full text-sm"><thead class="bg-gray-100"><tr><th class="p-3 text-left">Coupon</th><th class="p-3">Type</th><th class="p-3 text-right">Value</th><th class="p-3">Validity</th><th class="p-3 text-right">Actions</th></tr></thead><tbody id="tbody"></tbody></table><div class="mt-4 flex justify-between"><div id="totalText" class="text-sm text-gray-500"></div><div id="paginationWrap"></div></div></div>
+            <div class="p-5 overflow-x-auto"><table class="w-full text-sm"><thead class="bg-gray-100"><tr><th class="p-3 text-left">SL</th><th class="p-3 text-left">Coupon</th><th class="p-3">Type</th><th class="p-3 text-right">Value</th><th class="p-3">Validity</th><th class="p-3 text-right">Actions</th></tr></thead><tbody id="tbody"></tbody></table><div class="mt-4 flex justify-between"><div id="totalText" class="text-sm text-gray-500"></div><div id="paginationWrap"></div></div></div>
         </div>
     </div>
 </div></div>
@@ -48,7 +48,7 @@ const tbody=document.getElementById('tbody'),pag=document.getElementById('pagina
 const urlFor=(tpl,id)=>tpl.replace('__ID__',encodeURIComponent(String(id)));
 function errClear(){document.querySelectorAll('[data-err]').forEach(e=>{e.classList.add('hidden');e.textContent='';});}
 function errShow(errors){errClear();Object.keys(errors||{}).forEach(k=>{let e=document.querySelector(`[data-err="${k}"]`);if(e){e.classList.remove('hidden');e.textContent=errors[k][0];}});}
-async function load(page=1){currentPage=page;tbody.innerHTML='<tr><td colspan="5" class="p-6 text-center text-gray-500">Loading...</td></tr>';let r=await fetch(couponRoutes.fetch+'?page='+page+'&q='+encodeURIComponent(q),{headers:{Accept:'application/json'}}).then(r=>r.json());tbody.innerHTML=r.rows_html;pag.innerHTML=r.pagination_html;total.textContent=r.total+' total';}
+async function load(page=1){currentPage=page;tbody.innerHTML='<tr><td colspan="6" class="p-6 text-center text-gray-500">Loading...</td></tr>';let r=await fetch(couponRoutes.fetch+'?page='+page+'&q='+encodeURIComponent(q),{headers:{Accept:'application/json'}}).then(r=>r.json());tbody.innerHTML=r.rows_html;pag.innerHTML=r.pagination_html;total.textContent=r.total+' total';}
 function reset(){form.reset();form.querySelector('[name=status]').checked=true;editId='';document.getElementById('btnSave').textContent='Save';errClear();}
 document.getElementById('searchInput')?.addEventListener('input',e=>{clearTimeout(window.couponSearchTimer);window.couponSearchTimer=setTimeout(()=>{q=e.target.value.trim();load(1)},300)});
 document.addEventListener('click',e=>{let p=e.target.closest('[data-page]');if(p){e.preventDefault();load(parseInt(p.dataset.page||'1'));}});

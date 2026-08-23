@@ -196,6 +196,7 @@
             }
         }
     </style>
+    @include('store-panel::layouts.partials.suggestion-readability')
 </head>
 
 <body class="h-full overflow-hidden bg-[#eef2f7] text-slate-900">
@@ -228,9 +229,7 @@
                         <div class="col-span-12 lg:col-span-5">
                             <label class="block mb-1 text-sm font-semibold text-slate-700">Search product / barcode
                                 <span class="text-slate-500 text-xs font-normal">(Enter to add)</span></label>
-                            <div class="flex"><span
-                                    class="h-10 w-11 rounded-l-xl border border-r-0 border-slate-300 bg-slate-50 flex items-center justify-center text-slate-500">🔍</span><input
-                                    id="inpSearch" class="pos-input rounded-l-none w-full"
+                            <div class="flex"><input id="inpSearch" class="pos-input w-full"
                                     placeholder="Type name / scan barcode" autocomplete="off" autofocus></div>
                             <div id="searchDropdown"
                                 class="hidden absolute z-[2000] left-0 right-0 top-[72px] bg-white border border-slate-200 rounded-xl mt-1 max-h-[280px] overflow-auto shadow-2xl scroll-slim">

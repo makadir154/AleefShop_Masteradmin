@@ -5,12 +5,141 @@ namespace App\Http\Controllers\StorePanel;
 use App\StorePanel\Helpers\storeConfigHelper;
 use App\Models\StorePanel\PosRegister;
 use App\Models\StorePanel\PosRegisterSession;
+use App\Models\StorePanel\Sale;
+use App\Models\StorePanel\RestaurantOrder;
+use App\Models\StorePanel\AccountTransaction;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
 use Illuminate\Support\Facades\Schema;
 
 class PosRegisterController extends Controller
 {
+    public function start(Request $request)
+    {
+        $storeId = $this->currentStoreId();
+        $target = $this->posTarget();
+        $posQuery = array_filter([
+            'online_order_id' => (int) $request->query('online_order_id', 0) ?: null,
+            'edit' => (int) $request->query('edit', 0) ?: null,
+        ]);
+
+        $registers = PosRegister::query()
+            ->with('openSession')
+            ->where('store_id', $storeId)
+            ->where('status', 'active')
+            ->orderBy('name')
+            ->get(['id', 'name', 'location']);
+
+        $actorSessions = $this->currentActorSessions($storeId);
+        $requestedSessionId = max(0, (int) $request->query('register_session_id', 0));
+        $openSession = $requestedSessionId > 0
+            ? $actorSessions->firstWhere('id', $requestedSessionId)
+            : ($registers->count() === 1 ? $actorSessions->first() : null);
+        $selectionMode = $registers->count() > 1 && ! ($request->boolean('manage') && $openSession);
+
+        if (! $selectionMode && $openSession && ! $request->boolean('manage')) {
+            return redirect()->route($target['route'], array_merge($posQuery, [
+                'register_session_id' => $openSession->id,
+            ]));
+        }
+
+        return view('store-panel::pos_registers.start', [
+            'registers' => $registers,
+            'openSession' => $openSession?->load('register:id,name,location'),
+            'ownedSessionIds' => $actorSessions->pluck('id')->map(fn ($id) => (int) $id)->all(),
+            'selectionMode' => $selectionMode,
+            'posRoute' => $target['route'],
+            'posLabel' => $target['label'],
+            'moduleTarget' => $target['target'],
+            'posQuery' => $posQuery,
+        ]);
+    }
+
+    public function sessionReport(Request $request, PosRegisterSession $session)
+    {
+        $storeId = $this->currentStoreId();
+        abort_unless((int) $session->store_id === $storeId, 404);
+        $session->load('register:id,name,location');
+
+        $sales = Sale::query()
+            ->with([
+                'customer:id,f_name,l_name,name,phone',
+                'payments.account.method',
+                'payments.paymentMethod:id,name,code,type',
+            ])
+            ->where('store_id', $storeId)
+            ->where('pos_register_session_id', $session->id)
+            ->orderBy('id')
+            ->get();
+
+        $restaurantOrders = collect();
+        if (Schema::hasTable('restaurant_orders')
+            && Schema::hasColumn('restaurant_orders', 'pos_register_session_id')) {
+            $restaurantOrders = RestaurantOrder::query()
+                ->with(['customer:id,f_name,l_name,name,phone'])
+                ->where('store_id', $storeId)
+                ->where('pos_register_session_id', $session->id)
+                ->orderBy('id')
+                ->get();
+        }
+
+        $accountTotals = [];
+        foreach ($sales as $sale) {
+            foreach ($sale->payments as $payment) {
+                $account = $payment->account;
+                $method = $payment->paymentMethod;
+                $key = (int) ($payment->account_id ?: 0);
+                $accountTotals[$key] ??= [
+                    'name' => $account?->name ?: ($method?->name ?: 'Unassigned Account'),
+                    'type' => $account?->method?->type ?: ($method?->type ?: ($account?->type ?: 'other')),
+                    'received' => 0.0,
+                    'current_balance' => (float) ($account?->current_balance ?? 0),
+                ];
+                $accountTotals[$key]['received'] += (float) $payment->amount;
+            }
+        }
+        $accountTransactions = collect();
+        if (Schema::hasTable('store_account_transactions')
+            && Schema::hasColumn('store_account_transactions', 'pos_register_session_id')) {
+            $accountTransactions = AccountTransaction::query()
+                ->with('account:id,name,type,current_balance')
+                ->where('store_id', $storeId)
+                ->where('pos_register_session_id', $session->id)
+                ->orderBy('id')
+                ->get();
+        }
+        foreach ($accountTransactions as $transaction) {
+            if ((string) $transaction->reference_table !== 'restaurant_orders'
+                || (string) $transaction->dc !== 'credit') {
+                continue;
+            }
+            $account = $transaction->account;
+            $key = (int) ($transaction->account_id ?: 0);
+            $accountTotals[$key] ??= [
+                'name' => $account?->name ?: 'Unassigned Account',
+                'type' => $account?->type ?: 'other',
+                'received' => 0.0,
+                'current_balance' => (float) ($account?->current_balance ?? 0),
+            ];
+            $accountTotals[$key]['received'] += (float) $transaction->amount;
+        }
+
+        $actorMaps = $this->actorMaps(collect([$session]));
+        $printMode = $request->routeIs('store-panel.pos-register-flow.report.print');
+
+        if ($printMode) {
+            return view('store-panel::pos_registers.session_report_print', compact(
+                'session', 'sales', 'restaurantOrders', 'accountTotals',
+                'accountTransactions', 'actorMaps'
+            ));
+        }
+
+        return view('store-panel::pos_registers.session_report', compact(
+            'session', 'sales', 'restaurantOrders', 'accountTotals',
+            'accountTransactions', 'actorMaps', 'printMode'
+        ));
+    }
+
     public function index()
     {
         return view('store-panel::pos_registers.index');
@@ -271,6 +400,34 @@ class PosRegisterController extends Controller
         abort_if(! $storeId, 403, 'No store assigned to this vendor.');
 
         return (int) $storeId;
+    }
+
+    private function currentActorSession(int $storeId): ?PosRegisterSession
+    {
+        return $this->currentActorSessions($storeId)->first();
+    }
+
+    private function currentActorSessions(int $storeId)
+    {
+        $query = PosRegisterSession::query()
+            ->where('store_id', $storeId)
+            ->where('opened_by', (int) storeConfigHelper::actorId())
+            ->where('status', 'open');
+
+        if (Schema::hasColumn('pos_register_sessions', 'opened_by_type')) {
+            $query->where('opened_by_type', (string) storeConfigHelper::authType());
+        }
+
+        return $query->latest('id')->get();
+    }
+
+    private function posTarget(): array
+    {
+        return match (strtolower((string) storeConfigHelper::moduleType())) {
+            'pharmacy' => ['target' => 'pharmacy', 'route' => 'store-panel.pharmacy.pos', 'label' => 'Pharmacy POS'],
+            'restaurant' => ['target' => 'restaurant', 'route' => 'store-panel.restaurant.pos.order', 'label' => 'Restaurant POS'],
+            default => ['target' => 'retail', 'route' => 'store-panel.pos.index', 'label' => 'POS'],
+        };
     }
 
     private function ensureOwnRegister(PosRegister $posRegister, int $storeId): void

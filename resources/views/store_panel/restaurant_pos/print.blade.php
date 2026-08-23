@@ -87,6 +87,9 @@
     <div class="row b mt">
         <span>Total</span><span>{{ number_format((float) $order->total, 2) }}</span>
     </div>
+    @if (($order->prepaid_amount ?? 0) > 0)
+        <div class="row"><span>Online Prepaid</span><span>{{ number_format((float) $order->prepaid_amount, 2) }}</span></div>
+    @endif
     <div class="row"><span>Paid</span><span>{{ number_format((float) $order->paid_amount, 2) }}</span></div>
     <div class="row"><span>Due</span><span>{{ number_format((float) $order->due_amount, 2) }}</span></div>
     @if ($order->payment_method)

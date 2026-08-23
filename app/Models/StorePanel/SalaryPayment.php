@@ -16,6 +16,11 @@ class SalaryPayment extends StoreScopedModel
         'created_by'
     ];
 
+    protected $casts = [
+        'payment_date' => 'date',
+        'total_amount' => 'decimal:2',
+    ];
+
     public function sheet()
     {
         return $this->belongsTo(SalarySheet::class, 'salary_sheet_id');

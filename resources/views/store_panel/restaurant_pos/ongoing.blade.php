@@ -8,119 +8,81 @@
     <script src="https://cdn.tailwindcss.com"></script>
     <link rel="stylesheet" href="{{ asset('store-panel/assets/standalone-theme.css') }}">
     <style>
-        :root{--p:#107980;--pd:#0d665d;--bg:#f4f7fb;--line:#d7dee8;--text:#0f172a;--muted:#64748b}
-        *{box-sizing:border-box}html,body{margin:0;min-height:100%;background:var(--bg);font-family:Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif;color:var(--text);font-size:13px}.r-wrap{min-height:100vh;padding:10px}.r-topnav{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px}.r-topnav a{text-decoration:none;color:#334155;border:1px solid var(--line);background:#fff;border-radius:8px;padding:6px 11px;font-weight:800;min-height:30px;display:inline-flex;align-items:center}.r-topnav a.active{background:var(--p);border-color:var(--p);color:#fff}.r-card{background:#fff;border:1px solid var(--line);border-radius:10px;box-shadow:0 4px 14px rgba(15,23,42,.04)}.r-toolbar{display:grid;grid-template-columns:minmax(220px,1fr) 150px 150px auto;gap:7px;align-items:end;padding:9px 10px;margin-bottom:8px}.r-title{font-size:19px;font-weight:900;letter-spacing:-.02em}.r-sub{font-size:12px;color:var(--muted);font-weight:650}.r-label{display:block;margin-bottom:3px;font-size:12px;font-weight:800;color:#475569}.r-in{height:30px;border:1px solid var(--line);border-radius:6px;padding:0 8px;width:100%;background:#fff;font:700 12px Inter,system-ui;outline:0}.r-in:focus{border-color:var(--p);box-shadow:0 0 0 2px rgba(16,121,128,.12)}.r-btn{height:30px;border-radius:6px;border:1px solid var(--p);background:var(--p);color:#fff;padding:0 10px;font:800 12px/1 Inter,system-ui;display:inline-flex;align-items:center;justify-content:center;gap:5px}.r-btn:hover{background:var(--pd);border-color:var(--pd)}.r-btn-light{background:#fff;color:#334155;border-color:var(--line)}.r-btn-light:hover{background:#f8fafc;color:#0f172a;border-color:#cbd5e1}.r-btn-d{background:#fff1f2;color:#b91c1c;border-color:#fecaca}.r-btn-d:hover{background:#ffe4e6;color:#991b1b;border-color:#fca5a5}.badge{display:inline-flex;border:1px solid var(--line);border-radius:999px;padding:3px 7px;font-size:12px;font-weight:800}.b-green{background:#ecfdf5;color:#047857;border-color:#bbf7d0}.b-blue{background:#eff6ff;color:#1d4ed8;border-color:#bfdbfe}.b-warn{background:#fffbeb;color:#b45309;border-color:#fde68a}.grand{background:#0f172a;color:#fff;border-radius:8px;padding:8px 10px;display:flex;justify-content:space-between;font-weight:900;font-size:14px}.order-row{border:1px solid var(--line);border-radius:8px;padding:8px;background:#fff}.loading,.empty,.error{grid-column:1/-1;padding:28px 12px;text-align:center;background:#fff;border:1px solid var(--line);border-radius:10px;color:var(--muted)}.error{color:#b91c1c;background:#fff7f7;border-color:#fecaca}#cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(330px,1fr));gap:8px}.count-pill{border:1px solid var(--line);background:#f8fafc;border-radius:999px;padding:4px 8px;font-weight:800;color:#475569;white-space:nowrap}.modal{position:fixed;inset:0;background:rgba(15,23,42,.48);display:none;z-index:9999;padding:24px}.modal.show{display:flex;align-items:flex-start;justify-content:center}.modal-box{width:min(520px,96vw);background:#fff;border:1px solid var(--line);border-radius:10px;padding:12px;box-shadow:0 24px 80px rgba(15,23,42,.25)}.point-box{border:1px solid rgba(16,121,128,.24);background:rgba(16,121,128,.06);border-radius:8px;padding:8px}.toast{position:fixed;right:12px;top:12px;z-index:10000;background:var(--p);color:#fff;padding:8px 10px;border-radius:7px;font-weight:800;box-shadow:0 12px 30px rgba(15,23,42,.2)}
-        @media(max-width:900px){.r-toolbar{grid-template-columns:1fr 1fr}.r-toolbar .search-block{grid-column:1/-1}}@media(max-width:560px){.r-toolbar{grid-template-columns:1fr}#cards{grid-template-columns:1fr}}
+        :root{--p:#107980;--pd:#0d665d;--soft:#f0fdfa;--bg:#f4f7fb;--line:#d7dee8;--text:#0f172a;--muted:#64748b}
+        *{box-sizing:border-box}html,body{margin:0;min-height:100%;background:var(--bg);font-family:Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif;color:var(--text);font-size:13px}.r-wrap{min-height:100vh;padding:10px}.r-topnav{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px}.r-topnav a{text-decoration:none;color:#334155;border:1px solid var(--line);background:#fff;border-radius:8px;padding:6px 11px;font-weight:800;min-height:30px;display:inline-flex;align-items:center}.r-topnav a.active{background:var(--p);border-color:var(--p);color:#fff}.r-card{background:#fff;border:1px solid var(--line);border-radius:10px;box-shadow:0 4px 14px rgba(15,23,42,.04)}.r-toolbar{display:grid;grid-template-columns:minmax(220px,1fr) 150px 150px auto;gap:7px;align-items:end;padding:9px 10px;margin-bottom:8px}.r-title{font-size:19px;font-weight:900;letter-spacing:-.02em}.r-title-sm{font-size:14px;font-weight:900}.r-sub{font-size:12px;color:var(--muted);font-weight:650}.r-label{display:block;margin-bottom:3px;font-size:12px;font-weight:800;color:#475569}.r-in{height:30px;border:1px solid var(--line);border-radius:6px;padding:0 8px;width:100%;background:#fff;font:700 12px Inter,system-ui;outline:0}.r-in:focus{border-color:var(--p);box-shadow:0 0 0 2px rgba(16,121,128,.12)}.r-btn{height:30px;border-radius:6px;border:1px solid var(--p);background:var(--p);color:#fff;padding:0 10px;font:800 12px/1 Inter,system-ui;display:inline-flex;align-items:center;justify-content:center;gap:5px}.r-btn:hover{background:var(--pd);border-color:var(--pd)}.r-btn-light{background:#fff;color:#334155;border-color:var(--line)}.r-btn-d{background:#fff1f2;color:#b91c1c;border-color:#fecaca}.badge{display:inline-flex;border:1px solid var(--line);border-radius:999px;padding:3px 7px;font-size:12px;font-weight:800}.b-green{background:#ecfdf5;color:#047857;border-color:#bbf7d0}.b-blue{background:#eff6ff;color:#1d4ed8;border-color:#bfdbfe}.b-warn{background:#fffbeb;color:#b45309;border-color:#fde68a}.grand{background:#0f172a;color:#fff;border-radius:8px;padding:8px 10px;display:flex;justify-content:space-between;font-weight:900;font-size:14px}.loading,.empty,.error{grid-column:1/-1;padding:28px 12px;text-align:center;background:#fff;border:1px solid var(--line);border-radius:10px;color:var(--muted)}.error{color:#b91c1c;background:#fff7f7;border-color:#fecaca}#cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(330px,1fr));gap:8px}.count-pill{border:1px solid var(--line);background:#f8fafc;border-radius:999px;padding:4px 8px;font-weight:800;color:#475569;white-space:nowrap}
+        .modal{position:fixed;inset:0;background:rgba(0,0,0,.45);display:none;z-index:9999}.modal.show{display:block}.modal-box{background:#fff;border-radius:20px;border:1px solid var(--line);width:min(980px,96vw);margin:34px auto;padding:18px;box-shadow:0 30px 80px rgba(0,0,0,.25)}.payment-grid{display:grid;grid-template-columns:1.05fr 1fr .9fr;gap:12px;align-items:start}.payment-column{border:1px solid var(--line);border-radius:15px;padding:12px;background:#fff;min-height:100%}.payment-summary{display:grid;grid-template-columns:1fr auto;gap:8px 14px;font-size:12px}.payment-summary b{text-align:right;font-variant-numeric:tabular-nums}.payment-summary .total{padding-top:8px;border-top:1px solid var(--line);font-size:15px;font-weight:950;color:var(--p)}.point-box{border:1px solid #99f6e4;background:rgba(0,134,143,.06);border-radius:14px;padding:10px}.toast{position:fixed;right:18px;top:18px;z-index:10000;background:var(--p);color:#fff;padding:12px 14px;border-radius:12px;font-weight:900;box-shadow:0 18px 40px rgba(15,23,42,.18)}
+        @media(max-width:900px){.r-toolbar{grid-template-columns:1fr 1fr}.r-toolbar .search-block{grid-column:1/-1}.payment-grid{grid-template-columns:1fr}.modal-box{margin:12px auto;max-height:calc(100dvh - 24px);overflow:auto}}@media(max-width:560px){.r-toolbar{grid-template-columns:1fr}#cards{grid-template-columns:1fr}}
     </style>
 </head>
 <body>
 <div class="r-wrap">
     @include('store-panel::restaurant_pos.nav')
-
     <section class="r-card r-toolbar">
-        <div class="search-block">
-            <div class="r-title">Ongoing Orders</div>
-            <div class="r-sub">{{ $restaurantStore->name ?? 'Restaurant' }} · live running, kitchen and served orders</div>
-            <input id="search" class="r-in mt-1" placeholder="Search order / customer / phone">
-        </div>
+        <div class="search-block"><div class="r-title">Ongoing Orders</div><div class="r-sub">{{ $restaurantStore->name ?? 'Restaurant' }} · live running, kitchen and served orders</div><input id="search" class="r-in mt-1" placeholder="Search order / customer / phone"></div>
         <div><label class="r-label">Status</label><select id="statusFilter" class="r-in"><option value="">All Open</option><option value="running">Running</option><option value="sent_to_kitchen">Sent to Kitchen</option><option value="preparing">Preparing</option><option value="ready">Ready</option><option value="served">Served</option></select></div>
         <div><label class="r-label">Order Type</label><select id="typeFilter" class="r-in"><option value="">All Types</option><option value="dine_in">Dine In</option><option value="takeaway">Takeaway</option><option value="delivery">Delivery</option><option value="online_order">Online Order</option></select></div>
         <div class="flex items-center gap-2"><span id="orderCount" class="count-pill">0 orders</span><button id="refresh" type="button" class="r-btn">Refresh</button></div>
     </section>
-
     <div id="cards"><div class="loading">Loading ongoing orders…</div></div>
 </div>
 
 <div id="payModal" class="modal">
     <div class="modal-box">
-        <div class="flex justify-between items-center gap-2 mb-2">
-            <div><div class="r-title">Order Payment</div><div class="r-sub">Complete or partially settle this restaurant order</div></div>
-            <button type="button" class="r-btn r-btn-light" id="closePay">Close</button>
+        <div class="flex justify-between items-center mb-3"><div><div class="r-title">Restaurant POS Payment</div><div class="r-sub">Customer points, payment account and final confirmation</div></div><button class="r-btn" id="closePay" type="button">✕</button></div>
+        <input type="hidden" id="payOrderId"><input type="hidden" id="payDue">
+        <div class="payment-grid">
+            <section class="payment-column">
+                <div class="r-title-sm">Selected Customer</div>
+                <div class="mt-2 rounded-xl border border-slate-200 bg-slate-50 p-3"><div id="payCustomerName" class="font-black">Walk-in Customer</div><div id="payCustomerContact" class="r-sub mt-1">No customer selected</div><div class="grid grid-cols-2 gap-2 mt-3"><div class="bg-white border rounded-xl p-2"><div class="r-sub">Available Points</div><b id="payPointBalance" class="text-[var(--p)]">0.000</b></div><div class="bg-white border rounded-xl p-2"><div class="r-sub">Point Value</div><b id="payPointValue" class="text-[var(--p)]">@storeCurrency()0.00</b></div></div></div>
+                <div class="point-box mt-3"><label class="inline-flex items-center gap-2 font-black text-[var(--p)]"><input type="checkbox" id="usePoints"> Use customer point wallet</label><label class="r-label mt-3">Points to Redeem</label><div class="grid grid-cols-12 gap-2"><div class="col-span-8"><input id="redeemPoints" class="r-in text-right" type="number" min="0" step="1" value="0" disabled></div><div class="col-span-4"><button id="maxPoints" class="r-btn w-full" type="button" disabled>Maximum</button></div></div><div class="r-sub mt-2">Point discount: <b id="pointDiscountTxt">@storeCurrency()0.00</b></div></div>
+            </section>
+            <section class="payment-column">
+                <div class="r-title-sm">Payment Account</div><div class="r-sub mb-3">Select a cash, bank or mobile bank account</div><label class="r-label">Account</label>
+                <input id="accountSearch" class="r-in mb-3" list="paymentAccountOptions" placeholder="Type or select an account" autocomplete="off" value="{{ $accounts->first()?->name }}{{ $accounts->first()?->account_no ? ' — '.$accounts->first()->account_no : '' }}{{ $accounts->first()?->provider ? ' • '.$accounts->first()->provider : '' }}" data-default-value="{{ $accounts->first()?->name }}{{ $accounts->first()?->account_no ? ' — '.$accounts->first()->account_no : '' }}{{ $accounts->first()?->provider ? ' • '.$accounts->first()->provider : '' }}">
+                <datalist id="paymentAccountOptions">@foreach($accounts as $account)<option value="{{ $account->name }}{{ $account->account_no ? ' — '.$account->account_no : '' }}{{ $account->provider ? ' • '.$account->provider : '' }}" data-id="{{ $account->id }}"></option>@endforeach</datalist>
+                <input id="account_id" type="hidden" value="{{ $accounts->first()?->id }}" data-default-id="{{ $accounts->first()?->id }}">
+                <label class="r-label">Account Paid</label><input id="paid_amount" class="r-in mb-3 text-right" type="number" min="0" step="0.01"><label class="r-label">Reference</label><input id="payment_reference" class="r-in" placeholder="Transaction / reference number"><div class="r-sub mt-3">For point-only payment, selecting an account is not required.</div>
+            </section>
+            <section class="payment-column bg-slate-50">
+                <div class="r-title-sm">Final Summary</div><div class="payment-summary mt-4"><span>Grand Total</span><b id="payGrandTotal">@storeCurrency()0.00</b><span>Previously Paid</span><b id="payPreviousPaid">@storeCurrency()0.00</b><span>Due Before Payment</span><b id="payDueText">@storeCurrency()0.00</b><span>Point Wallet</span><b id="payPointDiscount">@storeCurrency()0.00</b><span>Account Paid</span><b id="payAccountPaid">@storeCurrency()0.00</b><span>Change</span><b id="payChange">@storeCurrency()0.00</b><span class="total">Remaining Due</span><b id="payRemainingDue" class="total">@storeCurrency()0.00</b><span class="total">Payable</span><b id="payableTxt" class="total">@storeCurrency()0.00</b></div>
+                <button id="confirmPay" class="r-btn w-full mt-5" type="button">Confirm & Save</button><button id="cancelPay" type="button" class="r-btn w-full mt-2">Cancel</button>
+            </section>
         </div>
-        <input type="hidden" id="payOrderId">
-        <div id="payCustomerBox" class="point-box mb-2">
-            <div class="font-black" id="payCustomerName">Walk-in Customer</div>
-            <div class="r-sub" id="payCustomerMeta">No user selected</div>
-        </div>
-        <div class="grid grid-cols-2 gap-2 mb-2">
-            <div><label class="r-label">Due Amount</label><input id="payDue" class="r-in" readonly></div>
-            <div><label class="r-label">Available Points</label><input id="payPointBalance" class="r-in" readonly></div>
-        </div>
-        <div class="point-box mb-2">
-            <label class="inline-flex items-center gap-2 font-black text-[var(--p)]"><input type="checkbox" id="usePoints"> Use point wallet</label>
-            <div class="grid grid-cols-12 gap-2 mt-2"><div class="col-span-8"><input id="redeemPoints" class="r-in" type="number" min="0" step="1" value="0" disabled></div><div class="col-span-4"><button id="maxPoints" type="button" class="r-btn r-btn-light w-full" disabled>Max</button></div></div>
-            <div class="r-sub mt-1">Point discount: <b id="pointDiscountTxt">@storeCurrency()0.00</b> · Payable: <b id="payableTxt">@storeCurrency()0.00</b></div>
-        </div>
-        <label class="r-label">Paid Amount</label><input id="paid_amount" class="r-in mb-2" type="number" min="0" step="0.01">
-        <label class="r-label">Payment Account</label><input id="accountSearch" class="r-in mb-2" placeholder="Search cash / bank / mobile bank account"><select id="account_id" class="r-in mb-2"><option value="">Select account</option>@foreach($accounts as $a)<option value="{{ $a->id }}">{{ $a->name }}{{ $a->account_no ? ' — '.$a->account_no : '' }}{{ $a->provider ? ' • '.$a->provider : '' }}</option>@endforeach</select>
-        <label class="r-label">Reference</label><input id="payment_reference" class="r-in mb-3" placeholder="Transaction reference optional">
-        <button id="confirmPay" type="button" class="r-btn w-full">Confirm Payment & Print</button>
     </div>
 </div>
 
 <script>
-const CSRF = document.querySelector('meta[name="csrf-token"]')?.content || '';
-const ENDPOINT = @json(route('store-panel.restaurant.pos.ongoing.orders'));
-const ORDER_URL = @json(url('/store-erp/restaurant-pos/orders'));
-const EDIT_URL = @json(route('store-panel.restaurant.pos.order'));
-const POINT_RATE = {{ $pointRate ?? 100 }};
-let payOrder = null;
-let timer = null;
-let loading = false;
+const CSRF=document.querySelector('meta[name="csrf-token"]')?.content||'';
+const ENDPOINT=@json(route('store-panel.restaurant.pos.ongoing.orders'));
+const ORDER_URL=@json(url('/store-erp/restaurant-pos/orders'));
+const EDIT_URL=@json(route('store-panel.restaurant.pos.order'));
+const REGISTER_START_URL=@json(route('store-panel.pos-register-flow.start'));
+const POINT_RATE={{ $pointRate ?? 100 }};
+const REGISTER_SESSION_ID=Number(@json($openRegisterSession?->id));
+let payOrder=null,timer=null,loading=false;
 
 function money(n){return Number(n||0).toFixed(2)}
 function taka(n){return '@storeCurrency()'+money(n)}
-function toast(message){const d=document.createElement('div');d.className='toast';d.textContent=message;document.body.appendChild(d);setTimeout(()=>d.remove(),2500)}
+function toast(message){const node=document.createElement('div');node.className='toast';node.textContent=message;document.body.appendChild(node);setTimeout(()=>node.remove(),2600)}
 function errorText(data,fallback='Request failed'){if(data?.message)return data.message;if(data?.errors){const first=Object.values(data.errors)[0];if(Array.isArray(first)&&first[0])return first[0]}return fallback}
 
 async function loadOrders(){
     if(loading)return;loading=true;refresh.disabled=true;
-    try{
-        const url=new URL(ENDPOINT,window.location.origin);
-        if(search.value.trim())url.searchParams.set('q',search.value.trim());
-        if(statusFilter.value)url.searchParams.set('status',statusFilter.value);
-        if(typeFilter.value)url.searchParams.set('order_type',typeFilter.value);
-        const response=await fetch(url,{headers:{'Accept':'application/json','X-Requested-With':'XMLHttpRequest'},credentials:'same-origin'});
-        const data=await response.json().catch(()=>({}));
-        if(!response.ok||!data.ok)throw new Error(errorText(data,'Failed to load ongoing orders.'));
-        cards.innerHTML=data.html||'<div class="empty">No ongoing orders.</div>';
-        orderCount.textContent=`${Number(data.total||0)} order${Number(data.total||0)===1?'':'s'}`;
-    }catch(error){cards.innerHTML=`<div class="error">${String(error.message||'Failed to load ongoing orders.')}</div>`;orderCount.textContent='Load failed'}
-    finally{loading=false;refresh.disabled=false}
+    try{const url=new URL(ENDPOINT,window.location.origin);if(search.value.trim())url.searchParams.set('q',search.value.trim());if(statusFilter.value)url.searchParams.set('status',statusFilter.value);if(typeFilter.value)url.searchParams.set('order_type',typeFilter.value);const response=await fetch(url,{headers:{Accept:'application/json','X-Requested-With':'XMLHttpRequest'},credentials:'same-origin'});const data=await response.json().catch(()=>({}));if(!response.ok||!data.ok)throw new Error(errorText(data,'Failed to load ongoing orders.'));cards.innerHTML=data.html||'<div class="empty">No ongoing orders.</div>';orderCount.textContent=`${Number(data.total||0)} order${Number(data.total||0)===1?'':'s'}`}
+    catch(error){cards.innerHTML=`<div class="error">${String(error.message||'Failed to load ongoing orders.')}</div>`;orderCount.textContent='Load failed'}finally{loading=false;refresh.disabled=false}
 }
 
-search.addEventListener('input',()=>{clearTimeout(timer);timer=setTimeout(loadOrders,220)});
-statusFilter.addEventListener('change',loadOrders);typeFilter.addEventListener('change',loadOrders);refresh.addEventListener('click',loadOrders);
+function pointCalc(){const due=Number(payDue.value||0),balance=payOrder?.customer?.point_balance||0,points=usePoints.checked?Math.min(Number(redeemPoints.value||0),balance,Math.floor(due*POINT_RATE)):0,discount=points/POINT_RATE,payable=Math.max(0,due-discount),tendered=Math.max(0,Number(paid_amount.value||0)),accountPaid=Math.min(tendered,payable),change=Math.max(0,tendered-payable),remaining=Math.max(0,payable-accountPaid);pointDiscountTxt.textContent=taka(discount);payableTxt.textContent=taka(payable);payPointDiscount.textContent='- '+taka(discount);payAccountPaid.textContent=taka(accountPaid);payChange.textContent=taka(change);payRemainingDue.textContent=taka(remaining);return{points,discount,payable,accountPaid,change,remaining}}
+function syncPaymentAccount(){const match=Array.from(paymentAccountOptions.options).find(option=>option.value===accountSearch.value.trim());account_id.value=match?String(match.dataset.id||''):''}
+function openPayment(order){if(Number(order.due_amount||0)<=0){toast('This order is already fully paid.');loadOrders();return}payOrder=order;payOrderId.value=order.id;payDue.value=money(order.due_amount);payCustomerName.textContent=order.customer?.display_name||order.customer_name||'Walk-in Customer';payCustomerContact.textContent=order.customer?([order.customer.phone,order.customer.email].filter(Boolean).join(' • ')||'Customer selected'):(order.customer_phone||'No customer selected');payPointBalance.textContent=order.customer?Number(order.customer.point_balance||0).toFixed(3):'0.000';payPointValue.textContent=taka(order.customer?.point_value||0);payGrandTotal.textContent=taka(order.total||0);payPreviousPaid.textContent=taka(order.paid_amount||0);payDueText.textContent=taka(order.due_amount||0);usePoints.checked=false;usePoints.disabled=!order.customer||Number(order.customer.point_balance||0)<=0;redeemPoints.value=0;redeemPoints.disabled=true;maxPoints.disabled=true;paid_amount.value=money(order.due_amount);payment_reference.value='';accountSearch.value=accountSearch.dataset.defaultValue||'';account_id.value=account_id.dataset.defaultId||'';syncPaymentAccount();pointCalc();payModal.classList.add('show')}
 
-document.addEventListener('click',async event=>{
-    const edit=event.target.closest('[data-edit-order]');
-    if(edit){window.location.href=EDIT_URL+'?edit='+encodeURIComponent(edit.dataset.editOrder);return}
+search.addEventListener('input',()=>{clearTimeout(timer);timer=setTimeout(loadOrders,220)});statusFilter.addEventListener('change',loadOrders);typeFilter.addEventListener('change',loadOrders);refresh.addEventListener('click',loadOrders);
+document.addEventListener('click',async event=>{const edit=event.target.closest('[data-edit-order]');if(edit){const url=new URL(EDIT_URL,window.location.origin);url.searchParams.set('edit',edit.dataset.editOrder);if(REGISTER_SESSION_ID)url.searchParams.set('register_session_id',REGISTER_SESSION_ID);window.location.href=url.toString();return}const cancel=event.target.closest('[data-delete-order]');if(cancel){if(!confirm('Cancel this restaurant order?'))return;const response=await fetch(`${ORDER_URL}/${cancel.dataset.deleteOrder}`,{method:'DELETE',headers:{'X-CSRF-TOKEN':CSRF,Accept:'application/json','X-Requested-With':'XMLHttpRequest'},credentials:'same-origin'});const data=await response.json().catch(()=>({}));if(!response.ok||!data.ok){toast(errorText(data,'Could not cancel order.'));return}localStorage.setItem('restaurant-order-updated',String(Date.now()));toast(data.message||'Order cancelled');loadOrders();return}const pay=event.target.closest('[data-pay-order]');if(pay){if(!REGISTER_SESSION_ID){window.location.assign(REGISTER_START_URL);return}const response=await fetch(`${ORDER_URL}/${pay.dataset.payOrder}`,{headers:{Accept:'application/json','X-Requested-With':'XMLHttpRequest'},credentials:'same-origin'});const data=await response.json().catch(()=>({}));if(!response.ok||!data.ok){toast(errorText(data,'Could not load order.'));return}openPayment(data.order)}});
 
-    const cancel=event.target.closest('[data-delete-order]');
-    if(cancel){
-        if(!confirm('Cancel this restaurant order?'))return;
-        const response=await fetch(`${ORDER_URL}/${cancel.dataset.deleteOrder}`,{method:'DELETE',headers:{'X-CSRF-TOKEN':CSRF,'Accept':'application/json','X-Requested-With':'XMLHttpRequest'},credentials:'same-origin'});
-        const data=await response.json().catch(()=>({}));
-        if(!response.ok||!data.ok){toast(errorText(data,'Could not cancel order.'));return}
-        toast(data.message||'Order cancelled');loadOrders();return;
-    }
-
-    const pay=event.target.closest('[data-pay-order]');
-    if(pay){
-        const response=await fetch(`${ORDER_URL}/${pay.dataset.payOrder}`,{headers:{'Accept':'application/json','X-Requested-With':'XMLHttpRequest'},credentials:'same-origin'});
-        const data=await response.json().catch(()=>({}));
-        if(!response.ok||!data.ok){toast(errorText(data,'Could not load order.'));return}
-        openPayment(data.order);
-    }
-});
-
-function pointCalc(){const due=Number(payDue.value||0);const bal=payOrder?.customer?.point_balance||0;const use=usePoints.checked?Math.min(Number(redeemPoints.value||0),bal,Math.floor(due*POINT_RATE)):0;const discount=use/POINT_RATE;const payable=Math.max(0,due-discount);pointDiscountTxt.textContent=taka(discount);payableTxt.textContent=taka(payable);if(Number(paid_amount.value||0)>payable)paid_amount.value=payable.toFixed(2);return{points:use,discount,payable}}
-function openPayment(order){payOrder=order;payOrderId.value=order.id;payDue.value=money(order.due_amount);payCustomerName.textContent=order.customer?order.customer.display_name:(order.customer_name||'Walk-in Customer');payCustomerMeta.textContent=order.customer?([order.customer.phone,order.customer.email].filter(Boolean).join(' • ')||'No contact'):(order.customer_phone||'No user selected');payPointBalance.value=order.customer?Number(order.customer.point_balance||0).toFixed(3):'0';usePoints.checked=false;redeemPoints.value=0;redeemPoints.disabled=true;maxPoints.disabled=true;paid_amount.value=money(order.due_amount);payment_reference.value='';pointCalc();payModal.classList.add('show')}
-accountSearch.addEventListener('input',()=>{const q=accountSearch.value.trim().toLowerCase();Array.from(account_id.options).forEach((opt,index)=>{if(index===0)return;opt.hidden=q!==''&&!opt.textContent.toLowerCase().includes(q)})});
-closePay.addEventListener('click',()=>payModal.classList.remove('show'));usePoints.addEventListener('change',()=>{redeemPoints.disabled=!usePoints.checked;maxPoints.disabled=!usePoints.checked;pointCalc()});redeemPoints.addEventListener('input',pointCalc);maxPoints.addEventListener('click',()=>{const due=Number(payDue.value||0),bal=payOrder?.customer?.point_balance||0;redeemPoints.value=Math.min(bal,Math.floor(due*POINT_RATE));pointCalc()});
-confirmPay.addEventListener('click',async()=>{const p=pointCalc();confirmPay.disabled=true;try{const response=await fetch(`${ORDER_URL}/${payOrderId.value}/pay`,{method:'POST',headers:{'Content-Type':'application/json','X-CSRF-TOKEN':CSRF,'Accept':'application/json','X-Requested-With':'XMLHttpRequest'},credentials:'same-origin',body:JSON.stringify({paid_amount:paid_amount.value,account_id:account_id.value||null,payment_reference:payment_reference.value,point_redeemed:p.points,point_discount_amount:p.discount})});const data=await response.json().catch(()=>({}));if(!response.ok||!data.ok)throw new Error(errorText(data,'Payment failed'));if(data.print_url)window.open(data.print_url,'_blank');payModal.classList.remove('show');toast(data.message||'Payment saved');loadOrders()}catch(error){toast(error.message||'Payment failed')}finally{confirmPay.disabled=false}});
-
-loadOrders();setInterval(loadOrders,30000);
+accountSearch.addEventListener('input',syncPaymentAccount);accountSearch.addEventListener('change',syncPaymentAccount);closePay.addEventListener('click',()=>payModal.classList.remove('show'));cancelPay.addEventListener('click',()=>payModal.classList.remove('show'));usePoints.addEventListener('change',()=>{redeemPoints.disabled=!usePoints.checked;maxPoints.disabled=!usePoints.checked;pointCalc()});redeemPoints.addEventListener('input',pointCalc);paid_amount.addEventListener('input',pointCalc);maxPoints.addEventListener('click',()=>{const due=Number(payDue.value||0),balance=payOrder?.customer?.point_balance||0;redeemPoints.value=Math.min(balance,Math.floor(due*POINT_RATE));pointCalc()});
+confirmPay.addEventListener('click',async()=>{const calculation=pointCalc();syncPaymentAccount();if(calculation.accountPaid>0&&!account_id.value){toast('Select a valid payment account.');accountSearch.focus();return}confirmPay.disabled=true;try{const response=await fetch(`${ORDER_URL}/${payOrderId.value}/pay`,{method:'POST',headers:{'Content-Type':'application/json','X-CSRF-TOKEN':CSRF,Accept:'application/json','X-Requested-With':'XMLHttpRequest'},credentials:'same-origin',body:JSON.stringify({register_session_id:REGISTER_SESSION_ID,paid_amount:calculation.accountPaid,account_id:account_id.value||null,payment_reference:payment_reference.value,point_redeemed:calculation.points,point_discount_amount:calculation.discount})});const data=await response.json().catch(()=>({}));if(!response.ok||!data.ok)throw new Error(errorText(data,'Payment failed'));if(data.print_url)window.open(data.print_url,'_blank');payModal.classList.remove('show');localStorage.setItem('restaurant-order-updated',String(Date.now()));if(Number(data.order?.due_amount||0)<=0)document.querySelector(`[data-order-card="${payOrderId.value}"]`)?.remove();toast(data.message||'Payment saved');await loadOrders()}catch(error){toast(error.message||'Payment failed')}finally{confirmPay.disabled=false}});
+window.addEventListener('storage',event=>{if(event.key==='restaurant-order-updated')loadOrders()});
+loadOrders();setInterval(loadOrders,{{ max(5,(int)($restaurantWorkflow['ongoing_refresh_seconds']??30))*1000 }});
 </script>
 @include('store-panel::layouts.partials.footer')
 </body>

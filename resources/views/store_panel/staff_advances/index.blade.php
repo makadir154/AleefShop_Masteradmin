@@ -39,6 +39,7 @@
                 <table class="w-full text-sm text-left">
                     <thead class="bg-gray-100 text-gray-900">
                         <tr>
+                            <th class="px-4 py-3 font-bold">SL</th>
                             <th class="px-4 py-3 font-bold">Date</th>
                             <th class="px-4 py-3 font-bold">Salary Month</th>
                             <th class="px-4 py-3 font-bold">Staff</th>

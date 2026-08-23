@@ -31,10 +31,9 @@
 
                         <div class="flex flex-col md:flex-row gap-3 w-full lg:w-auto">
                             <div class="relative w-full md:w-[360px]">
-                                <span class="absolute left-2 top-2.5 h-4 w-4 text-gray-500">🔍</span>
                                 <input id="searchInput" type="text"
                                     placeholder="Search customers..."
-                                    class="w-full h-10 pl-8 border-2 border-gray-200 focus:outline-none focus:border-gray-900">
+                                    class="w-full h-10 px-3 border-2 border-gray-200 focus:outline-none focus:border-gray-900">
                             </div>
 
                             <div class="w-full md:w-[160px]">
@@ -81,6 +80,7 @@
                         <table class="w-full text-sm text-left">
                             <thead class="bg-gray-100 text-gray-900">
                                 <tr>
+                                    <th class="px-4 py-3 font-bold w-[60px]">SL</th>
                                     <th class="px-4 py-3 font-bold min-w-[220px]">Customer</th>
                                     <th class="px-4 py-3 font-bold min-w-[190px]">Contact</th>
                                     <th class="px-4 py-3 font-bold min-w-[140px]">Account</th>
@@ -184,7 +184,7 @@
             function loadingRow() {
                 $("#customerTbody").html(`
                     <tr>
-                        <td colspan="12" class="px-4 py-8 text-center text-gray-500">
+                        <td colspan="13" class="px-4 py-8 text-center text-gray-500">
                             Loading customers...
                         </td>
                     </tr>
@@ -194,7 +194,7 @@
             function emptyRow() {
                 $("#customerTbody").html(`
                     <tr>
-                        <td colspan="12" class="px-4 py-8 text-center text-gray-500">
+                        <td colspan="13" class="px-4 py-8 text-center text-gray-500">
                             No customers found.
                         </td>
                     </tr>

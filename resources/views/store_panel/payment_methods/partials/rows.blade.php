@@ -1,5 +1,6 @@
 @forelse($items as $m)
 <tr class="border-b border-gray-200 hover:bg-gray-50">
+    <td class="py-3 px-4 font-mono font-bold">{{ $items->firstItem() + $loop->index }}</td>
     <td class="py-3 px-4 font-medium">{{ $m->name }} @if((int)($m->store_id ?? 0) === 0)<span class="ml-2 text-[10px] font-black uppercase text-gray-400">Shared</span>@endif</td>
 
     <td class="py-3 px-4">
@@ -45,6 +46,6 @@
 </tr>
 @empty
 <tr>
-    <td colspan="5" class="py-8 px-4 text-center text-gray-500">No payment methods found.</td>
+    <td colspan="6" class="py-8 px-4 text-center text-gray-500">No payment methods found.</td>
 </tr>
 @endforelse

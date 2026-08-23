@@ -22,6 +22,7 @@
                 <table class="w-full text-sm">
                     <thead class="bg-gray-100">
                         <tr>
+                            <th class="p-3 text-left">SL</th>
                             <th class="p-3 text-left">Product</th>
                             <th class="p-3 text-left">Category / Brand</th>
                             <th class="p-3 text-right">Buy</th>
@@ -50,7 +51,7 @@
 
     async function load(page = 1) {
         const q = document.getElementById('searchInput').value.trim();
-        tbody.innerHTML = '<tr><td colspan="6" class="p-6 text-center text-gray-500">Loading...</td></tr>';
+        tbody.innerHTML = '<tr><td colspan="7" class="p-6 text-center text-gray-500">Loading...</td></tr>';
         const response = await fetch(`${fetchUrl}?page=${page}&q=${encodeURIComponent(q)}`, { headers: { Accept: 'application/json' } });
         const json = await response.json();
         tbody.innerHTML = json.rows_html;

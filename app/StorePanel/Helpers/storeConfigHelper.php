@@ -2,10 +2,12 @@
 
 namespace App\StorePanel\Helpers;
 
+use App\Models\Store as CoreStore;
 use App\Models\StorePanel\Store;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\Session;
 
 /**
@@ -159,7 +161,7 @@ class storeConfigHelper
         return null;
     }
 
-    public static function setStore(Store $store): void
+    public static function setStore(Store|CoreStore $store): void
     {
         Session::put([
             'store_panel.store_id' => (int) $store->id,
@@ -308,6 +310,21 @@ class storeConfigHelper
         return $store ? $store->item_section !== false : false;
     }
 
+    public static function allowNegativeStockSale(): bool
+    {
+        $storeId = self::storeId();
+
+        if (! $storeId
+            || ! Schema::hasTable('store_configs')
+            || ! Schema::hasColumn('store_configs', 'allow_negative_stock_sale')) {
+            return false;
+        }
+
+        return (bool) DB::table('store_configs')
+            ->where('store_id', $storeId)
+            ->value('allow_negative_stock_sale');
+    }
+
     public static function reviewsEnabled(): bool
     {
         $store = self::store();
@@ -322,9 +339,7 @@ class storeConfigHelper
         }
 
         return match (self::moduleType()) {
-            'pharmacy' => 'store-panel.pharmacy.pos',
-            'restaurant' => 'store-panel.restaurant.pos.order',
-            'grocery', 'food', 'b2b' => 'store-panel.pos.index',
+            'pharmacy', 'restaurant', 'grocery', 'food', 'b2b' => 'store-panel.pos-register-flow.start',
             default => null,
         };
     }
@@ -335,6 +350,7 @@ class storeConfigHelper
 
         $map = [
             'general_pos' => ['grocery', 'food', 'b2b'],
+            'pos_register' => ['grocery', 'food', 'b2b', 'pharmacy', 'restaurant'],
             'b2b' => ['b2b'],
             'pharmacy' => ['pharmacy'],
             'restaurant' => ['restaurant'],

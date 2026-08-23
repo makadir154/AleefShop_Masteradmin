@@ -21,9 +21,8 @@
                 <div class="p-6 border-b border-gray-200 space-y-4">
                     <div class="grid grid-cols-1 md:grid-cols-5 gap-3">
                         <div class="relative md:col-span-2">
-                            <span class="absolute left-2 top-2.5 h-4 w-4 text-gray-500">🔍</span>
                             <input id="searchInput" type="text" placeholder="Search name / code / barcode"
-                                class="w-full h-10 pl-8 border-1 border-gray-200 focus:outline-none focus:border-gray-900">
+                                class="w-full h-10 px-3 border-1 border-gray-200 focus:outline-none focus:border-gray-900">
                         </div>
 
                         <select id="categorySelect" class="w-full h-10 px-3 border-1 border-gray-200 bg-white focus:outline-none focus:border-gray-900">
@@ -53,6 +52,7 @@
                         <table class="w-full text-sm text-left">
                             <thead class="bg-gray-100 text-gray-900">
                                 <tr>
+                                    <th class="px-4 py-3 font-bold w-[60px]">SL</th>
                                     <th class="px-4 py-3 font-bold min-w-[230px]">Bundle</th>
                                     <th class="px-4 py-3 font-bold min-w-[120px]">Items</th>
                                     <th class="px-4 py-3 font-bold min-w-[120px] text-right">Real Price</th>
@@ -113,7 +113,7 @@
     function loadList(page = 1) {
         currentPage = page;
         if (req) req.abort();
-        $('#bundleTbody').html(`<tr><td colspan="10" class="px-4 py-8 text-center text-gray-500">Loading bundles...</td></tr>`);
+        $('#bundleTbody').html(`<tr><td colspan="11" class="px-4 py-8 text-center text-gray-500">Loading bundles...</td></tr>`);
         req = $.get(`{{ route('store-panel.product-bundles.fetch') }}`, {
             page,
             q: $('#searchInput').val().trim(),
@@ -122,7 +122,7 @@
             per_page: $('#perPageSelect').val(),
         }).done(res => {
             if (!res?.ok) return toast('Failed to load bundles', 'error');
-            $('#bundleTbody').html(res.rows_html || `<tr><td colspan="10" class="px-4 py-8 text-center text-gray-500">No bundles found.</td></tr>`);
+            $('#bundleTbody').html(res.rows_html || `<tr><td colspan="11" class="px-4 py-8 text-center text-gray-500">No bundles found.</td></tr>`);
             $('#paginationWrap').html(res.pagination_html || '');
             $('#totalText').text(`${res.total || 0} total`);
         }).fail((xhr, status) => {

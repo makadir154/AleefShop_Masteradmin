@@ -140,6 +140,7 @@
                     <table class="w-full">
                         <thead class="bg-gray-50 border-b-2 border-gray-200">
                             <tr>
+                                <th class="text-left py-3 px-4 font-bold text-sm">SL</th>
                                 <th class="text-left py-3 px-4 font-bold text-sm">Date</th>
                                 <th class="text-left py-3 px-4 font-bold text-sm">Ref</th>
                                 <th class="text-left py-3 px-4 font-bold text-sm">Description</th>
@@ -157,6 +158,7 @@
                                 @endphp
 
                                 <tr class="border-b border-gray-200 hover:bg-gray-50 {{ $isOpening ? 'bg-yellow-50/40' : '' }}">
+                                    <td class="py-3 px-4 font-mono font-bold">{{ $loop->iteration }}</td>
                                     <td class="py-3 px-4 font-mono">{{ \Carbon\Carbon::parse($r->date)->format('Y-m-d') }}</td>
                                     <td class="py-3 px-4 font-mono text-sm">{{ $r->ref }}</td>
                                     <td class="py-3 px-4">
@@ -173,14 +175,14 @@
                                 </tr>
                             @empty
                                 <tr>
-                                    <td colspan="6" class="py-10 text-center text-gray-500">No entries found.</td>
+                                    <td colspan="7" class="py-10 text-center text-gray-500">No entries found.</td>
                                 </tr>
                             @endforelse
                         </tbody>
 
                         <tfoot class="bg-gray-50 border-t-2 border-gray-200">
                             <tr>
-                                <td colspan="3" class="py-3 px-4 font-bold text-gray-900">Total</td>
+                                <td colspan="4" class="py-3 px-4 font-bold text-gray-900">Total</td>
                                 <td class="py-3 px-4 text-right font-mono font-bold text-gray-900">{{ number_format($totalDebit,2) }}</td>
                                 <td class="py-3 px-4 text-right font-mono font-bold text-gray-900">{{ number_format($totalCredit,2) }}</td>
                                 <td class="py-3 px-4 text-right font-mono font-bold text-gray-900">{{ number_format($endingBalance,2) }}</td>

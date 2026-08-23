@@ -98,6 +98,7 @@
                 <table class="w-full text-sm">
                     <thead class="bg-gray-50 border-b-2 border-gray-200">
                         <tr>
+                            <th class="text-left py-3 px-4 font-bold">SL</th>
                             <th class="text-left py-3 px-4 font-bold">Customer</th>
                             <th class="text-right py-3 px-4 font-bold">Invoices</th>
                             <th class="text-right py-3 px-4 font-bold">Sales</th>
@@ -109,6 +110,7 @@
                     <tbody>
                         @forelse($rows as $r)
                             <tr class="border-b border-gray-200 hover:bg-gray-50">
+                                <td class="py-3 px-4 font-mono font-bold">{{ $loop->iteration }}</td>
                                 <td class="py-3 px-4">
                                     <div class="font-semibold">{{ $r->name }}</div>
                                     <div class="text-xs text-gray-500 font-mono">{{ $r->phone ?: '-' }}</div>
@@ -123,7 +125,7 @@
                             </tr>
                         @empty
                             <tr>
-                                <td colspan="6" class="py-8 px-4 text-center text-gray-500">No data found.</td>
+                                <td colspan="7" class="py-8 px-4 text-center text-gray-500">No data found.</td>
                             </tr>
                         @endforelse
                     </tbody>
@@ -131,7 +133,7 @@
                     @if($rows->count())
                         <tfoot class="bg-gray-50 border-t-2 border-gray-200">
                             <tr>
-                                <td class="py-3 px-4 font-bold">Total</td>
+                                <td colspan="2" class="py-3 px-4 font-bold">Total</td>
                                 <td class="py-3 px-4 text-right font-mono font-bold">{{ number_format($summary['invoices'],0) }}</td>
                                 <td class="py-3 px-4 text-right font-mono font-bold">{{ number_format($summary['sales'],2) }}</td>
                                 <td class="py-3 px-4 text-right font-mono font-bold">{{ number_format($summary['cogs'],2) }}</td>

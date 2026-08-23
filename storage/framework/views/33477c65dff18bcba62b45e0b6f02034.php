@@ -1,2 +1,0 @@
-<?php if($menus->lastPage()>1): ?><div class="flex gap-1"><?php for($p=1;$p<=$menus->lastPage();$p++): ?><button class="btn-primary" data-page="<?php echo e($p); ?>"><?php echo e($p); ?></button><?php endfor; ?></div><?php endif; ?>
-<?php /**PATH C:\xampp\htdocs\aleefmart\alefmart_main\resources\views/store_panel/restaurant_menus/partials/pagination.blade.php ENDPATH**/ ?>

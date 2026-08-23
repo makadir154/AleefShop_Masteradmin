@@ -46,6 +46,7 @@
                 <table class="min-w-full text-sm">
                     <thead class="bg-gray-50 border-b border-gray-200 text-gray-600">
                         <tr>
+                            <th class="px-4 py-3 text-left">SL</th>
                             <th class="px-4 py-3 text-left">Delivery Man</th>
                             <th class="px-4 py-3 text-left">Contact</th>
                             <th class="px-4 py-3 text-left">Type</th>
@@ -57,6 +58,7 @@
                     <tbody class="divide-y divide-gray-100">
                         @forelse($deliveryMen as $man)
                             <tr class="hover:bg-gray-50">
+                                <td class="px-4 py-3 font-mono font-bold">{{ $deliveryMen->firstItem() + $loop->index }}</td>
                                 <td class="px-4 py-3">
                                     <div class="flex items-center gap-3">
                                         <img src="{{ $man->image_url }}" class="w-10 h-10 rounded-full object-cover border" alt="">
@@ -95,7 +97,7 @@
                                 </td>
                             </tr>
                         @empty
-                            <tr><td colspan="6" class="px-4 py-10 text-center text-gray-500">No delivery man found.</td></tr>
+                            <tr><td colspan="7" class="px-4 py-10 text-center text-gray-500">No delivery man found.</td></tr>
                         @endforelse
                     </tbody>
                 </table>

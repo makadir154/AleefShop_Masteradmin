@@ -1,6 +1,6 @@
 @forelse($items as $key => $a)
     <tr class="hover:bg-gray-50">
-        <td class="px-4 py-3">{{ $key + 1 }}</td>
+        <td class="px-4 py-3">{{ $items->firstItem() + $key }}</td>
 
         <td class="px-4 py-3 font-mono font-medium">
             <a class="underline" href="{{ route('store-panel.stock_adjustments.show', $a) }}">{{ $a->adjustment_no }}</a>

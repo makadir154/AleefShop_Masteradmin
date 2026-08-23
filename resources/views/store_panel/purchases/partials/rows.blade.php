@@ -1,11 +1,12 @@
 @forelse($items as $key => $p)
     @php
         $editable = $p->status !== 'cancelled';
+        $purchaseTotal = $p->effective_total;
     @endphp
     <tr class="hover:bg-gray-50">
-        <td class="px-4 py-3">{{ $items->firstItem() + $key }}</td>
+        <td class="px-4 py-3 text-center font-semibold whitespace-nowrap">{{ $items->firstItem() + $key }}</td>
 
-        <td class="px-4 py-3">
+        <td class="px-4 py-3 whitespace-nowrap">
             <div class="font-mono font-semibold">
                 <a href="{{ route('store-panel.purchases.print', $p) }}" target="_blank" class="hover:underline">
                     {{ $p->po_number }}
@@ -25,7 +26,7 @@
             @endif
         </td>
 
-        <td class="px-4 py-3">
+        <td class="px-4 py-3 whitespace-nowrap">
             <div class="font-medium">{{ $p->purchase_date?->format('Y-m-d') }}</div>
             <div class="text-xs text-gray-500">{{ $p->created_at?->format('h:i A') }}</div>
         </td>
@@ -59,8 +60,11 @@
             <div class="text-xs text-gray-600">{{ \Illuminate\Support\Str::limit((string) $p->notes, 42) }}</div>
         </td>
 
-        <td class="px-4 py-3 text-right font-mono font-extrabold">
-            {{ number_format($p->total, 2) }}
+        <td class="px-4 py-3 text-right whitespace-nowrap">
+            <div class="font-mono font-extrabold text-gray-900">@storeCurrency(){{ number_format($purchaseTotal, 2) }}</div>
+            <div class="mt-1 text-[11px] text-gray-500">
+                Subtotal @storeCurrency(){{ number_format((float) $p->subtotal, 2) }}
+            </div>
         </td>
 
         <td class="px-4 py-3 text-right">

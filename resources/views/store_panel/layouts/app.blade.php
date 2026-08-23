@@ -14,10 +14,10 @@
         $quickPosRoute = 'store-panel.ecommerce.orders.create';
         $quickPosLabel = 'New Order';
     } elseif ($moduleType === 'pharmacy') {
-        $quickPosRoute = 'store-panel.pharmacy.pos';
+        $quickPosRoute = 'store-panel.pos-register-flow.start';
         $quickPosLabel = 'Pharmacy POS';
     } elseif ($isRestaurantContext) {
-        $quickPosRoute = 'store-panel.restaurant.pos.order';
+        $quickPosRoute = 'store-panel.pos-register-flow.start';
         $quickPosLabel = 'Order';
     } else {
         $quickPosRoute = \App\StorePanel\Helpers\storeConfigHelper::posRouteName() ?: 'store-panel.pos.index';
@@ -53,6 +53,7 @@
     <script src="{{ asset('store-panel/assets/js/jquery.min.js') }}"></script>
 
     @stack('style')
+    @include('store-panel::layouts.partials.suggestion-readability')
 </head>
 
 <body class="app-shell min-h-screen flex">

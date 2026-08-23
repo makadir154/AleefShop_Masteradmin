@@ -79,6 +79,7 @@
                     <table class="w-full">
                         <thead class="bg-gray-50 border-b-2 border-gray-200">
                             <tr>
+                                <th class="text-left py-3 px-4 font-bold text-sm">SL</th>
                                 <th class="text-left py-3 px-4 font-bold text-sm">Date</th>
                                 <th class="text-right py-3 px-4 font-bold text-sm">Journals</th>
                                 <th class="text-right py-3 px-4 font-bold text-sm">Income</th>
@@ -87,6 +88,7 @@
                         <tbody>
                             @forelse($rows as $r)
                                 <tr class="border-b border-gray-200 hover:bg-gray-50">
+                                    <td class="py-3 px-4 font-mono font-bold">{{ $loop->iteration }}</td>
                                     <td class="py-3 px-4 font-medium">
                                         {{-- ✅ Updated: report_date --}}
                                         {{ \Illuminate\Support\Carbon::parse($r->report_date)->format('Y-m-d') }}
@@ -102,7 +104,7 @@
                                 </tr>
                             @empty
                                 <tr>
-                                    <td colspan="3" class="py-10 text-center text-gray-500">No data found</td>
+                                    <td colspan="4" class="py-10 text-center text-gray-500">No data found</td>
                                 </tr>
                             @endforelse
                         </tbody>
@@ -110,7 +112,7 @@
                         @if ($rows->count())
                             <tfoot class="bg-gray-50 border-t-2 border-gray-200">
                                 <tr>
-                                    <td class="py-3 px-4 font-bold">Total</td>
+                                    <td colspan="2" class="py-3 px-4 font-bold">Total</td>
                                     <td class="py-3 px-4"></td>
                                     <td class="py-3 px-4 text-right font-mono font-bold">
                                         {{ number_format((float)$totalIncome, 2) }}

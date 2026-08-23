@@ -67,16 +67,16 @@
                             <label class="mb-1 block text-xs font-bold text-gray-700">
                                 First Name <span class="text-red-600">*</span>
                             </label>
-                            <input name="first_name" type="text" value="{{ $firstName }}"
+                            <input name="f_name" type="text" value="{{ $fName }}"
                                 class="h-9 w-full border border-gray-300 px-3 text-sm font-medium outline-none focus:border-gray-700">
-                            <p class="mt-1 hidden text-xs text-red-600" data-err="first_name"></p>
+                            <p class="mt-1 hidden text-xs text-red-600" data-err="f_name"></p>
                         </div>
 
                         <div>
                             <label class="mb-1 block text-xs font-bold text-gray-700">Last Name</label>
-                            <input name="last_name" type="text" value="{{ $lastName }}"
+                            <input name="l_name" type="text" value="{{ $lName }}"
                                 class="h-9 w-full border border-gray-300 px-3 text-sm font-medium outline-none focus:border-gray-700">
-                            <p class="mt-1 hidden text-xs text-red-600" data-err="last_name"></p>
+                            <p class="mt-1 hidden text-xs text-red-600" data-err="l_name"></p>
                         </div>
 
                         <div>

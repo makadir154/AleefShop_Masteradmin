@@ -6354,4 +6354,7 @@ Smartly or Earn. ',
   'The selected currency is not available.' => 'The selected currency is not available.',
   'Restaurant' => 'Restaurant',
   'Courier' => 'Courier',
+  'Login to Store' => 'Login to Store',
+  'prescription_order_hint' => 'Prescription order hint',
+  'General Pos is not available for the Pharmacy module.' => 'General Pos is not available for the Pharmacy module.',
 );

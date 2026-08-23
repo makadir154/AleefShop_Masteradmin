@@ -9,9 +9,9 @@
     @include('store-panel::accounting.partials.date_filter')
     <div class="border-2 border-gray-200 bg-white">
       <div class="p-4 border-b-2 border-gray-200 flex justify-between"><b>Journal Register</b><span class="text-sm text-gray-500">{{ $range['label'] }}</span></div>
-      <div class="overflow-x-auto"><table class="w-full text-sm"><thead class="bg-gray-100"><tr><th class="p-3 text-left">Date</th><th class="p-3 text-left">Journal No</th><th class="p-3 text-left">Type / Source</th><th class="p-3 text-left">Reference</th><th class="p-3 text-left">Description</th><th class="p-3 text-right">Debit</th><th class="p-3 text-right">Credit</th><th class="p-3"></th></tr></thead><tbody>
-      @forelse($journals as $j)<tr class="border-t"><td class="p-3">{{ optional($j->journal_date)->format('d-m-Y') }}</td><td class="p-3 font-bold">{{ $j->journal_no }}</td><td class="p-3">{{ ucfirst($j->journal_type) }}<div class="text-xs text-gray-500">{{ $j->source_type }}</div></td><td class="p-3">{{ $j->source_no ?: '-' }}</td><td class="p-3">{{ $j->description }}</td><td class="p-3 text-right font-semibold">{{ number_format($j->total_debit,2) }}</td><td class="p-3 text-right font-semibold">{{ number_format($j->total_credit,2) }}</td><td class="p-3 text-right"><a class="underline font-semibold" href="{{ route('store-panel.accounting.journals.show',$j) }}">View</a></td></tr>
-      @empty<tr><td colspan="8" class="p-10 text-center text-gray-500">No journal found.</td></tr>@endforelse
+      <div class="overflow-x-auto"><table class="w-full text-sm"><thead class="bg-gray-100"><tr><th class="p-3 text-left">SL</th><th class="p-3 text-left">Date</th><th class="p-3 text-left">Journal No</th><th class="p-3 text-left">Type / Source</th><th class="p-3 text-left">Reference</th><th class="p-3 text-left">Description</th><th class="p-3 text-right">Debit</th><th class="p-3 text-right">Credit</th><th class="p-3"></th></tr></thead><tbody>
+      @forelse($journals as $j)<tr class="border-t"><td class="p-3 font-mono font-bold">{{ $journals->firstItem() + $loop->index }}</td><td class="p-3">{{ optional($j->journal_date)->format('d-m-Y') }}</td><td class="p-3 font-bold">{{ $j->journal_no }}</td><td class="p-3">{{ ucfirst($j->journal_type) }}<div class="text-xs text-gray-500">{{ $j->source_type }}</div></td><td class="p-3">{{ $j->source_no ?: '-' }}</td><td class="p-3">{{ $j->description }}</td><td class="p-3 text-right font-semibold">{{ number_format($j->total_debit,2) }}</td><td class="p-3 text-right font-semibold">{{ number_format($j->total_credit,2) }}</td><td class="p-3 text-right"><a class="underline font-semibold" href="{{ route('store-panel.accounting.journals.show',$j) }}">View</a></td></tr>
+      @empty<tr><td colspan="9" class="p-10 text-center text-gray-500">No journal found.</td></tr>@endforelse
       </tbody></table></div><div class="p-4">{{ $journals->links() }}</div>
     </div>
 </div></div>
@@ -22,7 +22,7 @@
   <div class="p-5 space-y-4">
    @if($errors->any())<div class="border-2 border-red-300 bg-red-50 p-3 text-sm text-red-700">{{ $errors->first() }}</div>@endif
    <div class="grid md:grid-cols-4 gap-3"><input type="date" name="journal_date" value="{{ old('journal_date',date('Y-m-d')) }}" class="h-10 border-2 px-3" required><select name="journal_type" class="h-10 border-2 px-3"><option value="manual">Journal</option><option value="receipt">Receipt</option><option value="payment">Payment</option><option value="contra">Contra</option></select><input name="reference" placeholder="Reference" class="h-10 border-2 px-3"><input name="description" placeholder="Description" class="h-10 border-2 px-3" required></div>
-   <div class="overflow-x-auto"><table class="w-full text-sm" id="voucherLines"><thead class="bg-gray-100"><tr><th class="p-2 text-left">Account</th><th class="p-2">Narration</th><th class="p-2 w-32">Debit</th><th class="p-2 w-32">Credit</th><th class="w-10"></th></tr></thead><tbody></tbody></table></div>
+   <div class="overflow-x-auto"><table class="w-full text-sm" id="voucherLines"><thead class="bg-gray-100"><tr><th class="p-2 text-left">SL</th><th class="p-2 text-left">Account</th><th class="p-2">Narration</th><th class="p-2 w-32">Debit</th><th class="p-2 w-32">Credit</th><th class="w-10"></th></tr></thead><tbody></tbody></table></div>
    <button type="button" id="addLine" class="border-2 border-gray-900 px-4 py-2 font-semibold">+ Add Line</button>
   </div><div class="border-t-2 p-4 flex justify-end gap-2"><button type="button" onclick="document.getElementById('journalModal').classList.add('hidden')" class="border-2 px-5 py-2">Cancel</button><button class="bg-green-900 text-white px-6 py-2 font-bold">Post Journal</button></div></form>
  </div>
@@ -30,8 +30,16 @@
 @endsection
 @push('script')
 <script>
-(()=>{let i=0;const body=document.querySelector('#voucherLines tbody');const options=`@foreach($accounts as $a)<option value="{{ $a->id }}">{{ addslashes(($a->code?:'').' - '.$a->name) }}</option>@endforeach`;
-function add(){const n=i++;body.insertAdjacentHTML('beforeend',`<tr class="border-t"><td class="p-2"><select name="lines[${n}][account_id]" class="w-full h-9 border-2 px-2" required><option value="">Select account</option>${options}</select></td><td class="p-2"><input name="lines[${n}][narration]" class="w-full h-9 border-2 px-2"></td><td class="p-2"><input name="lines[${n}][debit]" type="number" min="0" step="0.01" value="0" class="w-full h-9 border-2 px-2 text-right"></td><td class="p-2"><input name="lines[${n}][credit]" type="number" min="0" step="0.01" value="0" class="w-full h-9 border-2 px-2 text-right"></td><td><button type="button" onclick="this.closest('tr').remove()">✕</button></td></tr>`)}
-document.getElementById('addLine').onclick=add;add();add();@if($errors->any())document.getElementById('journalModal').classList.remove('hidden');@endif})();
+(()=>{let i=0;const body=document.querySelector('#voucherLines tbody');const options=`
+@foreach($accounts as $a)
+<option value="{{ $a->id }}">{{ addslashes(($a->code?:'').' - '.$a->name) }}</option>
+@endforeach
+`;
+function add(){const n=i++;body.insertAdjacentHTML('beforeend',`<tr class="border-t"><td class="p-2 font-mono font-bold">${n+1}</td><td class="p-2"><select name="lines[${n}][account_id]" class="w-full h-9 border-2 px-2" required><option value="">Select account</option>${options}</select></td><td class="p-2"><input name="lines[${n}][narration]" class="w-full h-9 border-2 px-2"></td><td class="p-2"><input name="lines[${n}][debit]" type="number" min="0" step="0.01" value="0" class="w-full h-9 border-2 px-2 text-right"></td><td class="p-2"><input name="lines[${n}][credit]" type="number" min="0" step="0.01" value="0" class="w-full h-9 border-2 px-2 text-right"></td><td><button type="button" onclick="this.closest('tr').remove()">✕</button></td></tr>`)}
+document.getElementById('addLine').onclick=add;add();add();
+@if($errors->any())
+document.getElementById('journalModal').classList.remove('hidden');
+@endif
+})();
 </script>
 @endpush

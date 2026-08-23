@@ -74,9 +74,8 @@
                             <p class="text-sm text-gray-500">Manage all branches.</p>
                         </div>
                         <div class="relative w-full sm:w-64">
-                            <span class="absolute left-2 top-2.5">🔍</span>
                             <input id="searchInput"
-                                class="w-full h-10 pl-8 border-2 border-gray-200 focus:outline-none focus:border-gray-900"
+                                class="w-full h-10 px-3 border-2 border-gray-200 focus:outline-none focus:border-gray-900"
                                 placeholder="Search branch...">
                         </div>
                     </div>
@@ -86,6 +85,7 @@
                             <table class="w-full text-sm text-left">
                                 <thead class="bg-gray-100 text-gray-900">
                                     <tr>
+                                        <th class="px-4 py-3 font-bold">SL</th>
                                         <th class="px-4 py-3 font-bold">Branch</th>
                                         <th class="px-4 py-3 font-bold">Contact</th>
                                         <th class="px-4 py-3 font-bold">Address</th>
@@ -174,7 +174,7 @@
                 page = p;
                 if (req) req.abort();
                 $("#tbody").html(
-                `<tr><td colspan="5" class="px-4 py-6 text-center text-gray-500">Loading...</td></tr>`);
+                `<tr><td colspan="6" class="px-4 py-6 text-center text-gray-500">Loading...</td></tr>`);
                 req = $.get("{{ route('store-panel.courier.branches.fetch') }}", {
                     page,
                     q

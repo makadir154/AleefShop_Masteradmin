@@ -16,6 +16,7 @@
     @endphp
 
     <tr class="hover:bg-gray-50 transition-colors">
+        <td class="px-4 py-3 font-mono font-bold">{{ $items->firstItem() + $loop->index }}</td>
         {{-- Supplier --}}
         <td class="px-4 py-3">
             <div class="flex items-start justify-between gap-3">
@@ -97,7 +98,7 @@
     </tr>
 @empty
     <tr>
-        <td colspan="9" class="px-4 py-8 text-center text-gray-500">
+        <td colspan="10" class="px-4 py-8 text-center text-gray-500">
             No suppliers found.
         </td>
     </tr>

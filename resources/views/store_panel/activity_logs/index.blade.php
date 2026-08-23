@@ -14,7 +14,7 @@
         </div>
     </div>
     <div class="sp-table-card">
-        <div class="overflow-x-auto"><table class="sp-table min-w-[1100px]"><thead><tr><th>Date / Time</th><th>User</th><th>Event</th><th>Method</th><th>Activity</th><th>Route</th><th>Status</th><th>IP</th><th class="text-right">Time</th><th>Details</th></tr></thead><tbody id="activityRows"><tr><td colspan="10" class="text-center">Loading...</td></tr></tbody></table></div>
+        <div class="overflow-x-auto"><table class="sp-table min-w-[1100px]"><thead><tr><th>SL</th><th>Date / Time</th><th>User</th><th>Event</th><th>Method</th><th>Activity</th><th>Route</th><th>Status</th><th>IP</th><th class="text-right">Time</th><th>Details</th></tr></thead><tbody id="activityRows"><tr><td colspan="11" class="text-center">Loading...</td></tr></tbody></table></div>
         <div class="sp-table-footer"><span id="activityTotal">Loading...</span><div id="activityPagination"></div></div>
     </div>
 </div>
@@ -29,14 +29,14 @@
         currentPage = page;
         controller?.abort(); controller = new AbortController();
         const p = new URLSearchParams({page, q:val('logQ'), method:val('logMethod'), actor_type:val('logActor'), event_type:val('logEvent'), from_date:val('logFrom'), to_date:val('logTo'), per_page:val('logPer')});
-        document.getElementById('activityRows').innerHTML='<tr><td colspan="10" class="text-center">Loading...</td></tr>';
+        document.getElementById('activityRows').innerHTML='<tr><td colspan="11" class="text-center">Loading...</td></tr>';
         try {
             const r = await fetch(`{{ route('store-panel.activity-logs.fetch') }}?${p}`, {headers:{Accept:'application/json','X-Requested-With':'XMLHttpRequest'},signal:controller.signal});
             const d = await r.json(); if(!r.ok||!d.ok) throw new Error('Failed to load activity log.');
             document.getElementById('activityRows').innerHTML=d.rows_html;
             document.getElementById('activityPagination').innerHTML=d.pagination_html;
             document.getElementById('activityTotal').textContent=`${Number(d.total||0).toLocaleString()} activity record(s)`;
-        } catch(e) { if(e.name!=='AbortError') document.getElementById('activityRows').innerHTML=`<tr><td colspan="10" class="text-center">${e.message}</td></tr>`; }
+        } catch(e) { if(e.name!=='AbortError') document.getElementById('activityRows').innerHTML=`<tr><td colspan="11" class="text-center">${e.message}</td></tr>`; }
     };
     ['logMethod','logActor','logEvent','logFrom','logTo','logPer'].forEach(id=>document.getElementById(id)?.addEventListener('change',()=>load(1)));
     document.getElementById('logQ')?.addEventListener('input',()=>{clearTimeout(timer);timer=setTimeout(()=>load(1),250)});

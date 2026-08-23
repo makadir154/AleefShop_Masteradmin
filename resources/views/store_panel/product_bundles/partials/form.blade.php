@@ -190,10 +190,9 @@
                                 <label class="block text-sm font-semibold text-gray-800 mb-2">Search Product</label>
 
                                 <div class="relative">
-                                    <span class="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400">🔍</span>
                                     <input id="productSearch" type="text" autocomplete="off"
                                         placeholder="Type product name, SKU, barcode or code..."
-                                        class="w-full h-12 pl-10 pr-28 border border-gray-200 bg-white focus:outline-none focus:border-gray-900">
+                                        class="w-full h-12 pl-3 pr-28 border border-gray-200 bg-white focus:outline-none focus:border-gray-900">
                                     <button type="button" id="btnSearchProducts"
                                         class="absolute right-1 top-1 h-10 px-4 bg-gray-900 text-white text-sm font-semibold hover:bg-green-900">
                                         Search
@@ -213,6 +212,7 @@
                                 <table class="w-full text-sm text-left">
                                     <thead class="bg-gray-100 text-gray-900">
                                         <tr>
+                                            <th class="px-3 py-3 font-bold w-[52px] text-center">SL</th>
                                             <th class="px-3 py-3 font-bold min-w-[280px]">Product</th>
                                             <th class="px-3 py-3 font-bold text-right min-w-[100px]">Qty</th>
                                             <th class="px-3 py-3 font-bold text-right min-w-[110px]">Buy</th>
@@ -227,7 +227,7 @@
 
                                     <tbody id="bundleItemsTbody" class="divide-y divide-gray-200">
                                         <tr>
-                                            <td colspan="9" class="px-3 py-8 text-center text-gray-500">
+                                            <td colspan="10" class="px-3 py-8 text-center text-gray-500">
                                                 No product added.
                                             </td>
                                         </tr>
@@ -458,11 +458,7 @@
                 }
 
                 $('#productSuggest').removeClass('hidden').html(rows.map(p => `
-                    <button type="button" data-pid="${p.id}" class="w-full text-left px-4 py-3 hover:bg-gray-50 border-b border-gray-100 flex gap-3">
-                        <div class="h-12 w-12 border border-gray-200 bg-gray-50 shrink-0 flex items-center justify-center overflow-hidden">
-                            ${p.image_url ? `<img src="${esc(p.image_url)}" class="h-full w-full object-cover" alt="">` : `<span class="text-[10px] text-gray-400">IMG</span>`}
-                        </div>
-
+                    <button type="button" data-pid="${p.id}" style="background:#fff!important;color:#0f172a!important" class="w-full text-left px-4 py-3 hover:bg-teal-50 border-b border-gray-100 flex gap-3">
                         <div class="min-w-0 flex-1">
                             <div class="font-semibold text-gray-900 truncate">${esc(p.name)}</div>
                             <div class="text-xs text-gray-500 mt-0.5">
@@ -543,7 +539,7 @@
                 if (!items.length) {
                     $('#bundleItemsTbody').html(`
                         <tr>
-                            <td colspan="9" class="px-3 py-8 text-center text-gray-500">
+                            <td colspan="10" class="px-3 py-8 text-center text-gray-500">
                                 No product added.
                             </td>
                         </tr>
@@ -561,6 +557,7 @@
 
                     return `
                         <tr class="hover:bg-gray-50">
+                            <td class="px-3 py-3 text-center font-mono font-bold text-gray-600">${i + 1}</td>
                             <td class="px-3 py-3">
                                 <div class="flex items-center gap-3">
                                     <div class="h-11 w-11 border border-gray-200 bg-gray-50 shrink-0 flex items-center justify-center overflow-hidden">

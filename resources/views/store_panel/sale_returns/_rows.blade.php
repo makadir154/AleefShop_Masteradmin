@@ -1,6 +1,6 @@
 @if (($q ?? collect())->count() === 0)
     <tr>
-        <td colspan="8" class="px-4 py-10 text-center text-gray-500">
+        <td colspan="9" class="px-4 py-10 text-center text-gray-500">
             No sale return found
         </td>
     </tr>
@@ -13,6 +13,7 @@
         @endphp
 
         <tr class="hover:bg-gray-50">
+            <td class="px-4 py-3 font-mono font-bold">{{ $q->firstItem() + $loop->index }}</td>
             <td class="px-4 py-3">
                 <div class="font-bold text-gray-900">{{ $r->return_no }}</div>
                 <div class="text-xs text-gray-500">

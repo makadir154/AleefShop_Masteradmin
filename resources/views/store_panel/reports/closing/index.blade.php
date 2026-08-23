@@ -63,6 +63,7 @@
                     <table class="w-full text-sm">
                         <thead class="bg-gray-50 border-b">
                             <tr>
+                                <th class="text-left py-2 px-3 font-bold">SL</th>
                                 <th class="text-left py-2 px-3 font-bold">Type</th>
                                 <th class="text-left py-2 px-3 font-bold">Account</th>
                                 <th class="text-right py-2 px-3 font-bold">Amount</th>
@@ -71,17 +72,18 @@
                         <tbody>
                             @forelse($receipts as $r)
                                 <tr class="border-b">
+                                    <td class="py-2 px-3 font-mono font-bold">{{ $loop->iteration }}</td>
                                     <td class="py-2 px-3 font-mono">{{ $r->type }}</td>
                                     <td class="py-2 px-3">{{ $r->account_name ?? ('Account#'.$r->account_id) }}</td>
                                     <td class="py-2 px-3 text-right font-mono font-bold">{{ number_format($r->amount, 2) }}</td>
                                 </tr>
                             @empty
-                                <tr><td colspan="3" class="py-6 text-center text-gray-500">No receipts</td></tr>
+                                <tr><td colspan="4" class="py-6 text-center text-gray-500">No receipts</td></tr>
                             @endforelse
                         </tbody>
                         <tfoot class="bg-gray-50">
                             <tr>
-                                <td colspan="2" class="py-2 px-3 font-bold">Total Receipt</td>
+                                <td colspan="3" class="py-2 px-3 font-bold">Total Receipt</td>
                                 <td class="py-2 px-3 text-right font-mono font-bold">{{ number_format($totalReceipts, 2) }}</td>
                             </tr>
                         </tfoot>
@@ -98,6 +100,7 @@
                     <table class="w-full text-sm">
                         <thead class="bg-gray-50 border-b">
                             <tr>
+                                <th class="text-left py-2 px-3 font-bold">SL</th>
                                 <th class="text-left py-2 px-3 font-bold">Type</th>
                                 <th class="text-left py-2 px-3 font-bold">Account</th>
                                 <th class="text-right py-2 px-3 font-bold">Amount</th>
@@ -106,17 +109,18 @@
                         <tbody>
                             @forelse($payments as $p)
                                 <tr class="border-b">
+                                    <td class="py-2 px-3 font-mono font-bold">{{ $loop->iteration }}</td>
                                     <td class="py-2 px-3 font-mono">{{ $p->type }}</td>
                                     <td class="py-2 px-3">{{ $p->account_name ?? ('Account#'.$p->account_id) }}</td>
                                     <td class="py-2 px-3 text-right font-mono font-bold">{{ number_format($p->amount, 2) }}</td>
                                 </tr>
                             @empty
-                                <tr><td colspan="3" class="py-6 text-center text-gray-500">No payments</td></tr>
+                                <tr><td colspan="4" class="py-6 text-center text-gray-500">No payments</td></tr>
                             @endforelse
                         </tbody>
                         <tfoot class="bg-gray-50">
                             <tr>
-                                <td colspan="2" class="py-2 px-3 font-bold">Total Payment</td>
+                                <td colspan="3" class="py-2 px-3 font-bold">Total Payment</td>
                                 <td class="py-2 px-3 text-right font-mono font-bold">{{ number_format($totalPayments, 2) }}</td>
                             </tr>
                         </tfoot>
@@ -136,6 +140,7 @@
                     <table class="w-full text-sm">
                         <thead class="bg-gray-50 border-b">
                             <tr>
+                                <th class="text-left py-2 px-3 font-bold">SL</th>
                                 <th class="text-left py-2 px-3 font-bold">Expense Account</th>
                                 <th class="text-left py-2 px-3 font-bold">Account</th>
                                 <th class="text-right py-2 px-3 font-bold">Amount</th>
@@ -144,17 +149,18 @@
                         <tbody>
                             @forelse($expenseRows as $e)
                                 <tr class="border-b">
+                                    <td class="py-2 px-3 font-mono font-bold">{{ $loop->iteration }}</td>
                                     <td class="py-2 px-3">{{ $e->expense_type }}</td>
                                     <td class="py-2 px-3">{{ $e->account_name ?? '—' }}</td>
                                     <td class="py-2 px-3 text-right font-mono font-bold">{{ number_format($e->amount, 2) }}</td>
                                 </tr>
                             @empty
-                                <tr><td colspan="3" class="py-6 text-center text-gray-500">No expenses</td></tr>
+                                <tr><td colspan="4" class="py-6 text-center text-gray-500">No expenses</td></tr>
                             @endforelse
                         </tbody>
                         <tfoot class="bg-gray-50">
                             <tr>
-                                <td colspan="2" class="py-2 px-3 font-bold">Total Expense</td>
+                                <td colspan="3" class="py-2 px-3 font-bold">Total Expense</td>
                                 <td class="py-2 px-3 text-right font-mono font-bold">{{ number_format($expenseTotal, 2) }}</td>
                             </tr>
                         </tfoot>
@@ -195,6 +201,7 @@
                 <table class="w-full text-sm">
                     <thead class="bg-gray-50 border-b">
                         <tr>
+                            <th class="text-left py-2 px-3 font-bold">SL</th>
                             <th class="text-left py-2 px-3 font-bold">Account</th>
                             <th class="text-left py-2 px-3 font-bold">Method</th>
                             <th class="text-right py-2 px-3 font-bold">Opening</th>
@@ -206,6 +213,7 @@
                     <tbody>
                         @foreach($rows as $r)
                             <tr class="border-b">
+                                <td class="py-2 px-3 font-mono font-bold">{{ $loop->iteration }}</td>
                                 <td class="py-2 px-3">
                                     <div class="font-semibold">{{ $r->name }}</div>
                                     <div class="text-xs text-gray-500">{{ trim(($r->provider ?? '').' '.($r->account_no ?? '')) }}</div>
@@ -222,7 +230,7 @@
                     </tbody>
                     <tfoot class="bg-gray-50">
                         <tr>
-                            <td colspan="2" class="py-2 px-3 font-bold">Total</td>
+                            <td colspan="3" class="py-2 px-3 font-bold">Total</td>
                             <td class="py-2 px-3 text-right font-mono font-bold">{{ number_format($totalOpening, 2) }}</td>
                             <td class="py-2 px-3 text-right font-mono font-bold">{{ number_format($totalIn, 2) }}</td>
                             <td class="py-2 px-3 text-right font-mono font-bold">{{ number_format($totalOut, 2) }}</td>
@@ -261,6 +269,7 @@
                     <table class="w-full text-sm">
                         <thead class="bg-gray-50 border-b">
                             <tr>
+                                <th class="text-left py-2 px-3 font-bold">SL</th>
                                 <th class="text-left py-2 px-3 font-bold">Customer</th>
                                 <th class="text-right py-2 px-3 font-bold">Due</th>
                             </tr>
@@ -268,11 +277,12 @@
                         <tbody>
                             @forelse($receivableRows as $cr)
                                 <tr class="border-b">
+                                    <td class="py-2 px-3 font-mono font-bold">{{ $loop->iteration }}</td>
                                     <td class="py-2 px-3">{{ $cr->customer_name }}</td>
                                     <td class="py-2 px-3 text-right font-mono font-bold">{{ number_format($cr->due, 2) }}</td>
                                 </tr>
                             @empty
-                                <tr><td colspan="2" class="py-6 text-center text-gray-500">No receivable</td></tr>
+                                <tr><td colspan="3" class="py-6 text-center text-gray-500">No receivable</td></tr>
                             @endforelse
                         </tbody>
                     </table>
@@ -285,6 +295,7 @@
                     <table class="w-full text-sm">
                         <thead class="bg-gray-50 border-b">
                             <tr>
+                                <th class="text-left py-2 px-3 font-bold">SL</th>
                                 <th class="text-left py-2 px-3 font-bold">Supplier</th>
                                 <th class="text-right py-2 px-3 font-bold">Due</th>
                             </tr>
@@ -292,11 +303,12 @@
                         <tbody>
                             @forelse($payableRows as $sr)
                                 <tr class="border-b">
+                                    <td class="py-2 px-3 font-mono font-bold">{{ $loop->iteration }}</td>
                                     <td class="py-2 px-3">{{ $sr->supplier_name }}</td>
                                     <td class="py-2 px-3 text-right font-mono font-bold">{{ number_format($sr->due, 2) }}</td>
                                 </tr>
                             @empty
-                                <tr><td colspan="2" class="py-6 text-center text-gray-500">No payable</td></tr>
+                                <tr><td colspan="3" class="py-6 text-center text-gray-500">No payable</td></tr>
                             @endforelse
                         </tbody>
                     </table>

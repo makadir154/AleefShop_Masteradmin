@@ -19,9 +19,8 @@
             <div class="border-2 border-gray-200 bg-white">
                 <div class="p-6 border-b border-gray-200 flex items-center justify-between gap-4">
                     <div class="relative flex-1 max-w-sm">
-                        <span class="absolute left-2 top-2.5 h-4 w-4 text-gray-500">🔍</span>
                         <input id="searchInput" type="text" placeholder="Search types..."
-                            class="w-full h-10 pl-8 border-2 border-gray-200 focus:outline-none focus:border-gray-900">
+                            class="w-full h-10 px-3 border-2 border-gray-200 focus:outline-none focus:border-gray-900">
                     </div>
                     <div class="text-sm text-gray-500" id="totalText">Loading...</div>
                 </div>
@@ -31,7 +30,7 @@
                         <table class="w-full text-sm text-left">
                             <thead class="bg-gray-100 text-gray-900">
                                 <tr>
-                                     <th class="px-4">Sl</th>
+                                    <th class="px-4 py-3 font-bold">SL</th>
                                     <th class="px-4 py-3 font-bold">Type Name</th>
                                     <th class="px-4 py-3 font-bold">Status</th>
                                     <th class="px-4 py-3 font-bold text-right">Actions</th>

@@ -14,8 +14,8 @@
         </form>
     </div>
     <div class="bg-white rounded-2xl shadow overflow-hidden">
-        <table class="w-full text-sm"><thead class="bg-slate-100"><tr><th class="p-3 text-left">Warehouse</th><th class="p-3 text-left">Product</th><th class="p-3">Variant</th><th class="p-3">Qty</th><th class="p-3">Reserved</th><th class="p-3">Available</th><th class="p-3">Avg Cost</th></tr></thead>
-        <tbody>@forelse($stocks as $row)<tr class="border-t"><td class="p-3">{{ $row->warehouse?->name }}</td><td class="p-3 font-bold">{{ $row->product?->name }}</td><td class="p-3 text-center">{{ $row->variant?->name ?? '-' }}</td><td class="p-3 text-center">{{ $row->qty }}</td><td class="p-3 text-center">{{ $row->reserved_qty }}</td><td class="p-3 text-center">{{ $row->available_qty }}</td><td class="p-3 text-center">{{ $row->avg_cost }}</td></tr>@empty<tr><td colspan="7" class="p-6 text-center text-slate-500">No stock found.</td></tr>@endforelse</tbody></table>
+        <table class="w-full text-sm"><thead class="bg-slate-100"><tr><th class="p-3">SL</th><th class="p-3 text-left">Warehouse</th><th class="p-3 text-left">Product</th><th class="p-3">Variant</th><th class="p-3">Qty</th><th class="p-3">Reserved</th><th class="p-3">Available</th><th class="p-3">Avg Cost</th></tr></thead>
+        <tbody>@forelse($stocks as $row)<tr class="border-t"><td class="p-3 text-center font-mono font-bold">{{ $stocks->firstItem() + $loop->index }}</td><td class="p-3">{{ $row->warehouse?->name }}</td><td class="p-3 font-bold">{{ $row->product?->name }}</td><td class="p-3 text-center">{{ $row->variant?->name ?? '-' }}</td><td class="p-3 text-center">{{ $row->qty }}</td><td class="p-3 text-center">{{ $row->reserved_qty }}</td><td class="p-3 text-center">{{ $row->available_qty }}</td><td class="p-3 text-center">{{ $row->avg_cost }}</td></tr>@empty<tr><td colspan="8" class="p-6 text-center text-slate-500">No stock found.</td></tr>@endforelse</tbody></table>
     </div>
     {{ $stocks->links() }}
 </div>

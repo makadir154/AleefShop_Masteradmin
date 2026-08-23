@@ -36,7 +36,29 @@
                     <div><strong>Outstanding Allocation</strong><div id="partyDueSummary" class="sp-muted">Select a {{ strtolower($partyLabel) }} to see outstanding documents.</div></div>
                     <button id="autoAllocate" type="button">Auto Allocate FIFO</button>
                 </div>
-                <div class="sp-table-scroll border"><table class="w-full"><thead class="bg-gray-100"><tr><th class="text-left">Date</th><th class="text-left">{{ $isCustomer?'Invoice No':'Purchase No' }}</th><th class="text-right">Total</th><th class="text-right">Due</th><th class="text-right">Amount</th>@if($isCustomer)<th class="text-right">Discount</th>@endif</tr></thead><tbody id="allocationRows"><tr><td colspan="{{ $isCustomer?6:5 }}" class="text-center text-gray-400">No party selected.</td></tr></tbody></table></div>
+                <div class="sp-table-scroll border">
+                    <table class="w-full">
+                        <thead class="bg-gray-100">
+                            <tr>
+                                @if($isCustomer)
+                                    <th class="w-[66px] text-center">Select</th>
+                                @else
+                                    <th class="w-[48px] text-center">SL</th>
+                                    <th class="w-[66px] text-center">Select</th>
+                                @endif
+                                <th class="text-left">Date</th>
+                                <th class="text-left">{{ $isCustomer?'Invoice No':'Purchase No' }}</th>
+                                <th class="text-right">Total</th>
+                                <th class="text-right">Due</th>
+                                <th class="text-right">{{ $isCustomer?'Amount':'Paid Amount' }}</th>
+                                @if($isCustomer)<th class="text-right">Discount</th>@endif
+                            </tr>
+                        </thead>
+                        <tbody id="allocationRows">
+                            <tr><td colspan="7" class="text-center text-gray-400">No party selected.</td></tr>
+                        </tbody>
+                    </table>
+                </div>
             </div>
         </div>
 
@@ -59,13 +81,138 @@
 (function(){
  const kind=@json($kind), partyField=@json($partyField), paymentId=@json($payment?->id), party=document.getElementById('party'), amount=document.getElementById('amount'), account=document.getElementById('account'), body=document.getElementById('allocationRows'), dueSummary=document.getElementById('partyDueSummary');
  let docs=@json($documents->values());
- function accountUI(){const opt=account.options[account.selectedIndex],code=((opt?.dataset.code||'')+' '+(opt?.dataset.provider||'')).toLowerCase();const mobile=['mobile','bkash','nagad','rocket'].some(x=>code.includes(x));const cheque=['cheque','check'].some(x=>code.includes(x));document.querySelectorAll('.mobile-extra').forEach(x=>x.style.display=mobile?'block':'none');document.querySelectorAll('.cheque-extra').forEach(x=>x.style.display=cheque?'block':'none');}
- function render(){body.innerHTML='';let due=0;docs.forEach((d,i)=>{due+=Number(d.due||0);const tr=document.createElement('tr');tr.className='border-t';tr.innerHTML=`<td>${esc(d.date||'')}</td><td class="font-semibold">${esc(d.label)}<input type="hidden" name="allocations[${i}][key]" value="${esc(d.key)}"></td><td class="text-right">${money(d.total)}</td><td class="text-right font-bold">${money(d.due)}</td><td><input class="alloc w-[95px] border text-right float-right" type="number" step="0.01" min="0" max="${d.due}" name="allocations[${i}][amount]" value="${d.current_amount||''}"></td>${kind==='customer'?`<td><input class="disc w-[85px] border text-right float-right" type="number" step="0.01" min="0" max="${d.due}" name="allocations[${i}][discount]" value="${d.current_discount||''}"></td>`:''}`;body.appendChild(tr);});if(!docs.length)body.innerHTML=`<tr><td colspan="${kind==='customer'?6:5}" class="text-center text-gray-400">No outstanding document found.</td></tr>`;dueSummary.textContent=party.value?`Outstanding: ${money(due)} · ${docs.length} document(s)`:`Select a ${kind} to see outstanding documents.`;body.querySelectorAll('input').forEach(x=>x.addEventListener('input',summary));summary();}
- async function loadDocs(){if(!party.value){docs=[];render();return;}const base=kind==='customer'?@json(route('store-panel.customer_payments.documents')):@json(route('store-panel.supplier_payments.documents'));const u=new URL(base,location.origin);u.searchParams.set(partyField,party.value);if(paymentId)u.searchParams.set('payment_id',paymentId);const r=await fetch(u,{headers:{'Accept':'application/json'}});const j=await r.json();docs=j.items||[];render();}
- function summary(){const pay=parseFloat(amount.value)||0, allocated=[...document.querySelectorAll('.alloc')].reduce((s,x)=>s+(parseFloat(x.value)||0),0);document.getElementById('sumPayment').textContent=money(pay);document.getElementById('sumAllocated').textContent=money(allocated);document.getElementById('sumAdvance').textContent=money(Math.max(0,pay-allocated));}
- function auto(){let left=parseFloat(amount.value)||0;document.querySelectorAll('.alloc').forEach((x,i)=>{const take=Math.min(left,parseFloat(docs[i]?.due)||0);x.value=take>0?take.toFixed(2):'';left-=take;});summary();}
- function money(v){return Number(v||0).toFixed(2)} function esc(v){return String(v??'').replace(/[&<>'"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;',"'":'&#39;','"':'&quot;'}[c]));}
- party.addEventListener('change',loadDocs);amount.addEventListener('input',summary);account.addEventListener('change',accountUI);document.getElementById('autoAllocate').addEventListener('click',auto);accountUI();render();if(party.value&&!docs.length)loadDocs();
+
+ function accountUI(){
+   const opt=account.options[account.selectedIndex],code=((opt?.dataset.code||'')+' '+(opt?.dataset.provider||'')).toLowerCase();
+   const mobile=['mobile','bkash','nagad','rocket'].some(x=>code.includes(x));
+   const cheque=['cheque','check'].some(x=>code.includes(x));
+   document.querySelectorAll('.mobile-extra').forEach(x=>x.style.display=mobile?'block':'none');
+   document.querySelectorAll('.cheque-extra').forEach(x=>x.style.display=cheque?'block':'none');
+ }
+
+ function render(){
+   body.innerHTML='';
+   let due=0;
+   docs.forEach((d,i)=>{
+     due+=Number(d.due||0);
+     const tr=document.createElement('tr');
+     const current=Number(d.current_amount||0), currentDiscount=Number(d.current_discount||0), checked=current>0||currentDiscount>0;
+     tr.className='border-t';
+     tr.classList.toggle('bg-teal-50/40',checked);
+
+     if(kind==='supplier'){
+       tr.innerHTML=`<td class="text-center font-mono font-bold">${i+1}</td><td class="text-center"><input class="doc-select h-4 w-4 accent-[#107980]" type="checkbox" data-index="${i}" ${checked?'checked':''} aria-label="Select ${esc(d.label)}"></td><td>${esc(d.date||'—')}</td><td class="font-semibold">${esc(d.label)}<input type="hidden" name="allocations[${i}][key]" value="${esc(d.key)}"></td><td class="text-right font-mono">${money(d.total)}</td><td class="text-right font-mono font-bold">${money(d.due)}</td><td><input class="alloc w-[112px] border text-right font-mono font-bold float-right disabled:bg-gray-100 disabled:text-gray-400" data-index="${i}" type="number" step="0.01" min="0" max="${d.due}" name="allocations[${i}][amount]" value="${checked?money(current):''}" ${checked?'':'disabled'}></td>`;
+     }else{
+       tr.innerHTML=`<td class="text-center"><input class="doc-select h-4 w-4 accent-[#107980]" type="checkbox" data-index="${i}" ${checked?'checked':''} aria-label="Select ${esc(d.label)}"></td><td>${esc(d.date||'—')}</td><td class="font-semibold">${esc(d.label)}<input type="hidden" name="allocations[${i}][key]" value="${esc(d.key)}"></td><td class="text-right font-mono">${money(d.total)}</td><td class="text-right font-mono font-bold">${money(d.due)}</td><td><input class="alloc w-[95px] border text-right font-mono font-bold float-right disabled:bg-gray-100 disabled:text-gray-400" data-index="${i}" type="number" step="0.01" min="0" max="${d.due}" name="allocations[${i}][amount]" value="${checked?money(current):''}" ${checked?'':'disabled'}></td><td><input class="disc w-[85px] border text-right float-right disabled:bg-gray-100 disabled:text-gray-400" data-index="${i}" type="number" step="0.01" min="0" max="${d.due}" name="allocations[${i}][discount]" value="${checked&&currentDiscount?money(currentDiscount):''}" ${checked?'':'disabled'}></td>`;
+     }
+     body.appendChild(tr);
+   });
+
+   if(!docs.length) body.innerHTML='<tr><td colspan="7" class="text-center text-gray-400">No outstanding document found.</td></tr>';
+
+   body.querySelectorAll('.doc-select').forEach(box=>box.addEventListener('change',()=>{
+     const i=Number(box.dataset.index), row=box.closest('tr'), paid=row.querySelector('.alloc'), discount=row.querySelector('.disc');
+     row.classList.toggle('bg-teal-50/40',box.checked);
+     paid.disabled=!box.checked;
+     if(discount) discount.disabled=!box.checked;
+
+     if(box.checked){
+       if(discount) discount.value='';
+       paid.value=money(Number(docs[i]?.due||0));
+     }else{
+       paid.value='';
+       if(discount) discount.value='';
+     }
+     syncGlobalAmountFromRows();
+   }));
+
+   body.querySelectorAll('.alloc').forEach(input=>input.addEventListener('input',()=>{
+     const i=Number(input.dataset.index), row=input.closest('tr'), discount=row.querySelector('.disc');
+     const dueAmount=Number(docs[i]?.due||0), disc=Number(discount?.value||0), maxCash=Math.max(0,dueAmount-disc);
+     if(Number(input.value||0)>maxCash) input.value=money(maxCash);
+     syncGlobalAmountFromRows();
+   }));
+
+   body.querySelectorAll('.disc').forEach(input=>input.addEventListener('input',()=>{
+     const i=Number(input.dataset.index), row=input.closest('tr'), paid=row.querySelector('.alloc');
+     const dueAmount=Number(docs[i]?.due||0), disc=Math.min(Number(input.value||0),dueAmount), maxCash=Math.max(0,dueAmount-disc);
+     if(Number(input.value||0)>dueAmount) input.value=money(dueAmount);
+     if(Number(paid.value||0)>maxCash) paid.value=money(maxCash);
+     syncGlobalAmountFromRows();
+   }));
+
+   updateDueSummary(due);
+   summary();
+ }
+
+ async function loadDocs(){
+   if(!party.value){docs=[];render();return;}
+   const base=kind==='customer'?@json(route('store-panel.customer_payments.documents')):@json(route('store-panel.supplier_payments.documents'));
+   const u=new URL(base,location.origin);
+   u.searchParams.set(partyField,party.value);
+   if(paymentId) u.searchParams.set('payment_id',paymentId);
+   const r=await fetch(u,{headers:{'Accept':'application/json'}});
+   const j=await r.json();
+   docs=j.items||[];
+   render();
+ }
+
+ function updateDueSummary(totalDue){
+   const selected=[...body.querySelectorAll('.doc-select:checked')];
+   const selectedDue=selected.reduce((sum,x)=>sum+Number(docs[Number(x.dataset.index)]?.due||0),0);
+   dueSummary.textContent=party.value
+     ?`Outstanding: ${money(totalDue)} · ${docs.length} document(s) · Selected: ${selected.length} / ${money(selectedDue)}`
+     :`Select a ${kind} to see outstanding documents.`;
+ }
+
+ function selectedPaidTotal(){
+   return [...body.querySelectorAll('.doc-select:checked')].reduce((sum,box)=>{
+     const paid=box.closest('tr').querySelector('.alloc');
+     return sum+(parseFloat(paid?.value)||0);
+   },0);
+ }
+
+ function syncGlobalAmountFromRows(){
+   const total=selectedPaidTotal();
+   amount.value=total>0?money(total):'';
+   summary();
+ }
+
+ function summary(){
+   const pay=parseFloat(amount.value)||0;
+   const allocated=selectedPaidTotal();
+   document.getElementById('sumPayment').textContent=money(pay);
+   document.getElementById('sumAllocated').textContent=money(allocated);
+   document.getElementById('sumAdvance').textContent=money(Math.max(0,pay-allocated));
+   updateDueSummary(docs.reduce((s,d)=>s+Number(d.due||0),0));
+ }
+
+ function auto(){
+   let left=parseFloat(amount.value)||0;
+   if(left<=0) return;
+   body.querySelectorAll('.doc-select').forEach((box)=>{
+     const i=Number(box.dataset.index), row=box.closest('tr'), paid=row.querySelector('.alloc'), discount=row.querySelector('.disc'), dueAmount=Number(docs[i]?.due||0);
+     const take=Math.min(left,dueAmount);
+     box.checked=take>0;
+     row.classList.toggle('bg-teal-50/40',box.checked);
+     paid.disabled=!box.checked;
+     if(discount){discount.disabled=!box.checked;discount.value='';}
+     paid.value=take>0?money(take):'';
+     left=Math.max(0,left-take);
+   });
+   syncGlobalAmountFromRows();
+ }
+
+ function money(v){return Number(v||0).toFixed(2)}
+ function esc(v){return String(v??'').replace(/[&<>'"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;',"'":'&#39;','"':'&quot;'}[c]));}
+
+ party.addEventListener('change',()=>{if(!paymentId) amount.value='';loadDocs();});
+ amount.addEventListener('input',summary);
+ account.addEventListener('change',accountUI);
+ document.getElementById('autoAllocate').addEventListener('click',auto);
+ accountUI();
+ render();
+ if(party.value&&!docs.length) loadDocs();
 })();
 </script>
 @endpush

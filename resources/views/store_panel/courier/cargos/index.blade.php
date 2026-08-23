@@ -34,12 +34,13 @@
                 <table class="w-full text-left">
                     <thead class="bg-gray-50 text-xs uppercase text-gray-500 border-b">
                         <tr>
-                            <th class="p-3">Cargo No</th><th class="p-3">Route</th><th class="p-3">Vehicle / Driver</th><th class="p-3 text-center">Shipments</th><th class="p-3">Status</th><th class="p-3 text-right">Actions</th>
+                            <th class="p-3">SL</th><th class="p-3">Cargo No</th><th class="p-3">Route</th><th class="p-3">Vehicle / Driver</th><th class="p-3 text-center">Shipments</th><th class="p-3">Status</th><th class="p-3 text-right">Actions</th>
                         </tr>
                     </thead>
                     <tbody class="divide-y">
                     @forelse($items as $cargo)
                         <tr class="hover:bg-gray-50">
+                            <td class="p-3 font-mono font-bold">{{ $items->firstItem() + $loop->index }}</td>
                             <td class="p-3"><div class="font-mono font-black">{{ $cargo->cargo_no }}</div><div class="c-sub">{{ optional($cargo->cargo_date)->format('Y-m-d') }}</div></td>
                             <td class="p-3"><div class="font-bold">{{ $cargo->sourceBranch?->name ?? '-' }}</div><div class="c-sub">to {{ $cargo->destinationBranch?->name ?? '-' }}</div></td>
                             <td class="p-3"><div class="font-bold">{{ $cargo->vehicle_no ?: '-' }}</div><div class="c-sub">{{ $cargo->driver_name ?: '-' }} {{ $cargo->driver_phone ? ' / '.$cargo->driver_phone : '' }}</div></td>
@@ -53,7 +54,7 @@
                             </div></td>
                         </tr>
                     @empty
-                        <tr><td colspan="6" class="p-8 text-center text-gray-500 font-bold">No cargo records found.</td></tr>
+                        <tr><td colspan="7" class="p-8 text-center text-gray-500 font-bold">No cargo records found.</td></tr>
                     @endforelse
                     </tbody>
                 </table>

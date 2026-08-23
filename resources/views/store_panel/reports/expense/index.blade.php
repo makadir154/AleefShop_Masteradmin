@@ -156,6 +156,7 @@
                     <table class="w-full">
                         <thead class="bg-gray-50 border-b-2 border-gray-200">
                             <tr>
+                                <th class="text-left py-3 px-4 font-bold text-sm">SL</th>
                                 <th class="text-left py-3 px-4 font-bold text-sm">Expense Account</th>
                                 <th class="text-right py-3 px-4 font-bold text-sm">Amount</th>
                             </tr>
@@ -163,20 +164,21 @@
                         <tbody>
                             @forelse($byTypeSimple as $r)
                                 <tr class="border-b border-gray-200 hover:bg-gray-50">
+                                    <td class="py-3 px-4 font-mono font-bold">{{ $loop->iteration }}</td>
                                     <td class="py-3 px-4 font-medium">{{ $r->type_name }}</td>
                                     <td class="py-3 px-4 text-right mono font-bold">
                                         {{ number_format($r->total_amount, 2) }}</td>
                                 </tr>
                             @empty
                                 <tr>
-                                    <td colspan="2" class="py-10 px-4 text-center text-gray-500">No data found</td>
+                                    <td colspan="3" class="py-10 px-4 text-center text-gray-500">No data found</td>
                                 </tr>
                             @endforelse
                         </tbody>
                         @if (count(($byTypeSimple) ?? []))
                             <tfoot class="bg-gray-50 border-t-2 border-gray-200">
                                 <tr>
-                                    <td class="py-3 px-4 font-bold">Total</td>
+                                    <td colspan="2" class="py-3 px-4 font-bold">Total</td>
                                     <td class="py-3 px-4 text-right mono font-bold">{{ number_format($totalAmount, 2) }}
                                     </td>
                                 </tr>

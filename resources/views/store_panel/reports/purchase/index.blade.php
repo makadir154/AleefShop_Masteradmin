@@ -98,6 +98,7 @@
                     <table class="w-full">
                         <thead class="bg-gray-50 border-b-2 border-gray-200">
                             <tr>
+                                <th class="text-left py-3 px-4 font-bold text-sm">SL</th>
                                 <th class="text-left py-3 px-4 font-bold text-sm">Supplier</th>
                                 <th class="text-left py-3 px-4 font-bold text-sm">Orders</th>
                                 <th class="text-left py-3 px-4 font-bold text-sm">Total Amount</th>
@@ -108,6 +109,7 @@
                         <tbody>
                             @forelse($bySupplier as $r)
                                 <tr class="border-b border-gray-200 hover:bg-gray-50">
+                                    <td class="py-3 px-4 font-mono font-bold">{{ $loop->iteration }}</td>
                                     <td class="py-3 px-4 font-medium">{{ $r->supplier_name }}</td>
                                     <td class="py-3 px-4">{{ $r->orders_count }}</td>
                                     <td class="py-3 px-4 font-mono font-bold">{{ number_format($r->total_amount, 2) }}</td>
@@ -124,14 +126,14 @@
                                 </tr>
                             @empty
                                 <tr>
-                                    <td colspan="5" class="py-8 px-4 text-center text-gray-500">No data</td>
+                                    <td colspan="6" class="py-8 px-4 text-center text-gray-500">No data</td>
                                 </tr>
                             @endforelse
                         </tbody>
                         @if ($bySupplier->count())
                             <tfoot class="bg-gray-50 border-t-2 border-gray-200">
                                 <tr>
-                                    <td class="py-3 px-4 font-bold">Total</td>
+                                    <td colspan="2" class="py-3 px-4 font-bold">Total</td>
                                     <td class="py-3 px-4 font-bold">{{ number_format($totalOrders) }}</td>
                                     <td class="py-3 px-4 font-mono font-bold">{{ number_format($totalPurchases, 2) }}</td>
                                     <td class="py-3 px-4 font-mono">{{ number_format($avgOrder, 2) }}</td>
@@ -152,6 +154,7 @@
                     <table class="w-full">
                         <thead class="bg-gray-50 border-b-2 border-gray-200">
                             <tr>
+                                <th class="text-left py-3 px-4 font-bold text-sm">SL</th>
                                 <th class="text-left py-3 px-4 font-bold text-sm">PO Number</th>
                                 <th class="text-left py-3 px-4 font-bold text-sm">Date</th>
                                 <th class="text-left py-3 px-4 font-bold text-sm">Supplier</th>
@@ -163,6 +166,7 @@
                         <tbody>
                             @forelse($recent as $p)
                                 <tr class="border-b border-gray-200 hover:bg-gray-50">
+                                    <td class="py-3 px-4 font-mono font-bold">{{ $loop->iteration }}</td>
                                     <td class="py-3 px-4 font-mono text-sm">{{ $p->po_number }}</td>
                                     <td class="py-3 px-4 text-sm">
                                         {{ \Carbon\Carbon::parse($p->purchase_date)->format('M d, Y') }}</td>
@@ -189,7 +193,7 @@
                                 </tr>
                             @empty
                                 <tr>
-                                    <td colspan="6" class="py-8 px-4 text-center text-gray-500">No orders</td>
+                                    <td colspan="7" class="py-8 px-4 text-center text-gray-500">No orders</td>
                                 </tr>
                             @endforelse
                         </tbody>
