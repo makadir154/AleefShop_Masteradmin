@@ -5,17 +5,17 @@
     <div class="mx-auto space-y-5">
         <div class="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3">
             <div>
-                <h1 class="text-3xl font-black tracking-tight text-gray-900">Online Orders</h1>
-                <p class="text-sm text-gray-500 mt-1">Customer storefront orders for this {{ ucfirst($moduleType ?? 'store') }} store. Convert pending orders directly into {{ $targetPosLabel ?? 'POS' }}.</p>
+                <h1 class="text-3xl font-black tracking-tight text-gray-900">Online Order Conversion Queue</h1>
+                <p class="text-sm text-gray-500 mt-1">This screen is only for converting storefront orders into {{ $targetPosLabel ?? 'POS' }}. Operational status, payment, delivery and refund management are controlled from E-commerce Orders.</p>
             </div>
-            <a href="{{ route($targetPosRoute ?? 'store-panel.pos.index') }}" class="h-10 px-4 inline-flex items-center bg-gray-900 text-white font-black text-sm">Open {{ $targetPosLabel ?? 'POS' }}</a>
+            <div class="flex gap-2"><a href="{{ route('store-panel.ecommerce.orders.index') }}" class="h-10 px-4 inline-flex items-center border bg-white font-black text-sm">Manage E-commerce Orders</a><a href="{{ route($targetPosRoute ?? 'store-panel.pos.index') }}" class="h-10 px-4 inline-flex items-center bg-gray-900 text-white font-black text-sm">Open {{ $targetPosLabel ?? 'POS' }}</a></div>
         </div>
 
         <div class="bg-white border border-gray-200 p-3 grid grid-cols-1 md:grid-cols-12 gap-2">
             <input id="q" class="md:col-span-4 h-10 border border-gray-200 px-3" placeholder="Order ID, customer, phone...">
             <select id="status" class="md:col-span-3 h-10 border border-gray-200 px-3 bg-white">
                 <option value="">All order status</option>
-                @foreach(['pending','confirmed','processing','handover','picked_up','delivered','canceled','refunded','failed'] as $st)
+                @foreach(['pending','confirmed','processing','handover','picked_up','delivered','refund_requested','returned','canceled','refunded','failed'] as $st)
                     <option value="{{ $st }}">{{ ucfirst(str_replace('_',' ',$st)) }}</option>
                 @endforeach
             </select>

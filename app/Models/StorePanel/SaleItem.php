@@ -12,6 +12,13 @@ class SaleItem extends Model
         'sale_id',
         'product_id',
         'product_unit_id',
+        'variant_id',
+        'warehouse_id',
+        'product_batch_id',
+        'product_name',
+        'sku',
+        'barcode',
+        'product_code',
 
         'qty',
         'qty_base',
@@ -19,6 +26,13 @@ class SaleItem extends Model
         'unit_price',
         'unit_price_base',
         'line_total',
+        'line_subtotal',
+        'add_ons',
+        'total_add_on_price',
+        'discount',
+        'vat',
+        'coin_per_unit',
+        'earned_point',
 
         // COGS
         'buy_price',
@@ -33,6 +47,8 @@ class SaleItem extends Model
         'unit_price'      => 'decimal:2',
         'unit_price_base' => 'decimal:6',
         'line_total'      => 'decimal:2',
+        'add_ons'         => 'array',
+        'total_add_on_price' => 'decimal:2',
 
         'buy_price'       => 'decimal:2',
         'buy_price_base'  => 'decimal:6',
@@ -49,6 +65,21 @@ class SaleItem extends Model
     public function product()
     {
         return $this->belongsTo(Product::class, 'product_id');
+    }
+
+    public function variant()
+    {
+        return $this->belongsTo(ProductVariant::class, 'variant_id');
+    }
+
+    public function warehouse()
+    {
+        return $this->belongsTo(Warehouse::class, 'warehouse_id');
+    }
+
+    public function batch()
+    {
+        return $this->belongsTo(ProductBatch::class, 'product_batch_id');
     }
 
     public function unit()

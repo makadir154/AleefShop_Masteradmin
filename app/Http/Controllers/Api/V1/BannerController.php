@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Api\V1;
 
 use App\Models\Banner;
 use App\Models\Campaign;
+use App\Models\StorePanel\EcommerceBanner;
 use Illuminate\Http\Request;
 use App\CentralLogics\Helpers;
 use App\CentralLogics\BannerLogic;
@@ -95,6 +96,41 @@ class BannerController extends Controller
 
             return $banners;
         });
+
+        // Store-panel e-commerce banners are intentionally merged outside the
+        // legacy banner cache so admin changes are visible immediately.
+        try {
+            $custom = EcommerceBanner::withoutStore()
+                ->where('store_id', (int) $store_id)
+                ->active()
+                ->orderBy('position')
+                ->orderBy('sort_order')
+                ->get()
+                ->map(function ($banner) use ($store_id) {
+                    return [
+                        'id' => (int) $banner->id,
+                        'title' => $banner->title,
+                        'subtitle' => $banner->subtitle,
+                        'type' => 'store_wise',
+                        'data' => (int) $store_id,
+                        'status' => true,
+                        'featured' => false,
+                        'created_by' => 'store',
+                        'default_link' => $banner->link_url,
+                        'link_url' => $banner->link_url,
+                        'position' => $banner->position,
+                        'sort_order' => (int) $banner->sort_order,
+                        'image' => $banner->image_path,
+                        'image_full_url' => $banner->image_url,
+                    ];
+                });
+
+            $legacy = collect($banners)->map(fn ($banner) => $banner instanceof \Illuminate\Database\Eloquent\Model ? $banner->toArray() : (array) $banner);
+            $banners = $legacy->concat($custom)->values();
+        } catch (\Throwable $e) {
+            // Keep the public endpoint available even before the store-panel
+            // e-commerce migration has been run.
+        }
 
         return response()->json($banners, 200);
     }

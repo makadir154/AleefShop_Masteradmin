@@ -1,232 +1,98 @@
-{{-- resources/views/pos_returns/print_thermal.blade.php --}}
-@php
-    $shop = restaurant();
-    // $return, $items, $payments expected
-    $paper = request('paper', '80'); // 80 or 58
-    $w = $paper === '58' ? '58mm' : '80mm';
-@endphp
 <!doctype html>
 <html lang="en">
-
 <head>
-    <meta charset="utf-8">
-    <meta name="viewport" content="width=device-width,initial-scale=1">
-    <title>Return Slip • {{ $return->return_no ?? '' }}</title>
-
-    <style>
-        @page {
-            size: {{ $w }} auto;
-            margin: 6mm;
-        }
-
-        * { box-sizing: border-box; }
-
-        body {
-            font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
-            font-size: 12px;
-            line-height: 1.35;
-            margin: 0;
-            color: #000;
-        }
-
-        .center { text-align: center; }
-        .right { text-align: right; }
-        .bold { font-weight: 700; }
-        .muted { color: #444; }
-
-        .hr {
-            border-top: 1px dashed #000;
-            margin: 8px 0;
-        }
-
-        .row {
-            display: flex;
-            justify-content: space-between;
-            gap: 8px;
-        }
-
-        .col { flex: 1; }
-
-        table {
-            width: 100%;
-            border-collapse: collapse;
-        }
-
-        th, td {
-            padding: 3px 0;
-            vertical-align: top;
-        }
-
-        th { font-weight: 700; }
-
-        .small { font-size: 11px; }
-        .big { font-size: 14px; font-weight: 800; }
-        .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace; }
-
-        /* ✅ no print button now */
-    </style>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>{{ $return->return_no }} • Sale Return</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#fff;color:#000;font:12px/1.35 Arial,sans-serif}.receipt{width:80mm;margin:0 auto;padding:4mm 3mm}.center{text-align:center}.right{text-align:right}.bold{font-weight:700}.line{border-top:1px dashed #000;margin:5px 0}.void{border:2px solid #000;padding:5px;text-align:center;font-size:18px;font-weight:900;margin:5px 0}.muted{font-size:10px}table{width:100%;border-collapse:collapse}th,td{padding:2px 1px;vertical-align:top}th{border-bottom:1px solid #000;text-align:left}.amount td{padding:1px}.tag{font-size:9px;border:1px solid #000;padding:1px 3px;display:inline-block}.no-print{margin:8px auto;width:80mm;display:flex;gap:6px}button{padding:7px 12px}@media print{.no-print{display:none}.receipt{width:80mm;padding:2mm}body{margin:0}}
+</style>
 </head>
-
 <body>
-
-    <div class="center">
-        <div class="big">{{ $shop->name ?? 'My Shop' }}</div>
-        <div class="small muted">{{ $shop->address ?? '' }}</div>
-        <div class="small muted">{{ $shop->mobile ?? '' }}</div>
-    </div>
-
-    <div class="hr"></div>
-
-    <div class="row small">
-        <div class="col">
-            <div><span class="bold">Return:</span> {{ $return->return_no ?? '-' }}</div>
-            <div><span class="bold">Mode:</span> {{ strtoupper($return->mode ?? 'REFUND') }}</div>
-        </div>
-        <div class="col right">
-            <div>
-                <span class="bold">Date:</span>
-                {{ optional($return->returned_at)->format('Y-m-d H:i') ?? ($return->return_date ?? '') }}
-            </div>
-            <div><span class="bold">Cashier:</span> {{ $return->user?->name ?? '-' }}</div>
-        </div>
-    </div>
-
-    @if (!empty($return->sale_id))
-        <div class="small">
-            <span class="bold">Invoice:</span> {{ $return->sale?->invoice_no ?? $return->sale_id }}
-        </div>
+<div class="no-print"><button onclick="window.print()">Print</button><button onclick="window.close()">Close</button></div>
+<div class="receipt">
+    <div class="center bold" style="font-size:16px">{{ restaurant('name','Store') }}</div>
+    <div class="center">SALE RETURN / EXCHANGE</div>
+    @if($return->status === 'cancelled')
+        <div class="void">VOID / CANCELLED</div>
+        <div><b>Void Reason:</b> {{ $return->void_reason ?: '-' }}</div>
     @endif
+    <div class="line"></div>
+    <table>
+        <tr><td>Return No</td><td class="right bold">{{ $return->return_no }}</td></tr>
+        <tr><td>Date</td><td class="right">{{ optional($return->return_date)->format('d-m-Y') }} {{ $return->return_time }}</td></tr>
+        <tr><td>Mode</td><td class="right">{{ strtoupper($return->mode) }}</td></tr>
+        @if($return->sale)<tr><td>Invoice</td><td class="right">{{ $return->sale->invoice_no }}</td></tr>@endif
+        <tr><td>Customer</td><td class="right">{{ $return->customer?->name ?: 'Walk-in' }}{{ $return->customer?->phone ? ' / '.$return->customer->phone : '' }}</td></tr>
+        @if($return->warehouse)<tr><td>Warehouse</td><td class="right">{{ $return->warehouse->name }}</td></tr>@endif
+    </table>
 
-    @if (!empty($return->customer_id))
-        <div class="small">
-            <span class="bold">Customer:</span> {{ $return->customer?->name ?? '#' . $return->customer_id }}
-        </div>
-    @endif
-
-    @if (!empty($return->reason))
-        <div class="small"><span class="bold">Reason:</span> {{ $return->reason }}</div>
-    @endif
-
-    @if (!empty($return->note))
-        <div class="small"><span class="bold">Note:</span> {{ $return->note }}</div>
-    @endif
-
-    <div class="hr"></div>
-
-    <table class="small">
-        <thead>
-            <tr>
-                <th class="bold">Item</th>
-                <th class="bold right">Qty</th>
-                <th class="bold right">Price</th>
-                <th class="bold right">Total</th>
-            </tr>
-        </thead>
+    <div class="line"></div>
+    <div class="bold">RETURNED ITEMS</div>
+    <table>
+        <thead><tr><th>Item</th><th class="right">Qty</th><th class="right">Rate</th><th class="right">Total</th></tr></thead>
         <tbody>
-            @foreach ($items as $it)
-                <tr>
-                    <td>
-                        <div class="bold">{{ $it->product?->name ?? ($it->name ?? 'Item') }}</div>
-                        @if (!empty($it->product?->sku))
-                            <div class="muted small">{{ $it->product->sku }}</div>
-                        @endif
-                    </td>
-                    <td class="right">{{ number_format((float) $it->qty, 3) }}</td>
-                    <td class="right">{{ number_format((float) $it->unit_price, 2) }}</td>
-                    <td class="right">{{ number_format((float) $it->line_total, 2) }}</td>
-                </tr>
-            @endforeach
+        @foreach($items as $item)
+            <tr>
+                <td>
+                    <b>{{ $item->product?->name ?: 'Product #'.$item->product_id }}</b>
+                    @if($item->variant)<div class="muted">{{ $item->variant->name }}{{ $item->variant->sku ? ' • '.$item->variant->sku : '' }}</div>@endif
+                    <div class="muted">Disposition: {{ ucfirst($item->disposition ?: 'restock') }}</div>
+                    @if($item->batch_no || $item->lot_no || $item->mfg_date || $item->expiry_date)
+                        <div class="muted">
+                            {{ $item->batch_no ? 'Batch '.$item->batch_no : '' }}
+                            {{ $item->lot_no ? ' • Lot '.$item->lot_no : '' }}
+                            {{ $item->mfg_date ? ' • MFG '.optional($item->mfg_date)->format('d-m-Y') : '' }}
+                            {{ $item->expiry_date ? ' • EXP '.optional($item->expiry_date)->format('d-m-Y') : '' }}
+                        </div>
+                    @endif
+                </td>
+                <td class="right">{{ number_format((float)$item->qty,3) }}</td>
+                <td class="right">{{ number_format((float)$item->net_unit_price ?: (float)$item->unit_price,2) }}</td>
+                <td class="right">{{ number_format((float)$item->line_total,2) }}</td>
+            </tr>
+        @endforeach
         </tbody>
     </table>
 
-    <div class="hr"></div>
+    <div class="line"></div>
+    <table class="amount">
+        <tr><td>Gross Returned</td><td class="right">{{ number_format((float)$return->subtotal,2) }}</td></tr>
+        @if((float)$return->discount > 0)<tr><td>Allocated Discount</td><td class="right">-{{ number_format((float)$return->discount,2) }}</td></tr>@endif
+        @if((float)$return->vat > 0)<tr><td>Allocated VAT</td><td class="right">{{ number_format((float)$return->vat,2) }}</td></tr>@endif
+        <tr class="bold"><td>Return Total</td><td class="right">{{ number_format((float)$return->total,2) }}</td></tr>
+        @if((float)$return->due_reduction_amount > 0)<tr><td>Old Due Reduced</td><td class="right">{{ number_format((float)$return->due_reduction_amount,2) }}</td></tr>@endif
+        @if((float)$return->loyalty_redeemed_restored > 0)<tr><td>Points Restored</td><td class="right">{{ number_format((float)$return->loyalty_redeemed_restored,3) }}</td></tr>@endif
+        @if((float)$return->loyalty_redeemed_value_restored > 0)<tr><td>Point Value Restored</td><td class="right">{{ number_format((float)$return->loyalty_redeemed_value_restored,2) }}</td></tr>@endif
+        @if((float)$return->customer_credit_amount > 0)<tr><td>Store Credit</td><td class="right">{{ number_format((float)$return->customer_credit_amount,2) }}</td></tr>@endif
+    </table>
 
-    <div class="small">
-        <div class="row">
-            <div class="bold">Subtotal</div>
-            <div class="right">{{ number_format((float) ($return->subtotal ?? 0), 2) }}</div>
-        </div>
-
-        <div class="row">
-            <div class="bold">Discount</div>
-            <div class="right">- {{ number_format((float) ($return->discount ?? 0), 2) }}</div>
-        </div>
-
-        <div class="row">
-            <div class="bold">VAT</div>
-            <div class="right">+ {{ number_format((float) ($return->vat ?? 0), 2) }}</div>
-        </div>
-
-        <div class="hr"></div>
-
-        <div class="row big">
-            <div class="bold">RETURN TOTAL</div>
-            <div class="right">{{ number_format((float) ($return->total ?? 0), 2) }}</div>
-        </div>
-    </div>
-
-    @if (($return->mode ?? '') === 'exchange')
-        <div class="hr"></div>
-        <div class="small">
-            <div class="row">
-                <div class="bold">Exchange Sale</div>
-                <div class="right">{{ $return->exchange_sale?->invoice_no ?? ($return->exchange_sale_id ?? '-') }}</div>
-            </div>
-            <div class="row">
-                <div class="bold">Exchange Total</div>
-                <div class="right">{{ number_format((float) ($return->exchange_sale_total ?? 0), 2) }}</div>
-            </div>
-            <div class="row">
-                <div class="bold">Difference</div>
-                <div class="right">
-                    {{ number_format((float) (($return->exchange_sale_total ?? 0) - ($return->total ?? 0)), 2) }}
-                </div>
-            </div>
-        </div>
+    @if($return->mode === 'exchange' && $return->exchangeSale)
+        <div class="line"></div>
+        <div class="bold">EXCHANGE ITEMS • {{ $return->exchangeSale->invoice_no }}</div>
+        <table>
+            <thead><tr><th>Item</th><th class="right">Qty</th><th class="right">Rate</th><th class="right">Total</th></tr></thead>
+            <tbody>
+            @foreach($return->exchangeSale->items as $item)
+                <tr><td>{{ $item->product?->name ?: $item->product_name }}@if($item->variant)<div class="muted">{{ $item->variant->name }}</div>@endif @if($item->batch)<div class="muted">{{ $item->batch->batch_no ? 'Batch '.$item->batch->batch_no : '' }}{{ $item->batch->lot_no ? ' • Lot '.$item->batch->lot_no : '' }}{{ $item->batch->expiry_date ? ' • EXP '.optional($item->batch->expiry_date)->format('d-m-Y') : '' }}</div>@endif</td><td class="right">{{ number_format((float)$item->qty,3) }}</td><td class="right">{{ number_format((float)$item->unit_price,2) }}</td><td class="right">{{ number_format((float)$item->line_total,2) }}</td></tr>
+            @endforeach
+            </tbody>
+        </table>
+        <table class="amount"><tr class="bold"><td>Exchange Total</td><td class="right">{{ number_format((float)$return->exchange_sale_total,2) }}</td></tr></table>
     @endif
 
-    @if (($payments ?? collect())->count())
-        <div class="hr"></div>
-        <div class="small bold">Payments / Refund:</div>
-
-        @foreach ($payments as $p)
-            <div class="row small">
-                <div>
-                    {{ $p->method?->name ?? ($p->paymentMethod?->name ?? 'Method') }}
-                    @if (!empty($p->reference))
-                        <span class="muted">({{ $p->reference }})</span>
-                    @endif
-                </div>
-                <div class="right">{{ number_format((float) $p->amount, 2) }}</div>
-            </div>
+    <div class="line"></div>
+    <table class="amount">
+        <tr class="bold"><td>Settlement</td><td class="right">{{ strtoupper($return->settlement_direction ?: 'none') }} {{ number_format((float)$return->settlement_amount,2) }}</td></tr>
+        @foreach($payments as $payment)
+            <tr><td>{{ strtoupper($payment->direction ?: 'out') }} • {{ $payment->account?->name ?: $payment->method?->name ?: 'Account' }}</td><td class="right">{{ number_format((float)$payment->amount,2) }}</td></tr>
+            @if($payment->reference)<tr><td colspan="2" class="muted">Ref: {{ $payment->reference }}</td></tr>@endif
         @endforeach
-    @endif
-
-    @if (!empty($return->adjustment_amount) && (float) $return->adjustment_amount > 0)
-        <div class="hr"></div>
-        <div class="row small">
-            <div class="bold">Adjustment (Store Credit)</div>
-            <div class="right bold">{{ number_format((float) $return->adjustment_amount, 2) }}</div>
-        </div>
-    @endif
-
-    <div class="hr"></div>
-
-    <div class="center small muted">
-        <div>Thank you</div>
-        <div>Powered by POS</div>
-    </div>
-
-    <script>
-        // ✅ Auto print on load (no button)
-        window.onload = function() {
-            window.print();
-        };
-
-        // ✅ Optional: auto close after print
-        window.onafterprint = function() {
-            window.close();
-        };
-    </script>
+    </table>
+    <div class="line"></div>
+    <div><b>Reason:</b> {{ $return->reason ?: '-' }}</div>
+    @if($return->note)<div><b>Note:</b> {{ $return->note }}</div>@endif
+    <div class="center muted" style="margin-top:8px">Processed by {{ $return->user?->name ?: 'Store User' }}</div>
+</div>
+<script>window.addEventListener('load',()=>{ if(new URLSearchParams(location.search).get('auto')==='1') window.print(); });</script>
 </body>
 </html>

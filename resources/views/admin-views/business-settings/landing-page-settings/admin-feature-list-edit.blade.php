@@ -147,9 +147,7 @@
                                 <label class="upload-img-3 m-0">
                                         <div class="position-relative">
                                         <div class="img">
-                                            <img class="onerror-image" src="{{ $feature->image_full_url ?? '',
-                                                public_asset('assets/admin/img/upload-3.png') }}"
-
+                                            <img class="onerror-image" src="{{ $feature->image_full_url ?? public_asset('assets/admin/img/upload-3.png') }}"
                                             data-onerror-image="{{public_asset('assets/admin/img/upload-3.png')}}" alt="">
                                         </div>
                                             <input type="file" name="image"  hidden>

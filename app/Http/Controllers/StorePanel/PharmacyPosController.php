@@ -14,6 +14,7 @@ use App\Models\StorePanel\Product;
 use App\Models\StorePanel\Sale;
 use App\Models\StorePanel\SaleItem;
 use App\Models\StorePanel\SalePayment;
+use App\Models\StorePanel\StoreConfig;
 use App\Models\StorePanel\User;
 use App\StorePanel\Services\LoyaltyPointService;
 use App\StorePanel\Services\SaleInvoiceService;
@@ -29,72 +30,73 @@ class PharmacyPosController extends Controller
 {
     public function index(Request $request)
     {
-        $accounts = Account::query()
-            ->paymentTransaction()
-            ->with('method:id,name,code,type')
-            ->orderByDesc('is_primary')
-            ->orderBy('name')
-            ->get();
-
-        $customers = User::forCurrentStore()
-            ->orderBy('name')
-            ->limit(200)
-            ->get(['id', 'name', 'f_name', 'l_name', 'phone', 'email'])
-            ->map(fn($user) => (object) $this->customerPayload($user));
-
-        $pos = [
-            'sales' => [
-                'currency_symbol' => storeConfigHelper::currencySymbol(),
-                'tax_rate' => (float) (storeConfigHelper::store()?->tax ?? 0),
-                'round_to' => 1,
-                'round_mode' => 'nearest',
-                'after_save' => 'stay',
-                'point_rate' => (float) LoyaltyPointService::config()['exchange_rate'],
-            ],
-        ];
-
-
-        $storeId = storeConfigHelper::storeId();
+        $storeId = (int) storeConfigHelper::storeId();
         $zoneId = storeConfigHelper::zoneId();
+        $storeSettings = storeConfigHelper::store();
+        $storeConfig = StoreConfig::query()->where('store_id', $storeId)->first();
+        $deliveryOptions = $this->deliveryOptionsForStore($storeSettings, $storeConfig);
+
         $registers = PosRegister::query()
             ->where('store_id', $storeId)
             ->where('status', 'active')
             ->orderBy('name')
             ->get(['id', 'name']);
+
         $requestedSessionId = max(0, (int) $request->query('register_session_id', 0));
         if ($requestedSessionId <= 0 && $registers->count() > 1) {
             return redirect()->route('store-panel.pos-register-flow.start', array_filter([
                 'online_order_id' => (int) $request->query('online_order_id', 0) ?: null,
             ]));
         }
+
         $openSession = $this->currentOpenRegisterSession($requestedSessionId ?: null);
         if (! $openSession) {
             return redirect()->route('store-panel.pos-register-flow.start', array_filter([
                 'online_order_id' => (int) $request->query('online_order_id', 0) ?: null,
             ]));
         }
-        $defaultRegisterId = $openSession?->pos_register_id ?: optional($registers->first())->id;
 
-        $deliveryMen = DeliveryMan::query()
-            ->when($storeId, fn($q) => $q->where('store_id', $storeId))
-            ->when(!$storeId && $zoneId, fn($q) => $q->where('zone_id', $zoneId))
-            ->where('status', 1)
-            ->where('active', 1)
-            ->where('application_status', 'approved')
-            ->orderBy('f_name')
-            ->get(['id', 'f_name', 'l_name', 'phone']);
+        $accounts = Account::query()
+            ->paymentTransaction()
+            ->with('method:id,name,code,type')
+            ->orderByDesc('is_primary')
+            ->orderBy('name')
+            ->get(['id', 'name', 'account_no', 'provider', 'payment_method_id', 'is_primary', 'type', 'code']);
+        $primaryAccount = $accounts->firstWhere('is_primary', true) ?: $accounts->first();
 
+        $pointConfig = LoyaltyPointService::config($storeId);
+        $deliveryMen = collect();
+        if (($storeSettings?->self_delivery_system ?? false)
+            && (($deliveryOptions['home_delivery'] ?? false) || ($deliveryOptions['online_delivery'] ?? false))) {
+            $deliveryMen = DeliveryMan::query()
+                ->when($storeId, fn ($q) => $q->where('store_id', $storeId))
+                ->when(! $storeId && $zoneId, fn ($q) => $q->where('zone_id', $zoneId))
+                ->where('status', 1)
+                ->where('active', 1)
+                ->where('application_status', 'approved')
+                ->orderBy('f_name')
+                ->get(['id', 'f_name', 'l_name', 'phone']);
+        }
 
         $initialOnlineOrderId = max(0, (int) $request->query('online_order_id', 0));
+        $defaultRegisterId = $openSession?->pos_register_id ?: optional($registers->first())->id;
+        $user = storeConfigHelper::actor();
+        $isPharmacyPos = true;
+
         return view('store-panel::pharmacy.pos', compact(
-            'accounts',
-            'customers',
-            'pos',
-            'deliveryMen',
-            'initialOnlineOrderId',
             'registers',
+            'accounts',
+            'primaryAccount',
+            'pointConfig',
+            'user',
+            'deliveryMen',
             'openSession',
-            'defaultRegisterId'
+            'defaultRegisterId',
+            'initialOnlineOrderId',
+            'storeSettings',
+            'storeConfig',
+            'deliveryOptions',
+            'isPharmacyPos'
         ));
     }
 
@@ -315,31 +317,47 @@ class PharmacyPosController extends Controller
                     ]);
                 }
 
-                if (!$pointConfig['enabled']) {
+                if (!($pointConfig['redeem_enabled'] ?? $pointConfig['enabled'])) {
                     throw ValidationException::withMessages([
                         'point_redeemed' => 'Point payment is disabled.',
                     ]);
                 }
 
                 $pointBalanceBefore = LoyaltyPointService::balance($customer);
-                $maxPointsByTotal = floor(max(0, $total) * $pointRate);
-                $usedPoints = min($requestedPoints, $pointBalanceBefore, $maxPointsByTotal);
+                $requestedPoints = round(max(0, $requestedPoints), 3);
+                $maxPointsByTotal = LoyaltyPointService::maxRedeemablePointsForAmount($total);
 
-                if ($usedPoints <= 0) {
+                if ($requestedPoints <= 0) {
                     throw ValidationException::withMessages([
-                        'point_redeemed' => 'Customer does not have enough usable points.',
+                        'point_redeemed' => 'Enter a valid point amount.',
                     ]);
                 }
 
-                $minimumPoint = max(0, (float) ($pointConfig['minimum_point'] ?? 0));
-                if ($minimumPoint > 0 && $usedPoints < $minimumPoint) {
+                $minimumRedeemPoint = max(0, (float) ($pointConfig['minimum_point'] ?? 0));
+                if ($requestedPoints + 0.0001 < $minimumRedeemPoint) {
                     throw ValidationException::withMessages([
-                        'point_redeemed' => 'Minimum redeem point is ' . number_format($minimumPoint, 0) . '.',
+                        'point_redeemed' => 'Minimum ' . number_format($minimumRedeemPoint, 3, '.', '') . ' points must be redeemed per sale.',
                     ]);
                 }
 
-                $requestedPoints = $usedPoints;
-                $pointDiscount = round($requestedPoints / $pointRate, 2);
+                if ($requestedPoints > $pointBalanceBefore + 0.0005) {
+                    throw ValidationException::withMessages([
+                        'point_redeemed' => 'Customer does not have enough points.',
+                    ]);
+                }
+
+                if ($requestedPoints > $maxPointsByTotal + 0.0005) {
+                    throw ValidationException::withMessages([
+                        'point_redeemed' => 'Point payment cannot be greater than the sale total.',
+                    ]);
+                }
+
+                $pointDiscount = LoyaltyPointService::pointsToMoney($requestedPoints);
+                if ($pointDiscount <= 0) {
+                    throw ValidationException::withMessages([
+                        'point_redeemed' => 'The selected points have no payable currency value.',
+                    ]);
+                }
                 $pointBalanceAfter = round($pointBalanceBefore - $requestedPoints, 3);
             }
 
@@ -561,6 +579,25 @@ class PharmacyPosController extends Controller
         });
     }
 
+    private function deliveryOptionsForStore($store = null, $config = null): array
+    {
+        $store = $store ?: storeConfigHelper::store();
+        $config = $config ?: ($store?->id ? StoreConfig::query()->where('store_id', $store->id)->first() : null);
+
+        $home = Schema::hasColumn('store_configs', 'allow_home_delivery')
+            ? (bool) ($config?->allow_home_delivery ?? $store?->delivery ?? false)
+            : (bool) ($store?->delivery ?? false);
+        $online = Schema::hasColumn('store_configs', 'allow_online_delivery')
+            ? (bool) ($config?->allow_online_delivery ?? false)
+            : false;
+        $takeaway = (bool) ($store?->take_away ?? true);
+        if (! $takeaway && ! $home && ! $online) {
+            $takeaway = true;
+        }
+
+        return ['takeaway' => $takeaway, 'home_delivery' => $home, 'online_delivery' => $online];
+    }
+
     private function currentOpenRegisterSession(?int $sessionId = null): ?PosRegisterSession
     {
         $query = PosRegisterSession::query()
@@ -754,6 +791,7 @@ class PharmacyPosController extends Controller
         $name = trim((string) ($user->name ?: trim(($user->f_name ?? '') . ' ' . ($user->l_name ?? ''))));
         $name = $name !== '' ? $name : 'Customer #' . $user->id;
         $points = LoyaltyPointService::balance((int) $user->id);
+        $pointConfig = LoyaltyPointService::config((int) storeConfigHelper::storeId());
 
         return [
             'id' => $user->id,
@@ -763,7 +801,9 @@ class PharmacyPosController extends Controller
             'email' => $user->email,
             'point_balance' => $points,
             'point_value' => LoyaltyPointService::pointsToMoney($points),
-            'point_rate' => (float) LoyaltyPointService::config()['exchange_rate'],
+            'point_rate' => (float) $pointConfig['exchange_rate'],
+            'point_enabled' => (bool) ($pointConfig['redeem_enabled'] ?? $pointConfig['enabled']),
+            'point_minimum_redeem' => (float) ($pointConfig['minimum_point'] ?? 0),
         ];
     }
 

@@ -43,28 +43,235 @@
             background: #f3f4f6;
             color: #111827;
         }
+
+        .variation-builder .attr-grid {
+            display: grid;
+            grid-template-columns: 1fr;
+            gap: 12px;
+        }
+
+        @media (min-width: 768px) {
+            .variation-builder .attr-grid {
+                grid-template-columns: 1fr 1fr;
+            }
+        }
+
+        @media (min-width: 1100px) {
+            .variation-builder .attr-grid {
+                grid-template-columns: repeat(4, minmax(0, 1fr));
+            }
+        }
+
+        .variation-builder .attr-card {
+            border: 1px solid #d7e1e3;
+            background: #fff;
+            padding: 12px;
+        }
+
+        .variation-builder .attr-card label {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            margin: 0 0 8px !important;
+            color: #111827 !important;
+            font-size: 13px !important;
+            font-weight: 700 !important;
+            line-height: 1.4 !important;
+        }
+
+        .variation-builder .attrOptions {
+            width: 100% !important;
+            height: 38px !important;
+            min-height: 38px !important;
+            max-height: none !important;
+            padding: 8px 10px !important;
+            font-size: 13px !important;
+            line-height: 20px !important;
+            color: #111827 !important;
+        }
+
+        .variation-builder .attrOptions::placeholder {
+            color: #6b7280;
+            opacity: 1;
+        }
+
+        .variation-table-wrap {
+            width: 100%;
+            max-width: 100%;
+            overflow-x: auto;
+            border: 1px solid #d7e1e3;
+            background: #fff;
+        }
+
+        #productForm .variation-table {
+            width: 100%;
+            min-width: 680px;
+            table-layout: fixed;
+            border-collapse: collapse;
+            font-size: 13px !important;
+        }
+
+        #productForm .variation-table col.col-name { width: 240px; }
+        #productForm .variation-table col.col-num { width: 120px; }
+        #productForm .variation-table col.col-image { width: 185px; }
+        #productForm .variation-table col.col-act { width: 90px; }
+
+        #productForm .variation-table th,
+        #productForm .variation-table td {
+            padding: 6px 8px !important;
+            vertical-align: middle !important;
+            text-align: left !important;
+            white-space: nowrap !important;
+            word-break: normal !important;
+            overflow-wrap: normal !important;
+            line-height: 1.3 !important;
+        }
+
+        #productForm .variation-table thead th {
+            background: #eef6f5 !important;
+            color: #163f3d !important;
+            font-size: 12px !important;
+            font-weight: 700 !important;
+        }
+
+        #productForm .variation-table .is-num,
+        #productForm .variation-table th.col-num {
+            text-align: right !important;
+        }
+
+        #productForm .variation-table .var-name {
+            color: #111827;
+            font-weight: 700;
+            white-space: nowrap !important;
+            word-break: normal !important;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+
+        #productForm .variation-table .var-input {
+            width: 100% !important;
+            height: 34px !important;
+            min-height: 34px !important;
+            max-height: 34px !important;
+            padding: 4px 8px !important;
+            font-size: 13px !important;
+            line-height: 20px !important;
+            text-align: right !important;
+            color: #111827 !important;
+            background: #fff !important;
+        }
+
+        #productForm .variation-table .var-action {
+            text-align: center !important;
+        }
+
+        #productForm .variation-table button.var-remove {
+            width: auto !important;
+            height: 30px !important;
+            min-height: 30px !important;
+            max-height: 30px !important;
+            padding: 0 10px !important;
+            border: 1px solid #fecaca !important;
+            background: #fff !important;
+            color: #b91c1c !important;
+            font-size: 12px !important;
+            font-weight: 700 !important;
+            line-height: 28px !important;
+        }
+
+        #productForm .variation-table .variation-empty td {
+            text-align: center !important;
+            color: #6b7280;
+            padding: 8px 10px !important;
+        }
+
+        .product-page,
+        .app-main > .flex-1.product-page { padding: 10px 12px !important; }
+        .product-page > .mx-auto { display: flex; flex-direction: column; gap: 10px; }
+        .product-page h1 { font-size: 20px; line-height: 1.2; }
+        .product-head {
+            position: sticky;
+            top: -10px;
+            z-index: 30;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 10px;
+            margin: -10px -12px 0;
+            padding: 8px 12px;
+            background: #f5f7f8;
+            border-bottom: 1px solid #e2e8ea;
+        }
+        .product-head #btnSave { min-width: 130px; padding: 0 16px !important; }
+        #productForm .product-layout {
+            display: grid;
+            grid-template-columns: minmax(0, 1fr) minmax(280px, 320px);
+            gap: 10px;
+            align-items: start;
+        }
+        #productForm .product-layout > .product-span {
+            grid-column: 1 / -1;
+            min-width: 0;
+        }
+        #productForm .product-layout > div {
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+            min-width: 0;
+        }
+        #productForm .product-layout > div > * { margin-top: 0 !important; }
+        #productForm .border-2 > .p-6,
+        #productForm .p-6 { padding: 8px 10px !important; }
+        #productForm .space-y-2 > :not([hidden]) ~ :not([hidden]),
+        #productForm .space-y-3 > :not([hidden]) ~ :not([hidden]),
+        #productForm .space-y-4 > :not([hidden]) ~ :not([hidden]),
+        #productForm .space-y-5 > :not([hidden]) ~ :not([hidden]),
+        #productForm .space-y-6 > :not([hidden]) ~ :not([hidden]) { margin-top: 6px !important; }
+        #productForm .gap-4, #productForm .gap-3, #productForm .gap-6 { gap: 8px !important; }
+        #productForm h3 { font-size: 14px; line-height: 1.2; }
+        #productForm label { font-size: 12px; }
+        #productForm .h-10 { height: 32px; }
+        #productForm textarea { min-height: 68px; }
+        #productForm label.border-dashed { padding: 10px !important; }
+        #productForm .affiliate-fields.is-off label { opacity: .55; }
+        #productForm .affiliate-fields :disabled { background: #f3f4f6 !important; cursor: not-allowed; }
+        @media (max-width: 1024px) {
+            #productForm .product-layout { grid-template-columns: 1fr; }
+        }
     </style>
 @endpush
 
 @section('content')
-    <div class="flex-1 overflow-auto p-4 lg:p-8">
+    <div class="flex-1 overflow-auto product-page">
         <div id="toastContainer" class="fixed top-4 right-4 z-[9999] space-y-2"></div>
 
-        <div class="mx-auto space-y-6">
-            <div class="flex items-center gap-4">
-                <a href="{{ route('store-panel.products.index') }}"
-                    class="inline-flex items-center justify-center h-10 w-10 border-2 border-gray-200 hover:bg-gray-50 transition-colors">
-                    ←
-                </a>
+        <div class="mx-auto">
+            <div class="product-head">
+                <div class="flex items-center gap-2">
+                    <a href="{{ route('store-panel.products.index') }}"
+                        class="inline-flex items-center justify-center h-8 w-8 border border-gray-200 hover:bg-gray-50 transition-colors">
+                        ←
+                    </a>
 
-                <div>
-                    <h1 class="text-3xl font-bold tracking-tight">Add Product</h1>
-                    <p class="text-gray-500">Create product for the logged-in vendor store.</p>
+                    <h1 class="font-bold tracking-tight">Add Product</h1>
                 </div>
+
+                <button id="btnSave" type="submit" form="productForm"
+                    class="inline-flex items-center justify-center gap-2 bg-green-900 text-white font-bold">
+                    <span id="btnText">Save Product</span>
+
+                    <svg id="btnSpin" class="hidden animate-spin h-4 w-4 text-white"
+                        xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
+                        <circle class="opacity-25" cx="12" cy="12" r="10"
+                            stroke="currentColor" stroke-width="4"></circle>
+                        <path class="opacity-75" fill="currentColor"
+                            d="M4 12a8 8 0 018-8v4a4 4 0 00-4 4H4z"></path>
+                    </svg>
+                </button>
             </div>
 
             <form id="productForm" enctype="multipart/form-data">
-                <div class="grid gap-6 lg:grid-cols-2">
+                <div class="product-layout">
 
                     {{-- LEFT --}}
                     <div class="space-y-6">
@@ -169,122 +376,6 @@
                             </div>
                         </div>
 
-                        {{-- Add-ons / Attributes / Variations --}}
-                        <div class="border-2 border-gray-200 bg-white">
-                            <div class="p-6 border-b border-gray-200">
-                                <h3 class="text-lg font-bold">Add-ons, Attributes & Variations</h3>
-                                <p class="text-sm text-gray-500 mt-1">
-                                    Auto generates AleefMart item format: add_ons, attributes, choice_options and variations.
-                                </p>
-                            </div>
-
-                            <div class="p-6 space-y-6">
-
-                                {{-- Add-ons --}}
-                                <div class="space-y-3">
-                                    <label class="text-sm font-bold">Add-ons</label>
-
-                                    <div class="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
-                                        @forelse ($addOns as $addon)
-                                            <label class="flex items-center gap-2 border-2 border-gray-200 p-3 text-sm">
-                                                <input type="checkbox"
-                                                    class="addonCheck"
-                                                    value="{{ $addon->id }}"
-                                                    data-name="{{ e($addon->name) }}"
-                                                    data-price="{{ $addon->price }}">
-
-                                                <span>
-                                                    {{ $addon->name }}
-                                                    <span class="text-xs text-gray-500">
-                                                        ({{ number_format((float) $addon->price, 2) }})
-                                                    </span>
-                                                </span>
-                                            </label>
-                                        @empty
-                                            <div class="text-sm text-gray-500">No add-ons found.</div>
-                                        @endforelse
-                                    </div>
-
-                                    <input type="hidden" name="add_ons" id="add_ons_json" value="[]">
-                                    <p class="text-sm text-red-600 hidden" data-err="add_ons"></p>
-                                </div>
-
-                                {{-- Attributes --}}
-                                <div class="space-y-3">
-                                    <label class="text-sm font-bold">Attributes / Variation Options</label>
-
-                                    <div class="space-y-3">
-                                        @forelse ($attributes as $attr)
-                                            <div class="border-2 border-gray-200 p-3">
-                                                <label class="flex items-center gap-2 text-sm font-semibold">
-                                                    <input type="checkbox"
-                                                        class="attrCheck"
-                                                        value="{{ $attr->id }}"
-                                                        data-title="{{ strtoupper($attr->name) }}">
-                                                    {{ $attr->name }}
-                                                </label>
-
-                                                <input type="text"
-                                                    class="attrOptions mt-2 w-full h-10 border-2 border-gray-200 px-3 focus:outline-none focus:border-gray-900"
-                                                    data-attr-id="{{ $attr->id }}"
-                                                    data-title="{{ strtoupper($attr->name) }}"
-                                                    placeholder="Values comma separated, e.g. Red, White or S, M, L"
-                                                    disabled>
-                                            </div>
-                                        @empty
-                                            <div class="text-sm text-gray-500">No attributes found.</div>
-                                        @endforelse
-                                    </div>
-
-                                    <input type="hidden" name="attributes" id="attributes_json" value="[]">
-                                    <input type="hidden" name="choice_options" id="choice_options_json" value="[]">
-                                    <input type="hidden" name="variations" id="variations_json" value="[]">
-                                    <input type="hidden" name="food_variations" id="food_variations_json" value="[]">
-
-                                    <p class="text-sm text-red-600 hidden" data-err="attributes"></p>
-                                    <p class="text-sm text-red-600 hidden" data-err="choice_options"></p>
-                                    <p class="text-sm text-red-600 hidden" data-err="variations"></p>
-                                    <p class="text-sm text-red-600 hidden" data-err="food_variations"></p>
-                                </div>
-
-                                {{-- Generated variation table --}}
-                                <div class="space-y-3">
-                                    <div class="flex items-center justify-between gap-3">
-                                        <label class="text-sm font-bold">Generated Variations</label>
-
-                                        <button type="button" id="btnGenerateVariations"
-                                            class="h-9 px-4 bg-green-900 text-white text-sm font-semibold hover:bg-gray-800">
-                                            Generate
-                                        </button>
-                                    </div>
-
-                                    <div class="border-2 border-gray-200 overflow-x-auto">
-                                        <table class="w-full text-xs">
-                                            <thead class="bg-gray-100">
-                                                <tr>
-                                                    <th class="p-3 text-left min-w-[150px]">Variation</th>
-                                                    <th class="p-3 text-right min-w-[110px]">Cost</th>
-                                                    @if (($isB2b ?? false))
-                                                        <th class="p-3 text-right min-w-[110px]">B2B</th>
-                                                    @else
-                                                        <th class="p-3 text-right min-w-[110px]">Retail</th>
-                                                    @endif
-                                                    <th class="p-3 text-right min-w-[110px]">Stock</th>
-                                                </tr>
-                                            </thead>
-
-                                            <tbody id="variationTbody">
-                                                <tr>
-                                                    <td colspan="4" class="p-5 text-center text-gray-500">
-                                                        Select attributes and click Generate.
-                                                    </td>
-                                                </tr>
-                                            </tbody>
-                                        </table>
-                                    </div>
-                                </div>
-                            </div>
-                        </div>
                         
                         <div class="border-2 border-gray-200 bg-white">
                             <div class="p-6 border-b border-gray-200">
@@ -600,46 +691,50 @@
                         {{-- Affiliate --}}
                         <div class="border-2 border-gray-200 bg-white">
                             <div class="p-6 border-b border-gray-200">
-                                <h3 class="text-lg font-bold">Coin & Affiliate</h3>
+                                <h3 class="text-lg font-bold">Point & Affiliate</h3>
                             </div>
 
                             <div class="p-6 space-y-4">
                                 <div class="grid gap-4 sm:grid-cols-2">
                                     <div class="space-y-2">
-                                        <label class="text-sm font-medium">Coin</label>
-                                        <input name="coin" type="number" placeholder="0"
+                                        <label class="text-sm font-medium">Point</label>
+                                        <input name="point" type="number" step="0.001" min="0" placeholder="0"
                                             class="w-full h-10 border-2 border-gray-200 px-3 focus:outline-none focus:border-gray-900">
-                                        <p class="text-sm text-red-600 hidden" data-err="coin"></p>
+                                        <p class="text-sm text-red-600 hidden" data-err="point"></p>
                                     </div>
-</div>
+                                </div>
 
                                 <label class="flex items-center gap-2 text-sm">
-                                    <input type="checkbox" name="is_affiliate" value="1">
+                                    <input type="checkbox" name="is_affiliate" value="1" id="isAffiliateChk">
                                     Enable Affiliate
                                 </label>
 
-                                <div class="space-y-2">
-                                    <label class="text-sm font-medium">Commission Rate</label>
-                                    <input name="affiliate_commission_rate" type="number" step="any" placeholder="0.00"
-                                        class="w-full h-10 border-2 border-gray-200 px-3 focus:outline-none focus:border-gray-900">
-                                    <p class="text-sm text-red-600 hidden" data-err="affiliate_commission_rate"></p>
-                                </div>
+                                <div id="affiliateFields" class="affiliate-fields is-off space-y-3">
+                                    <div class="grid gap-3 grid-cols-2">
+                                        <div class="space-y-2">
+                                            <label class="text-sm font-medium">Commission Rate</label>
+                                            <input name="affiliate_commission_rate" type="number" step="any" min="0" placeholder="0.00" disabled
+                                                class="w-full h-10 border-2 border-gray-200 px-3 focus:outline-none focus:border-gray-900">
+                                            <p class="text-sm text-red-600 hidden" data-err="affiliate_commission_rate"></p>
+                                        </div>
 
-                                <div class="space-y-2">
-                                    <label class="text-sm font-medium">Affiliate Type</label>
-                                    <select name="affiliate_type"
-                                        class="w-full h-10 border-2 border-gray-200 px-3 focus:outline-none focus:border-gray-900 bg-white">
-                                        <option value="discount" selected>Percent</option>
-                                        <option value="flat">Flat</option>
-                                    </select>
-                                    <p class="text-sm text-red-600 hidden" data-err="affiliate_type"></p>
-                                </div>
+                                        <div class="space-y-2">
+                                            <label class="text-sm font-medium">Affiliate Type</label>
+                                            <select name="affiliate_type" data-no-search disabled
+                                                class="w-full h-10 border-2 border-gray-200 px-3 focus:outline-none focus:border-gray-900 bg-white">
+                                                <option value="discount" selected>Percent</option>
+                                                <option value="flat">Flat</option>
+                                            </select>
+                                            <p class="text-sm text-red-600 hidden" data-err="affiliate_type"></p>
+                                        </div>
+                                    </div>
 
-                                <div class="space-y-2">
-                                    <label class="text-sm font-medium">Affiliate Expiry</label>
-                                    <input name="affiliate_expires_at" type="date"
-                                        class="w-full h-10 border-2 border-gray-200 px-3 focus:outline-none focus:border-gray-900">
-                                    <p class="text-sm text-red-600 hidden" data-err="affiliate_expires_at"></p>
+                                    <div class="space-y-2">
+                                        <label class="text-sm font-medium">Affiliate Expiry</label>
+                                        <input name="affiliate_expires_at" type="date" disabled
+                                            class="w-full h-10 border-2 border-gray-200 px-3 focus:outline-none focus:border-gray-900">
+                                        <p class="text-sm text-red-600 hidden" data-err="affiliate_expires_at"></p>
+                                    </div>
                                 </div>
                             </div>
                         </div>
@@ -663,6 +758,15 @@
                                     <img id="previewImg" class="hidden w-full border border-gray-200" alt="">
                                     <p class="text-sm text-red-600 hidden" data-err="image"></p>
 
+                                    <div class="mt-3 space-y-2 border-t border-gray-200 pt-3">
+                                        <label for="videoInput" class="block text-sm font-semibold text-gray-800">Product Video</label>
+                                        <input type="file" id="videoInput" name="video" accept=".mp4,.webm,.mov,video/mp4,video/webm,video/quicktime"
+                                            class="block w-full text-sm border border-gray-300 p-2">
+                                        <span class="text-xs text-gray-500" id="videoHint">MP4, WEBM or MOV · maximum 50 MB</span>
+                                        <video id="videoPreview" controls preload="metadata" class="hidden w-full max-h-64 border border-gray-200 bg-black"></video>
+                                        <p class="text-sm text-red-600 hidden" data-err="video"></p>
+                                    </div>
+
                                     <div id="uploadWrap" class="hidden pt-3">
                                         <div class="flex items-center justify-between text-xs text-gray-600 mb-1">
                                             <span>Uploading...</span>
@@ -673,24 +777,141 @@
                                         </div>
                                     </div>
                                 </div>
-
-                                <button id="btnSave" type="submit"
-                                    class="w-full h-12 bg-green-900 text-white font-bold hover:bg-gray-800 transition-colors inline-flex items-center justify-center gap-2">
-                                    <span id="btnText">Save Product</span>
-
-                                    <svg id="btnSpin" class="hidden animate-spin h-5 w-5 text-white"
-                                        xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
-                                        <circle class="opacity-25" cx="12" cy="12" r="10"
-                                            stroke="currentColor" stroke-width="4"></circle>
-                                        <path class="opacity-75" fill="currentColor"
-                                            d="M4 12a8 8 0 018-8v4a4 4 0 00-4 4H4z"></path>
-                                    </svg>
-                                </button>
                             </div>
                         </div>
                     </div>
 
-                </div>
+                
+                        {{-- Add-ons / Attributes / Variations --}}
+                        <div class="variation-builder product-span border-2 border-gray-200 bg-white">
+                            <div class="p-6 border-b border-gray-200 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                                <div>
+                                    <h3 class="text-lg font-bold">Add-ons, Attributes & Variations</h3>
+                                    <p class="text-sm text-gray-500 mt-1">
+                                        Check an attribute, type comma-separated values, and the variation list updates immediately.
+                                    </p>
+                                </div>
+                                <button type="button" id="btnGenerateVariations"
+                                    class="h-9 px-4 bg-green-900 text-white text-sm font-semibold hover:bg-gray-800 shrink-0">
+                                    Generate
+                                </button>
+                            </div>
+
+                            <div class="p-6 space-y-6">
+
+                                {{-- Add-ons --}}
+                                <div class="space-y-3">
+                                    <label class="text-sm font-bold">Add-ons</label>
+
+                                    <div class="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+                                        @forelse ($addOns as $addon)
+                                            <label class="flex items-center gap-2 border-2 border-gray-200 p-3 text-sm">
+                                                <input type="checkbox"
+                                                    class="addonCheck"
+                                                    value="{{ $addon->id }}"
+                                                    data-name="{{ e($addon->name) }}"
+                                                    data-price="{{ $addon->price }}">
+
+                                                <span>
+                                                    {{ $addon->name }}
+                                                    <span class="text-xs text-gray-500">
+                                                        ({{ number_format((float) $addon->price, 2) }})
+                                                    </span>
+                                                </span>
+                                            </label>
+                                        @empty
+                                            <div class="text-sm text-gray-500">No add-ons found.</div>
+                                        @endforelse
+                                    </div>
+
+                                    <input type="hidden" name="add_ons" id="add_ons_json" value="[]">
+                                    <p class="text-sm text-red-600 hidden" data-err="add_ons"></p>
+                                </div>
+
+                                {{-- Attributes --}}
+                                <div class="space-y-3">
+                                    <div>
+                                        <label class="text-sm font-bold">Attributes / Variation Options</label>
+                                        <p class="text-xs text-gray-500 mt-1">Example: Red, White or S, M, L</p>
+                                    </div>
+
+                                    <div class="attr-grid">
+                                        @forelse ($attributes as $attr)
+                                            <div class="attr-card">
+                                                <label>
+                                                    <input type="checkbox"
+                                                        class="attrCheck"
+                                                        value="{{ $attr->id }}"
+                                                        data-title="{{ $attr->name }}">
+                                                    <span>{{ $attr->name }}</span>
+                                                </label>
+
+                                                <input type="text"
+                                                    class="attrOptions w-full border-2 border-gray-200 focus:outline-none focus:border-gray-900"
+                                                    data-attr-id="{{ $attr->id }}"
+                                                    data-title="{{ $attr->name }}"
+                                                    placeholder="Comma-separated values"
+                                                    disabled>
+                                            </div>
+                                        @empty
+                                            <div class="text-sm text-gray-500">No attributes found.</div>
+                                        @endforelse
+                                    </div>
+
+                                    <input type="hidden" name="attributes" id="attributes_json" value="[]">
+                                    <input type="hidden" name="choice_options" id="choice_options_json" value="[]">
+                                    <input type="hidden" name="variations" id="variations_json" value="[]">
+                                    <input type="hidden" name="food_variations" id="food_variations_json" value="[]">
+
+                                    <p class="text-sm text-red-600 hidden" data-err="attributes"></p>
+                                    <p class="text-sm text-red-600 hidden" data-err="choice_options"></p>
+                                    <p class="text-sm text-red-600 hidden" data-err="variations"></p>
+                                    <p class="text-sm text-red-600 hidden" data-err="variation_images"></p>
+                                    <p class="text-sm text-red-600 hidden" data-err="food_variations"></p>
+                                </div>
+
+                                {{-- Generated variation table --}}
+                                <div class="space-y-3">
+                                    <label class="text-sm font-bold">Generated Variations</label>
+
+                                    <div class="variation-table-wrap">
+                                        <table class="variation-table" data-no-auto-sl="1" data-no-sl="1">
+                                            <colgroup>
+                                                <col class="col-name">
+                                                <col class="col-num">
+                                                <col class="col-num">
+                                                <col class="col-num">
+                                                <col class="col-image">
+                                                <col class="col-act">
+                                            </colgroup>
+                                            <thead>
+                                                <tr>
+                                                    <th class="col-name">Variation</th>
+                                                    <th class="col-num">Cost</th>
+                                                    @if (($isB2b ?? false))
+                                                        <th class="col-num">B2B</th>
+                                                    @else
+                                                        <th class="col-num">Retail</th>
+                                                    @endif
+                                                    <th class="col-num">Stock</th>
+                                                    <th class="col-image">Image (optional)</th>
+                                                    <th class="col-act">Action</th>
+                                                </tr>
+                                            </thead>
+
+                                            <tbody id="variationTbody">
+                                                <tr class="variation-empty">
+                                                    <td colspan="5">
+                                                        Select attributes and enter values.
+                                                    </td>
+                                                </tr>
+                                            </tbody>
+                                        </table>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+</div>
             </form>
         </div>
     </div>
@@ -863,6 +1084,44 @@
                 $("#add_ons_json").val(JSON.stringify(ids));
             }
 
+            const removedVariations = new Set();
+            const variationFiles = new Map();
+            const variationColspan = 6;
+            const originalVariationImages = {};
+            $("#variationTbody tr[data-type]").each(function() {
+                originalVariationImages[String($(this).attr("data-type") || "")] =
+                    String($(this).find("[data-var-image]").val() || "");
+            });
+
+            function variationImageUrl(image) {
+                if (!image) return "";
+                if (/^https?:\/\//i.test(image)) return image;
+                const path = String(image).replace(/^\/+/, "");
+                return path.includes("/")
+                    ? @json(asset('/')) + path
+                    : @json(asset('products')) + "/" + encodeURIComponent(path);
+            }
+
+            function variationImageCell(image, type) {
+                const selectedFile = variationFiles.get(type);
+                const url = selectedFile ? URL.createObjectURL(selectedFile) : variationImageUrl(image);
+                return `<td class="var-image">
+                    <input type="hidden" data-var-image value="${esc(String(image || ""))}">
+                    <div class="flex items-center gap-2">
+                        <img data-var-preview src="${esc(url)}" alt="Variation" class="${url ? "" : "hidden"} h-10 w-10 border object-cover">
+                        
+                        <label class="cursor-pointer border border-gray-300 px-2 py-1 text-xs whitespace-nowrap">
+                            Upload<input type="file" accept="image/jpeg,image/png,image/webp" class="var-image-input hidden">
+                        </label>
+                    </div>
+                </td>`;
+            }
+
+
+            function variationEmptyRow(message) {
+                return `<tr class="variation-empty"><td colspan="${variationColspan}">${esc(message)}</td></tr>`;
+            }
+
             function readAttributeData() {
                 const attrs = [];
                 const choiceOptions = [];
@@ -870,7 +1129,7 @@
 
                 $(".attrCheck:checked").each(function() {
                     const id = String($(this).val());
-                    const title = ($(this).data("title") || "").toString().toUpperCase();
+                    const title = ($(this).attr("data-title") || "").toString().trim().toUpperCase();
 
                     const optionsInput = $(`.attrOptions[data-attr-id="${id}"]`);
                     const options = cleanOptions(optionsInput.val());
@@ -895,21 +1154,29 @@
                 };
             }
 
-            function existingVariationMap() {
-                const map = {};
+            function collectVariationRows() {
+                const rows = [];
 
                 $("#variationTbody tr[data-type]").each(function() {
-                    const type = $(this).attr("data-type") || $(this).data("type");
-
-                    map[type] = {
+                    rows.push({
+                        type: String($(this).attr("data-type") || ""),
                         cost: $(this).find("[data-var-cost]").val(),
                         price: $(this).find("[data-var-price]").val(),
                         b2b: $(this).find("[data-var-b2b]").val(),
-                        stock: $(this).find("[data-var-stock]").val()
-                    };
+                        stock: $(this).find("[data-var-stock]").val(),
+                        image: String($(this).find("[data-var-image]").val() || "")
+                    });
                 });
 
-                return map;
+                return rows;
+            }
+
+            function variationValue(saved, key, fallback) {
+                if (!saved || saved[key] === undefined || saved[key] === null || saved[key] === "") {
+                    return fallback;
+                }
+
+                return saved[key];
             }
 
             function syncBasePriceHiddenInputs() {
@@ -921,24 +1188,26 @@
                 @endif
             }
 
-            function generateVariationRows() {
+            function generateVariationRows(options) {
+                if (options && options.restoreRemoved) {
+                    removedVariations.clear();
+                }
+
                 const data = readAttributeData();
-                const old = existingVariationMap();
+                const previous = collectVariationRows();
+                const previousByType = {};
+
+                previous.forEach(function(row) {
+                    previousByType[row.type] = row;
+                });
 
                 $("#attributes_json").val(JSON.stringify(data.attrs));
                 $("#choice_options_json").val(JSON.stringify(data.choiceOptions));
 
                 if (data.optionGroups.length === 0) {
+                    removedVariations.clear();
                     $("#variations_json").val("[]");
-
-                    $("#variationTbody").html(`
-                        <tr>
-                            <td colspan="4" class="p-5 text-center text-gray-500">
-                                No variations selected.
-                            </td>
-                        </tr>
-                    `);
-
+                    $("#variationTbody").html(variationEmptyRow("Select attributes and enter values."));
                     return;
                 }
 
@@ -946,30 +1215,55 @@
                 const basePrice = parseFloat($("#sellPriceInput").val() || 0);
                 const baseB2b = parseFloat($("#b2bPriceInput").val() || 0);
                 const baseStock = parseFloat($('[name="stock"]').val() || 0);
+                const comboTypes = cartesian(data.optionGroups).map(function(combo) {
+                    return combo.join("-");
+                });
 
-                const combos = cartesian(data.optionGroups);
+                Array.from(removedVariations).forEach(function(type) {
+                    if (!comboTypes.includes(type)) {
+                        removedVariations.delete(type);
+                    }
+                });
+
+                const visibleTypes = comboTypes.filter(function(type) {
+                    return !removedVariations.has(type);
+                });
+
+                if (!visibleTypes.length) {
+                    $("#variations_json").val("[]");
+                    $("#variationTbody").html(variationEmptyRow("All variations removed. Click Generate to restore them."));
+                    return;
+                }
+
+                const sameShape = removedVariations.size === 0 && previous.length === comboTypes.length;
                 let rows = "";
 
-                combos.forEach(combo => {
-                    const type = combo.join("-");
-                    const row = old[type] || {};
+                visibleTypes.forEach(function(type, index) {
+                    const saved = previousByType[type] || (sameShape ? previous[index] : null);
+                    const cost = variationValue(saved, "cost", baseCost);
+                    const price = variationValue(saved, "price", basePrice);
+                    const b2b = variationValue(saved, "b2b", baseB2b);
+                    const stock = variationValue(saved, "stock", baseStock);
+                    const image = saved ? saved.image : (originalVariationImages[type] || "");
 
                     rows += `
                         <tr data-type="${esc(type)}">
-                            <td class="p-3 font-mono font-semibold">${esc(type)}</td>
-                            <td class="p-3 text-right"><input type="number" step="any" min="0" value="${row.cost ?? baseCost}" data-var-cost class="w-24 h-9 border-2 border-gray-200 px-2 text-right"></td>
+                            <td class="var-name">${esc(type)}</td>
+                            <td class="is-num"><input type="number" step="any" min="0" value="${esc(String(cost))}" data-var-cost class="var-input"></td>
                             @if (($isB2b ?? false))
-                            <td class="p-3 text-right">
-                                <input type="number" step="any" min="0" value="${row.b2b ?? baseB2b}" data-var-b2b class="w-24 h-9 border-2 border-gray-200 px-2 text-right">
-                                <input type="hidden" value="${row.b2b ?? baseB2b}" data-var-price>
+                            <td class="is-num">
+                                <input type="number" step="any" min="0" value="${esc(String(b2b))}" data-var-b2b class="var-input">
+                                <input type="hidden" value="${esc(String(b2b))}" data-var-price>
                             </td>
                             @else
-                            <td class="p-3 text-right">
-                                <input type="number" step="any" min="0" value="${row.price ?? basePrice}" data-var-price class="w-24 h-9 border-2 border-gray-200 px-2 text-right">
+                            <td class="is-num">
+                                <input type="number" step="any" min="0" value="${esc(String(price))}" data-var-price class="var-input">
                                 <input type="hidden" value="0" data-var-b2b>
                             </td>
                             @endif
-                            <td class="p-3 text-right"><input type="number" step="any" min="0" value="${row.stock ?? baseStock}" data-var-stock class="w-24 h-9 border-2 border-gray-200 px-2 text-right"></td>
+                            <td class="is-num"><input type="number" step="any" min="0" value="${esc(String(stock))}" data-var-stock class="var-input"></td>
+                            ${variationImageCell(image, type)}
+                            <td class="var-action"><button type="button" class="var-remove">Remove</button></td>
                         </tr>
                     `;
                 });
@@ -986,13 +1280,14 @@
                     const retail = @json((bool) ($isB2b ?? false)) ? b2b : parseFloat($(this).find("[data-var-price]").val() || 0);
 
                     variations.push({
-                        type: String($(this).attr("data-type") || $(this).data("type")),
+                        type: String($(this).attr("data-type") || ""),
                         cost_price: parseFloat($(this).find("[data-var-cost]").val() || 0),
                         buy_price: parseFloat($(this).find("[data-var-cost]").val() || 0),
                         price: retail,
                         retail_price: retail,
                         b2b_price: b2b,
-                        stock: parseFloat($(this).find("[data-var-stock]").val() || 0)
+                        stock: parseFloat($(this).find("[data-var-stock]").val() || 0),
+                        image: String($(this).find("[data-var-image]").val() || "")
                     });
                 });
 
@@ -1042,21 +1337,55 @@ $(document).on("change", "#categoryMulti", syncCategories);
                 generateVariationRows();
             });
 
+            $(document).on("click", ".var-remove", function() {
+                const type = String($(this).closest("tr").attr("data-type") || "");
+
+                if (type) {
+                    removedVariations.add(type);
+                    variationFiles.delete(type);
+                }
+
+                generateVariationRows();
+            });
+
+            $(document).on("change", ".var-image-input", function() {
+                const file = this.files && this.files[0];
+                const row = $(this).closest("tr[data-type]");
+                const type = String(row.attr("data-type") || "");
+                if (!file || !type) return;
+                if (!["image/jpeg", "image/png", "image/webp"].includes(file.type) || file.size > 4 * 1024 * 1024) {
+                    this.value = "";
+                    toast("Variation image must be JPG, PNG or WEBP and at most 4 MB.", "error");
+                    return;
+                }
+                variationFiles.set(type, file);
+                row.find("[data-var-preview]").attr("src", URL.createObjectURL(file)).removeClass("hidden");
+                row.find("[data-var-no-image]").addClass("hidden");
+                syncVariationsJson();
+            });
+
             $(document).on("input change", "[data-var-cost], [data-var-price], [data-var-b2b], [data-var-stock]", function() {
                 syncVariationsJson();
             });
-$("#btnGenerateVariations").on("click", function() {
-                generateVariationRows();
+
+            $("#btnGenerateVariations").on("click", function() {
+                generateVariationRows({ restoreRemoved: true });
             });
 
             $("#buyPriceInput, #sellPriceInput, #b2bPriceInput, [name='stock']").on("input change", function() {
                 syncBasePriceHiddenInputs();
-                if ($("#variationTbody tr[data-type]").length > 0) {
-                    generateVariationRows();
-                }
             });
 
             syncBasePriceHiddenInputs();
+
+            function syncAffiliateFields() {
+                const on = $("#isAffiliateChk").is(":checked");
+                $("#affiliateFields").toggleClass("is-off", !on);
+                $("#affiliateFields :input").prop("disabled", !on);
+            }
+
+            $("#isAffiliateChk").on("change", syncAffiliateFields);
+            syncAffiliateFields();
 
             $("#imageInput").on("change", function() {
                 const f = this.files?.[0];
@@ -1077,9 +1406,47 @@ $("#btnGenerateVariations").on("click", function() {
                 $("#imageHint").text(`Selected: ${mb} MB`);
             });
 
+            // Some browsers report MOV as application/octet-stream (or leave MIME empty).
+            // Check the file extension as well as known video MIME types.
+            let videoPreviewUrl = null;
+            const clearVideoPreview = () => {
+                if (videoPreviewUrl) URL.revokeObjectURL(videoPreviewUrl);
+                videoPreviewUrl = null;
+                $("#videoPreview").addClass("hidden").removeAttr("src");
+            };
+            $("#videoInput").on("change", function() {
+                const file = this.files && this.files[0];
+                clearVideoPreview();
+                if (!file) return;
+
+                const ext = (file.name.split(".").pop() || "").toLowerCase();
+                const supportedExtensions = ["mp4", "webm", "mov"];
+                if (!supportedExtensions.includes(ext) || file.size > 50 * 1024 * 1024 || file.size === 0) {
+                    this.value = "";
+                    $("#videoHint").text("MP4, WEBM or MOV · maximum 50 MB");
+                    toast("Select a non-empty MP4, WEBM or MOV video up to 50 MB.", "error");
+                    return;
+                }
+                $("#videoHint").text(file.name + " · " + (file.size / (1024 * 1024)).toFixed(1) + " MB");
+                videoPreviewUrl = URL.createObjectURL(file);
+                $("#videoPreview").attr("src", videoPreviewUrl).removeClass("hidden");
+                $("#removeVideoChk").prop("checked", false);
+                $("#currentVideo").addClass("hidden");
+            });
+            $("#removeVideoChk").on("change", function() {
+                if (this.checked) {
+                    $("#videoInput").val("");
+                    clearVideoPreview();
+                    $("#videoHint").text("MP4, WEBM or MOV · maximum 50 MB");
+                    $("#currentVideo").addClass("hidden");
+                } else {
+                    $("#currentVideo").removeClass("hidden");
+                }
+            });
+
             let isSubmitting = false;
 
-            $("#productForm").on("submit", function(e) {
+            $("#productForm").on("submit", async function(e) {
                 e.preventDefault();
 
                 if (isSubmitting) return;
@@ -1098,9 +1465,55 @@ $("#btnGenerateVariations").on("click", function() {
                 }
 
                 const fd = new FormData(this);
+                $("#variationTbody tr[data-type]").each(function(index) {
+                    const file = variationFiles.get(String($(this).attr("data-type") || ""));
+                    if (file) fd.append(`variation_images[${index}]`, file);
+                });
 
                 isSubmitting = true;
                 setSubmitting(true);
+
+                // Transfer video separately in small pieces. A normal multipart POST
+                // may exceed upload_max_filesize even for a 6 MB mobile video.
+                const videoFile = $("#videoInput")[0]?.files?.[0];
+                if (videoFile) {
+                    try {
+                        const size = 512 * 1024;
+                        const total = Math.ceil(videoFile.size / size);
+                        const ext = (videoFile.name.split(".").pop() || "").toLowerCase();
+                        let token = "";
+                        for (let index = 0; index < total; index++) {
+                            const chunkFd = new FormData();
+                            chunkFd.append("_token", fd.get("_token"));
+                            chunkFd.append("chunk", videoFile.slice(index * size, Math.min((index + 1) * size, videoFile.size)), "chunk.bin");
+                            chunkFd.append("index", index);
+                            chunkFd.append("total", total);
+                            chunkFd.append("file_size", videoFile.size);
+                            chunkFd.append("extension", ext);
+                            if (token) chunkFd.append("upload_token", token);
+                            const response = await fetch("{{ route('store-panel.products.video_chunk') }}", {
+                                method: "POST", body: chunkFd,
+                                headers: { "Accept": "application/json", "X-Requested-With": "XMLHttpRequest" },
+                                credentials: "same-origin"
+                            });
+                            const result = await response.json().catch(() => ({}));
+                            if (!response.ok || !result.ok) {
+                                throw new Error(result.errors?.video?.[0] || result.errors?.chunk?.[0]
+                                    || result.message || `Video chunk ${index + 1} failed (HTTP ${response.status}).`);
+                            }
+                            token = result.token;
+                            setProgress(Math.round(((index + 1) / total) * 90));
+                        }
+                        fd.delete("video");
+                        fd.set("video_upload_token", token);
+                    } catch (error) {
+                        toast(error.message || "Video upload failed. Please try again.", "error");
+                        isSubmitting = false;
+                        setSubmitting(false);
+                        resetProgress();
+                        return;
+                    }
+                }
 
                 $.ajax({
                         url: "{{ route('store-panel.products.store') }}",
@@ -1135,8 +1548,12 @@ $("#btnGenerateVariations").on("click", function() {
                         if (xhr.status === 422) {
                             showErrors(xhr.responseJSON.errors);
                             toast("Please fix the errors", "error");
+                        } else if (xhr.status === 413) {
+                            toast("Upload is larger than the server allows. Set PHP upload_max_filesize to at least 64M, post_max_size to at least 80M, and web-server request size accordingly.", "error");
+                        } else if (xhr.status === 419) {
+                            toast("Session expired or server rejected the upload. Refresh the page and check server POST size limits.", "error");
                         } else {
-                            toast(xhr.responseJSON?.message || "Request failed", "error");
+                            toast(xhr.responseJSON?.message || "Request failed. For videos, check your PHP upload_max_filesize and post_max_size settings.", "error");
                         }
                     })
                     .always(() => {

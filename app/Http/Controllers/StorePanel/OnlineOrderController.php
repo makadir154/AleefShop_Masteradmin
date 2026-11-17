@@ -4,6 +4,7 @@ namespace App\Http\Controllers\StorePanel;
 
 use App\Models\Order;
 use App\Models\StorePanel\Product;
+use App\Models\StorePanel\ProductVariant;
 use App\Models\StorePanel\RestaurantOrder;
 use App\Models\StorePanel\Sale;
 use App\Models\StorePanel\User;
@@ -61,7 +62,7 @@ class OnlineOrderController extends Controller
                 });
             })->when($status !== '', fn ($builder) => $builder->where('orders.order_status', $status));
 
-            $this->applyConversionFilter($query, $conversion, $moduleType);
+            $this->applyConversionFilter($query, $conversion, $moduleType, $storeId);
 
             $orders = $query->orderByDesc('orders.id')->paginate($perPage)->appends($request->query());
             $converted = $this->convertedMap($orders->pluck('id')->all(), $moduleType, $storeId);
@@ -79,22 +80,26 @@ class OnlineOrderController extends Controller
         }
     }
 
-    public function posData(Order $order)
+    public function posData($orderId)
     {
         $storeId = $this->currentStoreId();
         $moduleId = (int) (storeConfigHelper::moduleId() ?: 0);
         $moduleType = $this->moduleType();
 
-        abort_unless((int) $order->store_id === $storeId, 404);
+        // Do not resolve an order globally and then inspect it. Resolve it only
+        // inside the active store (and module) so cross-store IDs are never loaded.
+        $orderQuery = Order::withoutGlobalScopes()
+            ->where('orders.store_id', $storeId);
         if ($moduleId && Schema::hasColumn('orders', 'module_id')) {
-            abort_unless((int) $order->module_id === $moduleId, 404);
+            $orderQuery->where('orders.module_id', $moduleId);
         }
+        $order = $orderQuery->whereKey((int) $orderId)->firstOrFail();
 
         if ($this->isConverted((int) $order->id, $moduleType, $storeId)) {
             return response()->json(['ok' => false, 'message' => 'This online order has already been converted.'], 422);
         }
 
-        if (in_array((string) $order->order_status, ['canceled', 'failed', 'refunded'], true)) {
+        if (in_array((string) $order->order_status, ['canceled', 'failed', 'returned', 'refund_requested', 'refunded'], true)) {
             return response()->json(['ok' => false, 'message' => 'Canceled, failed or refunded orders cannot be converted.'], 422);
         }
 
@@ -127,14 +132,22 @@ class OnlineOrderController extends Controller
             $unitPrice = (float) $detail->price + ($qty > 0 ? ($addonTotal / $qty) : 0);
             $itemDiscount += (float) ($detail->discount_on_item ?? 0) * $qty;
 
+            $variantId = (int) ($detail->product_variant_id ?? 0);
+            if (! $variantId && ! empty($detail->variation)) {
+                $variation = is_array($detail->variation) ? $detail->variation : (json_decode((string) $detail->variation, true) ?: []);
+                $variantId = (int) ($variation['id'] ?? $variation['variant_id'] ?? 0);
+            }
+            $variant = $variantId ? ProductVariant::query()->where('product_id', $product->id)->find($variantId) : null;
+
             $cart[] = [
                 'product_id' => (int) $product->id,
                 'id' => (int) $product->id,
-                'variant_id' => null,
-                'name' => $product->name,
+                'variant_id' => $variant?->id,
+                'name' => $variant ? ($product->name . ' — ' . $variant->name) : $product->name,
                 'product_name' => $product->name,
-                'sku' => $product->sku,
-                'barcode' => $product->barcode,
+                'variant_name' => $variant?->name,
+                'sku' => $variant?->sku ?: $product->sku,
+                'barcode' => $variant?->barcode ?: $product->barcode,
                 'product_code' => $product->product_code,
                 'price' => round($unitPrice, 2),
                 'unit_price' => round($unitPrice, 2),
@@ -227,12 +240,15 @@ class OnlineOrderController extends Controller
         $moduleType = $this->moduleType();
 
         $query = Order::withoutGlobalScopes()->with('customer:id,f_name,l_name,name,phone,store_id')
-            ->where('store_id', $storeId)
-            ->whereNotIn('order_status', ['canceled', 'failed', 'refunded']);
+            ->where('orders.store_id', $storeId)
+            ->where(function ($type) {
+                $type->whereNull('orders.order_type')->orWhere('orders.order_type', '!=', 'parcel');
+            })
+            ->whereNotIn('orders.order_status', ['canceled', 'failed', 'returned', 'refund_requested', 'refunded']);
         if ($moduleId && Schema::hasColumn('orders', 'module_id')) {
-            $query->where('module_id', $moduleId);
+            $query->where('orders.module_id', $moduleId);
         }
-        $this->applyConversionFilter($query, 'pending', $moduleType);
+        $this->applyConversionFilter($query, 'pending', $moduleType, $storeId);
 
         $orders = $query->latest('id')->limit(12)->get()->map(function (Order $order) {
             $name = trim(($order->customer?->f_name ?? '') . ' ' . ($order->customer?->l_name ?? '')) ?: ($order->customer?->name ?? 'Guest');
@@ -271,22 +287,32 @@ class OnlineOrderController extends Controller
         return strtolower((string) (storeConfigHelper::moduleType() ?: 'grocery'));
     }
 
-    private function applyConversionFilter($query, string $conversion, string $moduleType): void
+    private function applyConversionFilter($query, string $conversion, string $moduleType, int $storeId): void
     {
+        // Conversion checks must be tenant-scoped too. A conversion row from
+        // another store must never hide or mark this store's online order.
         if ($moduleType === 'restaurant' && Schema::hasTable('restaurant_orders') && Schema::hasColumn('restaurant_orders', 'online_order_id')) {
             if ($conversion === 'pending') {
-                $query->whereNotExists(fn ($sub) => $sub->selectRaw('1')->from('restaurant_orders')->whereColumn('restaurant_orders.online_order_id', 'orders.id'));
+                $query->whereNotExists(fn ($sub) => $sub->selectRaw('1')->from('restaurant_orders')
+                    ->whereColumn('restaurant_orders.online_order_id', 'orders.id')
+                    ->where('restaurant_orders.store_id', $storeId));
             } elseif ($conversion === 'converted') {
-                $query->whereExists(fn ($sub) => $sub->selectRaw('1')->from('restaurant_orders')->whereColumn('restaurant_orders.online_order_id', 'orders.id'));
+                $query->whereExists(fn ($sub) => $sub->selectRaw('1')->from('restaurant_orders')
+                    ->whereColumn('restaurant_orders.online_order_id', 'orders.id')
+                    ->where('restaurant_orders.store_id', $storeId));
             }
             return;
         }
 
         $canTrack = Schema::hasTable('sales') && Schema::hasColumn('sales', 'online_order_id');
         if ($canTrack && $conversion === 'pending') {
-            $query->whereNotExists(fn ($sub) => $sub->selectRaw('1')->from('sales')->whereColumn('sales.online_order_id', 'orders.id'));
+            $query->whereNotExists(fn ($sub) => $sub->selectRaw('1')->from('sales')
+                ->whereColumn('sales.online_order_id', 'orders.id')
+                ->where('sales.store_id', $storeId));
         } elseif ($canTrack && $conversion === 'converted') {
-            $query->whereExists(fn ($sub) => $sub->selectRaw('1')->from('sales')->whereColumn('sales.online_order_id', 'orders.id'));
+            $query->whereExists(fn ($sub) => $sub->selectRaw('1')->from('sales')
+                ->whereColumn('sales.online_order_id', 'orders.id')
+                ->where('sales.store_id', $storeId));
         } elseif (!$canTrack && $conversion === 'converted') {
             $query->whereRaw('1=0');
         }

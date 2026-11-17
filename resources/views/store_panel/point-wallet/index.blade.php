@@ -47,9 +47,9 @@
                 'border-slate-300 bg-slate-100 text-slate-700' => ! $allowNegativePointBalance,
             ])>
                 @if($allowNegativePointBalance)
-                    Negative point balance is enabled by admin. Customer rewards continue even when this wallet reaches zero.
+                    Negative reward wallet is enabled. Customer rewards may continue even when this wallet reaches zero.
                 @else
-                    Customer point rewards are disabled for this store by admin.
+                    Negative reward wallet is disabled. Customer rewards are issued up to the available wallet balance; add reward points to this wallet when the balance reaches zero.
                 @endif
             </div>
 

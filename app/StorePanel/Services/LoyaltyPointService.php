@@ -25,10 +25,16 @@ class LoyaltyPointService
         $config = [
             'enabled' => true,
             'exchange_rate' => 100.0,
+            // Direct StorePanel POS redemption has no minimum by default.
+            // The legacy business setting loyalty_point_minimum_point belongs to
+            // the customer point-to-wallet conversion flow, not POS purchases.
             'minimum_point' => 0.0,
+            'point_value_per_point' => 0.01,
+            'redeem_enabled' => true,
+            'wallet_transfer_minimum_point' => 0.0,
             'item_purchase_point' => 1.0,
             'daily_coin_limit' => 0.0,
-            'allow_negative_point_balance' => true,
+            'allow_negative_point_balance' => false,
             'default_point_applicable' => false,
             'point_per_currency' => 1.0,
             'courier_point_applicable' => false,
@@ -52,15 +58,24 @@ class LoyaltyPointService
 
             $exchangeRate = (float) ($settings['loyalty_point_exchange_rate'] ?? 100);
             $config['exchange_rate'] = $exchangeRate > 0 ? $exchangeRate : 100.0;
-            $config['minimum_point'] = max(0, (float) ($settings['loyalty_point_minimum_point'] ?? 0));
+            $config['point_value_per_point'] = round(1 / $config['exchange_rate'], 6);
+            $config['wallet_transfer_minimum_point'] = max(0, (float) ($settings['loyalty_point_minimum_point'] ?? 0));
+            // Do not copy the wallet-transfer minimum into StorePanel POS redemption.
+            $config['minimum_point'] = 0.0;
 
             $multiplier = (float) ($settings['loyalty_point_item_purchase_point'] ?? 1);
             $config['item_purchase_point'] = $multiplier > 0 ? $multiplier : 1.0;
             $config['daily_coin_limit'] = max(0, (float) ($settings['daily_coin_limit'] ?? 0));
         }
 
+        // The Admin Panel remains the global master switch. Stores may further disable redemption locally.
+        $config['redeem_enabled'] = (bool) $config['enabled'];
+
         if ($storeId && Schema::hasTable('store_configs')) {
             $columns = array_values(array_filter([
+                'point_redeem_enabled',
+                'minimum_redeem_point',
+                'point_value_per_point',
                 'allow_negative_point_balance',
                 'default_point_applicable',
                 'point_per_currency',
@@ -72,6 +87,19 @@ class LoyaltyPointService
                 $row = DB::table('store_configs')->where('store_id', $storeId)->first($columns);
 
                 if ($row) {
+                    if (property_exists($row, 'point_redeem_enabled')) {
+                        $config['redeem_enabled'] = (bool) $config['enabled'] && (bool) $row->point_redeem_enabled;
+                    }
+                    if (property_exists($row, 'minimum_redeem_point')) {
+                        $config['minimum_point'] = max(0, (float) $row->minimum_redeem_point);
+                    }
+                    if (property_exists($row, 'point_value_per_point') && $row->point_value_per_point !== null) {
+                        $valuePerPoint = (float) $row->point_value_per_point;
+                        if ($valuePerPoint > 0) {
+                            $config['point_value_per_point'] = $valuePerPoint;
+                            $config['exchange_rate'] = 1 / $valuePerPoint;
+                        }
+                    }
                     if (property_exists($row, 'allow_negative_point_balance')) {
                         $config['allow_negative_point_balance'] = (bool) $row->allow_negative_point_balance;
                     }
@@ -103,14 +131,23 @@ class LoyaltyPointService
     {
         $config = self::config($storeId);
 
-        if (!$config['enabled'] || !$config['allow_negative_point_balance']) {
+        if (!$config['enabled']) {
             return 0.0;
         }
 
-        $explicitCoin = Schema::hasColumn('items', 'coin') ? max(0, (float) ($product->coin ?? 0)) : 0.0;
+        $explicitPoints = Schema::hasColumn('items', 'point')
+            ? max(0, (float) ($product->point ?? 0))
+            : 0.0;
 
-        if ($explicitCoin > 0) {
-            return round($explicitCoin * max(0, (float) $config['item_purchase_point']), 3);
+        // Older products were configured in the legacy `coin` field. Treat
+        // that stored value as Point until the product is next saved through
+        // the new Point-only form. Never expose or redeem it as a separate coin.
+        if ($explicitPoints <= 0 && Schema::hasColumn('items', 'coin')) {
+            $explicitPoints = max(0, (float) ($product->coin ?? 0));
+        }
+
+        if ($explicitPoints > 0) {
+            return round($explicitPoints * max(0, (float) $config['item_purchase_point']), 3);
         }
 
         if (!$config['default_point_applicable']) {
@@ -126,7 +163,7 @@ class LoyaltyPointService
     {
         $config = self::config($storeId);
 
-        if (!$config['enabled'] || !$config['allow_negative_point_balance'] || !$config['courier_point_applicable']) {
+        if (!$config['enabled'] || !$config['courier_point_applicable']) {
             return 0.0;
         }
 
@@ -144,10 +181,7 @@ class LoyaltyPointService
         $storeId ??= storeConfigHelper::storeId();
         $config = self::config($storeId);
 
-        // This admin-controlled switch is the master permission for a store to
-        // issue customer rewards. When enabled, the store wallet may go below
-        // zero; when disabled, no StorePanel reward is issued by this store.
-        if (! $config['enabled'] || ! $config['allow_negative_point_balance']) {
+        if (! $config['enabled']) {
             return 0.0;
         }
 
@@ -170,8 +204,9 @@ class LoyaltyPointService
     }
 
     /**
-     * Credit customer points and debit the exact amount from the current store
-     * wallet in one database transaction.
+     * Credit customer points and debit the store reward wallet in one database
+     * transaction. If negative reward balance is disabled, the grant is capped
+     * by the store's available point wallet balance.
      *
      * @return array{granted: float, customer_balance: float, store_balance: float}
      */
@@ -194,7 +229,6 @@ class LoyaltyPointService
             || ! $storeId
             || $points <= 0
             || ! $config['enabled']
-            || ! $config['allow_negative_point_balance']
         ) {
             return [
                 'granted' => 0.0,
@@ -203,14 +237,19 @@ class LoyaltyPointService
             ];
         }
 
-        return DB::transaction(function () use ($userId, $storeId, $points, $reference, $source, $payload, $transactionType) {
+        $allowNegativeBalance = (bool) ($config['allow_negative_point_balance'] ?? false);
+
+        return DB::transaction(function () use ($userId, $storeId, $points, $reference, $source, $payload, $transactionType, $allowNegativeBalance) {
             $store = DB::table('stores')->where('id', $storeId)->lockForUpdate()->first();
             if (! $store) {
                 return ['granted' => 0.0, 'customer_balance' => self::balance($userId), 'store_balance' => 0.0];
             }
 
             $before = round((float) ($store->coin ?? 0), 3);
-            $granted = round(max(0, $points), 3);
+            $requested = round(max(0, $points), 3);
+            $granted = $allowNegativeBalance
+                ? $requested
+                : round(min($requested, max(0, $before)), 3);
             $after = round($before - $granted, 3);
 
             if ($granted <= 0) {
@@ -230,6 +269,7 @@ class LoyaltyPointService
                 'payload' => array_merge($payload, [
                     'source' => $source,
                     'reference' => $reference,
+                    'requested_point' => $requested,
                     'balance_before' => $before,
                     'balance_after' => $after,
                 ]),
@@ -313,7 +353,15 @@ class LoyaltyPointService
     {
         $rate = max(0.000001, (float) self::config($storeId)['exchange_rate']);
 
-        return ceil(max(0, $amount) * $rate);
+        return round(max(0, $amount) * $rate, 3);
+    }
+
+    public static function maxRedeemablePointsForAmount(float $amount, ?int $storeId = null): float
+    {
+        $rate = max(0.000001, (float) self::config($storeId)['exchange_rate']);
+
+        // Floor at wallet precision so point value can never exceed payable money.
+        return floor(max(0, $amount) * $rate * 1000) / 1000;
     }
 
     public static function balance(User|int|null $user): float

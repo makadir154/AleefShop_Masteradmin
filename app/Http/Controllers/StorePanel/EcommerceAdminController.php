@@ -29,31 +29,37 @@ class EcommerceAdminController extends Controller
 
     public function dashboard()
     {
+        $base = EcommerceOrder::ecommerce();
+        $active = fn () => EcommerceOrder::ecommerce()->whereNotIn('order_status', ['canceled', 'cancelled', 'returned', 'refunded']);
+
         $stats = [
-            'orders' => EcommerceOrder::count(),
-            'pending' => EcommerceOrder::where('order_status', 'pending')->count(),
+            'orders' => (clone $base)->count(),
+            'pending' => (clone $base)->where('order_status', 'pending')->count(),
+            'processing' => (clone $base)->whereIn('order_status', ['accepted', 'confirmed', 'processing'])->count(),
+            'ready' => (clone $base)->whereIn('order_status', ['handover', 'packed'])->count(),
+            'out_for_delivery' => (clone $base)->whereIn('order_status', ['picked_up', 'shipped'])->count(),
+            'delivered' => (clone $base)->where('order_status', 'delivered')->count(),
+            'canceled' => (clone $base)->whereIn('order_status', ['canceled', 'cancelled'])->count(),
             'products' => Product::count(),
-            'sales' => EcommerceOrder::whereNotIn('order_status', ['canceled', 'cancelled', 'returned'])->sum('order_amount'),
-            'due' => EcommerceOrder::whereNotIn('order_status', ['canceled', 'cancelled', 'returned'])
-                ->selectRaw("COALESCE(SUM(CASE WHEN payment_status = 'paid' THEN 0 ELSE GREATEST(order_amount - COALESCE(partially_paid_amount, 0), 0) END), 0) as aggregate")
-                ->value('aggregate'),
+            'sales' => (float) $active()->sum('order_amount'),
+            'due' => (float) $active()->selectRaw("COALESCE(SUM(CASE WHEN payment_status IN ('paid','refunded') THEN 0 ELSE GREATEST(order_amount - COALESCE(partially_paid_amount, 0) - COALESCE(point_discount_amount,0), 0) END), 0) aggregate")->value('aggregate'),
+            'aging_pending' => (clone $base)->whereIn('order_status', ['pending', 'accepted', 'confirmed', 'processing'])->where('created_at', '<', now()->subHours(24))->count(),
+            'avg_fulfillment_hours' => round((float) ((clone $base)->whereNotNull('delivered_at')->selectRaw('AVG(TIMESTAMPDIFF(MINUTE, created_at, delivered_at)) avg_minutes')->value('avg_minutes') ?? 0) / 60, 1),
         ];
 
-        $recentOrders = EcommerceOrder::latest('id')->limit(8)->get();
+        $recentOrders = EcommerceOrder::ecommerce()->with(['deliveryMan'])->latest('id')->limit(10)->get();
 
         $lowStock = Product::query()
             ->when(Schema::hasColumn('items', 'track_stock'), fn($q) => $q->where('track_stock', 1))
             ->when(Schema::hasColumn('items', 'min_stock'), fn($q) => $q->whereColumn('stock', '<=', 'min_stock'))
-            ->orderBy('stock')
-            ->limit(8)
-            ->get();
+            ->orderBy('stock')->limit(8)->get();
 
         return view('store-panel::ecommerce.dashboard', compact('stats', 'recentOrders', 'lowStock'));
     }
 
     public function categories()
     {
-        return redirect()->route('store-panel.categories.index');
+        return redirect()->route('store-panel.categories.index')->with('info', 'E-commerce uses the shared Store ERP category catalog. Category changes here apply to POS and E-commerce together.');
     }
 
     public function categoryFetch(Request $request)
@@ -77,7 +83,7 @@ class EcommerceAdminController extends Controller
 
     public function products()
     {
-        return redirect()->route('store-panel.products.index');
+        return redirect()->route('store-panel.products.index')->with('info', 'E-commerce uses the shared Store ERP product catalog. Product, variation, stock and batch changes here are shared with POS.');
     }
 
     public function productFetch(Request $request)
@@ -121,403 +127,8 @@ class EcommerceAdminController extends Controller
         return $this->ajaxRows('ecommerce.customers.partials.rows', $items);
     }
 
-    public function orders()
-    {
-        return view('store-panel::ecommerce.orders.index');
-    }
+    // Order operations are intentionally handled by EcommerceOrderController.
 
-    public function orderFetch(Request $request)
-    {
-        $q = trim((string) $request->get('q', ''));
-        $status = $request->get('status');
-
-        $items = EcommerceOrder::query()
-            ->when($status, fn($qr) => $qr->where('order_status', $status))
-            ->when($q, fn($qr) => $qr->where(function ($w) use ($q) {
-                $w->where('order_no', 'like', "%{$q}%")
-                    ->orWhere('customer_name', 'like', "%{$q}%")
-                    ->orWhere('customer_phone', 'like', "%{$q}%");
-            }))
-            ->latest('id')
-            ->paginate(10)
-            ->appends(['q' => $q, 'status' => $status]);
-
-        return $this->ajaxRows('ecommerce.orders.partials.rows', $items);
-    }
-
-    public function orderCreate()
-    {
-        $storeProductCategories = Product::query()
-            ->whereNotNull('items.category_id')
-            ->where(function ($query) {
-                $query->where('items.status', 1)->orWhere('items.status', 'active');
-            })
-            ->when(Schema::hasColumn('items', 'is_approved'), function ($query) {
-                $query->where(function ($approved) {
-                    $approved->whereNull('items.is_approved')->orWhere('items.is_approved', 1);
-                });
-            })
-            ->select('items.category_id')
-            ->distinct();
-
-        return view('store-panel::ecommerce.orders.create', [
-            'categories' => Category::query()
-                ->where('status', 1)
-                ->whereIn('id', $storeProductCategories)
-                ->orderBy('name')
-                ->get(['id', 'name']),
-            'pointRate' => self::POINT_RATE,
-        ]);
-    }
-
-    public function productSearch(Request $request)
-    {
-        $q = trim((string) $request->get('q', ''));
-        $categoryId = $request->get('category_id');
-
-        $items = $this->productBaseQuery($q)
-            ->when($categoryId, fn($qr) => $qr->where('items.category_id', $categoryId))
-            ->orderByRaw('CASE WHEN COALESCE(items.stock, 0) > 0 THEN 0 ELSE 1 END')
-            ->orderBy('items.name')
-            ->limit(36)
-            ->get()
-            ->map(fn($p) => $this->decorateProduct($p))
-            ->values();
-
-        return response()->json(['ok' => true, 'items' => $items]);
-    }
-
-    public function customerSearch(Request $request)
-    {
-        $q = trim((string) $request->get('q', ''));
-
-        $items = User::forCurrentStore()
-            ->when($q, fn($qr) => $qr->where(function ($w) use ($q) {
-                $w->where('name', 'like', "%{$q}%")
-                    ->orWhere('f_name', 'like', "%{$q}%")
-                    ->orWhere('l_name', 'like', "%{$q}%")
-                    ->orWhere('phone', 'like', "%{$q}%")
-                    ->orWhere('email', 'like', "%{$q}%")
-                    ->orWhere('code', 'like', "%{$q}%");
-            }))
-            ->orderBy('name')
-            ->limit(20)
-            ->get(['id', 'name', 'f_name', 'l_name', 'phone', 'email', 'code', 'address', 'city', 'area'])
-            ->map(fn($u) => $this->userPayload($u))
-            ->values();
-
-        return response()->json(['ok' => true, 'items' => $items]);
-    }
-
-    public function orderStore(Request $request)
-    {
-        $data = $request->validate([
-            'customer_id' => ['nullable', User::existsRuleForCurrentStore()],
-            'customer_name' => ['required', 'string', 'max:180'],
-            'customer_phone' => ['required', 'string', 'max:60'],
-            'customer_email' => ['nullable', 'email', 'max:180'],
-            'shipping_address' => ['required', 'string', 'max:255'],
-            'shipping_city' => ['nullable', 'string', 'max:120'],
-            'shipping_area' => ['nullable', 'string', 'max:120'],
-            'discount' => ['nullable', 'numeric', 'min:0'],
-            'vat' => ['nullable', 'numeric', 'min:0'],
-            'shipping_charge' => ['nullable', 'numeric', 'min:0'],
-            'payment_method' => ['nullable', 'string', 'max:80'],
-            'paid_amount' => ['nullable', 'numeric', 'min:0'],
-            'point_redeemed' => ['nullable', 'numeric', 'min:0'],
-            'point_discount_amount' => ['nullable', 'numeric', 'min:0'],
-            'transaction_no' => ['nullable', 'string', 'max:120'],
-            'admin_note' => ['nullable', 'string'],
-            'order_channel' => ['nullable', 'string', 'max:50'],
-            'items' => ['required', 'array', 'min:1'],
-            'items.*.product_id' => ['required', Rule::exists('items', 'id')->where(fn ($q) => $q->where('store_id', (int) storeConfigHelper::storeId()))],
-            'items.*.qty' => ['required', 'integer', 'min:1'],
-            'items.*.unit_price' => ['required', 'numeric', 'min:0'],
-            'items.*.discount' => ['nullable', 'numeric', 'min:0'],
-        ]);
-
-        return DB::transaction(function () use ($data) {
-            $rows = [];
-            $subtotal = 0;
-
-            foreach ($data['items'] as $item) {
-                $product = Product::lockForUpdate()->findOrFail($item['product_id']);
-                $qty = (float) $item['qty'];
-                $unitPrice = (float) $item['unit_price'];
-                $itemDiscount = round((float) ($item['discount'] ?? 0), 2);
-                $lineTotal = round(max(0, ($qty * $unitPrice) - $itemDiscount), 2);
-
-                if ((int) ($product->track_stock ?? 1) === 1 && $this->currentProductStock($product) < $qty) {
-                    throw ValidationException::withMessages([
-                        'items' => "Insufficient stock for {$product->name}. Available: " . $this->currentProductStock($product),
-                    ]);
-                }
-
-                $subtotal += $lineTotal;
-                $rows[] = compact('product', 'qty', 'unitPrice', 'itemDiscount', 'lineTotal');
-            }
-
-            $subtotal = round($subtotal, 2);
-            $discount = round((float) ($data['discount'] ?? 0), 2);
-            $vat = round((float) ($data['vat'] ?? 0), 2);
-            $shipping = round((float) ($data['shipping_charge'] ?? 0), 2);
-            $totalBeforePoints = max(0, round($subtotal - $discount + $vat + $shipping, 2));
-
-            $requestedPoints = floor((float) ($data['point_redeemed'] ?? 0));
-            $pointDiscount = 0;
-            $pointBalanceAfter = null;
-
-            if ($requestedPoints > 0) {
-                if (empty($data['customer_id'])) {
-                    throw ValidationException::withMessages(['customer_id' => 'Select user/customer before using point wallet.']);
-                }
-
-                $pointBalanceBefore = $this->userPointBalance((int) $data['customer_id']);
-                $maxPointsByTotal = floor($totalBeforePoints * self::POINT_RATE);
-                $usedPoints = min($requestedPoints, $pointBalanceBefore, $maxPointsByTotal);
-
-                if ($usedPoints <= 0) {
-                    throw ValidationException::withMessages(['point_redeemed' => 'User does not have enough points.']);
-                }
-
-                $requestedPoints = $usedPoints;
-                $pointDiscount = round($requestedPoints / self::POINT_RATE, 2);
-                $pointBalanceAfter = round($pointBalanceBefore - $requestedPoints, 3);
-            }
-
-            // Points are a payment tender, not a price reduction. Keeping the
-            // invoice total intact makes POS/accounting revenue and tender balancing stable.
-            $total = max(0, round($totalBeforePoints, 2));
-            $cashPaid = min(round((float) ($data['paid_amount'] ?? 0), 2), $total);
-            $paid = min($total, round($cashPaid + $pointDiscount, 2));
-            $due = max(0, round($total - $paid, 2));
-
-            $orderNo = $this->nextOrderNo();
-            $orderDate = now()->toDateString();
-            $orderTime = now()->format('H:i:s');
-
-            $orderPayload = [
-                'order_no' => $orderNo,
-                'order_date' => $orderDate,
-                'order_time' => $orderTime,
-                'order_source' => $data['order_channel'] ?? 'admin',
-                'user_id' => $data['customer_id'] ?? null,
-                'customer_name' => $data['customer_name'],
-                'customer_phone' => $data['customer_phone'],
-                'customer_email' => $data['customer_email'] ?? null,
-                'shipping_address' => $data['shipping_address'],
-                'shipping_city' => $data['shipping_city'] ?? null,
-                'shipping_area' => $data['shipping_area'] ?? null,
-                'subtotal' => $subtotal,
-                'store_discount_amount' => $discount,
-                'total_tax_amount' => $vat,
-                'delivery_charge' => $shipping,
-                'point_redeemed' => $requestedPoints,
-                'point_discount_amount' => $pointDiscount,
-                'point_exchange_rate' => self::POINT_RATE,
-                'order_amount' => $total,
-                'partially_paid_amount' => $paid,
-                'payment_method' => $cashPaid > 0 ? ($data['payment_method'] ?? 'cash') : ($requestedPoints > 0 ? 'point_wallet' : ($data['payment_method'] ?? 'cod')),
-                'transaction_reference' => $data['transaction_no'] ?? null,
-                'payment_status' => $due <= 0 ? 'paid' : ($paid > 0 ? 'partial' : 'unpaid'),
-                'order_status' => 'pending',
-                'delivery_status' => 'pending',
-                'admin_note' => $data['admin_note'] ?? null,
-                'order_note' => $data['admin_note'] ?? null,
-                'order_type' => 'delivery',
-                'currency_code' => storeConfigHelper::currencyCode(),
-                'exchange_rate' => 1,
-                'module_id' => storeConfigHelper::moduleId(),
-                'zone_id' => storeConfigHelper::zoneId(),
-                'schedule_at' => now(),
-                'created_by' => \App\StorePanel\Helpers\storeConfigHelper::actorId(),
-                'store_id' => method_exists(storeConfigHelper::class, 'storeId') ? storeConfigHelper::storeId() : null,
-            ];
-
-            $order = EcommerceOrder::create($this->onlyExistingColumns('orders', $orderPayload));
-
-            foreach ($rows as $row) {
-                $product = $row['product'];
-                $itemPayload = [
-                    'order_id' => $order->id,
-                    'item_id' => $product->id,
-                    'item_details' => json_encode([
-                        'id' => $product->id,
-                        'name' => $product->name,
-                        'sku' => $product->sku ?? null,
-                        'barcode' => $product->barcode ?? null,
-                        'product_code' => $product->product_code ?? null,
-                    ]),
-                    'quantity' => $row['qty'],
-                    'price' => $row['unitPrice'],
-                    'discount_on_item' => $row['itemDiscount'],
-                    'discount_type' => 'amount',
-                    'tax_amount' => 0,
-                    'variation' => json_encode([]),
-                    'add_ons' => json_encode([]),
-                    'total_add_on_price' => 0,
-                ];
-
-                EcommerceOrderItem::create($this->onlyExistingColumns('order_details', $itemPayload));
-
-                if ((int) ($product->track_stock ?? 1) === 1) {
-                    $storeId = (int) storeConfigHelper::storeId();
-                    $warehouseId = InventoryService::defaultWarehouseIdForStore($storeId, storeConfigHelper::vendorId());
-                    InventoryService::move([
-                        'store_id' => $storeId,
-                        'warehouse_id' => $warehouseId,
-                        'product_id' => (int) $product->id,
-                        'product_unit_id' => $product->unit_id,
-                        'movement_type' => 'sale',
-                        'qty' => (float) $row['qty'],
-                        'source' => 'order',
-                        'source_id' => (int) $order->id,
-                        'reference_type' => 'orders',
-                        'reference_id' => (int) $order->id,
-                        'note' => 'E-commerce order stock out ' . $order->order_no,
-                    ]);
-                }
-            }
-
-            if ($cashPaid > 0) {
-                EcommerceOrderPayment::create($this->onlyExistingColumns('order_payments', [
-                    'order_id' => $order->id,
-                    'payment_method' => $orderPayload['payment_method'],
-                    'amount' => $cashPaid,
-                    'transaction_ref' => $data['transaction_no'] ?? null,
-                    'currency_code' => storeConfigHelper::currencyCode(),
-                    'exchange_rate' => 1,
-                    'original_amount' => $cashPaid,
-                    'payment_status' => 'paid',
-                    'created_at' => now(),
-                    'updated_at' => now(),
-                ]));
-            }
-
-            if ($requestedPoints > 0) {
-                $this->debitUserPoints((int) $data['customer_id'], $requestedPoints, $pointBalanceAfter, $order, $pointDiscount);
-            }
-
-            return response()->json([
-                'ok' => true,
-                'message' => 'Order saved successfully.',
-                'order_id' => $order->id,
-                'order_no' => $order->order_no,
-                'print_url' => route('store-panel.ecommerce.orders.print', $order),
-            ]);
-        });
-    }
-
-    public function orderShow(EcommerceOrder $order)
-    {
-        $order->load(['items', 'payments']);
-        $customer = $this->findOrderUser($order);
-        $deliveryMen = $this->deliveryMen();
-
-        return view('store-panel::ecommerce.orders.show', compact('order', 'customer', 'deliveryMen'));
-    }
-
-    public function orderPrint(EcommerceOrder $order)
-    {
-        $order->load(['items', 'payments']);
-        $customer = $this->findOrderUser($order);
-        $store = method_exists(storeConfigHelper::class, 'store') ? storeConfigHelper::store() : null;
-
-        return view('store-panel::ecommerce.orders.print', compact('order', 'customer', 'store'));
-    }
-
-    public function orderStatus(Request $request, EcommerceOrder $order)
-    {
-        $data = $request->validate([
-            'order_status' => ['nullable', Rule::in(['pending', 'confirmed', 'processing', 'packed', 'shipped', 'delivered', 'canceled', 'cancelled', 'returned'])],
-            'delivery_status' => ['nullable', Rule::in(['pending', 'ready', 'shipped', 'delivered', 'failed', 'returned'])],
-            'admin_note' => ['nullable', 'string'],
-        ]);
-
-        $payload = array_filter([
-            'order_status' => $data['order_status'] ?? null,
-            'delivery_status' => $data['delivery_status'] ?? null,
-            'admin_note' => $data['admin_note'] ?? null,
-            'order_note' => $data['admin_note'] ?? null,
-        ], fn($v) => $v !== null);
-
-        if (($payload['order_status'] ?? null) === 'cancelled') {
-            $payload['order_status'] = 'canceled';
-        }
-        $order->update($this->onlyExistingColumns('orders', $payload));
-
-        return response()->json(['ok' => true, 'message' => 'Order status updated.']);
-    }
-
-    public function orderPayment(Request $request, EcommerceOrder $order)
-    {
-        $data = $request->validate([
-            'paid_amount' => ['nullable', 'numeric', 'min:0'],
-            'payment_method' => ['nullable', 'string', 'max:80'],
-            'transaction_no' => ['nullable', 'string', 'max:120'],
-            'point_redeemed' => ['nullable', 'numeric', 'min:0'],
-        ]);
-
-        return DB::transaction(function () use ($data, $order) {
-            $remainingBefore = max(0, (float) $order->due_amount);
-            $cashPaid = min(round((float) ($data['paid_amount'] ?? 0), 2), $remainingBefore);
-            $requestedPoints = floor((float) ($data['point_redeemed'] ?? 0));
-            $pointDiscount = 0;
-            $pointBalanceAfter = null;
-            $customerId = (int) ($order->customer_id ?? $order->user_id ?? 0);
-
-            if ($requestedPoints > 0) {
-                if (! $customerId) {
-                    throw ValidationException::withMessages(['customer_id' => 'This order has no user/customer for point payment.']);
-                }
-
-                $pointBalanceBefore = $this->userPointBalance($customerId);
-                $maxPointsByDue = floor(max(0, $remainingBefore - $cashPaid) * self::POINT_RATE);
-                $usedPoints = min($requestedPoints, $pointBalanceBefore, $maxPointsByDue);
-
-                if ($usedPoints <= 0) {
-                    throw ValidationException::withMessages(['point_redeemed' => 'User does not have enough usable points.']);
-                }
-
-                $requestedPoints = $usedPoints;
-                $pointDiscount = round($requestedPoints / self::POINT_RATE, 2);
-                $pointBalanceAfter = round($pointBalanceBefore - $requestedPoints, 3);
-            }
-
-            $newPaid = min((float) $order->total, (float) $order->paid_amount + $cashPaid + $pointDiscount);
-            $newDue = max(0, (float) $order->total - $newPaid);
-
-            $order->update($this->onlyExistingColumns('orders', [
-                'partially_paid_amount' => $newPaid,
-                'payment_method' => $cashPaid > 0 ? ($data['payment_method'] ?? $order->payment_method) : ($pointDiscount > 0 ? 'point_wallet' : $order->payment_method),
-                'transaction_reference' => $data['transaction_no'] ?? $order->transaction_no,
-                'payment_status' => $newDue <= 0 ? 'paid' : ($newPaid > 0 ? 'partial' : 'unpaid'),
-                'point_redeemed' => (float) ($order->point_redeemed ?? 0) + $requestedPoints,
-                'point_discount_amount' => (float) ($order->point_discount_amount ?? 0) + $pointDiscount,
-            ]));
-
-            if ($cashPaid > 0) {
-                EcommerceOrderPayment::create($this->onlyExistingColumns('order_payments', [
-                    'order_id' => $order->id,
-                    'payment_method' => $data['payment_method'] ?? 'cash',
-                    'amount' => $cashPaid,
-                    'transaction_ref' => $data['transaction_no'] ?? null,
-                    'currency_code' => storeConfigHelper::currencyCode(),
-                    'exchange_rate' => 1,
-                    'original_amount' => $cashPaid,
-                    'payment_status' => 'paid',
-                    'created_at' => now(),
-                    'updated_at' => now(),
-                ]));
-            }
-
-            if ($requestedPoints > 0) {
-                $this->debitUserPoints($customerId, $requestedPoints, $pointBalanceAfter, $order, $pointDiscount);
-            }
-
-            return response()->json(['ok' => true, 'message' => 'Payment updated successfully.']);
-        });
-    }
     public function coupons()
     {
         return view('store-panel::ecommerce.coupons.index');
@@ -794,20 +405,6 @@ class EcommerceAdminController extends Controller
         return $data;
     }
 
-    public function assignDeliveryMan(Request $request, EcommerceOrder $order)
-    {
-        $data = $request->validate([
-            'delivery_man_id' => ['nullable', 'exists:delivery_men,id'],
-            'delivery_status' => ['nullable', Rule::in(['pending', 'ready', 'shipped', 'delivered', 'failed', 'returned'])],
-            'tracking_no' => ['nullable', 'string', 'max:120'],
-            'note' => ['nullable', 'string', 'max:255'],
-        ]);
-
-        $this->assignDelivery($order, $data);
-
-        return response()->json(['ok' => true, 'message' => 'Delivery man assigned successfully.']);
-    }
-
     private function productBaseQuery(?string $q = null)
     {
         $query = Product::query()
@@ -941,108 +538,6 @@ class EcommerceAdminController extends Controller
         }
 
         return Schema::hasColumn('users', 'loyalty_point') ? (float) User::forCurrentStore()->whereKey($userId)->value('loyalty_point') : 0;
-    }
-
-    private function debitUserPoints(int $userId, float $points, ?float $balanceAfter, EcommerceOrder $order, float $pointDiscount): void
-    {
-        if (Schema::hasTable('loyalty_point_transactions')) {
-            DB::table('loyalty_point_transactions')->insert($this->onlyExistingColumns('loyalty_point_transactions', [
-                'user_id' => $userId,
-                'transaction_id' => (string) Str::uuid(),
-                'credit' => 0,
-                'debit' => $points,
-                'balance' => $balanceAfter ?? max(0, $this->userPointBalance($userId) - $points),
-                'reference' => $order->order_no,
-                'transaction_type' => 'point_to_wallet',
-                'currency_code' => storeConfigHelper::currencyCode(),
-                'exchange_rate' => 1,
-                'payload' => json_encode([
-                    'order_id' => $order->id,
-                    'order_no' => $order->order_no,
-                    'point_discount_amount' => $pointDiscount,
-                    'rate' => self::POINT_RATE,
-                ]),
-                'status' => 1,
-                'created_at' => now(),
-                'updated_at' => now(),
-            ]));
-        }
-
-        if (Schema::hasColumn('users', 'loyalty_point')) {
-            User::forCurrentStore()->whereKey($userId)->update(['loyalty_point' => $balanceAfter ?? max(0, $this->userPointBalance($userId) - $points)]);
-        }
-    }
-
-    private function findOrderUser(EcommerceOrder $order): ?User
-    {
-        $id = $order->customer_id ?? $order->user_id ?? null;
-        return $id ? User::forCurrentStore()->find($id) : null;
-    }
-
-    private function deliveryMen()
-    {
-        if (! class_exists(DeliveryMan::class) || ! Schema::hasTable('delivery_men')) {
-            return collect();
-        }
-
-        $storeId = method_exists(storeConfigHelper::class, 'storeId') ? storeConfigHelper::storeId() : null;
-        $zoneId = method_exists(storeConfigHelper::class, 'zoneId') ? storeConfigHelper::zoneId() : null;
-
-        return DeliveryMan::query()
-            ->when($storeId, fn($q) => $q->where(function ($w) use ($storeId) {
-                $w->where('store_id', $storeId)->orWhereNull('store_id');
-            }))
-            ->when(!$storeId && $zoneId, fn($q) => $q->where(function ($w) use ($zoneId) {
-                $w->where('zone_id', $zoneId)->orWhereNull('zone_id');
-            }))
-            ->where('status', 1)
-            ->orderBy('f_name')
-            ->get();
-    }
-
-    private function assignDelivery(EcommerceOrder $order, array $data): void
-    {
-        $payload = [
-            'delivery_man_id' => $data['delivery_man_id'] ?? null,
-            'delivery_status' => $data['delivery_status'] ?? 'shipped',
-            'tracking_no' => $data['tracking_no'] ?? null,
-            'delivery_note' => $data['note'] ?? null,
-            'assigned_delivery_man_id' => $data['delivery_man_id'] ?? null,
-            'delivery_assigned_at' => now(),
-        ];
-
-        $order->update($this->onlyExistingColumns('orders', $payload));
-
-        if (Schema::hasTable('ecommerce_shipments') && Schema::hasColumn('ecommerce_shipments', 'order_id')) {
-            $shipment = EcommerceShipment::firstOrNew(['order_id' => $order->id]);
-            $shipmentData = $this->onlyExistingColumns('ecommerce_shipments', [
-                'store_id' => $order->store_id,
-                'ecommerce_order_id' => $order->id,
-                'order_id' => $order->id,
-                'shipment_no' => $shipment->shipment_no ?: StoreDocumentNumberService::next(
-                    channel: 'SHP',
-                    targetTable: 'ecommerce_shipments',
-                    targetColumn: 'shipment_no',
-                    storeId: (int) $order->store_id
-                ),
-                'delivery_man_id' => $data['delivery_man_id'] ?? null,
-                'tracking_no' => $data['tracking_no'] ?? null,
-                'status' => $data['delivery_status'] ?? 'shipped',
-                'delivery_status' => $data['delivery_status'] ?? 'shipped',
-                'note' => $data['note'] ?? null,
-                'assigned_by' => \App\StorePanel\Helpers\storeConfigHelper::actorId(),
-                'assigned_at' => now(),
-            ]);
-
-            $shipment->fill($shipmentData)->save();
-        }
-    }
-
-    private function nextOrderNo(): string
-    {
-        return StoreDocumentNumberService::next(
-            channel: 'EC', targetTable: 'orders', targetColumn: 'order_no', storeId: storeConfigHelper::storeId()
-        );
     }
 
     private function ajaxRows(string $view, $items)

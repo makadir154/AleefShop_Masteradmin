@@ -5,6 +5,7 @@ namespace App\Http\Controllers\StorePanel\Inventory;
 use App\StorePanel\Helpers\storeConfigHelper;
 use App\Http\Controllers\StorePanel\Controller;
 use App\Models\StorePanel\Product;
+use App\Models\StorePanel\ProductVariant;
 use App\Models\StorePanel\ProductUnit;
 use App\Models\StorePanel\StockTransfer;
 use App\Models\StorePanel\Store;
@@ -126,7 +127,12 @@ class StockTransferController extends Controller
         $this->ensureOwnTransfer($stockTransfer);
         abort_unless($this->isEditable($stockTransfer), 422, 'Shipped/received transfer cannot be edited.');
 
-        $stockTransfer->load(['items.product:id,name,sku,barcode,product_code,unit_id,buy_price,price,stock,store_id', 'items.product.unit:id,unit', 'items.unit:id,unit']);
+        $stockTransfer->load([
+            'items.product:id,name,sku,barcode,product_code,unit_id,buy_price,price,stock,store_id',
+            'items.product.unit:id,unit',
+            'items.unit:id,unit',
+            'items.variant:id,product_id,name,sku,barcode,buy_price,sell_price,stock',
+        ]);
 
         return $this->formView($stockTransfer);
     }
@@ -231,21 +237,32 @@ class StockTransferController extends Controller
             return response()->json(['ok' => true, 'items' => []]);
         }
 
-        if ($warehouseId) {
-            $this->ensureOwnWarehouseId($warehouseId);
+        if (!$warehouseId) {
+            return response()->json([
+                'ok' => false,
+                'message' => 'Select source warehouse first.',
+                'items' => [],
+            ], 422);
         }
 
+        $this->ensureOwnWarehouseId($warehouseId);
+
+        // Escape LIKE wildcards so barcode/SKU searches containing % or _ remain literal.
+        $escaped = str_replace(['\\', '%', '_'], ['\\\\', '\\%', '\\_'], $q);
+        $like = '%' . $escaped . '%';
+
+        // Standard products (products without child variants).
         $products = Product::query()
-            ->with(['unit:id,unit'])
+            ->leftJoin('units as item_units', 'items.unit_id', '=', 'item_units.id')
             ->where('items.store_id', $storeId)
-            ->where(function ($qr) use ($q) {
-                $qr->where('items.name', 'like', "%{$q}%")
-                    ->orWhere('items.sku', 'like', "%{$q}%")
-                    ->orWhere('items.barcode', $q)
-                    ->orWhere('items.product_code', $q);
+            ->whereDoesntHave('variants')
+            ->where(function ($qr) use ($like) {
+                $qr->where('items.name', 'like', $like)
+                    ->orWhere('items.sku', 'like', $like)
+                    ->orWhere('items.barcode', 'like', $like)
+                    ->orWhere('items.product_code', 'like', $like);
             })
-            ->orderBy('items.name')
-            ->limit(20)
+            ->limit(30)
             ->get([
                 'items.id',
                 'items.name',
@@ -257,38 +274,128 @@ class StockTransferController extends Controller
                 'items.stock',
                 'items.unit_id',
                 'items.store_id',
+                'item_units.unit as unit_name',
+            ])
+            ->map(fn ($product) => [
+                'product_id' => (int) $product->id,
+                'product_variant_id' => null,
+                'name' => (string) ($product->name ?? ''),
+                'variant_name' => null,
+                'sku' => (string) ($product->sku ?? ''),
+                'barcode' => (string) ($product->barcode ?? ''),
+                'product_code' => (string) ($product->product_code ?? ''),
+                'buy_price' => (float) ($product->buy_price ?? 0),
+                'sell_price' => (float) ($product->price ?? 0),
+                'unit_id' => $product->unit_id ? (int) $product->unit_id : null,
+                'unit_name' => (string) ($product->unit_name ?? ''),
             ]);
 
-        $stockMap = collect();
-        if ($warehouseId && $products->isNotEmpty()) {
-            $stockMap = WarehouseStock::query()
-                ->where('warehouse_id', $warehouseId)
-                ->whereIn('product_id', $products->pluck('id')->all())
-                ->get()
-                ->keyBy('product_id');
-        }
+        // Variant products: search both parent identity and variant identity.
+        $variants = ProductVariant::query()
+            ->join('items', 'product_variants.product_id', '=', 'items.id')
+            ->leftJoin('units as item_units', 'items.unit_id', '=', 'item_units.id')
+            ->where('items.store_id', $storeId)
+            ->where(function ($qr) use ($like) {
+                $qr->where('items.name', 'like', $like)
+                    ->orWhere('items.product_code', 'like', $like)
+                    ->orWhere('items.sku', 'like', $like)
+                    ->orWhere('items.barcode', 'like', $like)
+                    ->orWhere('product_variants.name', 'like', $like)
+                    ->orWhere('product_variants.sku', 'like', $like)
+                    ->orWhere('product_variants.barcode', 'like', $like);
+            })
+            ->limit(30)
+            ->get([
+                'items.id as product_id',
+                'items.name as product_name',
+                'items.product_code',
+                'items.sku as product_sku',
+                'items.barcode as product_barcode',
+                'items.buy_price as product_buy_price',
+                'items.price as product_sell_price',
+                'items.unit_id',
+                'item_units.unit as unit_name',
+                'product_variants.id as product_variant_id',
+                'product_variants.name as variant_name',
+                'product_variants.sku as variant_sku',
+                'product_variants.barcode as variant_barcode',
+                'product_variants.buy_price as variant_buy_price',
+                'product_variants.sell_price as variant_sell_price',
+            ])
+            ->map(fn ($variant) => [
+                'product_id' => (int) $variant->product_id,
+                'product_variant_id' => (int) $variant->product_variant_id,
+                'name' => (string) ($variant->product_name ?? ''),
+                'variant_name' => (string) ($variant->variant_name ?? ''),
+                'sku' => (string) ($variant->variant_sku ?: $variant->product_sku ?: ''),
+                'barcode' => (string) ($variant->variant_barcode ?: $variant->product_barcode ?: ''),
+                'product_code' => (string) ($variant->product_code ?? ''),
+                'buy_price' => (float) ($variant->variant_buy_price ?? $variant->product_buy_price ?? 0),
+                'sell_price' => (float) ($variant->variant_sell_price ?? $variant->product_sell_price ?? 0),
+                'unit_id' => $variant->unit_id ? (int) $variant->unit_id : null,
+                'unit_name' => (string) ($variant->unit_name ?? ''),
+            ]);
 
-        $items = $products->map(function ($product) use ($stockMap) {
-            $stock = $stockMap->get($product->id);
-            $warehouseQty = $stock ? (float) $stock->qty : 0;
-            $avgCost = $stock ? (float) $stock->avg_cost : null;
+        $rawItems = $products->concat($variants)->values();
+        $productIds = $rawItems->pluck('product_id')->filter()->unique()->values();
+
+        $stockMap = WarehouseStock::query()
+            ->where('warehouse_id', $warehouseId)
+            ->whereIn('product_id', $productIds->all())
+            ->get()
+            ->keyBy(function (WarehouseStock $stock) {
+                return ((int) $stock->product_id) . ':' . ((int) ($stock->product_variant_id ?? 0));
+            });
+
+        $needle = mb_strtolower($q);
+        $items = $rawItems->map(function (array $row) use ($stockMap, $needle) {
+            $variantId = (int) ($row['product_variant_id'] ?? 0);
+            $key = ((int) $row['product_id']) . ':' . $variantId;
+            $stock = $stockMap->get($key);
+            $warehouseQty = $stock ? (float) $stock->qty : 0.0;
+            $availableQty = $stock ? (float) $stock->available_qty : $warehouseQty;
+            $avgCost = $stock ? (float) $stock->avg_cost : 0.0;
+
+            $displayName = $row['name'];
+            if (!empty($row['variant_name'])) {
+                $displayName .= ' — ' . $row['variant_name'];
+            }
+
+            $exactValues = [
+                mb_strtolower((string) ($row['sku'] ?? '')),
+                mb_strtolower((string) ($row['barcode'] ?? '')),
+                mb_strtolower((string) ($row['product_code'] ?? '')),
+            ];
+            $score = in_array($needle, $exactValues, true) ? 0 : (str_starts_with(mb_strtolower($displayName), $needle) ? 1 : 2);
 
             return [
-                'id' => $product->id,
-                'name' => $product->name,
-                'sku' => $product->sku,
-                'barcode' => $product->barcode,
-                'product_code' => $product->product_code,
+                'id' => (int) $row['product_id'],
+                'product_id' => (int) $row['product_id'],
+                'product_variant_id' => $variantId ?: null,
+                'name' => $row['name'],
+                'display_name' => $displayName,
+                'variant_name' => $row['variant_name'] ?: null,
+                'sku' => $row['sku'],
+                'barcode' => $row['barcode'],
+                'product_code' => $row['product_code'],
                 'stock' => $warehouseQty,
-                'available_qty' => $stock ? (float) $stock->available_qty : $warehouseQty,
-                'buy_price' => $avgCost !== null && $avgCost > 0 ? $avgCost : (float) ($product->buy_price ?? 0),
-                'sell_price' => (float) ($product->price ?? 0),
-                'unit_id' => $product->unit_id,
-                'unit' => optional($product->unit)->unit,
-                'unit_name' => optional($product->unit)->unit,
-                'unit_short' => optional($product->unit)->unit,
+                'available_qty' => $availableQty,
+                'buy_price' => $avgCost > 0 ? $avgCost : (float) ($row['buy_price'] ?? 0),
+                'sell_price' => (float) ($row['sell_price'] ?? 0),
+                'unit_id' => $row['unit_id'],
+                'unit' => $row['unit_name'],
+                'unit_name' => $row['unit_name'],
+                'unit_short' => $row['unit_name'],
+                '_score' => $score,
             ];
-        })->values();
+        })
+            ->sortBy(fn (array $item) => sprintf('%d|%s', $item['_score'], mb_strtolower((string) $item['display_name'])))
+            ->take(30)
+            ->map(function (array $item) {
+                unset($item['_score']);
+                return $item;
+            })
+            ->values();
 
         return response()->json(['ok' => true, 'items' => $items]);
     }
@@ -308,7 +415,7 @@ class StockTransferController extends Controller
                 return $unit;
             });
 
-        return view($stockTransfer->exists ? 'inventory.stock_transfers.edit' : 'inventory.stock_transfers.create', compact('stockTransfer', 'warehouses', 'stores', 'units'));
+        return view($stockTransfer->exists ? 'store-panel::inventory.stock_transfers.edit' : 'store-panel::inventory.stock_transfers.create', compact('stockTransfer', 'warehouses', 'stores', 'units'));
     }
 
     private function validated(Request $request, int $storeId, ?int $transferId = null): array

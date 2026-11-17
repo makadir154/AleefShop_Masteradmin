@@ -665,11 +665,11 @@ table th,table td{padding-top:4px!important;padding-bottom:4px!important}
                     </div>
                     <div class="point-box mt-3">
                         <label class="inline-flex items-center gap-2 font-black text-[var(--p)]">
-                            <input type="checkbox" id="usePoints"> Use customer point wallet
+                            <input type="checkbox" id="usePoints" disabled> Use customer points
                         </label>
-                        <label class="r-label mt-3">Points to Redeem</label>
+                        <label class="r-label mt-3">Points to Use</label>
                         <div class="grid grid-cols-12 gap-2">
-                            <div class="col-span-8"><input id="redeemPoints" class="r-in text-right" type="number" min="0" step="1" value="0" disabled></div>
+                            <div class="col-span-8"><input id="redeemPoints" class="r-in text-right" type="number" min="0" step="0.001" value="0" disabled></div>
                             <div class="col-span-4"><button id="maxPoints" class="r-btn w-full" type="button" disabled>Maximum</button></div>
                         </div>
                         <div class="r-sub mt-2">Point discount: <b id="pointDiscountTxt">@storeCurrency()0.00</b></div>
@@ -754,7 +754,9 @@ table th,table td{padding-top:4px!important;padding-bottom:4px!important}
     @endphp
     <script>
         const CSRF = document.querySelector('meta[name="csrf-token"]').content,
-            POINT_RATE = {{ $pointRate ?? 100 }},
+            POINT_ENABLED = @json((bool) ($pointEnabled ?? true)),
+            POINT_RATE = Math.max(0.000001, Number(@json($pointRate ?? 100))),
+            POINT_MINIMUM_REDEEM = Math.max(0, Number(@json($pointMinimumRedeem ?? 0))),
             VAT_CONFIG = {!! $restaurantVatConfigJs !!},
             WORKFLOW = @json($restaurantWorkflow ?? []),
             REGISTER_SESSION_ID = Number(@json($openRegisterSession?->id));
@@ -948,6 +950,18 @@ table th,table td{padding-top:4px!important;padding-bottom:4px!important}
         customerSearch.oninput = () => {
             clearTimeout(custTimer);
             let q = customerSearch.value.trim();
+            const selectedName = String(selectedCustomer?.display_name || '').trim();
+            if (selectedCustomer && q !== selectedName) {
+                selectedCustomer = null;
+                customer_id.value = '';
+                customerName.innerText = q || 'Walk-in Customer';
+                customerPhone.innerText = 'No registered user selected';
+                customerPoints.innerText = '0.000';
+                customerPointValue.innerText = taka(0);
+            }
+            if (!selectedCustomer) {
+                customer_name.value = q;
+            }
             if (!q) {
                 customerDD.classList.remove('show');
                 return;
@@ -1092,9 +1106,14 @@ table th,table td{padding-top:4px!important;padding-bottom:4px!important}
 
         function pointCalc() {
             let due = Number(payDue.value || 0);
-            let bal = payOrder?.customer?.point_balance || 0;
-            let use = usePoints.checked ? Math.min(Number(redeemPoints.value || 0), bal, Math.floor(due * POINT_RATE)) : 0;
-            let disc = use / POINT_RATE;
+            let bal = Math.max(0, Number(payOrder?.customer?.point_balance || 0));
+            let maxByDue = Math.floor(Math.max(0, due) * POINT_RATE * 1000) / 1000;
+            let requested = Math.round(Math.max(0, Number(redeemPoints.value || 0)) * 1000) / 1000;
+            let use = usePoints.checked && POINT_ENABLED ? Math.min(requested, bal, maxByDue) : 0;
+            if (use > 0 && use + 0.0001 < POINT_MINIMUM_REDEEM) use = 0;
+            let disc = Math.round((use / POINT_RATE + Number.EPSILON) * 100) / 100;
+            if (use > 0 && disc <= 0) use = 0;
+            if (use <= 0) disc = 0;
             let payable = Math.max(0, due - disc);
             let tendered = Math.max(0, Number(paid_amount.value || 0));
             let accountPaid = Math.min(tendered, payable);
@@ -1123,7 +1142,9 @@ table th,table td{padding-top:4px!important;padding-bottom:4px!important}
             payPreviousPaid.innerText = taka(order.paid_amount || 0);
             payDueText.innerText = taka(order.due_amount || 0);
             usePoints.checked = false;
-            usePoints.disabled = !order.customer || Number(order.customer.point_balance || 0) <= 0;
+            usePoints.disabled = !POINT_ENABLED || !order.customer
+                || Number(order.customer.point_balance || 0) + 0.0001 < Math.max(POINT_MINIMUM_REDEEM, 0.001)
+                || Number(order.customer.point_value || 0) <= 0;
             redeemPoints.value = 0;
             redeemPoints.disabled = true;
             maxPoints.disabled = true;
@@ -1154,15 +1175,31 @@ table th,table td{padding-top:4px!important;padding-bottom:4px!important}
         };
 
         usePoints.onchange = () => {
+            const balance = Number(payOrder?.customer?.point_balance || 0);
+            const due = Number(payDue.value || 0);
+            const maxByDue = Math.floor(Math.max(0, due) * POINT_RATE * 1000) / 1000;
+            const maximum = Math.min(balance, maxByDue);
+            if (usePoints.checked && !POINT_ENABLED) { usePoints.checked = false; toast('Point redemption is disabled for this store.'); }
+            if (usePoints.checked && !payOrder?.customer) { usePoints.checked = false; toast('Select a registered customer before using points.'); }
+            if (usePoints.checked && (maximum + 0.0001 < Math.max(POINT_MINIMUM_REDEEM, 0.001) || Number(payOrder?.customer?.point_value || 0) <= 0)) {
+                usePoints.checked = false;
+                toast(POINT_MINIMUM_REDEEM > 0 && balance < POINT_MINIMUM_REDEEM
+                    ? `Customer must have at least ${POINT_MINIMUM_REDEEM.toFixed(3)} points to redeem.`
+                    : 'The available points are below the minimum for this payment.');
+            }
             redeemPoints.disabled = !usePoints.checked;
             maxPoints.disabled = !usePoints.checked;
+            if (usePoints.checked) redeemPoints.value = maximum.toFixed(3);
             pointCalc();
         };
         redeemPoints.oninput = pointCalc;
         paid_amount.oninput = pointCalc;
         maxPoints.onclick = () => {
-            let due = Number(payDue.value || 0), bal = payOrder?.customer?.point_balance || 0;
-            redeemPoints.value = Math.min(bal, Math.floor(due * POINT_RATE));
+            let due = Number(payDue.value || 0), bal = Math.max(0, Number(payOrder?.customer?.point_balance || 0));
+            let maxByDue = Math.floor(Math.max(0, due) * POINT_RATE * 1000) / 1000;
+            const maximum = Math.min(bal, maxByDue);
+            redeemPoints.value = maximum + 0.0001 >= Math.max(POINT_MINIMUM_REDEEM, 0.001) ? maximum.toFixed(3) : '0';
+            if (Number(redeemPoints.value) <= 0 && POINT_MINIMUM_REDEEM > 0) toast('The available points are below the minimum for this payment.');
             pointCalc();
         };
         function syncPaymentAccount() {

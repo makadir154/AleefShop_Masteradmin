@@ -426,14 +426,19 @@ class InventoryService
 
     public static function upsertBatch(array $data): ProductBatch
     {
+        $match = [
+            'warehouse_id' => $data['warehouse_id'],
+            'product_id' => $data['product_id'],
+            'product_variant_id' => $data['product_variant_id'] ?? null,
+            'batch_no' => $data['batch_no'] ?? null,
+            'expiry_date' => $data['expiry_date'] ?? null,
+        ];
+        if (\Illuminate\Support\Facades\Schema::hasColumn('product_batches', 'lot_no')) {
+            $match['lot_no'] = $data['lot_no'] ?? null;
+        }
+
         $batch = ProductBatch::firstOrCreate(
-            [
-                'warehouse_id' => $data['warehouse_id'],
-                'product_id' => $data['product_id'],
-                'product_variant_id' => $data['product_variant_id'] ?? null,
-                'batch_no' => $data['batch_no'] ?? null,
-                'expiry_date' => $data['expiry_date'] ?? null,
-            ],
+            $match,
             [
                 'mfg_date' => $data['mfg_date'] ?? null,
                 'qty' => 0,

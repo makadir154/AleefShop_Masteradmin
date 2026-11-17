@@ -9,6 +9,7 @@ use App\Models\StorePanel\Category;
 use App\Models\StorePanel\Generic;
 use App\Models\StorePanel\MedicinForm;
 use App\Models\StorePanel\Product;
+use App\Models\StorePanel\ProductVariant;
 use App\Models\StorePanel\ProductAttribute;
 use App\Models\StorePanel\ProductUnit;
 use App\Models\StorePanel\StockMovement;
@@ -20,6 +21,7 @@ use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 
 class ProductController extends Controller
 {
@@ -220,14 +222,23 @@ class ProductController extends Controller
         $productCode = ($validated['product_code'] ?? null) ?: $this->generateProductCode();
         $sku = ($validated['sku'] ?? null) ?: $this->generateSku();
 
-        $imageName = null;
+        $uploadedFiles = [];
 
         try {
+            $imageName = null;
             if ($request->hasFile('image')) {
                 $imageName = $this->uploadToPublicProducts($request->file('image'));
+                $uploadedFiles[] = $imageName;
+            }
+            $videoName = $this->saveChunkedVideo($request);
+            if (! $videoName && $request->hasFile('video')) {
+                $videoName = $this->uploadToPublicProducts($request->file('video'));
+                $uploadedFiles[] = $videoName;
             }
 
             $payload = $this->makePayload($request, $validated, null, $storeId, $moduleId);
+            $payload['variations'] = $this->processVariationImages($request, null, $uploadedFiles);
+            $payload['video'] = $videoName;
 
             $payload['product_code'] = $productCode;
             $payload['sku'] = $sku;
@@ -243,12 +254,13 @@ class ProductController extends Controller
 
             DB::transaction(function () use ($payload, $validated) {
                 $product = Product::create($payload);
+                $this->syncProductVariants($product);
                 $this->syncEcommerceBrand($product->id, $validated['brand_id'] ?? null);
                 RestaurantMenuService::syncDirectProduct($product->fresh());
             });
         } catch (\Throwable $exception) {
-            if ($imageName) {
-                $this->deletePublicFile($imageName);
+            foreach ($uploadedFiles as $fileName) {
+                $this->deletePublicFile($fileName);
             }
 
             throw $exception;
@@ -460,6 +472,10 @@ class ProductController extends Controller
         $currentImageUrl = $currentImage !== ''
             ? (str_contains($currentImage, '/') ? asset($currentImage) : asset('products/' . $currentImage))
             : null;
+        $currentVideo = (string) ($product->video ?? '');
+        $currentVideoUrl = $currentVideo !== ''
+            ? (str_contains($currentVideo, '/') ? asset($currentVideo) : asset('products/' . $currentVideo))
+            : null;
 
         // Prepare every edit-form JSON field in the controller.  Older rows can
         // contain null, JSON strings, arrays, or object-shaped entries.  Passing
@@ -469,6 +485,25 @@ class ProductController extends Controller
         $existingAttributes = $this->normalizeIdList($product->attributes, ['id', 'attribute_id']);
         $existingChoiceOptions = $this->normalizeArrayValue($product->choice_options);
         $existingVariations = $this->normalizeArrayValue($product->variations);
+        $savedVariants = ProductVariant::query()->where('product_id', $product->id)->get();
+        $existingVariations = array_map(function ($variation) use ($savedVariants) {
+            if (! is_array($variation)) {
+                return $variation;
+            }
+            $type = trim((string) ($variation['type'] ?? ''));
+            $saved = $type !== '' ? $savedVariants->first(fn ($row) => strcasecmp(trim((string) $row->name), $type) === 0) : null;
+            if ($saved) {
+                // InventoryService keeps live variant stock in product_variants.
+                // Use it in the edit form so saving cannot restore stock already sold.
+                $variation['stock'] = (float) $saved->stock;
+                $variation['price'] = (float) $saved->sell_price;
+                $variation['retail_price'] = (float) $saved->sell_price;
+                $variation['buy_price'] = (float) $saved->buy_price;
+                $variation['cost_price'] = (float) $saved->buy_price;
+                $variation['b2b_price'] = (float) $saved->b2b_price;
+            }
+            return $variation;
+        }, $existingVariations);
         $existingFoodVariations = $this->normalizeArrayValue($product->food_variations);
         $selectedBrandId = Schema::hasTable('ecommerce_item_details')
             ? DB::table('ecommerce_item_details')->where('item_id', $product->id)->value('brand_id')
@@ -516,6 +551,7 @@ class ProductController extends Controller
             'availableTimeStartsValue',
             'availableTimeEndsValue',
             'currentImageUrl',
+            'currentVideoUrl',
             'selectedBrandId'
         ));
     }
@@ -530,15 +566,28 @@ class ProductController extends Controller
         $validated = $this->validatedData($request, $product, $moduleId);
 
         $oldImage = $product->image;
+        $oldVideo = $product->video;
+        $oldVariationImages = $this->variationImagePaths($product->variations);
+        $uploadedFiles = [];
         $newImageName = null;
+        $newVideoName = null;
         $removeImage = $request->boolean('remove_image');
+        $removeVideo = $request->boolean('remove_video');
 
         try {
             if ($request->hasFile('image')) {
                 $newImageName = $this->uploadToPublicProducts($request->file('image'));
+                $uploadedFiles[] = $newImageName;
+            }
+            $newVideoName = $this->saveChunkedVideo($request);
+            if (! $newVideoName && $request->hasFile('video')) {
+                $newVideoName = $this->uploadToPublicProducts($request->file('video'));
+                $uploadedFiles[] = $newVideoName;
             }
 
             $payload = $this->makePayload($request, $validated, $product, $storeId, $moduleId);
+            $payload['variations'] = $this->processVariationImages($request, $product, $uploadedFiles);
+            $payload['video'] = $newVideoName ?: ($removeVideo ? null : $oldVideo);
 
             $payload['product_code'] = ($validated['product_code'] ?? null) ?: $product->product_code;
             $payload['sku'] = ($validated['sku'] ?? null) ?: $product->sku;
@@ -561,12 +610,14 @@ class ProductController extends Controller
 
             DB::transaction(function () use ($product, $payload, $validated) {
                 $product->update($payload);
+                $product->refresh();
+                $this->syncProductVariants($product);
                 $this->syncEcommerceBrand($product->id, $validated['brand_id'] ?? null);
                 RestaurantMenuService::syncDirectProduct($product->fresh());
             });
         } catch (\Throwable $exception) {
-            if ($newImageName) {
-                $this->deletePublicFile($newImageName);
+            foreach ($uploadedFiles as $fileName) {
+                $this->deletePublicFile($fileName);
             }
 
             throw $exception;
@@ -574,6 +625,15 @@ class ProductController extends Controller
 
         if (($newImageName || $removeImage) && $oldImage && $oldImage !== $newImageName) {
             $this->deletePublicFile($oldImage);
+        }
+        if (($newVideoName || $removeVideo) && $oldVideo && $oldVideo !== $newVideoName) {
+            $this->deletePublicFile($oldVideo);
+        }
+        $retainedImages = $this->variationImagePaths($payload['variations']);
+        foreach (array_diff($oldVariationImages, $retainedImages) as $obsoleteImage) {
+            if ($this->isManagedVariationImage($obsoleteImage)) {
+                $this->deletePublicFile($obsoleteImage);
+            }
         }
 
         return response()->json([
@@ -589,6 +649,12 @@ class ProductController extends Controller
         $this->ensureOwnProduct($product);
 
         $this->deletePublicFile($product->image);
+        $this->deletePublicFile($product->video);
+        foreach ($this->variationImagePaths($product->variations) as $variationImage) {
+            if ($this->isManagedVariationImage($variationImage)) {
+                $this->deletePublicFile($variationImage);
+            }
+        }
 
         if (Schema::hasTable('ecommerce_item_details')) {
             DB::table('ecommerce_item_details')->where('item_id', $product->id)->delete();
@@ -659,6 +725,20 @@ class ProductController extends Controller
 
     private function validatedData(Request $request, ?Product $product = null, ?int $moduleId = null): array
     {
+        // PHP may discard the entire multipart body when post_max_size is exceeded.
+        // Report the real cause rather than misleading product-field errors.
+        $postMaxBytes = $this->phpIniSizeBytes((string) ini_get('post_max_size'));
+        if ($postMaxBytes > 0 && (int) $request->server('CONTENT_LENGTH', 0) > $postMaxBytes) {
+            throw ValidationException::withMessages([
+                'video' => ['Upload exceeds the PHP post_max_size setting. Increase post_max_size (recommended 80M) and upload_max_filesize (recommended 64M).'],
+            ]);
+        }
+        if ($request->file('video') && ! $request->file('video')->isValid()) {
+            throw ValidationException::withMessages([
+                'video' => ['Video upload failed (PHP error ' . $request->file('video')->getError() . '). Check the server file-size limits.'],
+            ]);
+        }
+
         $productId = $product?->id;
 
         $rules = [
@@ -738,7 +818,7 @@ class ProductController extends Controller
             'is_approved' => ['nullable', 'boolean'],
             'is_halal' => ['nullable', 'boolean'],
 
-            'coin' => ['nullable', 'integer', 'min:0'],
+            'point' => ['nullable', 'numeric', 'min:0', 'max:99999999999.999'],
             'is_affiliate' => ['nullable', 'boolean'],
             'affiliate_commission_rate' => ['nullable', 'numeric', 'min:0'],
             'affiliate_expires_at' => ['nullable', 'date'],
@@ -750,6 +830,11 @@ class ProductController extends Controller
 
             'image' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:4096'],
             'remove_image' => ['nullable', 'boolean'],
+            'variation_images' => ['nullable', 'array'],
+            'variation_images.*' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:4096'],
+            'video' => ['nullable', 'file', 'mimes:mp4,webm,mov', 'max:51200'],
+            'video_upload_token' => ['nullable', 'string', 'regex:/^[A-Za-z0-9]{40}$/'],
+            'remove_video' => ['nullable', 'boolean'],
         ];
 
         if (storeConfigHelper::isB2b()) {
@@ -774,6 +859,15 @@ class ProductController extends Controller
         $costPrice = (float) ($validated['cost_price'] ?? $validated['buy_price'] ?? 0);
         $tax = (float) ($validated['tax'] ?? $validated['vat_percent'] ?? 0);
         $currencyCode = $this->currentCurrencyCode() ?: $product?->currency_code;
+        // The visible product reward field is Point. Keep the legacy coin column
+        // synchronized for older integrations; POS interprets that value as points.
+        $legacyPointValue = (float) ($product?->point ?? 0);
+        if ($legacyPointValue <= 0) {
+            $legacyPointValue = (float) ($product?->coin ?? 0);
+        }
+        $pointValue = array_key_exists('point', $validated)
+            ? max(0, (float) $validated['point'])
+            : max(0, $legacyPointValue);
 
         $unitId = $validated['unit_id'] ?? $validated['product_unit_id'] ?? null;
 
@@ -855,7 +949,8 @@ class ProductController extends Controller
             'rating_count' => $product?->rating_count ?? 0,
             'rating' => $product?->rating,
 
-            'coin' => $validated['coin'] ?? 0,
+            'coin' => (int) round($pointValue),
+            'point' => $pointValue,
             'is_affiliate' => $request->boolean('is_affiliate', false),
             'affiliate_commission_rate' => $validated['affiliate_commission_rate'] ?? 0,
             'affiliate_expires_at' => $validated['affiliate_expires_at'] ?? null,
@@ -966,6 +1061,240 @@ class ProductController extends Controller
         return json_last_error() === JSON_ERROR_NONE && is_array($decoded)
             ? $decoded
             : $default;
+    }
+
+    /**
+     * Synchronize the product form's JSON variation rows with the structured
+     * product_variants table used by POS, returns and inventory movements.
+     * Old variant rows are retained for historical sale/stock references; POS
+     * only exposes the current variation rows stored on the product.
+     */
+    private function syncProductVariants(Product $product): void
+    {
+        $variations = $this->normalizeArrayValue($product->variations);
+        if (! $variations) {
+            return;
+        }
+
+        $totalVariantStock = 0.0;
+        $existingVariants = ProductVariant::query()->where('product_id', $product->id)->get();
+
+        foreach ($variations as $variation) {
+            if (! is_array($variation)) {
+                continue;
+            }
+
+            $name = trim((string) ($variation['type'] ?? ''));
+            if ($name === '') {
+                continue;
+            }
+            if (mb_strlen($name) > 120) {
+                throw ValidationException::withMessages([
+                    'variations' => 'Variation names must be 120 characters or fewer to be used in POS.',
+                ]);
+            }
+
+            $variant = $existingVariants->first(function ($row) use ($name) {
+                return strcasecmp(trim((string) $row->name), $name) === 0;
+            });
+
+            if (! $variant) {
+                $variant = new ProductVariant();
+                $variant->product_id = $product->id;
+                $variant->name = $name;
+                $variant->stock = 0;
+                $existingVariants->push($variant);
+            }
+
+            $variant->name = $name;
+            $variant->sell_price = (float) ($variation['retail_price'] ?? $variation['price'] ?? $product->price ?? 0);
+            $variant->buy_price = (float) ($variation['buy_price'] ?? $variation['cost_price'] ?? $product->buy_price ?? $product->cost_price ?? 0);
+            $variant->b2b_price = (float) ($variation['b2b_price'] ?? $product->b2b_price ?? 0);
+            if (array_key_exists('stock', $variation)) {
+                $variant->stock = max(0, (float) $variation['stock']);
+            }
+            if (! empty($variation['sku'])) {
+                $variant->sku = trim((string) $variation['sku']);
+            }
+            if (! empty($variation['barcode'])) {
+                $variant->barcode = trim((string) $variation['barcode']);
+            }
+
+            $variant->save();
+            $totalVariantStock += (float) $variant->stock;
+        }
+
+        // Parent stock is the aggregate used by product lists and legacy logic.
+        $product->forceFill(['stock' => $totalVariantStock])->save();
+    }
+
+    /**
+     * Attach optional independently uploaded images to active variations.
+     * Existing images can only be reused for the same saved variation type.
+     * Never trust a client-supplied image path in the JSON payload.
+     */
+    private function processVariationImages(Request $request, ?Product $product, array &$uploadedFiles): array
+    {
+        $variations = $this->decodeJsonField($request->input('variations'), []);
+        $existingByType = [];
+        if ($product) {
+            foreach ($this->normalizeArrayValue($product->variations) as $row) {
+                if (is_array($row) && isset($row['type'])) {
+                    $existingByType[(string) $row['type']] = (string) ($row['image'] ?? '');
+                }
+            }
+        }
+
+        if (count($variations) > 100) {
+            throw ValidationException::withMessages(['variations' => 'A product may have at most 100 variations.']);
+        }
+
+        $seen = [];
+        foreach ($variations as $index => &$variation) {
+            if (! is_array($variation)) {
+                throw ValidationException::withMessages(['variations' => 'Invalid variation data.']);
+            }
+            $type = trim((string) ($variation['type'] ?? ''));
+            if ($type === '' || strlen($type) > 640 || isset($seen[$type])) {
+                throw ValidationException::withMessages(['variations' => 'Every variation needs a unique name (maximum 160 characters).']);
+            }
+            $seen[$type] = true;
+
+            $uploaded = $request->file('variation_images.' . $index);
+            if ($uploaded) {
+                $image = $this->uploadToPublicProducts($uploaded);
+                $uploadedFiles[] = $image;
+            } else {
+                $image = $existingByType[$type] ?? '';
+            }
+            $variation['image'] = $image;
+        }
+        unset($variation);
+
+        return $variations;
+    }
+
+    private function variationImagePaths($value): array
+    {
+        return collect($this->normalizeArrayValue($value))
+            ->filter(fn ($row) => is_array($row) && ! empty($row['image']))
+            ->pluck('image')
+            ->map(fn ($image) => (string) $image)
+            ->unique()
+            ->values()
+            ->all();
+    }
+
+    private function isManagedVariationImage(string $name): bool
+    {
+        return (bool) preg_match('/^\d{4}-\d{2}-\d{2}-[A-Za-z0-9]{8}\.(?:jpg|jpeg|png|webp)$/i', $name);
+    }
+
+    /**
+     * Upload product video in 512 KB pieces so hosting with small PHP POST limits
+     * can accept videos up to 50 MB. Chunks are tied to this authenticated session.
+     */
+    public function uploadVideoChunk(Request $request)
+    {
+        $data = $request->validate([
+            'chunk' => ['required', 'file', 'max:1024'],
+            'upload_token' => ['nullable', 'string', 'regex:/^[A-Za-z0-9]{40}$/'],
+            'index' => ['required', 'integer', 'min:0', 'max:199'],
+            'total' => ['required', 'integer', 'min:1', 'max:200'],
+            'file_size' => ['required', 'integer', 'min:1', 'max:52428800'],
+            'extension' => ['required', Rule::in(['mp4', 'webm', 'mov'])],
+        ]);
+
+        $index = (int) $data['index'];
+        $total = (int) $data['total'];
+        $size = (int) $data['file_size'];
+        $chunk = $request->file('chunk');
+        if ($index >= $total || ! $chunk->isValid() || $chunk->getSize() > 524288) {
+            throw ValidationException::withMessages(['video' => ['Invalid video chunk or chunk size.']]);
+        }
+        $dir = storage_path('app/product-video-chunks');
+        File::ensureDirectoryExists($dir);
+        $token = $data['upload_token'] ?? null;
+        if ($index === 0) {
+            if ($token) {
+                throw ValidationException::withMessages(['video' => ['Start a new video upload.']]);
+            }
+            $token = Str::random(40);
+            $meta = [
+                'index' => 0, 'total' => $total, 'size' => $size,
+                'extension' => $data['extension'], 'store_id' => $this->currentStoreId(),
+                'created_at' => time(), 'ready' => false,
+            ];
+            $request->session()->put('product_video_chunks.' . $token, $meta);
+        } else {
+            $meta = $request->session()->get('product_video_chunks.' . $token);
+            if (! is_array($meta) || $meta['store_id'] !== $this->currentStoreId()
+                || $meta['index'] !== $index || $meta['total'] !== $total
+                || $meta['size'] !== $size || $meta['extension'] !== $data['extension']
+                || ! empty($meta['ready']) || time() - $meta['created_at'] > 3600) {
+                throw ValidationException::withMessages(['video' => ['Video upload session expired or chunks arrived out of order. Please retry.']]);
+            }
+        }
+        $path = $dir . DIRECTORY_SEPARATOR . $token . '.part';
+        if ($index === 0) {
+            File::put($path, '');
+        }
+        if (! File::exists($path) || File::size($path) + $chunk->getSize() > $size) {
+            throw ValidationException::withMessages(['video' => ['Invalid assembled video size.']]);
+        }
+        // File append is sufficient because chunks are sent sequentially per session.
+        $input = fopen($chunk->getRealPath(), 'rb');
+        $output = fopen($path, 'ab');
+        if (! $input || ! $output) {
+            if ($input) fclose($input);
+            if ($output) fclose($output);
+            throw ValidationException::withMessages(['video' => ['Video temporary storage is not writable.']]);
+        }
+        stream_copy_to_stream($input, $output);
+        fclose($input);
+        fclose($output);
+        $meta['index'] = $index + 1;
+        if ($meta['index'] === $total) {
+            if (File::size($path) !== $size) {
+                File::delete($path);
+                $request->session()->forget('product_video_chunks.' . $token);
+                throw ValidationException::withMessages(['video' => ['Video upload is incomplete. Please retry.']]);
+            }
+            $meta['ready'] = true;
+        }
+        $request->session()->put('product_video_chunks.' . $token, $meta);
+        return response()->json(['ok' => true, 'token' => $token, 'complete' => $meta['ready']]);
+    }
+
+    private function saveChunkedVideo(Request $request): ?string
+    {
+        $token = $request->input('video_upload_token');
+        if (! $token) return null;
+        $meta = $request->session()->get('product_video_chunks.' . $token);
+        $path = storage_path('app/product-video-chunks/' . $token . '.part');
+        if (! is_array($meta) || empty($meta['ready']) || $meta['store_id'] !== $this->currentStoreId()
+            || time() - $meta['created_at'] > 3600 || ! File::isFile($path)
+            || File::size($path) !== $meta['size']) {
+            throw ValidationException::withMessages(['video' => ['Video upload was not completed. Please select the video again.']]);
+        }
+        $dir = public_path('products');
+        File::ensureDirectoryExists($dir);
+        $name = date('Y-m-d') . '-' . Str::random(8) . '.' . $meta['extension'];
+        File::move($path, $dir . DIRECTORY_SEPARATOR . $name);
+        $request->session()->forget('product_video_chunks.' . $token);
+        return $name;
+    }
+
+    private function phpIniSizeBytes(string $size): int
+    {
+        $size = trim($size);
+        if ($size === '') return 0;
+        $number = (float) $size;
+        $unit = strtolower(substr($size, -1));
+        if ($unit === 'g') $number *= 1024 * 1024 * 1024;
+        elseif ($unit === 'm') $number *= 1024 * 1024;
+        elseif ($unit === 'k') $number *= 1024;
+        return (int) $number;
     }
 
     private function uploadToPublicProducts($file): string

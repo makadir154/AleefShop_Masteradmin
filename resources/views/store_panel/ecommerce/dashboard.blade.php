@@ -1,63 +1,10 @@
 @extends('store-panel::layouts.app')
-
 @section('content')
-<div class="flex-1 overflow-auto bg-slate-50 p-4 lg:p-8">
-    <div class="mx-auto max-w-[1500px] space-y-6">
-        <div class="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
-            <div>
-                <h1 class="text-3xl font-black tracking-tight text-slate-950">E-commerce Dashboard</h1>
-                <p class="text-sm font-semibold text-slate-500">Orders, stock, payments and delivery assignment overview.</p>
-            </div>
-            <div class="flex gap-2">
-                <a href="{{ route('store-panel.ecommerce.orders.create') }}" class="inline-flex h-11 items-center rounded-xl bg-[#107980] px-4 text-sm font-black text-white hover:bg-[#0d665d]">+ New Order</a>
-                <a href="{{ route('store-panel.ecommerce.delivery_assignments.index') }}" class="inline-flex h-11 items-center rounded-xl border bg-white px-4 text-sm font-black text-slate-700 hover:bg-slate-50">Delivery Assign</a>
-            </div>
-        </div>
-
-        <div class="grid gap-4 md:grid-cols-3 xl:grid-cols-5">
-            @foreach ([['Orders', $stats['orders']], ['Pending', $stats['pending']], ['Products', $stats['products']], ['Sales', number_format($stats['sales'], 2)], ['Due', number_format($stats['due'], 2)]] as $s)
-                <div class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-                    <div class="text-xs font-black uppercase tracking-wide text-slate-500">{{ $s[0] }}</div>
-                    <div class="mt-2 font-mono text-2xl font-black text-slate-950">{{ $s[1] }}</div>
-                </div>
-            @endforeach
-        </div>
-
-        <div class="grid gap-6 lg:grid-cols-2">
-            <div class="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
-                <div class="border-b p-5 font-black">Recent Orders</div>
-                <table class="w-full text-sm">
-                    <tbody>
-                    @forelse($recentOrders as $o)
-                        <tr class="border-b hover:bg-slate-50">
-                            <td class="p-3 font-mono font-bold">{{ $o->order_no }}</td>
-                            <td class="p-3">{{ $o->customer_name }}<div class="text-xs text-slate-500">{{ $o->customer_phone }}</div></td>
-                            <td class="p-3 text-right font-mono font-black">{{ number_format($o->total, 2) }}</td>
-                            <td class="p-3"><span class="rounded-full bg-slate-100 px-2 py-1 text-xs font-black">{{ $o->order_status }}</span></td>
-                        </tr>
-                    @empty
-                        <tr><td class="p-6 text-center text-slate-500">No orders found.</td></tr>
-                    @endforelse
-                    </tbody>
-                </table>
-            </div>
-
-            <div class="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
-                <div class="border-b p-5 font-black">Low Stock</div>
-                <table class="w-full text-sm">
-                    <tbody>
-                    @forelse($lowStock as $p)
-                        <tr class="border-b hover:bg-slate-50">
-                            <td class="p-3 font-bold">{{ $p->name }}<div class="text-xs text-slate-500">{{ $p->sku }}</div></td>
-                            <td class="p-3 text-right font-mono font-black text-red-600">{{ number_format($p->stock ?? 0, 2) }}</td>
-                        </tr>
-                    @empty
-                        <tr><td class="p-6 text-center text-slate-500">No low stock.</td></tr>
-                    @endforelse
-                    </tbody>
-                </table>
-            </div>
-        </div>
-    </div>
-</div>
+<div class="flex-1 overflow-auto bg-slate-50 p-4 lg:p-8"><div class="mx-auto max-w-[1550px] space-y-5">
+<div class="flex flex-col gap-3 md:flex-row md:items-center md:justify-between"><div><h1 class="text-3xl font-black text-slate-950">E-commerce Operations</h1><p class="text-sm font-semibold text-slate-500">Order, payment, fulfillment and stock overview.</p></div><div class="flex gap-2"><a href="{{ route('store-panel.ecommerce.orders.index') }}" class="inline-flex h-10 items-center rounded-xl border bg-white px-4 text-sm font-black">Manage Orders</a><a href="{{ route('store-panel.ecommerce.orders.create') }}" class="inline-flex h-10 items-center rounded-xl bg-[#107980] px-4 text-sm font-black text-white">+ New Order</a></div></div>
+<div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-4 2xl:grid-cols-8">@foreach([['Orders',$stats['orders']],['Pending',$stats['pending']],['Processing',$stats['processing']],['Ready',$stats['ready']],['Out for Delivery',$stats['out_for_delivery']],['Delivered',$stats['delivered']],['Sales',number_format($stats['sales'],2)],['Due',number_format($stats['due'],2)]] as $s)<div class="rounded-2xl border bg-white p-4 shadow-sm"><div class="text-[11px] font-black uppercase tracking-wide text-slate-500">{{ $s[0] }}</div><div class="mt-1 font-mono text-xl font-black">{{ $s[1] }}</div></div>@endforeach</div>
+<div class="grid gap-3 md:grid-cols-3"><div class="rounded-2xl border bg-white p-4"><div class="text-xs font-black uppercase text-slate-500">Canceled</div><div class="mt-1 text-2xl font-black text-red-600">{{ $stats['canceled'] }}</div></div><div class="rounded-2xl border bg-white p-4"><div class="text-xs font-black uppercase text-slate-500">Pending > 24 Hours</div><div class="mt-1 text-2xl font-black text-amber-600">{{ $stats['aging_pending'] }}</div></div><div class="rounded-2xl border bg-white p-4"><div class="text-xs font-black uppercase text-slate-500">Avg. Fulfillment</div><div class="mt-1 text-2xl font-black text-teal-700">{{ $stats['avg_fulfillment_hours'] }}h</div></div></div>
+<div class="grid gap-5 xl:grid-cols-[2fr_1fr]"><div class="overflow-hidden rounded-2xl border bg-white shadow-sm"><div class="flex items-center justify-between border-b p-4"><b>Recent Orders</b><a class="text-sm font-black text-teal-700" href="{{ route('store-panel.ecommerce.orders.index') }}">View all →</a></div><div class="overflow-x-auto"><table class="w-full min-w-[720px] text-sm"><thead class="bg-slate-50"><tr><th class="p-3 text-left">Order</th><th class="p-3 text-left">Customer</th><th class="p-3 text-right">Total</th><th class="p-3">Status</th><th class="p-3">Delivery</th></tr></thead><tbody>@forelse($recentOrders as $o)<tr class="border-t hover:bg-slate-50"><td class="p-3"><a class="font-mono font-black text-teal-700 underline" href="{{ route('store-panel.ecommerce.orders.show',$o) }}">{{ $o->order_no }}</a></td><td class="p-3"><b>{{ $o->customer_name }}</b><div class="text-xs text-slate-500">{{ $o->customer_phone }}</div></td><td class="p-3 text-right font-mono font-black">{{ number_format($o->total,2) }}</td><td class="p-3 text-center">{{ $o->display_order_status }}</td><td class="p-3 text-center">{{ $o->display_delivery_status }}@if($o->deliveryMan)<div class="text-xs text-slate-500">{{ $o->deliveryMan->full_name }}</div>@endif</td></tr>@empty<tr><td colspan="5" class="p-6 text-center text-slate-500">No orders.</td></tr>@endforelse</tbody></table></div></div>
+<div class="overflow-hidden rounded-2xl border bg-white shadow-sm"><div class="border-b p-4 font-black">Low Stock</div><div class="divide-y">@forelse($lowStock as $p)<div class="flex justify-between gap-3 p-3"><div><b>{{ $p->name }}</b><div class="text-xs text-slate-500">{{ $p->sku }}</div></div><div class="font-mono font-black text-red-600">{{ number_format($p->stock??0,2) }}</div></div>@empty<div class="p-6 text-center text-slate-500">No low stock.</div>@endforelse</div></div></div>
+</div></div>
 @endsection

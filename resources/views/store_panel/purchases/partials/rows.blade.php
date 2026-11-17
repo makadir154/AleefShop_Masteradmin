@@ -8,7 +8,7 @@
 
         <td class="px-4 py-3 whitespace-nowrap">
             <div class="font-mono font-semibold">
-                <a href="{{ route('store-panel.purchases.print', $p) }}" target="_blank" class="hover:underline">
+                <a href="{{ route('store-panel.purchases.show', $p) }}" target="_blank" class="hover:underline">
                     {{ $p->po_number }}
                 </a>
             </div>
@@ -69,11 +69,17 @@
 
         <td class="px-4 py-3 text-right">
             <div class="flex justify-end gap-2">
-                <a target="_blank" href="{{ route('store-panel.purchases.print', $p) }}"
+                <a target="_blank" href="{{ route('store-panel.purchases.show', $p) }}"
                     class="inline-flex h-9 w-9 items-center justify-center border-2 border-slate-300 text-slate-700 hover:border-slate-900 hover:bg-slate-50"
-                    title="View / Print" aria-label="View purchase">
+                    title="View Purchase" aria-label="View purchase details">
                     <svg viewBox="0 0 24 24" class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="2"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/></svg>
                 </a>
+
+                @if (\App\StorePanel\Helpers\storeConfigHelper::grnEnabled() && $p->status !== 'received' && $p->status !== 'cancelled')
+                    <a href="{{ route('store-panel.grn.create', ['purchase_id' => $p->id]) }}"
+                        class="inline-flex h-9 items-center px-2 border-2 border-[#107980] text-[#107980] hover:bg-emerald-50 text-xs font-bold"
+                        title="Create GRN">GRN</a>
+                @endif
 
                 @if ($editable)
                     <a href="{{ route('store-panel.purchase.pos', ['po_number' => $p->po_number]) }}"

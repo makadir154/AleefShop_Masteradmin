@@ -1,6 +1,7 @@
 @extends('store-panel::layouts.app')
 
 @section('content')
+    @php($defaultPurchaseDate = now()->toDateString())
     <div class="flex-1 overflow-auto p-4 lg:p-8">
         <div id="toastContainer" class="fixed top-4 right-4 z-[9999] space-y-2"></div>
 
@@ -28,75 +29,69 @@
             <div class="border-2 border-gray-200 bg-white">
 
                 {{-- Filters --}}
-                <div
-                    class="p-4 lg:p-6 border-b border-gray-200 flex flex-col lg:flex-row lg:items-center justify-between gap-3">
-                    <div class="w-full">
-                        <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
+                <div class="p-4 lg:p-5 border-b border-gray-200 space-y-2">
+                    <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-6 gap-2 items-center">
+                        {{-- PO Search --}}
+                        <div class="relative min-w-0">
+                            <input id="searchInput" type="text" placeholder="Search PO number..."
+                                class="w-full h-10 px-3 border border-gray-300 rounded-md focus:outline-none focus:border-teal-700 focus:ring-1 focus:ring-teal-700">
+                        </div>
 
-                            {{-- Row 1 --}}
-                            {{-- PO Search --}}
-                            <div class="relative w-full">
-                                <input id="searchInput" type="text" placeholder="Search PO number..."
-                                    class="w-full h-10 px-3 border-2 border-gray-200 focus:outline-none focus:border-gray-900">
-                            </div>
+                        {{-- Supplier --}}
+                        <div class="min-w-0">
+                            <select id="supplierSelect"
+                                class="w-full h-10 px-3 border border-gray-300 rounded-md focus:outline-none focus:border-teal-700 bg-white">
+                                <option value="">All Suppliers</option>
+                                @foreach ($suppliers ?? [] as $s)
+                                    <option value="{{ $s->id }}">
+                                        {{ $s->name }}{{ $s->phone ? ' - ' . $s->phone : '' }}
+                                    </option>
+                                @endforeach
+                            </select>
+                        </div>
 
-                            {{-- Supplier --}}
-                            <div class="w-full">
-                                <select id="supplierSelect"
-                                    class="w-full h-10 px-3 border-2 border-gray-200 focus:outline-none focus:border-gray-900 bg-white">
-                                    <option value="">All Suppliers</option>
-                                    @foreach ($suppliers ?? [] as $s)
-                                        <option value="{{ $s->id }}">
-                                            {{ $s->name }}{{ $s->phone ? ' - ' . $s->phone : '' }}
-                                        </option>
-                                    @endforeach
-                                </select>
-                            </div>
+                        {{-- Status --}}
+                        <div class="min-w-0">
+                            <select id="statusFilter"
+                                class="w-full h-10 px-3 border border-gray-300 rounded-md bg-white font-medium focus:outline-none focus:border-teal-700">
+                                <option value="">All Status</option>
+                                <option value="pending">Pending</option>
+                                <option value="ordered">Ordered</option>
+                                <option value="received">Received</option>
+                            </select>
+                        </div>
 
-                            {{-- Status --}}
-                            <div class="w-full">
-                                <select id="statusFilter"
-                                    class="w-full h-10 px-3 border-2 border-gray-200 bg-white font-semibold focus:outline-none focus:border-gray-900">
-                                    <option value="">All Status</option>
-                                    <option value="pending">Pending</option>
-                                    <option value="ordered">Ordered</option>
-                                    <option value="received">Received</option>
-                                </select>
-                            </div>
+                        {{-- Date from --}}
+                        <div class="min-w-0">
+                            <input id="fromDate" type="date" value="{{ $defaultPurchaseDate }}"
+                                aria-label="From date"
+                                class="w-full h-10 px-3 border border-gray-300 rounded-md focus:outline-none focus:border-teal-700 bg-white">
+                        </div>
 
-                            {{-- Row 2 --}}
-                            {{-- Date from --}}
-                            <div class="w-full">
-                                <input id="fromDate" type="date"
-                                    class="w-full h-10 px-3 border-2 border-gray-200 focus:outline-none focus:border-gray-900 bg-white">
-                            </div>
+                        {{-- Date to --}}
+                        <div class="min-w-0">
+                            <input id="toDate" type="date" value="{{ $defaultPurchaseDate }}"
+                                aria-label="To date"
+                                class="w-full h-10 px-3 border border-gray-300 rounded-md focus:outline-none focus:border-teal-700 bg-white">
+                        </div>
 
-                            {{-- Date to --}}
-                            <div class="w-full">
-                                <input id="toDate" type="date"
-                                    class="w-full h-10 px-3 border-2 border-gray-200 focus:outline-none focus:border-gray-900 bg-white">
-                            </div>
+                        {{-- Per page + Reset --}}
+                        <div class="flex min-w-0 gap-2">
+                            <select id="perPageSelect"
+                                class="h-10 min-w-0 flex-1 px-3 border border-gray-300 rounded-md focus:outline-none focus:border-teal-700 bg-white">
+                                @foreach ([10, 20, 30, 40, 50, 100] as $n)
+                                    <option value="{{ $n }}" @selected($n == 10)>{{ $n }} / page</option>
+                                @endforeach
+                            </select>
 
-                            {{-- Per page + Reset --}}
-                            <div class="flex gap-2">
-                                <select id="perPageSelect"
-                                    class="flex-1 h-10 px-3 border-2 border-gray-200 focus:outline-none focus:border-gray-900 bg-white">
-                                    @foreach ([10, 20, 30, 40, 50, 100] as $n)
-                                        <option value="{{ $n }}" @selected($n == 10)>{{ $n }}
-                                            / page</option>
-                                    @endforeach
-                                </select>
-
-                                <button id="btnReset"
-                                    class="h-10 px-4 border-2 border-gray-200 hover:bg-gray-50 font-medium whitespace-nowrap">
-                                    Reset
-                                </button>
-                            </div>
-
+                            <button id="btnReset" type="button"
+                                class="h-10 px-4 rounded-md bg-teal-700 text-white hover:bg-teal-800 font-semibold whitespace-nowrap">
+                                Reset
+                            </button>
                         </div>
                     </div>
 
-                    <div class="text-sm text-gray-500" id="totalText">Loading...</div>
+                    <div class="text-sm text-gray-500 text-right" id="totalText">Loading...</div>
                 </div>
 
                 <div class="p-4 lg:p-6">
@@ -184,21 +179,29 @@
             let currentPage = 1,
                 req = null;
 
+            const defaultPurchaseDate = @json($defaultPurchaseDate);
+
             let currentQ = "";
             let currentStatus = "";
             let currentSupplier = "";
-            let currentFrom = "";
-            let currentTo = "";
+            let currentFrom = defaultPurchaseDate;
+            let currentTo = defaultPurchaseDate;
             let currentPerPage = 10;
 
             function loadList(page = 1) {
-                currentPage = page;
+                currentPage = Math.max(1, parseInt(page, 10) || 1);
                 if (req) req.abort();
 
                 $("#purchaseTbody").html(
                     `<tr><td colspan="9" class="px-4 py-8 text-center text-gray-500">Loading...</td></tr>`);
+                $("#paginationWrap").empty();
 
-                req = $.get("{{ route('store-panel.purchases.fetch') }}", {
+                const activeRequest = $.ajax({
+                    url: "{{ route('store-panel.purchases.fetch') }}",
+                    method: "GET",
+                    dataType: "json",
+                    cache: false,
+                    data: {
                         page: currentPage,
                         q: currentQ,
                         status: currentStatus,
@@ -206,15 +209,40 @@
                         from_date: currentFrom,
                         to_date: currentTo,
                         per_page: currentPerPage
-                    })
+                    }
+                });
+                req = activeRequest;
+
+                activeRequest
                     .done(res => {
-                        if (!res.ok) return toast("Failed to load purchases", "error");
+                        if (!res || res.ok !== true || typeof res.rows_html !== "string") {
+                            $("#purchaseTbody").html(
+                                `<tr><td colspan="9" class="px-4 py-8 text-center text-red-600">The server returned an invalid purchase-list response. Please refresh and try again.</td></tr>`);
+                            return toast("Invalid response while loading purchases", "error");
+                        }
+
                         $("#purchaseTbody").html(res.rows_html);
-                        $("#paginationWrap").html(res.pagination_html);
-                        $("#totalText").text(`${res.total} total`);
-                        $("#pageInfo").text(`Page ${res.current_page} of ${res.last_page} • ${res.per_page}/page`);
+                        $("#paginationWrap").html(res.pagination_html || "");
+                        $("#totalText").text(`${Number(res.total || 0)} total`);
+                        $("#pageInfo").text(`Page ${res.current_page || 1} of ${res.last_page || 1} • ${res.per_page || currentPerPage}/page`);
                     })
-                    .fail(() => toast("Failed to load purchases", "error"));
+                    .fail((xhr, textStatus) => {
+                        if (textStatus === "abort") return;
+
+                        const statusCode = xhr && xhr.status ? xhr.status : 0;
+                        const message = statusCode
+                            ? `Unable to load purchases (HTTP ${statusCode}). Please check the server error log.`
+                            : "Unable to connect while loading purchases. Check your connection and try again.";
+
+                        $("#purchaseTbody").html(
+                            `<tr><td colspan="9" class="px-4 py-8 text-center text-red-600">${message}</td></tr>`);
+                        $("#totalText").text("Unable to load purchases");
+                        $("#pageInfo").empty();
+                        toast(message, "error");
+                    })
+                    .always(() => {
+                        if (req === activeRequest) req = null;
+                    });
             }
 
             loadList(1);
@@ -257,15 +285,15 @@
                 $("#searchInput").val("");
                 $("#statusFilter").val("");
                 $("#supplierSelect").val("");
-                $("#fromDate").val("");
-                $("#toDate").val("");
+                $("#fromDate").val(defaultPurchaseDate);
+                $("#toDate").val(defaultPurchaseDate);
                 $("#perPageSelect").val("10");
 
                 currentQ = "";
                 currentStatus = "";
                 currentSupplier = "";
-                currentFrom = "";
-                currentTo = "";
+                currentFrom = defaultPurchaseDate;
+                currentTo = defaultPurchaseDate;
                 currentPerPage = 10;
 
                 loadList(1);

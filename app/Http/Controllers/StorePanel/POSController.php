@@ -4,6 +4,8 @@ namespace App\Http\Controllers\StorePanel;
 
 use App\StorePanel\Helpers\storeConfigHelper;
 use App\Models\StorePanel\Product;
+use App\Models\StorePanel\AddOn;
+use App\Models\StorePanel\ProductBundle;
 use App\Models\StorePanel\ProductVariant;
 use App\Models\StorePanel\Sale;
 use App\Models\StorePanel\SaleItem;
@@ -25,9 +27,13 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
+use Illuminate\Support\Str;
 use App\Models\StorePanel\DeliveryMan;
+use App\Models\StorePanel\StoreConfig;
 use App\StorePanel\Services\LoyaltyPointService;
 use App\StorePanel\Services\SaleInvoiceService;
+use App\Models\StorePanel\EcommerceOrder;
+use App\StorePanel\Services\EcommerceOrderWorkflowService;
 
 
 class POSController extends Controller
@@ -37,6 +43,8 @@ class POSController extends Controller
         $storeId = storeConfigHelper::storeId();
         $zoneId = storeConfigHelper::zoneId();
         $storeSettings = storeConfigHelper::store();
+        $storeConfig = StoreConfig::query()->where('store_id', $storeId)->first();
+        $deliveryOptions = $this->deliveryOptionsForStore($storeSettings, $storeConfig);
 
         // Register sessions are explicitly opened/submitted by the cashier.
         // Never auto-open a new session after a cashier has submitted one.
@@ -71,7 +79,7 @@ class POSController extends Controller
 
 
         $deliveryMen = collect();
-        if ($storeSettings?->delivery && $storeSettings?->self_delivery_system) {
+        if (($deliveryOptions['home_delivery'] || $deliveryOptions['online_delivery']) && $storeSettings?->self_delivery_system) {
             $deliveryMen = DeliveryMan::query()
                 ->when($storeId, fn($q) => $q->where('store_id', $storeId))
                 ->when(!$storeId && $zoneId, fn($q) => $q->where('zone_id', $zoneId))
@@ -95,6 +103,8 @@ class POSController extends Controller
             'defaultRegisterId'=> $openSession?->pos_register_id ?: optional($registers->first())->id,
             'initialOnlineOrderId' => (int) $request->query('online_order_id', 0),
             'storeSettings'    => $storeSettings,
+            'storeConfig'      => $storeConfig,
+            'deliveryOptions'  => $deliveryOptions,
         ]);
     }
 
@@ -397,27 +407,177 @@ class POSController extends Controller
         return response()->json(['ok' => true, 'items' => $items]);
     }
 
+    /**
+     * Normalize the product's configured add-on ID list. Older rows may hold
+     * JSON strings or object-like entries, while current product forms save IDs.
+     */
+    private function normalizeProductAddOnIds($raw): array
+    {
+        if (is_string($raw)) {
+            $decoded = json_decode($raw, true);
+            $raw = is_array($decoded) ? $decoded : [];
+        }
+        if (! is_array($raw)) {
+            return [];
+        }
+
+        return collect($raw)
+            ->map(function ($value) {
+                if (is_array($value)) {
+                    return $value['id'] ?? $value['addon_id'] ?? $value['add_on_id'] ?? null;
+                }
+                if (is_object($value)) {
+                    return $value->id ?? $value->addon_id ?? $value->add_on_id ?? null;
+                }
+                return $value;
+            })
+            ->filter(fn ($id) => is_numeric($id) && (int) $id > 0)
+            ->map(fn ($id) => (int) $id)
+            ->unique()
+            ->values()
+            ->all();
+    }
+
+    /**
+     * Resolve cashier-selected add-ons against the product's configured add-ons
+     * and the current store's active add-on records. Never trust browser prices.
+     * Returns normalized cart rows plus the server-calculated add-on total.
+     */
+    private function resolvePosCartAddOns(array $cart, int $storeId): array
+    {
+        $grandAddOnTotal = 0.0;
+
+        foreach ($cart as $index => $item) {
+            $productId = (int) ($item['product_id'] ?? 0);
+            $cart[$index]['_resolved_add_ons'] = [];
+            $cart[$index]['_addon_line_total'] = 0.0;
+
+            // Bundles are expanded into component products by the caller. No
+            // add-ons are implicitly attached to bundle components.
+            if ($productId <= 0) {
+                continue;
+            }
+
+            $product = Product::query()
+                ->where('store_id', $storeId)
+                ->where('module_id', $this->currentModuleId())
+                ->findOrFail($productId);
+            $allowedIds = $this->normalizeProductAddOnIds($product->add_ons);
+
+            $requestedRows = collect($item['add_ons'] ?? [])
+                ->map(function ($row) {
+                    if (is_numeric($row)) {
+                        return ['id' => (int) $row, 'quantity' => 1.0];
+                    }
+                    if (! is_array($row)) {
+                        return null;
+                    }
+                    return [
+                        'id' => (int) ($row['id'] ?? $row['addon_id'] ?? $row['add_on_id'] ?? 0),
+                        'quantity' => (float) ($row['quantity'] ?? $row['qty'] ?? 1),
+                    ];
+                })
+                ->filter(fn ($row) => is_array($row) && $row['id'] > 0 && $row['quantity'] > 0)
+                ->groupBy('id')
+                ->map(fn ($rows, $id) => [
+                    'id' => (int) $id,
+                    'quantity' => round((float) $rows->sum('quantity'), 3),
+                ])
+                ->values();
+
+            if ($requestedRows->isEmpty()) {
+                continue;
+            }
+
+            foreach ($requestedRows as $requested) {
+                if (! in_array((int) $requested['id'], $allowedIds, true)) {
+                    throw ValidationException::withMessages([
+                        'cart' => 'An add-on is not assigned to product ' . $product->name . '.',
+                    ]);
+                }
+            }
+
+            $requestedIds = $requestedRows->pluck('id')->all();
+            $models = AddOn::query()
+                ->where('store_id', $storeId)
+                ->where('status', 1)
+                ->whereIn('id', $requestedIds)
+                ->get(['id', 'name', 'price'])
+                ->keyBy('id');
+
+            if ($models->count() !== count($requestedIds)) {
+                throw ValidationException::withMessages([
+                    'cart' => 'One or more selected add-ons are no longer active. Refresh the product and try again.',
+                ]);
+            }
+
+            $snapshot = [];
+            $unitAddOnTotal = 0.0;
+            foreach ($requestedRows as $requested) {
+                $addon = $models->get((int) $requested['id']);
+                $price = round(max(0, (float) $addon->price), 2);
+                $quantity = (float) $requested['quantity'];
+                $snapshot[] = [
+                    'id' => (int) $addon->id,
+                    'name' => (string) $addon->name,
+                    'price' => $price,
+                    'quantity' => $quantity,
+                ];
+                $unitAddOnTotal += $price * $quantity;
+            }
+
+            $lineAddOnTotal = round($unitAddOnTotal * (float) ($item['qty'] ?? 0), 2);
+            $cart[$index]['_resolved_add_ons'] = $snapshot;
+            $cart[$index]['_addon_line_total'] = $lineAddOnTotal;
+            $grandAddOnTotal += $lineAddOnTotal;
+        }
+
+        return [$cart, round($grandAddOnTotal, 2)];
+    }
+
     public function searchProducts(Request $request)
     {
         $q = trim((string) $request->get('q', ''));
-
         $storeId = $this->currentStoreId();
+        $moduleId = $this->currentModuleId();
+        $isPharmacySearch = $request->routeIs('store-panel.pharmacy.suggest');
         $defaultCurrency = storeConfigHelper::currencyCode() ?: 'BDT';
 
         $rows = Product::query()
             ->leftJoin('units as item_units', 'items.unit_id', '=', 'item_units.id')
             ->where('items.store_id', $storeId)
-            ->where('items.status', 1)
-            ->where('items.is_approved', 1)
+            ->where('items.module_id', $moduleId)
+            ->where(function ($statusQuery) use ($isPharmacySearch) {
+                $statusQuery->where('items.status', 1);
+                if ($isPharmacySearch) {
+                    $statusQuery->orWhere('items.status', 'active');
+                }
+            })
+            ->where(function ($approvalQuery) use ($isPharmacySearch) {
+                $approvalQuery->where('items.is_approved', 1);
+                if ($isPharmacySearch) {
+                    $approvalQuery->orWhereNull('items.is_approved');
+                }
+            })
             ->when($q, function ($qr) use ($q) {
-                $qr->where(function ($w) use ($q) {
-                    $w->where('items.name', 'like', "%{$q}%")
-                        ->orWhere('items.sku', 'like', "%{$q}%")
-                        ->orWhere('items.barcode', 'like', "%{$q}%")
-                        ->orWhere('items.product_code', 'like', "%{$q}%")
-                        ->orWhere('items.currency_code', 'like', "%{$q}%");
+                $like = "%{$q}%";
+                $qr->where(function ($w) use ($like) {
+                    $w->where('items.name', 'like', $like)
+                        ->orWhere('items.sku', 'like', $like)
+                        ->orWhere('items.barcode', 'like', $like)
+                        ->orWhere('items.product_code', 'like', $like)
+                        ->orWhere('items.currency_code', 'like', $like)
+                        // Older products keep their variant rows in items.variations.
+                        ->orWhere('items.variations', 'like', $like)
+                        // Also support variants already present in the normalized table.
+                        ->orWhereHas('variants', function ($variants) use ($like) {
+                            $variants->where('name', 'like', $like)
+                                ->orWhere('sku', 'like', $like)
+                                ->orWhere('barcode', 'like', $like);
+                        });
                 });
             })
+            ->with('variants')
             ->select([
                 'items.id',
                 'items.name',
@@ -435,8 +595,12 @@ class POSController extends Controller
                 'items.discount',
                 'items.discount_type',
                 'items.coin',
+                'items.point',
                 'items.maximum_cart_quantity',
                 'items.stock',
+                'items.expiry_date',
+                'items.variations',
+                'items.add_ons',
                 'item_units.unit as unit_short',
                 'item_units.unit as unit_name',
             ])
@@ -445,59 +609,237 @@ class POSController extends Controller
             ->limit(30)
             ->get();
 
-        $pointConfig = $this->pointConfig();
+        // Products created before the POS variant integration only have the
+        // JSON variation rows. Create their normalized records once so the
+        // existing sale/inventory/return pipeline can use variant_id normally.
+        foreach ($rows as $product) {
+            $this->ensurePosProductVariants($product);
+        }
+        $rows->load('variants');
 
-        $items = $rows->map(function ($p) use ($pointConfig, $defaultCurrency) {
+        $searchAddOnIds = collect($rows)
+            ->flatMap(fn ($product) => $this->normalizeProductAddOnIds($product->add_ons))
+            ->unique()
+            ->values();
+        $searchAddOnMap = $searchAddOnIds->isNotEmpty()
+            ? AddOn::query()
+                ->where('store_id', $storeId)
+                ->where('status', 1)
+                ->whereIn('id', $searchAddOnIds)
+                ->get(['id', 'name', 'price'])
+                ->keyBy('id')
+            : collect();
+        $addOnOptionsFor = function (Product $product) use ($searchAddOnMap): array {
+            return collect($this->normalizeProductAddOnIds($product->add_ons))
+                ->map(fn ($id) => $searchAddOnMap->get($id))
+                ->filter()
+                ->map(fn ($addon) => [
+                    'id' => (int) $addon->id,
+                    'name' => (string) $addon->name,
+                    'price' => (float) $addon->price,
+                ])
+                ->values()
+                ->all();
+        };
+
+        $pointConfig = $this->pointConfig();
+        $items = collect();
+
+        foreach ($rows as $p) {
+            $variationRows = collect(is_array($p->variations) ? $p->variations : [])
+                ->filter(fn ($row) => is_array($row) && trim((string) ($row['type'] ?? '')) !== '')
+                ->values();
+
+            $parentMatches = $q === '' || $this->posSearchMatches([
+                $p->name, $p->sku, $p->barcode, $p->product_code, $p->currency_code,
+            ], $q);
+
+            if ($variationRows->isNotEmpty()) {
+                foreach ($variationRows as $variationRow) {
+                    $variationName = trim((string) ($variationRow['type'] ?? ''));
+                    $variant = $p->variants->first(function ($candidate) use ($variationName) {
+                        return strcasecmp(trim((string) $candidate->name), $variationName) === 0;
+                    });
+                    if (! $variant) {
+                        continue;
+                    }
+
+                    if ($q !== '' && ! $parentMatches && ! $this->posSearchMatches([
+                        $variationName, $variant->sku, $variant->barcode,
+                    ], $q)) {
+                        continue;
+                    }
+
+                    $sellPrice = storeConfigHelper::isB2b()
+                        ? (float) ($variant->b2b_price ?? $p->b2b_price ?? $p->price ?? 0)
+                        : (float) ($variant->sell_price ?? $p->price ?? 0);
+                    $buyPrice = (float) ($variant->buy_price ?? $p->buy_price ?? 0);
+                    $profit = $sellPrice - $buyPrice;
+                    $margin = $sellPrice > 0 ? ($profit / $sellPrice) * 100 : 0;
+                    $stock = (float) ($variant->stock ?? 0);
+                    $pointPerUnit = LoyaltyPointService::productUnitPoints($p, $sellPrice);
+
+                    $items->push([
+                        'id' => (int) $p->id,
+                        'product_id' => (int) $p->id,
+                        'variant_id' => (int) $variant->id,
+                        'variant_name' => $variant->name,
+                        'name' => $p->name,
+                        'sku' => $variant->sku ?: $p->sku,
+                        'barcode' => $variant->barcode ?: $p->barcode,
+                        'product_code' => $p->product_code,
+                        'sell_price' => $sellPrice,
+                        'price' => $sellPrice,
+                        'buy_price' => $buyPrice,
+                        'stock' => $stock,
+                        'profit' => $profit,
+                        'margin' => round($margin, 2),
+                        'unit_short' => $p->unit_short ?: 'pc',
+                        'unit_name' => $p->unit_name ?: 'pc',
+                        'product_unit_id' => $p->unit_id,
+                        'unit_id' => $p->unit_id,
+                        'image_url' => $this->productImageUrl($p->image),
+                        'currency_code' => $p->currency_code ?: $defaultCurrency,
+                        'tax' => (float) ($p->tax ?? 0),
+                        'tax_type' => $p->tax_type ?: 'percent',
+                        'discount' => (float) ($p->discount ?? 0),
+                        'discount_type' => $p->discount_type ?: 'percent',
+                        'point' => $pointPerUnit,
+                        'coin' => $pointPerUnit, // legacy API alias; this value is a Point, not a separate coin
+                        'point_value' => $this->pointsToMoney($pointPerUnit, $pointConfig),
+                        'maximum_cart_quantity' => $p->maximum_cart_quantity,
+                        'expiry_date' => $p->expiry_date ? (string) $p->expiry_date : null,
+                        'add_ons' => $addOnOptionsFor($p),
+                    ]);
+
+                    if ($items->count() >= 100) {
+                        break 2;
+                    }
+                }
+                continue;
+            }
+
+            // A product without variations remains a normal single POS item.
             $sellPrice = storeConfigHelper::isB2b()
                 ? (float) ($p->b2b_price ?? $p->price ?? 0)
                 : (float) ($p->price ?? 0);
             $buyPrice = (float) ($p->buy_price ?? 0);
-
             $profit = $sellPrice - $buyPrice;
             $margin = $sellPrice > 0 ? ($profit / $sellPrice) * 100 : 0;
-
             $stock = (float) ($p->stock ?? 0);
-            $coin = LoyaltyPointService::productUnitPoints($p, $sellPrice);
+            $pointPerUnit = LoyaltyPointService::productUnitPoints($p, $sellPrice);
 
-            return [
-                'id' => $p->id,
+            $items->push([
+                'id' => (int) $p->id,
+                'product_id' => (int) $p->id,
+                'variant_id' => null,
+                'variant_name' => null,
                 'name' => $p->name,
                 'sku' => $p->sku,
                 'barcode' => $p->barcode,
                 'product_code' => $p->product_code,
-
                 'sell_price' => $sellPrice,
                 'price' => $sellPrice,
                 'buy_price' => $buyPrice,
-
                 'stock' => $stock,
                 'profit' => $profit,
                 'margin' => round($margin, 2),
-
                 'unit_short' => $p->unit_short ?: 'pc',
                 'unit_name' => $p->unit_name ?: 'pc',
                 'product_unit_id' => $p->unit_id,
                 'unit_id' => $p->unit_id,
-
                 'image_url' => $this->productImageUrl($p->image),
                 'currency_code' => $p->currency_code ?: $defaultCurrency,
-
                 'tax' => (float) ($p->tax ?? 0),
                 'tax_type' => $p->tax_type ?: 'percent',
-
                 'discount' => (float) ($p->discount ?? 0),
                 'discount_type' => $p->discount_type ?: 'percent',
-
-                'coin' => $coin,
-                'point_value' => $this->pointsToMoney($coin, $pointConfig),
-
+                'point' => $pointPerUnit,
+                'coin' => $pointPerUnit, // legacy API alias; this value is a Point, not a separate coin
+                'point_value' => $this->pointsToMoney($pointPerUnit, $pointConfig),
                 'maximum_cart_quantity' => $p->maximum_cart_quantity,
-            ];
-        })->values();
+                'expiry_date' => $p->expiry_date ? (string) $p->expiry_date : null,
+                'add_ons' => $addOnOptionsFor($p),
+            ]);
+
+            if ($items->count() >= 100) {
+                break;
+            }
+        }
+
+        // A bundle is not an 'items' row: search active bundle records as well.
+        // The frontend recognises it by bundle_id and sends that identifier
+        // rather than a made-up product_id.
+        $bundles = ProductBundle::query()
+            ->where('store_id', $storeId)
+            ->active()
+            ->with(['items.product'])
+            ->where(function ($query) use ($q) {
+                $query->where('name', 'like', "%{$q}%")
+                    ->orWhere('bundle_code', 'like', "%{$q}%")
+                    ->orWhere('barcode', 'like', "%{$q}%");
+            })
+            ->orderBy('name')
+            ->limit(30)
+            ->get()
+            ->map(function (ProductBundle $bundle) use ($pointConfig, $defaultCurrency, $storeId, $moduleId) {
+                if ($bundle->items->isEmpty()) {
+                    return null;
+                }
+                $required = [];
+                foreach ($bundle->items as $component) {
+                    $product = $component->product;
+                    if (!$product || (int) $product->store_id !== $storeId
+                        || (int) $product->module_id !== $moduleId
+                        || (int) $product->status !== 1 || (int) $product->is_approved !== 1
+                        || (float) $component->qty <= 0) {
+                        return null;
+                    }
+                    $id = (int) $product->id;
+                    $required[$id] = ($required[$id] ?? 0) + (float) $component->qty;
+                }
+                $stock = null;
+                foreach ($required as $id => $quantity) {
+                    $product = $bundle->items->first(fn ($part) => (int) $part->product_id === $id)->product;
+                    $available = (float) ($product->stock ?? 0);
+                    $possible = (int) floor(max(0, $available) / $quantity);
+                    $stock = is_null($stock) ? $possible : min($stock, $possible);
+                }
+                $price = (float) $bundle->sale_price;
+                $pointPerUnit = (float) $bundle->total_coin;
+                return [
+                    'id' => 'bundle-' . $bundle->id,
+                    'bundle_id' => (int) $bundle->id,
+                    'is_bundle' => true,
+                    'name' => $bundle->name,
+                    'sku' => $bundle->bundle_code,
+                    'product_code' => $bundle->bundle_code,
+                    'barcode' => $bundle->barcode,
+                    'price' => $price,
+                    'sell_price' => $price,
+                    'buy_price' => (float) $bundle->buy_price,
+                    'stock' => $stock ?? 0,
+                    'unit_short' => 'bundle',
+                    'unit_name' => 'bundle',
+                    'point' => $pointPerUnit,
+                    'coin' => $pointPerUnit, // legacy API alias; bundle reward is a Point
+                    'point_value' => $this->pointsToMoney($pointPerUnit, $pointConfig),
+                    'image_url' => $bundle->image_path ? asset(ltrim($bundle->image_path, '/')) : null,
+                    'currency_code' => $defaultCurrency,
+                    'tax' => 0,
+                    'discount' => 0,
+                    'components' => $bundle->items->map(fn ($part) => [
+                        'name' => $part->product?->name,
+                        'qty' => (float) $part->qty,
+                    ])->values()->all(),
+                ];
+            })
+            ->filter()
+            ->values();
 
         return response()->json([
             'ok' => true,
-            'items' => $items,
+            'items' => $items->concat($bundles)->values(),
             'point_config' => $pointConfig,
         ]);
     }
@@ -640,6 +982,7 @@ class POSController extends Controller
     {
         $sale->load([
             'items.product',
+            'items.variant',
             'items.productUnit',
             'customer',
             'payments',
@@ -656,13 +999,14 @@ class POSController extends Controller
 
         $cart = $sale->items->map(function ($it) use ($pointConfig) {
             $product = $it->product;
-            $coin = Schema::hasColumn('sale_items', 'coin_per_unit')
+            $pointPerUnit = Schema::hasColumn('sale_items', 'coin_per_unit')
                 ? (float) ($it->coin_per_unit ?? 0)
-                : (float) ($product->coin ?? 0);
+                : ($product ? LoyaltyPointService::productUnitPoints($product, (float) $it->unit_price) : 0.0);
 
             return [
                 'product_id'      => $it->product_id,
                 'variant_id'      => $it->variant_id ?? null,
+                'variant_name'    => $it->variant?->name,
                 'name'            => $it->product_name ?: ($product->name ?? 'Item'),
                 'price'           => (float) $it->unit_price,
                 'qty'             => (float) $it->qty,
@@ -675,13 +1019,62 @@ class POSController extends Controller
                 'image_url'       => $product ? $this->productImageUrl($product->image) : null,
                 'unit_short'      => optional($it->productUnit)->unit ?: optional($product?->unit)->unit,
                 'product_unit_id' => $it->product_unit_id ?: ($product->unit_id ?? null),
-                'coin'            => $coin,
+                'point'           => $pointPerUnit,
+                'coin'            => $pointPerUnit, // legacy API alias
                 'earned_point'    => Schema::hasColumn('sale_items', 'earned_point')
                     ? (float) ($it->earned_point ?? 0)
-                    : round($coin * (float) $it->qty, 3),
-                'point_value'     => $this->pointsToMoney($coin, $pointConfig),
+                    : round($pointPerUnit * (float) $it->qty, 3),
+                'point_value'     => $this->pointsToMoney($pointPerUnit, $pointConfig),
+                'add_ons'         => is_array($it->add_ons ?? null) ? $it->add_ons : [],
+                'add_on_total'    => (float) ($it->total_add_on_price ?? 0),
             ];
         })->values();
+
+        // Restore each saved bundle as one cart row for edit clients. Its
+        // component sale_items remain separate for stock and return reports.
+        $ungrouped = $cart;
+        $cart = collect();
+        $seenGroups = [];
+        foreach ($sale->items as $index => $saleItem) {
+            $groupKey = (string) ($saleItem->bundle_group_uuid ?? '');
+            if (!$groupKey || !$saleItem->product_bundle_id) {
+                $cart->push($ungrouped[$index]);
+                continue;
+            }
+            if (isset($seenGroups[$groupKey])) {
+                continue;
+            }
+            $seenGroups[$groupKey] = true;
+            $groupRows = $sale->items->filter(fn ($row) => (string) $row->bundle_group_uuid === $groupKey);
+            $bundle = ProductBundle::query()->where('store_id', $this->currentStoreId())
+                ->find((int) $saleItem->product_bundle_id);
+            $bundleQty = max(1, (float) ($saleItem->bundle_qty ?? 1));
+            $bundlePrice = round((float) $groupRows->sum('line_total') / $bundleQty, 2);
+            $bundlePoints = round((float) $groupRows->sum('earned_point') / $bundleQty, 3);
+            $cart->push([
+                'bundle_id' => (int) $saleItem->product_bundle_id,
+                'product_id' => null,
+                'variant_id' => null,
+                'is_bundle' => true,
+                'name' => $saleItem->bundle_name ?: ($bundle?->name ?? 'Bundle'),
+                'price' => $bundlePrice,
+                'qty' => $bundleQty,
+                'stock' => (float) ($bundle?->available_stock ?? 0),
+                'sku' => $bundle?->bundle_code,
+                'barcode' => $bundle?->barcode,
+                'product_code' => $bundle?->bundle_code,
+                'image_url' => $bundle?->image_path ? asset(ltrim($bundle->image_path, '/')) : null,
+                'unit_short' => 'bundle',
+                'point' => $bundlePoints,
+                'coin' => $bundlePoints, // legacy API alias
+                'point_value' => $this->pointsToMoney($bundlePoints, $pointConfig),
+                'components' => $groupRows->map(fn ($part) => [
+                    'name' => $part->product_name,
+                    'qty' => round((float) $part->qty / $bundleQty, 3),
+                ])->values()->all(),
+            ]);
+        }
+        $cart = $cart->values();
 
         $payments = $sale->payments->map(function ($p) {
             return [
@@ -704,6 +1097,7 @@ class POSController extends Controller
                 'sale_date'   => $sale->sale_date,
                 'total'       => (float) $sale->total,
                 'subtotal'    => (float) $sale->subtotal,
+                'add_on_total' => (float) ($sale->add_on_total ?? $sale->items->sum('total_add_on_price')),
                 'discount'    => (float) $sale->discount,
                 'vat'         => (float) $sale->vat,
                 'paid_amount' => (float) $sale->paid_amount,
@@ -713,6 +1107,15 @@ class POSController extends Controller
                 'cart'        => $cart,
                 'payments'    => $payments,
                 'sale_type'   => ((float) $sale->due_amount > 0) ? 'credit' : 'cash',
+                'order_type' => $sale->order_type ?: 'takeaway',
+                'delivery_customer_name' => $sale->delivery_customer_name,
+                'delivery_phone' => $sale->delivery_phone,
+                'delivery_address' => $sale->delivery_address,
+                'delivery_area' => $sale->delivery_area,
+                'delivery_note' => $sale->delivery_note,
+                'delivery_man_id' => $sale->delivery_man_id,
+                'shipping_charge' => (float) ($sale->shipping_charge ?? 0),
+                'delivery_status' => $sale->delivery_status,
                 'point_earned' => $pointEarned,
                 'point_redeemed' => $pointRedeemed,
                 'point_discount_amount' => $pointDiscount,
@@ -728,26 +1131,38 @@ class POSController extends Controller
     {
         $storeId = $this->currentStoreId();
         $moduleId = $this->currentModuleId();
+        $isPharmacySale = $request->routeIs('store-panel.pharmacy.store');
 
         $v = $request->validate([
             'session_id'   => ['required', 'integer'],
             'online_order_id' => ['nullable', 'integer'],
             'sale_type'    => ['required', Rule::in(['cash', 'credit'])],
             'customer_id'  => ['nullable', User::existsRuleForCurrentStore()],
+            'order_type'   => ['required', Rule::in(['takeaway', 'home_delivery', 'online_delivery'])],
+            'delivery_customer_name' => ['nullable', 'string', 'max:150', 'required_if:order_type,home_delivery,online_delivery'],
+            'delivery_phone' => ['nullable', 'string', 'max:30', 'required_if:order_type,home_delivery,online_delivery'],
+            'delivery_address' => ['nullable', 'string', 'max:1000', 'required_if:order_type,home_delivery,online_delivery'],
+            'delivery_area' => ['nullable', 'string', 'max:150'],
+            'delivery_note' => ['nullable', 'string', 'max:500'],
             'affects_stock'      => ['nullable', 'boolean'],
             'allow_out_of_stock' => ['nullable', 'boolean'],
 
             'cart'         => ['required', 'array', 'min:1'],
             'cart.*.product_id'      => [
-                'required',
-                Rule::exists('items', 'id')->where(function ($query) use ($storeId) {
-                    $query->where('store_id', $storeId);
-                }),
+                'nullable',
+                Rule::exists('items', 'id')->where(fn ($query) => $query->where('store_id', $storeId)->where('module_id', $moduleId)),
+            ],
+            'cart.*.bundle_id' => [
+                'nullable', 'integer',
+                Rule::exists('product_bundles', 'id')->where(fn ($query) => $query->where('store_id', $storeId)),
             ],
             'cart.*.variant_id'      => ['nullable', 'exists:product_variants,id'],
             'cart.*.qty'             => ['required', 'numeric', 'min:0.001'],
             'cart.*.price'           => ['required', 'numeric', 'min:0'],
             'cart.*.product_unit_id' => ['nullable'], // controller resolves/cleans unit id // ignored if invalid; resolved from selected product unit_id
+            'cart.*.add_ons' => ['nullable', 'array', 'max:30'],
+            'cart.*.add_ons.*.id' => ['required', 'integer', 'min:1'],
+            'cart.*.add_ons.*.quantity' => ['required', 'numeric', 'min:0.001', 'max:999'],
 
             'discount' => ['nullable', 'numeric', 'min:0'],
             'vat'      => ['nullable', 'numeric', 'min:0'],
@@ -773,6 +1188,12 @@ class POSController extends Controller
             ],
         ]);
 
+        if (!empty($v['online_order_id'])) {
+            $v['order_type'] = 'online_delivery';
+        }
+        $this->assertAllowedDeliveryMode((string) $v['order_type']);
+        $this->assertDeliveryInformation($v);
+
         if ($v['sale_type'] === 'credit' && empty($v['customer_id'])) {
             return response()->json([
                 'ok' => false,
@@ -780,7 +1201,7 @@ class POSController extends Controller
             ], 422);
         }
 
-        return DB::transaction(function () use ($v, $storeId, $moduleId) {
+        return DB::transaction(function () use ($v, $storeId, $moduleId, $isPharmacySale) {
             $sessionQuery = PosRegisterSession::query()
                 ->where('store_id', $storeId)
                 ->where('opened_by', (int) storeConfigHelper::actorId());
@@ -797,11 +1218,12 @@ class POSController extends Controller
             if (! empty($v['online_order_id'])) {
                 $onlineOrder = Order::query()
                     ->where('store_id', $storeId)
+                    ->when($moduleId && Schema::hasColumn('orders', 'module_id'), fn ($query) => $query->where('module_id', $moduleId))
                     ->whereKey((int) $v['online_order_id'])
                     ->lockForUpdate()
                     ->firstOrFail();
 
-                if (in_array($onlineOrder->order_status, ['canceled', 'failed', 'refunded'], true)) {
+                if (in_array((string) $onlineOrder->order_status, ['picked_up', 'delivered', 'failed', 'canceled', 'returned', 'refund_requested', 'refund_request_canceled', 'refunded'], true)) {
                     throw ValidationException::withMessages(['online_order_id' => 'This online order cannot be converted.']);
                 }
 
@@ -828,18 +1250,29 @@ class POSController extends Controller
                 ? User::forCurrentStore()->whereKey($v['customer_id'])->lockForUpdate()->first()
                 : null;
 
-            $invoiceNo = SaleInvoiceService::next('POS', $storeId);
+            $invoiceNo = SaleInvoiceService::next($isPharmacySale ? 'PH' : 'POS', $storeId);
 
+            // Resolve bundles to their real stock-tracked products inside this
+            // transaction. Bundle prices/points are allocated to components so
+            // inventory, returns, profit reports and accounting remain valid.
+            $v['cart'] = $this->expandPosBundleCart($v['cart'], $storeId, $moduleId);
+            [$v['cart'], $addOnTotal] = $this->resolvePosCartAddOns($v['cart'], $storeId);
             $sub = 0;
             foreach ($v['cart'] as $it) {
-                $sub += round((float) $it['qty'] * (float) $it['price'], 2);
+                $sub += isset($it['bundle_line_total'])
+                    ? (float) $it['bundle_line_total']
+                    : round((float) $it['qty'] * (float) $it['price'], 2);
             }
             $sub = round($sub, 2);
 
             $discount = (float) ($v['discount'] ?? 0);
             $vat      = (float) ($v['vat'] ?? 0);
             $shippingCharge = (float) ($v['shipping_charge'] ?? 0);
-            $total    = round(max(0, $sub - $discount + $vat + $shippingCharge), 2);
+            $total    = round(max(0, $sub + $addOnTotal - $discount + $vat + $shippingCharge), 2);
+            $eligibleMerchandise = max(0, $sub + $addOnTotal);
+            $earnedPointFactor = $eligibleMerchandise > 0
+                ? max(0, ($eligibleMerchandise - min($discount, $eligibleMerchandise)) / $eligibleMerchandise)
+                : 0;
 
             $minimumOrder = max(0, (float) (storeConfigHelper::store()?->minimum_order ?? 0));
             if ($minimumOrder > 0 && $total + 0.0001 < $minimumOrder) {
@@ -848,16 +1281,32 @@ class POSController extends Controller
                 ]);
             }
 
+            if ($onlineOrder && abs($total - (float) $onlineOrder->order_amount) > 0.01) {
+                throw ValidationException::withMessages([
+                    'cart' => 'Online order totals cannot be changed during POS conversion. Manage price, discount, tax or shipping from E-commerce Order Management first.',
+                ]);
+            }
+
             $payments = $v['payments'] ?? [];
-            $prepaidOnline = ($onlineOrder && $onlineOrder->payment_status === 'paid')
-                ? min($total, (float) $onlineOrder->order_amount)
+            // Preserve the amount handed over by the customer before limiting
+            // the account payment to the actual amount payable. The difference
+            // is returned to the customer and printed as change on the receipt.
+            $cashTendered = round(collect($payments)->sum(fn ($pm) => max(0, (float) ($pm['amount'] ?? 0))), 2);
+            $managedOnlineOrder = $onlineOrder
+                ? EcommerceOrder::withoutStore()->where('store_id', $storeId)->whereKey((int) $onlineOrder->id)->first()
+                : null;
+            $prepaidOnline = $managedOnlineOrder
+                ? min($total, max(0, (float) $managedOnlineOrder->paid_amount))
                 : 0.0;
 
-            // Apply requested points before tendered cash. Older POS clients may still
-            // submit the pre-point full cash amount; cap account payments to the true
-            // remaining payable so point redemption works consistently.
-            $point = $this->preparePointPayment($v, $customer, max(0, $total - $prepaidOnline));
+            // The online order is authoritative for loyalty. POS conversion must not
+            // redeem or award the same points a second time. Normal POS sales keep the
+            // existing point workflow unchanged.
+            $point = $onlineOrder
+                ? ['points' => 0.0, 'amount' => 0.0, 'exchange_rate' => 0.0, 'minimum_point' => 0.0]
+                : $this->preparePointPayment($v, $customer, max(0, $total - $prepaidOnline));
             $cashCapacity = round(max(0, $total - $prepaidOnline - $point['amount']), 2);
+            $changeAmount = round(max(0, $cashTendered - $cashCapacity), 2);
             $adjustedPayments = [];
             $remainingCash = $cashCapacity;
             foreach ($payments as $pm) {
@@ -890,16 +1339,25 @@ class POSController extends Controller
                 'sale_time'               => now()->format('H:i:s'),
                 'sold_at'                 => now(),
                 'is_pos'                  => 1,
+                'order_type'              => $v['order_type'],
 
                 'customer_id'             => $v['customer_id'] ?? null,
                 'payment_type'            => $paymentType,
-                'delivery_man_id' => $v['delivery_man_id'] ?? null,
+                'delivery_man_id'         => $v['order_type'] === 'takeaway' ? null : ($v['delivery_man_id'] ?? null),
+                'delivery_customer_name'  => $v['order_type'] === 'takeaway' ? null : ($v['delivery_customer_name'] ?? null),
+                'delivery_phone'          => $v['order_type'] === 'takeaway' ? null : ($v['delivery_phone'] ?? null),
+                'delivery_address'        => $v['order_type'] === 'takeaway' ? null : ($v['delivery_address'] ?? null),
+                'delivery_area'           => $v['order_type'] === 'takeaway' ? null : ($v['delivery_area'] ?? null),
+                'delivery_note'           => $v['order_type'] === 'takeaway' ? null : ($v['delivery_note'] ?? null),
+                'delivery_status'         => $v['order_type'] === 'takeaway' ? 'completed' : 'pending',
+                'delivery_assigned_at'    => ($v['order_type'] !== 'takeaway' && !empty($v['delivery_man_id'])) ? now() : null,
 
                 'pos_register_id'         => $session->pos_register_id ?? null,
                 'pos_register_session_id' => $session->id,
                 'user_id'                 => \App\StorePanel\Helpers\storeConfigHelper::actorId(),
 
                 'subtotal'                => $sub,
+                'add_on_total'            => $addOnTotal,
                 'discount'                => $discount,
                 'vat'                     => $vat,
                 'shipping_charge'         => $shippingCharge,
@@ -907,7 +1365,7 @@ class POSController extends Controller
 
                 'paid_amount'             => $paid,
                 'due_amount'              => $due,
-                'change_amount'           => round(max(0, $paid - $total), 2),
+                'change_amount'           => $changeAmount,
 
                 'point_earned'            => 0,
                 'point_redeemed'          => $point['points'],
@@ -917,7 +1375,7 @@ class POSController extends Controller
 
                 'status'                  => 'confirmed',
                 'note'                    => $v['notes'] ?? null,
-                'source'                  => $onlineOrder ? 'online_order' : 'pos',
+                'source'                  => $onlineOrder ? 'online_order' : ($isPharmacySale ? 'pharmacy_pos' : ($v['order_type'] === 'home_delivery' ? 'pos_home_delivery' : ($v['order_type'] === 'online_delivery' ? 'pos_online_delivery' : 'pos'))),
                 'reference_no'            => $onlineOrder ? ('ONLINE-' . $onlineOrder->id) : null,
                 'online_order_id'         => $onlineOrder?->id,
 
@@ -928,6 +1386,7 @@ class POSController extends Controller
             foreach ($v['cart'] as $it) {
                 $product = Product::query()
                     ->where('store_id', $storeId)
+                    ->where('module_id', $moduleId)
                     ->lockForUpdate()
                     ->findOrFail($it['product_id']);
                 $variant = !empty($it['variant_id'])
@@ -941,10 +1400,17 @@ class POSController extends Controller
                 }
 
                 $qty   = (float) $it['qty'];
-                $price = storeConfigHelper::isB2b()
-                    ? (float) ($variant?->b2b_price ?? $product->b2b_price ?? $product->price ?? 0)
-                    : (float) $it['price'];
-                $lineTotal = round($qty * $price, 2);
+                $price = !empty($it['bundle_id'])
+                    ? (float) $it['price']
+                    : (storeConfigHelper::isB2b()
+                        ? (float) ($variant?->b2b_price ?? $product->b2b_price ?? $product->price ?? 0)
+                        : (float) $it['price']);
+                $lineTotal = isset($it['bundle_line_total'])
+                    ? (float) $it['bundle_line_total']
+                    : round($qty * $price, 2);
+                $addOnSnapshot = $it['_resolved_add_ons'] ?? [];
+                $lineAddOnTotal = round((float) ($it['_addon_line_total'] ?? 0), 2);
+                $lineTotal = round($lineTotal + $lineAddOnTotal, 2);
                 $buy = $variant
                     ? (float) ($variant->buy_price ?? 0)
                     : (float) ($product->buy_price ?? 0);
@@ -963,8 +1429,13 @@ class POSController extends Controller
 
                 $stockBefore = $curStock;
                 $stockAfter  = $affectsStock ? ($stockBefore - $qty) : $stockBefore;
-                $coinPerUnit = $this->productCoin($product, $price);
-                $linePoint = round($coinPerUnit * $qty, 3);
+                $pointPerUnit = isset($it['bundle_earned_point']) && $qty > 0
+                    ? round((float) $it['bundle_earned_point'] / $qty, 3)
+                    : $this->productPoints($product, $price);
+                $linePointBeforeDiscount = isset($it['bundle_earned_point'])
+                    ? (float) $it['bundle_earned_point']
+                    : round($pointPerUnit * $qty, 3);
+                $linePoint = round($linePointBeforeDiscount * $earnedPointFactor, 3);
                 $earnedPoints += $linePoint;
 
                 /*
@@ -976,15 +1447,21 @@ class POSController extends Controller
                 */
                 $unitId = $this->resolveCartProductUnitId($it, $product);
 
-                $item = SaleItem::create($this->onlyExistingColumns('sale_items', [
+                $item = new SaleItem();
+                $item->forceFill($this->onlyExistingColumns('sale_items', [
                     'sale_id'         => $sale->id,
                     'product_id'      => $product->id,
+                    'product_bundle_id' => $it['bundle_id'] ?? null,
+                    'bundle_group_uuid' => $it['bundle_group_uuid'] ?? null,
+                    'is_bundle_component' => !empty($it['bundle_id']) ? 1 : 0,
+                    'bundle_name' => $it['bundle_name'] ?? null,
+                    'bundle_qty' => $it['bundle_qty'] ?? null,
                     'variant_id'      => $variant?->id,
                     'product_unit_id' => $unitId,
 
                     'product_name'    => $product->name,
-                    'sku'             => $product->sku,
-                    'barcode'         => $product->barcode,
+                    'sku'             => $variant?->sku ?: $product->sku,
+                    'barcode'         => $variant?->barcode ?: $product->barcode,
                     'product_code'    => $product->product_code,
 
                     'qty'             => $qty,
@@ -995,23 +1472,25 @@ class POSController extends Controller
 
                     'line_subtotal'   => $lineTotal,
                     'line_total'      => $lineTotal,
+                    'add_ons'         => $addOnSnapshot,
+                    'total_add_on_price' => $lineAddOnTotal,
 
                     'buy_price'       => $buy,
                     'buy_price_base'  => $buy,
                     'buy_total'       => round($qty * $buy, 2),
 
-                    'profit'          => round(($qty * $price) - ($qty * $buy), 2),
-                    'profit_percent'  => ($price > 0) ? round((($price - $buy) / $price) * 100, 2) : 0,
+                    'profit'          => round($lineTotal - ($qty * $buy), 2),
+                    'profit_percent'  => ($lineTotal > 0) ? round((($lineTotal - ($qty * $buy)) / $lineTotal) * 100, 2) : 0,
 
                     'stock_before'    => $stockBefore,
                     'stock_after'     => $stockAfter,
 
-                    'coin_per_unit'   => $coinPerUnit,
-                    'earned_point'    => $linePoint,
-                ]));
+                    'coin_per_unit'   => $pointPerUnit,
+                    'earned_point'  => $linePoint,
+                ]))->save();
 
                 $this->forceFillIfColumns($item, [
-                    'coin_per_unit' => $coinPerUnit,
+                    'coin_per_unit' => $pointPerUnit,
                     'earned_point'  => $linePoint,
                 ]);
 
@@ -1037,7 +1516,7 @@ class POSController extends Controller
                 }
             }
 
-            $earnedPoints = $this->capEarnedPoints($earnedPoints);
+            $earnedPoints = $onlineOrder ? 0.0 : $this->capEarnedPoints($earnedPoints);
 
             $this->forceFillIfColumns($sale, [
                 'point_earned'          => $earnedPoints,
@@ -1048,20 +1527,37 @@ class POSController extends Controller
                 'points_awarded_at'      => $earnedPoints > 0 ? now() : null,
             ]);
 
-            foreach ($payments as $pm) {
+            foreach ($payments as $paymentIndex => $pm) {
                 $this->saveSalePaymentAndAccountTransaction($sale, $pm, 'sale', 'POS Sale Payment');
+
+                if ($onlineOrder) {
+                    app(EcommerceOrderWorkflowService::class)->recordPayment((int) $onlineOrder->id, [
+                        'account_id' => (int) $pm['account_id'],
+                        'amount' => (float) $pm['amount'],
+                        'transaction_no' => $pm['reference'] ?? $sale->invoice_no,
+                        'idempotency_key' => 'pos-conversion-' . $sale->id . '-' . $paymentIndex,
+                        'note' => 'Payment collected during POS conversion ' . $sale->invoice_no,
+                    ]);
+                }
             }
 
-            if ($customer) {
+            if ($customer && ! $onlineOrder) {
                 $this->applyCustomerPoints($customer, $sale, $earnedPoints, $point['points'], 'sale');
             }
+            if ($sale->delivery_man_id) {
+                $this->syncDeliveryManCurrentOrders((int) $sale->delivery_man_id, $storeId);
+            }
+            $this->syncOnlineOrderDelivery($sale);
 
             return response()->json([
                 'ok' => true,
                 'message' => "Sale saved ({$invoiceNo})",
                 'sale_id' => $sale->id,
                 'invoice_no' => $invoiceNo,
-                'receipt_url' => route('store-panel.pos.sale.receipt', $sale->id),
+                'change' => $changeAmount,
+                'receipt_url' => $isPharmacySale
+                    ? route('store-panel.pharmacy.print', $sale->id)
+                    : route('store-panel.pos.sale.receipt', $sale->id),
                 'online_order_id' => $onlineOrder?->id,
                 'point' => [
                     'earned' => round($earnedPoints, 3),
@@ -1096,21 +1592,38 @@ class POSController extends Controller
             'session_id'   => ['required', 'integer'],
             'sale_type'    => ['required', Rule::in(['cash', 'credit'])],
             'customer_id'  => ['nullable', User::existsRuleForCurrentStore()],
+            'order_type'   => ['nullable', Rule::in(['takeaway', 'home_delivery', 'online_delivery'])],
+            'delivery_customer_name' => ['nullable', 'string', 'max:150', 'required_if:order_type,home_delivery,online_delivery'],
+            'delivery_phone' => ['nullable', 'string', 'max:30', 'required_if:order_type,home_delivery,online_delivery'],
+            'delivery_address' => ['nullable', 'string', 'max:1000', 'required_if:order_type,home_delivery,online_delivery'],
+            'delivery_area' => ['nullable', 'string', 'max:150'],
+            'delivery_note' => ['nullable', 'string', 'max:500'],
+            'delivery_man_id' => [
+                'nullable',
+                Rule::exists('delivery_men', 'id')->where(function ($query) use ($storeId) {
+                    $query->where('store_id', $storeId)->where('status', 1)->where('active', 1);
+                }),
+            ],
 
             'affects_stock'      => ['nullable', 'boolean'],
             'allow_out_of_stock' => ['nullable', 'boolean'],
 
             'cart'         => ['required', 'array', 'min:1'],
             'cart.*.product_id'      => [
-                'required',
-                Rule::exists('items', 'id')->where(function ($query) use ($storeId) {
-                    $query->where('store_id', $storeId);
-                }),
+                'nullable',
+                Rule::exists('items', 'id')->where(fn ($query) => $query->where('store_id', $storeId)),
+            ],
+            'cart.*.bundle_id' => [
+                'nullable', 'integer',
+                Rule::exists('product_bundles', 'id')->where(fn ($query) => $query->where('store_id', $storeId)),
             ],
             'cart.*.variant_id'      => ['nullable', 'exists:product_variants,id'],
             'cart.*.qty'             => ['required', 'numeric', 'min:0.001'],
             'cart.*.price'           => ['required', 'numeric', 'min:0'],
             'cart.*.product_unit_id' => ['nullable'], // controller resolves/cleans unit id // ignored if invalid; resolved from selected product unit_id
+            'cart.*.add_ons' => ['nullable', 'array', 'max:30'],
+            'cart.*.add_ons.*.id' => ['required', 'integer', 'min:1'],
+            'cart.*.add_ons.*.quantity' => ['required', 'numeric', 'min:0.001', 'max:999'],
 
             'discount' => ['nullable', 'numeric', 'min:0'],
             'vat'      => ['nullable', 'numeric', 'min:0'],
@@ -1132,6 +1645,15 @@ class POSController extends Controller
 
             'auto_print' => ['nullable', 'boolean'],
         ]);
+
+        $v['order_type'] = $v['order_type'] ?? ($sale->order_type ?: 'takeaway');
+        foreach (['delivery_customer_name', 'delivery_phone', 'delivery_address', 'delivery_area', 'delivery_note', 'delivery_man_id'] as $deliveryField) {
+            if (!array_key_exists($deliveryField, $v)) {
+                $v[$deliveryField] = $sale->{$deliveryField};
+            }
+        }
+        $this->assertAllowedDeliveryMode((string) $v['order_type']);
+        $this->assertDeliveryInformation($v);
 
         if ($v['sale_type'] === 'credit' && empty($v['customer_id'])) {
             return response()->json([
@@ -1157,6 +1679,7 @@ class POSController extends Controller
 
             $oldPaid = (float) $sale->paid_amount;
             $oldTotal = (float) $sale->total;
+            $oldDeliveryManId = $sale->delivery_man_id ? (int) $sale->delivery_man_id : null;
             $oldPointEarned = Schema::hasColumn('sales', 'point_earned') ? (float) ($sale->point_earned ?? 0) : 0;
             $oldPointRedeemed = Schema::hasColumn('sales', 'point_redeemed') ? (float) ($sale->point_redeemed ?? 0) : 0;
             $oldPointAmount = Schema::hasColumn('sales', 'point_discount_amount') ? (float) ($sale->point_discount_amount ?? 0) : 0;
@@ -1174,16 +1697,27 @@ class POSController extends Controller
                 ? User::forCurrentStore()->whereKey($v['customer_id'])->lockForUpdate()->first()
                 : null;
 
+            // Resolve bundles to their real stock-tracked products inside this
+            // transaction. Bundle prices/points are allocated to components so
+            // inventory, returns, profit reports and accounting remain valid.
+            $v['cart'] = $this->expandPosBundleCart($v['cart'], $storeId, $moduleId);
+            [$v['cart'], $addOnTotal] = $this->resolvePosCartAddOns($v['cart'], $storeId);
             $sub = 0;
             foreach ($v['cart'] as $it) {
-                $sub += round((float) $it['qty'] * (float) $it['price'], 2);
+                $sub += isset($it['bundle_line_total'])
+                    ? (float) $it['bundle_line_total']
+                    : round((float) $it['qty'] * (float) $it['price'], 2);
             }
             $sub = round($sub, 2);
 
             $discount = (float) ($v['discount'] ?? 0);
             $vat      = (float) ($v['vat'] ?? 0);
             $shippingCharge = (float) ($v['shipping_charge'] ?? 0);
-            $total    = round(max(0, $sub - $discount + $vat + $shippingCharge), 2);
+            $total    = round(max(0, $sub + $addOnTotal - $discount + $vat + $shippingCharge), 2);
+            $eligibleMerchandise = max(0, $sub + $addOnTotal);
+            $earnedPointFactor = $eligibleMerchandise > 0
+                ? max(0, ($eligibleMerchandise - min($discount, $eligibleMerchandise)) / $eligibleMerchandise)
+                : 0;
 
             $payments = $v['payments'] ?? [];
             $refund   = $v['refund'] ?? null;
@@ -1273,12 +1807,22 @@ class POSController extends Controller
                 'sale_date'               => now()->toDateString(),
                 'sale_time'               => now()->format('H:i:s'),
                 'sold_at'                 => now(),
+                'order_type'              => $v['order_type'],
                 'customer_id'             => $v['customer_id'] ?? null,
                 'payment_type'            => $paymentType,
+                'delivery_man_id'         => $v['order_type'] === 'takeaway' ? null : ($v['delivery_man_id'] ?? null),
+                'delivery_customer_name'  => $v['order_type'] === 'takeaway' ? null : ($v['delivery_customer_name'] ?? null),
+                'delivery_phone'          => $v['order_type'] === 'takeaway' ? null : ($v['delivery_phone'] ?? null),
+                'delivery_address'        => $v['order_type'] === 'takeaway' ? null : ($v['delivery_address'] ?? null),
+                'delivery_area'           => $v['order_type'] === 'takeaway' ? null : ($v['delivery_area'] ?? null),
+                'delivery_note'           => $v['order_type'] === 'takeaway' ? null : ($v['delivery_note'] ?? null),
+                'delivery_status'         => $v['order_type'] === 'takeaway' ? 'completed' : ($sale->delivery_status ?: 'pending'),
+                'delivery_assigned_at'    => ($v['order_type'] !== 'takeaway' && !empty($v['delivery_man_id'])) ? ($sale->delivery_assigned_at ?: now()) : null,
                 'pos_register_id'         => $session->pos_register_id ?? null,
                 'pos_register_session_id' => $session->id,
                 'user_id'                 => \App\StorePanel\Helpers\storeConfigHelper::actorId(),
                 'subtotal'                => $sub,
+                'add_on_total'            => $addOnTotal,
                 'discount'                => $discount,
                 'vat'                     => $vat,
                 'shipping_charge'         => $shippingCharge,
@@ -1313,10 +1857,17 @@ class POSController extends Controller
                 }
 
                 $qty   = (float) $it['qty'];
-                $price = storeConfigHelper::isB2b()
-                    ? (float) ($variant?->b2b_price ?? $product->b2b_price ?? $product->price ?? 0)
-                    : (float) $it['price'];
-                $lineTotal = round($qty * $price, 2);
+                $price = !empty($it['bundle_id'])
+                    ? (float) $it['price']
+                    : (storeConfigHelper::isB2b()
+                        ? (float) ($variant?->b2b_price ?? $product->b2b_price ?? $product->price ?? 0)
+                        : (float) $it['price']);
+                $lineTotal = isset($it['bundle_line_total'])
+                    ? (float) $it['bundle_line_total']
+                    : round($qty * $price, 2);
+                $addOnSnapshot = $it['_resolved_add_ons'] ?? [];
+                $lineAddOnTotal = round((float) ($it['_addon_line_total'] ?? 0), 2);
+                $lineTotal = round($lineTotal + $lineAddOnTotal, 2);
 
                 $buy = $variant
                     ? (float) ($variant->buy_price ?? 0)
@@ -1336,8 +1887,13 @@ class POSController extends Controller
 
                 $stockBefore = $curStock;
                 $stockAfter  = $affectsStock ? ($stockBefore - $qty) : $stockBefore;
-                $coinPerUnit = $this->productCoin($product, $price);
-                $linePoint = round($coinPerUnit * $qty, 3);
+                $pointPerUnit = isset($it['bundle_earned_point']) && $qty > 0
+                    ? round((float) $it['bundle_earned_point'] / $qty, 3)
+                    : $this->productPoints($product, $price);
+                $linePointBeforeDiscount = isset($it['bundle_earned_point'])
+                    ? (float) $it['bundle_earned_point']
+                    : round($pointPerUnit * $qty, 3);
+                $linePoint = round($linePointBeforeDiscount * $earnedPointFactor, 3);
                 $earnedPoints += $linePoint;
 
                 /*
@@ -1349,15 +1905,21 @@ class POSController extends Controller
                 */
                 $unitId = $this->resolveCartProductUnitId($it, $product);
 
-                $item = SaleItem::create($this->onlyExistingColumns('sale_items', [
+                $item = new SaleItem();
+                $item->forceFill($this->onlyExistingColumns('sale_items', [
                     'sale_id'         => $sale->id,
                     'product_id'      => $product->id,
+                    'product_bundle_id' => $it['bundle_id'] ?? null,
+                    'bundle_group_uuid' => $it['bundle_group_uuid'] ?? null,
+                    'is_bundle_component' => !empty($it['bundle_id']) ? 1 : 0,
+                    'bundle_name' => $it['bundle_name'] ?? null,
+                    'bundle_qty' => $it['bundle_qty'] ?? null,
                     'variant_id'      => $variant?->id,
                     'product_unit_id' => $unitId,
 
                     'product_name'    => $product->name,
-                    'sku'             => $product->sku,
-                    'barcode'         => $product->barcode,
+                    'sku'             => $variant?->sku ?: $product->sku,
+                    'barcode'         => $variant?->barcode ?: $product->barcode,
                     'product_code'    => $product->product_code,
 
                     'qty'             => $qty,
@@ -1368,23 +1930,25 @@ class POSController extends Controller
 
                     'line_subtotal'   => $lineTotal,
                     'line_total'      => $lineTotal,
+                    'add_ons'         => $addOnSnapshot,
+                    'total_add_on_price' => $lineAddOnTotal,
 
                     'buy_price'       => $buy,
                     'buy_price_base'  => $buy,
                     'buy_total'       => round($qty * $buy, 2),
 
-                    'profit'          => round(($qty * $price) - ($qty * $buy), 2),
-                    'profit_percent'  => ($price > 0) ? round((($price - $buy) / $price) * 100, 2) : 0,
+                    'profit'          => round($lineTotal - ($qty * $buy), 2),
+                    'profit_percent'  => ($lineTotal > 0) ? round((($lineTotal - ($qty * $buy)) / $lineTotal) * 100, 2) : 0,
 
                     'stock_before'    => $stockBefore,
                     'stock_after'     => $stockAfter,
 
-                    'coin_per_unit'   => $coinPerUnit,
-                    'earned_point'    => $linePoint,
-                ]));
+                    'coin_per_unit'   => $pointPerUnit,
+                    'earned_point'  => $linePoint,
+                ]))->save();
 
                 $this->forceFillIfColumns($item, [
-                    'coin_per_unit' => $coinPerUnit,
+                    'coin_per_unit' => $pointPerUnit,
                     'earned_point'  => $linePoint,
                 ]);
 
@@ -1456,6 +2020,15 @@ class POSController extends Controller
 
             if ($customer) {
                 $this->applyCustomerPoints($customer, $sale, $earnedPoints, $point['points'], 'sale_update');
+            }
+
+            $sale->refresh();
+            $newDeliveryManId = $sale->delivery_man_id ? (int) $sale->delivery_man_id : null;
+            if ($oldDeliveryManId) {
+                $this->syncDeliveryManCurrentOrders($oldDeliveryManId, $storeId);
+            }
+            if ($newDeliveryManId && $newDeliveryManId !== $oldDeliveryManId) {
+                $this->syncDeliveryManCurrentOrders($newDeliveryManId, $storeId);
             }
 
             return response()->json([
@@ -1560,10 +2133,10 @@ class POSController extends Controller
     {
         $config = $config ?: $this->pointConfig();
         $rate = max(0.000001, (float) ($config['exchange_rate'] ?? 100));
-        return ceil($amount * $rate);
+        return round(max(0, $amount) * $rate, 3);
     }
 
-    private function productCoin(Product $product, ?float $unitPrice = null): float
+    private function productPoints(Product $product, ?float $unitPrice = null): float
     {
         return LoyaltyPointService::productUnitPoints(
             $product,
@@ -1581,7 +2154,8 @@ class POSController extends Controller
     {
         $config = $this->pointConfig();
         $rate = max(0.000001, (float) ($config['exchange_rate'] ?? 100));
-        $minimum = (float) ($config['minimum_point'] ?? 0);
+        // Store-level minimum applies to each POS redemption transaction.
+        $minimum = max(0, (float) ($config['minimum_point'] ?? 0));
 
         $amount = round((float) ($payload['point_redeem_amount'] ?? 0), 2);
         $points = round((float) ($payload['point_redeem_points'] ?? 0), 3);
@@ -1595,8 +2169,8 @@ class POSController extends Controller
             ];
         }
 
-        if (!$config['enabled']) {
-            throw new \Exception('Point payment is disabled.');
+        if (!($config['redeem_enabled'] ?? $config['enabled'])) {
+            throw new \Exception('Point redemption is disabled for this store.');
         }
 
         if (!$customer) {
@@ -1612,8 +2186,12 @@ class POSController extends Controller
         $points = round(max(0, $points), 3);
         $amount = $this->pointsToMoney($points, $config);
 
-        if ($minimum > 0 && $points < $minimum) {
-            throw new \Exception('Minimum redeem point is ' . number_format($minimum, 0) . '.');
+        if ($points > 0 && $amount <= 0) {
+            throw new \Exception('The selected points have no payable currency value.');
+        }
+
+        if ($points + 0.0001 < $minimum) {
+            throw new \Exception('Minimum ' . number_format($minimum, 3, '.', '') . ' points must be redeemed per sale.');
         }
 
         $available = $this->getUserPointBalance($customer);
@@ -1654,9 +2232,89 @@ class POSController extends Controller
             'wallet_balance' => (float) ($customer->wallet_balance ?? 0),
             'loyalty_point' => $points,
             'point_money' => $this->pointsToMoney($points, $config),
-            'minimum_point' => (float) $config['minimum_point'],
+            'minimum_point' => (float) ($config['minimum_point'] ?? 0),
             'exchange_rate' => (float) $config['exchange_rate'],
         ];
+    }
+
+    /**
+     * Expand an entered bundle into real inventory lines. No synthetic product
+     * ids are ever stored in sale_items (which has a product_id foreign key).
+     * Price/point allocations are rounded with a final remainder correction.
+     */
+    private function expandPosBundleCart(array $cart, int $storeId, int $moduleId): array
+    {
+        $expanded = [];
+        foreach ($cart as $row) {
+            $bundleId = (int) ($row['bundle_id'] ?? 0);
+            if (!$bundleId) {
+                if (empty($row['product_id'])) {
+                    throw ValidationException::withMessages(['cart' => 'Choose a valid product or bundle.']);
+                }
+                $expanded[] = $row;
+                continue;
+            }
+            if (!empty($row['product_id']) || !empty($row['variant_id'])) {
+                throw ValidationException::withMessages(['cart' => 'A bundle cannot also specify a product or variant.']);
+            }
+            $bundleQty = (float) ($row['qty'] ?? 0);
+            if ($bundleQty < 1 || abs($bundleQty - round($bundleQty)) > 0.000001) {
+                throw ValidationException::withMessages(['cart' => 'Bundle quantity must be a whole number (1, 2, 3...).']);
+            }
+            $bundle = ProductBundle::query()
+                ->where('store_id', $storeId)
+                ->active()
+                ->with(['items.product'])
+                ->lockForUpdate()
+                ->find($bundleId);
+            if (!$bundle || $bundle->items->isEmpty()) {
+                throw ValidationException::withMessages(['cart' => 'This bundle is unavailable or inactive.']);
+            }
+            $components = $bundle->items->values();
+            foreach ($components as $part) {
+                if (!$part->product || (int) $part->product->store_id !== $storeId
+                    || (int) $part->product->module_id !== $moduleId
+                    || (int) $part->product->status !== 1
+                    || (int) $part->product->is_approved !== 1
+                    || (float) $part->qty <= 0) {
+                    throw ValidationException::withMessages(['cart' => "Bundle '{$bundle->name}' includes an unavailable product."]);
+                }
+            }
+            $totalCents = (int) round((float) $row['price'] * $bundleQty * 100);
+            $totalPoints = (int) round((float) $bundle->total_coin * $bundleQty * 1000);
+            $weights = $components->map(fn ($part) => max(0, (float) $part->line_sell_total))->all();
+            $weightSum = array_sum($weights);
+            if ($weightSum <= 0) {
+                $weights = array_fill(0, $components->count(), 1);
+                $weightSum = $components->count();
+            }
+            $remainingCents = $totalCents;
+            $remainingPoints = $totalPoints;
+            $group = (string) Str::uuid();
+            foreach ($components as $index => $part) {
+                $last = $index === $components->count() - 1;
+                $lineCents = $last ? $remainingCents : (int) round($totalCents * $weights[$index] / $weightSum);
+                $linePoints = $last ? $remainingPoints : (int) round($totalPoints * $weights[$index] / $weightSum);
+                $remainingCents -= $lineCents;
+                $remainingPoints -= $linePoints;
+                $qty = round((float) $part->qty * $bundleQty, 3);
+                $lineTotal = round($lineCents / 100, 2);
+                $expanded[] = [
+                    'product_id' => (int) $part->product_id,
+                    'variant_id' => null,
+                    'product_unit_id' => $part->product_unit_id ?: $part->product->unit_id,
+                    'qty' => $qty,
+                    'price' => $qty > 0 ? round($lineTotal / $qty, 2) : 0,
+                    'bundle_line_total' => $lineTotal,
+                    'bundle_earned_point' => round($linePoints / 1000, 3),
+                    'bundle_id' => $bundle->id,
+                    'bundle_group_uuid' => $group,
+                    'bundle_name' => $bundle->name,
+                    'bundle_qty' => $bundleQty,
+                ];
+            }
+        }
+        return $expanded;
     }
 
     private function currentStock(int $productId, ?int $variantId, float $openingStock): float
@@ -1915,6 +2573,139 @@ class POSController extends Controller
         return (int) $moduleId;
     }
 
+    private function deliveryOptionsForStore($store = null, $config = null): array
+    {
+        $store = $store ?: storeConfigHelper::store();
+        $config = $config ?: ($store?->id ? StoreConfig::query()->where('store_id', $store->id)->first() : null);
+
+        $home = Schema::hasColumn('store_configs', 'allow_home_delivery')
+            ? (bool) ($config?->allow_home_delivery ?? $store?->delivery ?? false)
+            : (bool) ($store?->delivery ?? false);
+        $online = Schema::hasColumn('store_configs', 'allow_online_delivery')
+            ? (bool) ($config?->allow_online_delivery ?? false)
+            : false;
+        $takeaway = (bool) ($store?->take_away ?? true);
+        if (!$takeaway && !$home && !$online) {
+            $takeaway = true;
+        }
+
+        return ['takeaway' => $takeaway, 'home_delivery' => $home, 'online_delivery' => $online];
+    }
+
+    private function assertAllowedDeliveryMode(string $orderType): void
+    {
+        $options = $this->deliveryOptionsForStore();
+        if (!($options[$orderType] ?? false)) {
+            throw ValidationException::withMessages([
+                'order_type' => 'This order mode is disabled in Store Configuration.',
+            ]);
+        }
+    }
+
+    private function assertDeliveryInformation(array $payload): void
+    {
+        if (!in_array((string) ($payload['order_type'] ?? 'takeaway'), ['home_delivery', 'online_delivery'], true)) {
+            return;
+        }
+
+        $errors = [];
+        if (trim((string) ($payload['delivery_customer_name'] ?? '')) === '') $errors['delivery_customer_name'] = 'Customer name is required for delivery.';
+        if (trim((string) ($payload['delivery_phone'] ?? '')) === '') $errors['delivery_phone'] = 'Customer phone is required for delivery.';
+        if (trim((string) ($payload['delivery_address'] ?? '')) === '') $errors['delivery_address'] = 'Delivery address is required.';
+        if ($errors) {
+            throw ValidationException::withMessages($errors);
+        }
+    }
+
+    private function syncOnlineOrderDelivery(Sale $sale): void
+    {
+        if (! $sale->online_order_id || ! Schema::hasTable('orders')) {
+            return;
+        }
+
+        // Keep the E-commerce order as the workflow authority. POS conversion may
+        // mirror the delivery assignment, but must not write order/delivery columns
+        // directly because that bypasses history, shipment sync and workload counts.
+        app(EcommerceOrderWorkflowService::class)->assignDelivery((int) $sale->online_order_id, [
+            'delivery_man_id' => $sale->delivery_man_id ?: null,
+            'delivery_status' => $sale->delivery_man_id ? 'assigned' : 'pending',
+            'note' => 'Converted to POS sale ' . $sale->invoice_no,
+        ]);
+    }
+
+    private function syncDeliveryManCurrentOrders(int $deliveryManId, int $storeId): void
+    {
+        if ($deliveryManId <= 0) return;
+        $count = Sale::query()->where('store_id', $storeId)
+            ->where('delivery_man_id', $deliveryManId)
+            ->whereIn('order_type', ['home_delivery', 'online_delivery'])
+            ->whereIn('delivery_status', ['pending', 'ready', 'out_for_delivery'])
+            ->count();
+        DeliveryMan::query()->where('store_id', $storeId)->whereKey($deliveryManId)
+            ->update(['current_orders' => $count]);
+    }
+
+    /** Create normalized variant rows for legacy products whose variations are JSON-only. */
+    private function ensurePosProductVariants(Product $product): void
+    {
+        $variations = is_array($product->variations) ? $product->variations : [];
+        if (! $variations) {
+            return;
+        }
+
+        $existing = ProductVariant::query()->where('product_id', $product->id)->get();
+        $activeNames = [];
+        foreach ($variations as $variation) {
+            if (! is_array($variation)) {
+                continue;
+            }
+            $name = trim((string) ($variation['type'] ?? ''));
+            if ($name === '' || mb_strlen($name) > 120) {
+                continue;
+            }
+            $activeNames[] = $name;
+
+            $variantExists = $existing->contains(function ($variant) use ($name) {
+                return strcasecmp(trim((string) $variant->name), $name) === 0;
+            });
+            if ($variantExists) {
+                continue;
+            }
+
+            $created = ProductVariant::create([
+                'product_id' => $product->id,
+                'name' => $name,
+                'sku' => ! empty($variation['sku']) ? trim((string) $variation['sku']) : null,
+                'barcode' => ! empty($variation['barcode']) ? trim((string) $variation['barcode']) : null,
+                'sell_price' => (float) ($variation['retail_price'] ?? $variation['price'] ?? $product->price ?? 0),
+                'buy_price' => (float) ($variation['buy_price'] ?? $variation['cost_price'] ?? $product->buy_price ?? 0),
+                'stock' => max(0, (float) ($variation['stock'] ?? 0)),
+                'b2b_price' => (float) ($variation['b2b_price'] ?? $product->b2b_price ?? 0),
+            ]);
+            $existing->push($created);
+        }
+
+        if ($activeNames) {
+            $activeNameKeys = array_map('mb_strtolower', $activeNames);
+            $aggregateStock = (float) $existing
+                ->filter(fn ($variant) => in_array(mb_strtolower(trim((string) $variant->name)), $activeNameKeys, true))
+                ->sum(fn ($variant) => (float) $variant->stock);
+            if (abs((float) $product->stock - $aggregateStock) > 0.000001) {
+                $product->forceFill(['stock' => $aggregateStock])->save();
+            }
+        }
+    }
+
+    private function posSearchMatches(array $values, string $query): bool
+    {
+        foreach ($values as $value) {
+            if ($value !== null && $value !== '' && stripos((string) $value, $query) !== false) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     private function productImageUrl(?string $image): ?string
     {
         if (!$image) {
@@ -1930,9 +2721,11 @@ class POSController extends Controller
     {
         $sale->load([
             'items.product',
+            'items.variant',
             'items.productUnit',
             'customer',
             'user',
+            'deliveryMan',
             'payments.paymentMethod',
             'payments.account',
         ]);

@@ -41,13 +41,90 @@ class StockAdjustmentController extends Controller
 
     public function create()
     {
-        $products = Product::orderBy('name')->get([
-            'id','name','sku','price','buy_price','stock','unit_id'
+        return view('store-panel::stock_adjustments.form', [
+            'adj' => null,
+            'units' => $this->unitOptions(),
+            'existingItems' => [],
+            'saveUrl' => route('store-panel.stock_adjustments.store'),
+            'saveMethod' => 'POST',
         ]);
+    }
 
-        $units = ProductUnit::orderBy('unit')->get(['id','unit']);
+    public function edit(StockAdjustment $stock_adjustment)
+    {
+        $stock_adjustment->load(['items.product:id,name,sku,barcode,product_code,unit_id,buy_price']);
 
-        return view('store-panel::stock_adjustments.create', compact('products', 'units'));
+        $existingItems = $stock_adjustment->items->map(function ($item) {
+            return [
+                'product_id' => $item->product_id,
+                'name' => $item->product?->name ?? ('Product #' . $item->product_id),
+                'sku' => $item->product?->sku ?? '',
+                'barcode' => $item->product?->barcode ?? '',
+                'product_code' => $item->product?->product_code ?? '',
+                'unit_id' => $item->product_unit_id ?: ($item->product?->unit_id ?? null),
+                'product_unit_id' => $item->product_unit_id,
+                'direction' => $item->direction,
+                'qty' => $item->qty,
+                'amount' => $item->amount,
+                'buy_price' => $item->product?->buy_price ?? $item->amount,
+            ];
+        })->values();
+
+        return view('store-panel::stock_adjustments.form', [
+            'adj' => $stock_adjustment,
+            'units' => $this->unitOptions(),
+            'existingItems' => $existingItems,
+            'saveUrl' => route('store-panel.stock_adjustments.update', $stock_adjustment),
+            'saveMethod' => 'PUT',
+        ]);
+    }
+
+    public function searchProducts(Request $request)
+    {
+        $q = trim((string) $request->get('q', ''));
+        if ($q === '') {
+            return response()->json(['ok' => true, 'items' => []]);
+        }
+
+        $like = '%' . str_replace(['%', '_'], ['\\%', '\\_'], $q) . '%';
+
+        $items = Product::query()
+            ->leftJoin('units as item_units', 'items.unit_id', '=', 'item_units.id')
+            ->where(function ($query) use ($like) {
+                $query->where('items.name', 'like', $like)
+                    ->orWhere('items.sku', 'like', $like)
+                    ->orWhere('items.barcode', 'like', $like)
+                    ->orWhere('items.product_code', 'like', $like);
+            })
+            ->orderBy('items.name')
+            ->limit(20)
+            ->get([
+                'items.id',
+                'items.name',
+                'items.sku',
+                'items.barcode',
+                'items.product_code',
+                'items.unit_id',
+                'items.buy_price',
+                'items.price',
+                'items.stock',
+                'item_units.unit as unit_name',
+            ]);
+
+        return response()->json([
+            'ok' => true,
+            'items' => $items->map(fn ($product) => [
+                'id' => (int) $product->id,
+                'name' => (string) ($product->name ?? ''),
+                'sku' => (string) ($product->sku ?? ''),
+                'barcode' => (string) ($product->barcode ?? ''),
+                'product_code' => (string) ($product->product_code ?? ''),
+                'unit_id' => $product->unit_id ? (int) $product->unit_id : null,
+                'unit_name' => (string) ($product->unit_name ?? ''),
+                'buy_price' => (float) ($product->buy_price ?? 0),
+                'stock' => (float) ($product->stock ?? 0),
+            ])->values(),
+        ]);
     }
 
     public function store(Request $request)
@@ -79,6 +156,37 @@ class StockAdjustmentController extends Controller
             return response()->json([
                 'ok'       => true,
                 'message'  => 'Stock adjustment created.',
+                'redirect' => route('store-panel.stock_adjustments.index'),
+            ]);
+        });
+    }
+
+    public function update(Request $request, StockAdjustment $stock_adjustment)
+    {
+        $data = $this->validateAdjustment($request);
+
+        return DB::transaction(function () use ($data, $stock_adjustment) {
+            [$prepared, $totIn, $totOut, $totAmount] = $this->prepareItems($data['items']);
+
+            $stock_adjustment->update([
+                'adjustment_date' => $data['adjustment_date'],
+                'type' => $data['type'],
+                'note' => $data['note'] ?? null,
+                'total_in_qty' => $totIn,
+                'total_out_qty' => $totOut,
+                'total_amount' => $totAmount,
+            ]);
+
+            $stock_adjustment->items()->delete();
+            foreach ($prepared as $item) {
+                $stock_adjustment->items()->create($item);
+            }
+
+            $this->applyStock($stock_adjustment->id);
+
+            return response()->json([
+                'ok' => true,
+                'message' => 'Stock adjustment updated.',
                 'redirect' => route('store-panel.stock_adjustments.index'),
             ]);
         });
@@ -206,6 +314,14 @@ class StockAdjustmentController extends Controller
                 'note' => 'Stock adjustment: ' . $adj->type,
             ]);
         }
+    }
+
+    private function unitOptions()
+    {
+        return ProductUnit::orderBy('unit')->get(['id', 'unit'])->map(fn ($unit) => [
+            'id' => (int) $unit->id,
+            'name' => (string) $unit->unit,
+        ])->values();
     }
 
     private function generateNo(): string

@@ -119,6 +119,16 @@
             </div>
         </td>
 
+        <td class="px-4 py-3 font-mono text-right">
+            @php
+                $productPointValue = (float) ($p->point ?? 0);
+                if ($productPointValue <= 0) {
+                    $productPointValue = (float) ($p->coin ?? 0); // legacy reward values are treated as points
+                }
+            @endphp
+            <span class="font-semibold text-gray-800">{{ rtrim(rtrim(number_format($productPointValue, 3), '0'), '.') ?: '0' }}</span>
+        </td>
+
         <td class="px-4 py-3 text-right">
             <div
                 class="font-bold @if ($stockNow <= 0) text-red-600 @elseif($isLow) text-orange-600 @else text-gray-800 @endif">
@@ -189,7 +199,7 @@
     </tr>
 @empty
     <tr>
-        <td colspan="11" class="px-4 py-6 text-center text-gray-500">
+        <td colspan="13" class="px-4 py-6 text-center text-gray-500">
             No products found.
         </td>
     </tr>

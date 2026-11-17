@@ -17,6 +17,8 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Brian2694\Toastr\Facades\Toastr;
 use Illuminate\Pagination\LengthAwarePaginator;
+use Illuminate\Support\Facades\DB;
+use Throwable;
 use Illuminate\View\View;
 use Maatwebsite\Excel\Facades\Excel;
 use Symfony\Component\HttpFoundation\BinaryFileResponse;
@@ -49,12 +51,35 @@ class ModuleController extends BaseController
 
     public function add(ModuleAddRequest $request): RedirectResponse
     {
-        $module = $this->moduleRepo->add(data: $this->moduleService->getAddData(request: $request));
-        $this->translationRepo->addByModel(request: $request, model: $module, modelPath: 'App\Models\Module', attribute: 'module_name');
-        $this->translationRepo->addByModel(request: $request, model: $module, modelPath: 'App\Models\Module', attribute: 'description');
+        try {
+            $data = $this->moduleService->getAddData($request);
+
+            DB::transaction(function () use ($request, $data): void {
+                $module = $this->moduleRepo->add(data: $data);
+                if (!is_object($module)) {
+                    throw new \RuntimeException('Unable to create the business module.');
+                }
+
+                $this->translationRepo->addByModel(
+                    request: $request,
+                    model: $module,
+                    modelPath: 'App\\Models\\Module',
+                    attribute: 'module_name'
+                );
+                $this->translationRepo->addByModel(
+                    request: $request,
+                    model: $module,
+                    modelPath: 'App\\Models\\Module',
+                    attribute: 'description'
+                );
+            });
+        } catch (Throwable $exception) {
+            $this->moduleService->cleanupNewUploads();
+            throw $exception;
+        }
 
         Toastr::success(translate('messages.module_created_successfully'));
-        return back();
+        return redirect()->route('admin.business-settings.module.index');
     }
 
     public function getAddView(): View
@@ -73,6 +98,7 @@ class ModuleController extends BaseController
         }
 
         $module = $this->moduleRepo->getFirstWithoutGlobalScopeWhere(params: ['id' => $id]);
+        abort_if(!$module, 404);
         $language = getWebConfig('language');
         $defaultLang = str_replace('_', '-', app()->getLocale());
         return view(ModuleViewPath::UPDATE[VIEW], compact('module','language','defaultLang'));
@@ -86,12 +112,38 @@ class ModuleController extends BaseController
             return back();
         }
         $module = $this->moduleRepo->getFirstWithoutGlobalScopeWhere(params: ['id' => $id]);
-        $module = $this->moduleRepo->update(id: $id ,data: $this->moduleService->getUpdateData(request: $request,module: $module));
-        $this->translationRepo->updateByModel(request: $request, model: $module, modelPath: 'App\Models\Module', attribute: 'module_name');
-        $this->translationRepo->updateByModel(request: $request, model: $module, modelPath: 'App\Models\Module', attribute: 'description');
+        abort_if(!$module, 404);
 
+        try {
+            $data = $this->moduleService->getUpdateData(request: $request, module: $module);
+
+            DB::transaction(function () use ($request, $id, $data): void {
+                $updatedModule = $this->moduleRepo->update(id: (string) $id, data: $data);
+                if (!is_object($updatedModule)) {
+                    throw new \RuntimeException('Unable to update the business module.');
+                }
+
+                $this->translationRepo->updateByModel(
+                    request: $request,
+                    model: $updatedModule,
+                    modelPath: 'App\\Models\\Module',
+                    attribute: 'module_name'
+                );
+                $this->translationRepo->updateByModel(
+                    request: $request,
+                    model: $updatedModule,
+                    modelPath: 'App\\Models\\Module',
+                    attribute: 'description'
+                );
+            });
+        } catch (Throwable $exception) {
+            $this->moduleService->cleanupNewUploads();
+            throw $exception;
+        }
+
+        $this->moduleService->cleanupReplacedImages();
         Toastr::success(translate('messages.module_updated_successfully'));
-        return back();
+        return redirect()->route('admin.business-settings.module.index');
     }
 
     public function updateStatus(Request $request): RedirectResponse

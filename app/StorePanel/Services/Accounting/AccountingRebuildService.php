@@ -8,6 +8,7 @@ use App\Models\StorePanel\CourierPayment;
 use App\Models\StorePanel\CourierShipment;
 use App\Models\StorePanel\CustomerPayment;
 use App\Models\StorePanel\EcommerceOrder;
+use App\Models\StorePanel\EcommerceOrderRefund;
 use App\Models\StorePanel\Expense;
 use App\Models\StorePanel\Purchase;
 use App\Models\StorePanel\PurchaseReturn;
@@ -60,6 +61,7 @@ class AccountingRebuildService
         $counts['courier_shipments'] = $this->replay(CourierShipment::withoutStore()->where('store_id',$storeId)->orderBy('id')->get(), 'syncCourierShipment');
         $counts['courier_payments'] = $this->replay(CourierPayment::withoutStore()->where('store_id',$storeId)->orderBy('id')->get(), 'syncCourierPayment');
         $counts['ecommerce_orders'] = $this->replay(EcommerceOrder::withoutStore()->where('store_id',$storeId)->orderBy('id')->get(), 'syncEcommerceOrder');
+        $counts['ecommerce_refunds'] = $this->replay(EcommerceOrderRefund::withoutStore()->where('store_id',$storeId)->orderBy('id')->get(), 'syncEcommerceRefund');
         $counts['restaurant_orders'] = $this->replay(RestaurantOrder::withoutStore()->where('store_id',$storeId)->orderBy('id')->get(), 'syncRestaurantOrder');
         $counts['salary_payments'] = $this->replay(SalaryPayment::withoutStore()->where('store_id',$storeId)->orderBy('id')->get(), 'syncSalaryPayment');
         $counts['staff_advances'] = $this->replay(StaffAdvance::withoutStore()->where('store_id',$storeId)->orderBy('id')->get(), 'syncStaffAdvance');

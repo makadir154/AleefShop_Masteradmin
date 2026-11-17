@@ -78,12 +78,19 @@
 
                                 <div class="space-y-2">
                                     <label class="text-sm font-medium">A4 Template</label>
-                                    <select name="template" id="template"
+                                    <select name="template" id="template" required
                                         class="w-full h-10 px-3 border-2 border-gray-200 focus:outline-none focus:border-gray-900">
-                                        @foreach ($templates as $key => $t)
-                                            <option value="{{ $key }}">{{ $t['name'] }}</option>
-                                        @endforeach
+                                        @forelse ($templates as $key => $t)
+                                            <option value="{{ $key }}"
+                                                data-barcode-height="{{ $t['barcode']['h'] ?? 16 }}"
+                                                data-bar-width="{{ $t['barcode']['w'] ?? 1.35 }}">
+                                                {{ $t['name'] }}
+                                            </option>
+                                        @empty
+                                            <option value="" disabled selected>No A4 template configured</option>
+                                        @endforelse
                                     </select>
+                                    <div id="templateInfo" class="text-xs text-gray-500">Choose the A4 label layout that matches your sticker sheet.</div>
                                 </div>
 
                                 <div class="space-y-2">
@@ -114,6 +121,17 @@
                                         <input type="checkbox" name="show_code" value="1" checked>
                                         Show Code Text
                                     </label>
+                                    <label class="flex items-center gap-2 text-sm">
+                                        <input type="checkbox" name="show_mfg_date" value="1">
+                                        Show Production Date
+                                    </label>
+                                    <label class="flex items-center gap-2 text-sm">
+                                        <input type="checkbox" name="show_expiry_date" value="1">
+                                        Show Expiry Date
+                                    </label>
+                                    <div class="text-xs text-gray-500 pl-6">
+                                        Production / Expiry dates print only when the selected product has received batch date information.
+                                    </div>
                                 </div>
 
                                 <div class="grid gap-4 sm:grid-cols-2">
@@ -164,6 +182,20 @@
             const $hidden = $("#hiddenInputs");
 
             const items = new Map(); // id => {id,name,price,sku,barcode,product_code,qty}
+
+            function syncTemplateDefaults() {
+                const $option = $("#template option:selected");
+                if (!$option.length || !$option.val()) return;
+
+                const barcodeHeight = $option.data("barcode-height");
+                const barWidth = $option.data("bar-width");
+                if (barcodeHeight) $("[name='barcode_height']").val(barcodeHeight);
+                if (barWidth) $("[name='bar_width']").val(barWidth);
+                $("#templateInfo").text($option.text().trim());
+            }
+
+            $("#template").on("change", syncTemplateDefaults);
+            syncTemplateDefaults();
 
             function toast(msg, type = "success") {
                 const $c = $("#toastContainer");

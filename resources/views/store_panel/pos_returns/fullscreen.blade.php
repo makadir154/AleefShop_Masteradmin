@@ -1,1702 +1,259 @@
-{{-- resources/views/pos_returns/fullscreen.blade.php --}}
 <!doctype html>
 <html lang="en">
-
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width,initial-scale=1">
     <meta name="csrf-token" content="{{ csrf_token() }}">
-    <title>POS Return • {{ restaurant('name', 'My Shop') }}</title>
-
-    <script src="https://cdn.tailwindcss.com"></script>
-    <script src="https://code.jquery.com/jquery-3.7.1.min.js"></script>
-
+    <title>POS Return • {{ restaurant('name', 'Store') }}</title>
     <style>
-        :root {
-            --primary: #107980;
-            --primary-dark: #0d665d;
-            --primary-soft: rgba(0, 134, 143, .10);
-            --return: #dc2626;
-            --return-dark: #b91c1c;
-            --soft: #f5f8f7;
-            --border: #dfe7e5;
-            --border-soft: #edf3f2;
-            --text: #0f172a;
-            --muted: #64748b;
-            --ring: rgba(0, 134, 143, .14);
-            --gradient: linear-gradient(135deg, #107980 0%, #0d665d 100%);
-        }
-
-        * { box-sizing: border-box; }
-
-        html,
-        body {
-            height: 100%;
-            margin: 0;
-            padding: 0;
-            overflow: hidden;
-        }
-
-        body {
-            min-height: 100dvh;
-            background: var(--soft);
-            color: var(--text);
-            font-family: Inter, Arial, Helvetica, sans-serif;
-            font-size: 13px;
-            line-height: 1.35;
-        }
-
-        button,
-        input,
-        select,
-        textarea {
-            font: inherit;
-        }
-
-        .mono {
-            font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-        }
-
-        .page-wrap {
-            height: 100dvh;
-            padding: 8px;
-            overflow: hidden;
-        }
-
-        .pos-shell {
-            height: calc(100dvh - 16px);
-            display: grid;
-            grid-template-rows: auto minmax(0, 1fr);
-            gap: 8px;
-            overflow: hidden;
-        }
-
-        .pos-titlebar {
-            background: var(--gradient);
-            color: #fff;
-            border: 1px solid var(--primary-dark);
-            min-height: 54px;
-            display: flex;
-            align-items: center;
-            justify-content: space-between;
-            padding: 8px 10px;
-            gap: 8px;
-            flex-wrap: wrap;
-        }
-
-        .brand {
-            font-weight: 900;
-            font-size: 15px;
-            letter-spacing: .2px;
-        }
-
-        .subtitle {
-            font-size: 11px;
-            opacity: .92;
-            margin-top: 1px;
-        }
-
-        .title-actions {
-            display: flex;
-            gap: 6px;
-            flex-wrap: wrap;
-            justify-content: flex-end;
-            align-items: center;
-        }
-
-        .title-pill,
-        .title-btn,
-        .title-select {
-            min-height: 28px;
-            height: 28px;
-            padding: 2px 9px;
-            border: 1px solid rgba(255, 255, 255, .20);
-            background: rgba(255, 255, 255, .10);
-            color: #fff;
-            display: inline-flex;
-            align-items: center;
-            gap: 5px;
-            text-decoration: none;
-            font-size: 12px;
-            font-weight: 800;
-            border-radius: 0;
-            outline: none;
-        }
-
-        .title-select {
-            color: #0f172a;
-            background: #fff;
-            border-color: rgba(255,255,255,.50);
-            min-width: 120px;
-        }
-
-        .title-btn:hover {
-            color: #fff;
-            background: rgba(255,255,255,.16);
-        }
-
-        .pos-app {
-            min-height: 0;
-            height: 100%;
-            display: grid;
-            grid-template-columns: minmax(0, 1fr) 420px;
-            gap: 8px;
-            overflow: hidden;
-        }
-
-        .pos-panel {
-            background: #fff;
-            border: 1px solid var(--border);
-            min-height: 0;
-            height: 100%;
-            overflow: hidden;
-            display: flex;
-            flex-direction: column;
-        }
-
-        .panel-head {
-            padding: 8px 10px;
-            border-bottom: 1px solid var(--border);
-            background: #fcfffe;
-            flex: 0 0 auto;
-        }
-
-        .panel-title {
-            font-weight: 900;
-            font-size: 13px;
-            margin: 0;
-        }
-
-        .panel-subtitle {
-            font-size: 11px;
-            color: var(--muted);
-            margin-top: 1px;
-        }
-
-        .form-control,
-        .form-select,
-        .in {
-            width: 100%;
-            max-width: 100%;
-            border-radius: 0 !important;
-            min-height: 30px !important;
-            height: 30px !important;
-            padding: 2px 7px !important;
-            font-size: 12px !important;
-            box-shadow: none !important;
-            border: 1px solid var(--border);
-            background: #fff;
-            outline: none;
-        }
-
-        .search-input {
-            height: 36px !important;
-            min-height: 36px !important;
-            font-size: 13px !important;
-            padding-left: 9px !important;
-        }
-
-        .form-control:focus,
-        .form-select:focus,
-        .in:focus,
-        .search-input:focus {
-            border-color: var(--primary) !important;
-            box-shadow: 0 0 0 .12rem var(--ring) !important;
-            outline: none !important;
-        }
-
-        .btn {
-            border-radius: 0 !important;
-            min-height: 30px !important;
-            height: 30px !important;
-            padding: 2px 8px !important;
-            font-size: 12px !important;
-            border: 1px solid var(--border);
-            background: #fff;
-            color: #334155;
-            font-weight: 800;
-        }
-
-        .btn:hover {
-            background: #f8fafc;
-        }
-
-        .btn-pos {
-            background: var(--primary) !important;
-            border-color: var(--primary) !important;
-            color: #fff !important;
-            font-weight: 900 !important;
-        }
-
-        .btn-pos:hover {
-            background: var(--primary-dark) !important;
-            border-color: var(--primary-dark) !important;
-        }
-
-        .btn-return {
-            background: var(--return) !important;
-            border-color: var(--return) !important;
-            color: #fff !important;
-            font-weight: 900 !important;
-        }
-
-        .btn-return:hover {
-            background: var(--return-dark) !important;
-            border-color: var(--return-dark) !important;
-        }
-
-        .btn-soft {
-            background: #f8fafc !important;
-            border: 1px solid #e2e8f0 !important;
-            color: #334155 !important;
-            font-weight: 800 !important;
-        }
-
-        .btn-danger-soft {
-            background: #fff !important;
-            border: 1px solid #fecaca !important;
-            color: #dc2626 !important;
-            font-weight: 800 !important;
-        }
-
-        .kbd {
-            display: inline-flex;
-            align-items: center;
-            justify-content: center;
-            min-height: 20px;
-            padding: 2px 7px;
-            border: 1px solid #dbe2ea;
-            background: #fff;
-            font-size: 11px;
-            font-weight: 900;
-            color: #334155;
-            font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-        }
-
-        .right-wrap {
-            height: 100%;
-            min-height: 0;
-            padding: 8px;
-            display: flex;
-            flex-direction: column;
-            gap: 8px;
-            overflow-y: auto;
-            overflow-x: hidden;
-            background: #fff;
-            border: 1px solid var(--border);
-        }
-
-        .info-box,
-        .summary-box {
-            border: 1px solid var(--border);
-            background: #fff;
-            padding: 8px;
-            flex: 0 0 auto;
-        }
-
-        .box-title {
-            font-weight: 900;
-            font-size: 13px;
-            margin-bottom: 6px;
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-        }
-
-        .box-subtitle {
-            font-size: 11px;
-            color: var(--muted);
-            margin-top: -2px;
-            margin-bottom: 6px;
-        }
-
-        .cart-area {
-            flex: 1 1 auto;
-            min-height: 0;
-            padding: 8px;
-            overflow: hidden;
-            display: flex;
-        }
-
-        .cart-scroll {
-            flex: 1 1 auto;
-            min-height: 0;
-            overflow: auto;
-            border: 1px solid var(--border);
-            background: #fff;
-        }
-
-        .cart-table {
-            margin-bottom: 0;
-            min-width: 820px;
-            width: 100%;
-            border-collapse: collapse;
-        }
-
-        .cart-table thead th {
-            position: sticky;
-            top: 0;
-            z-index: 2;
-            background: #f8fafc;
-            border-bottom: 1px solid var(--border);
-            white-space: nowrap;
-            padding: 6px 7px !important;
-            font-size: 11px;
-            font-weight: 900;
-            color: #334155;
-        }
-
-        .cart-table td {
-            padding: 5px 7px !important;
-            font-size: 12px;
-            vertical-align: middle;
-            border-bottom: 1px solid #f1f5f9;
-        }
-
-        .cart-table .sl-col {
-            width: 44px;
-            text-align: center;
-            color: #64748b;
-        }
-
-        .cart-product-title {
-            font-weight: 900;
-            line-height: 1.2;
-        }
-
-        .cart-meta {
-            color: var(--muted);
-            font-size: 10.5px;
-            margin-top: 1px;
-        }
-
-        .pos-empty {
-            text-align: center;
-            color: #6b7280;
-            padding: 28px 10px !important;
-            font-size: 12px;
-        }
-
-        .row-line,
-        .mini-line {
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-            gap: 8px;
-            margin: 4px 0;
-        }
-
-        .label,
-        .mini-label {
-            color: var(--muted);
-            font-size: 12px;
-        }
-
-        .value,
-        .mini-value {
-            font-weight: 900;
-            font-variant-numeric: tabular-nums;
-        }
-
-        .summary-split {
-            display: grid;
-            grid-template-columns: 1fr 1fr;
-            gap: 6px;
-        }
-
-        .grand-card {
-            background: var(--return);
-            color: #fff;
-            padding: 10px;
-            border: 1px solid var(--return-dark);
-        }
-
-        .grand-card .mini-label {
-            color: rgba(255,255,255,.82);
-        }
-
-        .grand-card .mini-value {
-            font-size: 24px;
-        }
-
-        .actions-sticky {
-            margin-top: auto;
-            display: grid;
-            gap: 6px;
-            position: sticky;
-            bottom: 0;
-            background: #fff;
-            padding-top: 6px;
-        }
-
-        .suggest-box {
-            border: 1px solid var(--border);
-            background: #fff;
-            max-height: 240px;
-            overflow: auto;
-        }
-
-        .pos-border {
-            border: 1px solid var(--border) !important;
-        }
-
-        .pos-shadow {
-            box-shadow: none !important;
-        }
-
-        .scroll-slim::-webkit-scrollbar,
-        .cart-scroll::-webkit-scrollbar,
-        .right-wrap::-webkit-scrollbar,
-        .modal-body::-webkit-scrollbar {
-            width: 8px;
-            height: 8px;
-        }
-
-        .scroll-slim::-webkit-scrollbar-thumb,
-        .cart-scroll::-webkit-scrollbar-thumb,
-        .right-wrap::-webkit-scrollbar-thumb,
-        .modal-body::-webkit-scrollbar-thumb {
-            background: #cbd5e1;
-        }
-
-        .scroll-slim::-webkit-scrollbar-track,
-        .cart-scroll::-webkit-scrollbar-track,
-        .right-wrap::-webkit-scrollbar-track,
-        .modal-body::-webkit-scrollbar-track {
-            background: #f8fafc;
-        }
-
-        .toast {
-            background: #fff;
-            border: 1px solid var(--border);
-            box-shadow: 0 12px 24px rgba(15,23,42,.12);
-            padding: 9px 11px;
-            min-width: 240px;
-            font-weight: 800;
-            font-size: 12px;
-        }
-
-        .toast.ok {
-            border-color: #bbf7d0;
-            color: #166534;
-        }
-
-        .toast.err {
-            border-color: #fecaca;
-            color: #991b1b;
-        }
-
-        .modal-body {
-            max-height: calc(100dvh - 130px);
-            overflow: auto;
-        }
-
-        input[type=number]::-webkit-outer-spin-button,
-        input[type=number]::-webkit-inner-spin-button {
-            -webkit-appearance: none;
-            margin: 0;
-        }
-
-        input[type=number] {
-            -moz-appearance: textfield;
-        }
-
-        @media (max-width: 1180px) {
-            html,
-            body {
-                overflow: auto;
-            }
-
-            .page-wrap {
-                height: auto;
-                min-height: 100dvh;
-            }
-
-            .pos-shell {
-                height: auto;
-                min-height: calc(100dvh - 16px);
-            }
-
-            .pos-app {
-                grid-template-columns: 1fr;
-            }
-
-            .right-wrap {
-                height: auto;
-                overflow: visible;
-            }
-        }
-    
-        /* Compact Store Panel controls */
-        input:not([type="checkbox"]):not([type="radio"]):not([type="file"]),
-        select, .form-control:not(textarea), .form-select, .search-input {
-            height:30px!important; min-height:30px!important; max-height:30px!important;
-            padding-top:2px!important; padding-bottom:2px!important;
-        }
-        .btn:not(.search-select-toggle) {
-            min-height:30px!important; max-height:30px!important; height:30px!important;
-        }
-
-        /* Unified Store Panel action/control standard */
-        input:not([type="checkbox"]):not([type="radio"]):not([type="file"]), select, .form-control:not(textarea), .form-select, .search-input {
-            height:30px!important; min-height:30px!important; max-height:30px!important;
-        }
-        .btn:not(.search-select-toggle) {
-            height:30px!important; min-height:30px!important; max-height:30px!important;
-            background:var(--primary)!important; border-color:var(--primary)!important; color:#fff!important;
-            padding:2px 8px!important;
-        }
-        .btn:not(.search-select-toggle):hover { background:var(--primary-dark)!important; border-color:var(--primary-dark)!important; color:#fff!important; }
-</style>
-
-<style id="store-panel-unified-controls">
-body,button,input,select,textarea{font-family:Inter,ui-sans-serif,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif!important}
-button:not(.search-select-toggle),.btn:not(.search-select-toggle),a.btn,a[role="button"],input[type="button"],input[type="submit"]{height:30px!important;min-height:30px!important;max-height:30px!important;padding:3px 9px!important;background:#107980!important;border-color:#107980!important;color:#fff!important;border-radius:3px!important;box-shadow:none!important;display:inline-flex!important;align-items:center!important;justify-content:center!important;line-height:22px!important}
-button:not(.search-select-toggle):hover,.btn:not(.search-select-toggle):hover,a.btn:hover,a[role="button"]:hover,input[type="button"]:hover,input[type="submit"]:hover{background:#0d665d!important;border-color:#0d665d!important;color:#fff!important}
-input:not([type="checkbox"]):not([type="radio"]):not([type="file"]):not([type="hidden"]),select,.form-control:not(textarea),.form-select,.search-input{height:30px!important;min-height:30px!important;max-height:30px!important;border-radius:3px!important}
-table th,table td{padding-top:4px!important;padding-bottom:4px!important}
-</style>
-    <link rel="stylesheet" href="{{ asset('store-panel/assets/standalone-theme.css') }}">
-    @include('store-panel::layouts.partials.suggestion-readability')
+        *{box-sizing:border-box} body{margin:0;background:#f5f7f7;color:#0f172a;font-family:Roboto,Arial,sans-serif;font-size:13px}
+        input,select,textarea,button{font:inherit}
+        /* Local utility fallbacks: keep this POS screen fully usable without Tailwind/CDN. */
+        .flex{display:flex}.flex-wrap{flex-wrap:wrap}.items-center{align-items:center}.justify-between{justify-content:space-between}.justify-end{justify-content:flex-end}.gap-2{gap:8px}.font-black{font-weight:900}.font-bold{font-weight:700}.text-base{font-size:16px}.text-center{text-align:center}.opacity-90{opacity:.9}.overflow-auto{overflow:auto}.w-full{width:100%}.p-3{padding:12px}.py-5{padding-top:20px;padding-bottom:20px}.py-6{padding-top:24px;padding-bottom:24px}.mt-3{margin-top:12px}.pt-3{padding-top:12px}.mb-1{margin-bottom:4px}.mb-2{margin-bottom:8px}.border-t{border-top:1px solid #e2e8f0}
+        .shell{min-height:100vh;padding:8px}.top{background:#0f7f85;color:#fff;padding:9px 12px;display:flex;justify-content:space-between;gap:8px;align-items:center;flex-wrap:wrap}
+        .grid-main{display:grid;grid-template-columns:minmax(0,1.65fr) minmax(330px,.75fr);gap:8px;margin-top:8px}.card{background:#fff;border:1px solid #dbe4e3}.head{padding:8px 10px;border-bottom:1px solid #e4eceb;font-weight:800}.body{padding:9px}
+        .ctl{width:100%;height:34px;border:1px solid #cfdcda;padding:4px 8px;background:#fff;color:#0f172a;outline:none}.ctl:focus{border-color:#0f7f85;box-shadow:0 0 0 2px rgba(15,127,133,.12)}select.ctl,select.ctl option{color:#0f172a;background:#fff}.btn{height:34px;border:1px solid #cfdcda;padding:0 11px;font-weight:800;background:#fff;color:#0f172a;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;text-decoration:none;white-space:nowrap}.btnp{background:#0f7f85;color:#fff;border-color:#0f7f85}.btnd{background:#dc2626;color:#fff;border-color:#dc2626}.btn:disabled{opacity:.45;cursor:not-allowed}
+        .top .ctl{background:#fff;color:#0f172a;border-color:#d7e3e2}.top .btn:not(.btnp):not(.btnd){background:#fff;color:#0f172a;border-color:#fff}.top .ctl option{color:#0f172a;background:#fff}
+        table{width:100%;border-collapse:collapse}th,td{border:1px solid #dbe4e3;padding:5px;vertical-align:middle}th{background:#f5f8f8;text-align:left;font-size:11px}.num{text-align:right;font-variant-numeric:tabular-nums}.muted{color:#64748b}.tiny{font-size:11px}.results{border:1px solid #dbe4e3;max-height:260px;overflow:auto;background:#fff}.result{padding:7px;border-bottom:1px solid #edf2f2;display:flex;justify-content:space-between;gap:8px;align-items:center}.result:last-child{border-bottom:0}.suggest-row{display:grid;grid-template-columns:minmax(180px,1fr) 86px 105px 72px;gap:7px;align-items:center;padding:7px;border-bottom:1px solid #edf2f2}.suggest-row:last-child{border-bottom:0}.suggest-row .ctl{height:32px}.invoice-suggest{cursor:pointer}.invoice-suggest:hover{background:#f0fafa}.invoice-suggest.selected{background:#e6f7f7}.field-label{display:block;font-size:10px;color:#64748b;margin-bottom:2px;font-weight:700}.search-wrap{position:relative}.search-wrap .results{position:absolute;left:0;right:0;top:100%;z-index:25;box-shadow:0 8px 20px rgba(15,23,42,.12);max-height:280px}.exchange-help{display:flex;justify-content:space-between;gap:8px;align-items:center;margin-top:6px}
+        .summary{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}.sum{border:1px solid #dbe4e3;background:#fff;padding:7px}.sum b{display:block;font-size:17px;margin-top:2px}.danger{color:#b91c1c}.good{color:#047857}.warn{color:#b45309}.section{margin-top:8px}.badge{display:inline-flex;padding:2px 6px;border:1px solid #cfdcda;font-size:11px;font-weight:700}.modal-back{position:fixed;inset:0;background:rgba(15,23,42,.48);display:none;align-items:center;justify-content:center;padding:16px;z-index:50}.modal{width:min(620px,100%);background:#fff;border:1px solid #cbd5e1;max-height:90vh;overflow:auto}.modal-back.show{display:flex}.row{display:grid;grid-template-columns:1fr auto;gap:6px}.two{display:grid;grid-template-columns:1fr 1fr;gap:6px}.three{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}.sticky-actions{position:sticky;bottom:0;background:#fff;border-top:1px solid #e2e8f0;padding:8px;margin:8px -9px -9px}.hidden{display:none!important}.notice{padding:7px;border:1px solid #fde68a;background:#fffbeb;color:#92400e}.err{padding:7px;border:1px solid #fecaca;background:#fef2f2;color:#991b1b}.ok{padding:7px;border:1px solid #a7f3d0;background:#ecfdf5;color:#065f46}
+        @media(max-width:1050px){.grid-main{grid-template-columns:1fr}.summary{grid-template-columns:1fr 1fr}.shell{padding:4px}.top{align-items:flex-start}.top>div:last-child{width:100%}.top .ctl{flex:1 1 150px!important}.top .btn{flex:0 0 auto}}@media(max-width:640px){.summary{grid-template-columns:1fr}.top .ctl{width:100%!important;flex:1 1 100%!important}.top .btn{width:100%}.row,.two,.three{grid-template-columns:1fr}.suggest-row{grid-template-columns:1fr 1fr}.suggest-row>div:first-child{grid-column:1/-1}.search-wrap .results{position:static;box-shadow:none}.exchange-help{align-items:flex-start;flex-direction:column}}
+    </style>
 </head>
-
 <body>
-    <div id="app" class="page-wrap">
-        <div class="pos-shell">
-
-            {{-- TITLE BAR --}}
-            <header class="pos-titlebar">
-                <div>
-                    <div class="brand">{{ restaurant('name', 'My Shop') }} • Sale Return POS</div>
-                    <div class="subtitle">
-                        Refund • Exchange • Adjustment • Thermal Slip • <span class="mono">F2</span> invoice • <span class="mono">F4</span> settle
-                    </div>
-                </div>
-
-                <div class="title-actions">
-                    <select id="mode" class="title-select">
-                        <option value="refund">Refund</option>
-                        <option value="exchange">Exchange</option>
-                        <option value="adjustment">Adjustment</option>
-                    </select>
-
-                    <button id="btnFocusInv" class="title-btn" type="button">Invoice F2</button>
-                    <button id="btnPay" class="title-btn" type="button">Settle F4</button>
-
-                    <a href="{{ url('/') }}" class="title-btn">Back</a>
-                </div>
-            </header>
-
-            <main class="pos-app">
-
-                {{-- LEFT CART AREA --}}
-                <section class="pos-panel">
-                    <div class="panel-head flex items-center justify-between gap-3">
-                        <div>
-                            <div class="panel-title">Return Cart</div>
-                            <div class="panel-subtitle">
-                                Invoice return auto-checks available qty. Direct return can be added from product search.
-                            </div>
-                        </div>
-
-                        <div class="flex items-center gap-2">
-                            <div class="text-xs text-gray-600">Lines: <b id="cartCount" class="mono">0</b></div>
-                            <button id="btnClear" class="btn btn-soft" type="button">Clear</button>
-                        </div>
-                    </div>
-
-                    <div class="cart-area">
-                        <div class="cart-scroll">
-                            <table class="cart-table">
-                                <thead>
-                                    <tr>
-                                        <th class="sl-col">SL</th>
-                                        <th class="text-left">Product</th>
-                                        <th class="text-right" style="width:130px">Price</th>
-                                        <th class="text-right" style="width:115px">Qty</th>
-                                        <th class="text-right" style="width:130px">Total</th>
-                                        <th class="text-right" style="width:54px">×</th>
-                                    </tr>
-                                </thead>
-
-                                <tbody id="cartTbody">
-                                    <tr>
-                                        <td colspan="6" class="pos-empty">No return items</td>
-                                    </tr>
-                                </tbody>
-                            </table>
-                        </div>
-                    </div>
-                </section>
-
-                {{-- RIGHT WORK AREA --}}
-                <aside class="right-wrap">
-
-                    {{-- Invoice --}}
-                    <div class="info-box">
-                        <div class="box-title">Invoice Return</div>
-                        <div class="box-subtitle">Load invoice and add sold items to return cart.</div>
-
-                        <div class="grid grid-cols-[minmax(0,1fr)_78px] gap-2">
-                            <input id="invoiceInput" class="form-control search-input mono"
-                                placeholder="Invoice No e.g. INV-2025-000001" autocomplete="off">
-                            <button id="btnLoadInvoice" class="btn btn-soft" type="button" style="height:36px!important;min-height:36px!important">Load</button>
-                        </div>
-
-                        <div class="mt-2 text-xs text-gray-600">
-                            Invoice: <b class="mono" id="invTxt">-</b>
-                            <span class="mx-1">•</span>
-                            Customer: <b class="mono" id="custTxt">-</b>
-                        </div>
-                    </div>
-
-                    {{-- Invoice items --}}
-                    <div class="info-box flex-1 min-h-[180px] overflow-hidden flex flex-col">
-                        <div class="box-title">Invoice Items</div>
-                        <div class="box-subtitle">Available qty = Sold - Returned</div>
-
-                        <div id="invoiceItems" class="grid gap-2 overflow-auto scroll-slim pr-1">
-                            <div class="pos-empty">Load an invoice to start…</div>
-                        </div>
-                    </div>
-
-                    {{-- Direct search --}}
-                    <div class="info-box">
-                        <div class="box-title">Direct Return</div>
-                        <div class="box-subtitle">Use only when no invoice is available.</div>
-
-                        <input id="productSearch" class="form-control search-input"
-                            placeholder="Search product name / sku / barcode / code" autocomplete="off">
-
-                        <div id="productSuggest" class="mt-2 suggest-box hidden"></div>
-                    </div>
-
-                    {{-- Summary --}}
-                    <div class="summary-box">
-                        <div class="box-title">Return Summary</div>
-
-                        <div class="row-line">
-                            <span class="label">Subtotal</span>
-                            <span id="subTotal" class="value mono">0.00</span>
-                        </div>
-
-                        <div class="summary-split mt-2">
-                            <div>
-                                <div class="label mb-1">Discount</div>
-                                <input id="discount" type="number" step="0.01" min="0" value="0"
-                                    class="form-control text-end mono fw-bold">
-                            </div>
-
-                            <div>
-                                <div class="label mb-1">VAT</div>
-                                <input id="vat" type="number" step="0.01" min="0" value="0"
-                                    class="form-control text-end mono fw-bold">
-                            </div>
-                        </div>
-                    </div>
-
-                    <div class="grand-card">
-                        <div class="mini-line">
-                            <span class="mini-label">Return Total</span>
-                            <span id="grandTotal" class="mini-value mono">0.00</span>
-                        </div>
-                    </div>
-
-                    <div class="info-box">
-                        <div class="grid grid-cols-1 gap-2">
-                            <div>
-                                <div class="label mb-1">Reason</div>
-                                <input id="reason" class="form-control" placeholder="Damaged / Expired / Wrong item">
-                            </div>
-
-                            <div>
-                                <div class="label mb-1">Note</div>
-                                <input id="note" class="form-control" placeholder="Optional note">
-                            </div>
-                        </div>
-                    </div>
-
-                    <div class="actions-sticky">
-                        <button id="btnSettle" class="btn btn-pos" type="button" style="height:36px!important;min-height:36px!important">
-                            Settle / Save <span class="kbd ml-1">F4</span>
-                        </button>
-                    </div>
-                </aside>
-            </main>
+<div class="shell">
+    <div class="top">
+        <div><div class="font-black text-base">POS Sale Return / Exchange</div><div class="tiny opacity-90">Invoice return, direct return, exchange, refund and store credit in one screen.</div></div>
+        <div class="flex gap-2 items-center flex-wrap">
+            <select id="mode" class="ctl" style="width:145px"><option value="refund">Refund</option><option value="exchange">Exchange</option><option value="adjustment">Store Credit</option></select>
+            <select id="warehouse" class="ctl" style="width:180px">
+                @foreach($warehouses as $warehouse)
+                    <option value="{{ $warehouse->id }}" @selected((int)$defaultWarehouseId === (int)$warehouse->id)>{{ $warehouse->name }}{{ $warehouse->is_default ? ' • Default' : '' }}</option>
+                @endforeach
+            </select>
+            <span class="badge" style="border-color:rgba(255,255,255,.45);color:#fff">Register: {{ $openSession ? '#'.$openSession->id.' OPEN' : 'No open session' }}</span>
+            <a class="btn" target="_blank" href="{{ route('store-panel.sale_returns.index') }}">Return History</a>
         </div>
+    </div>
 
-        {{-- TOAST --}}
-        <div id="toastContainer" class="fixed top-3 right-3 z-[9999] grid gap-2"></div>
+    <div id="flash" class="hidden section"></div>
 
-        {{-- SETTLE MODAL --}}
-        <div id="settleModal" class="fixed inset-0 z-[9999] hidden">
-            <div class="absolute inset-0 bg-black/50"></div>
-
-            <div class="relative mx-auto mt-3 w-[98vw] max-w-[1320px] bg-white border border-gray-200">
-                <div class="px-4 py-3 border-b border-gray-200 flex items-center justify-between gap-3">
-                    <div>
-                        <div class="text-lg font-black">Settle Return</div>
-                        <div class="text-xs text-gray-500">Refund / Exchange / Adjustment</div>
-                    </div>
-
-                    <button class="btn btn-soft" data-close="settleModal" type="button">×</button>
+    <div class="grid-main">
+        <div>
+            <div class="card">
+                <div class="head flex justify-between items-center"><span>Return Cart</span><span id="returnCartCount" class="badge">0 item</span></div>
+                <div class="body overflow-auto">
+                    <table>
+                        <thead><tr><th style="width:42px">SL</th><th>Product</th><th style="width:160px">Batch / Lot</th><th style="width:130px">Disposition</th><th style="width:95px" class="num">Net Price</th><th style="width:90px">Qty</th><th style="width:105px" class="num">Total</th><th style="width:48px"></th></tr></thead>
+                        <tbody id="returnRows"><tr><td colspan="8" class="text-center muted py-6">Load an invoice or add a direct-return product.</td></tr></tbody>
+                    </table>
                 </div>
+            </div>
 
-                <div class="p-4 modal-body grid grid-cols-12 gap-3">
-
-                    {{-- LEFT SUMMARY --}}
-                    <div class="col-span-12 lg:col-span-4 grid gap-3">
-                        <div class="summary-box">
-                            <div class="row-line">
-                                <span class="label">Return Total</span>
-                                <span class="mono text-2xl font-black" id="mReturnTotal">0.00</span>
-                            </div>
-
-                            <div id="exchangeBox" class="mt-3 hidden">
-                                <div class="row-line">
-                                    <span class="label">Exchange Sale Total</span>
-                                    <span class="mono font-black" id="mExchangeTotal">0.00</span>
-                                </div>
-
-                                <div class="row-line">
-                                    <span class="label">Difference</span>
-                                    <span class="mono font-black" id="mDiff">0.00</span>
-                                </div>
-
-                                <div class="text-xs text-gray-500 mt-1">
-                                    Diff > 0: customer pays. Diff < 0: refund/adjust.
-                                </div>
-                            </div>
-
-                            <div id="adjustBox" class="mt-3 hidden">
-                                <div class="text-xs text-gray-500">
-                                    Adjustment mode: refund cash না দিয়ে customer credit/store balance এ যাবে।
-                                </div>
-                            </div>
+            <div id="exchangeSection" class="card section hidden">
+                <div class="head">Exchange Products</div>
+                <div class="body">
+                    <div class="search-wrap">
+                        <div class="row">
+                            <input id="exchangeSearch" class="ctl" autocomplete="off" placeholder="Type product name, SKU, barcode or product code...">
+                            <button id="exchangeSearchBtn" class="btn btnp">Search</button>
                         </div>
-
-                        <div class="info-box">
-                            <div class="label mb-1">Register</div>
-                            <select id="regSelect" class="form-select">
-                                <option value="">-- None --</option>
-                                @foreach ($registers as $rg)
-                                    <option value="{{ $rg->id }}">
-                                        {{ $rg->name }}{{ $rg->location ? " - {$rg->location}" : '' }}
-                                    </option>
-                                @endforeach
-                            </select>
-
-                            <div class="text-xs text-gray-500 mt-1">
-                                Session can be resolved automatically in service/controller.
-                            </div>
-                        </div>
+                        <div id="exchangeResults" class="results hidden"></div>
                     </div>
-
-                    {{-- RIGHT SETTLEMENT --}}
-                    <div class="col-span-12 lg:col-span-8 grid gap-3">
-
-                        <div id="exchangePanel" class="info-box hidden">
-                            <div class="box-title">Exchange Sale Items</div>
-                            <div class="box-subtitle">Add new products given in exchange.</div>
-
-                            <input id="exchangeSearch" class="form-control search-input"
-                                placeholder="Search product to add for exchange">
-
-                            <div id="exchangeSuggest" class="mt-2 suggest-box hidden"></div>
-
-                            <div class="mt-3 border border-gray-200 bg-gray-50 p-3">
-                                <div class="box-title">Exchange Cart</div>
-                                <div id="exchangeCart" class="mt-2 grid gap-2"></div>
-                            </div>
-                        </div>
-
-                        <div id="refundPanel" class="info-box">
-                            <div class="flex items-center justify-between gap-3">
-                                <div>
-                                    <div class="box-title !mb-0" id="payTitle">Refund / Settlement Payments</div>
-                                    <div class="box-subtitle !mb-0" id="payHint">Refund হলে multi-account possible</div>
-                                </div>
-
-                                <button id="btnAddRefundRow" class="btn btn-soft" type="button">+ Add</button>
-                            </div>
-
-                            <div class="mt-3 border border-gray-200 bg-gray-50 p-3 hidden" id="payNeedBox">
-                                <div class="row-line">
-                                    <span class="label font-bold" id="payNeedLabel">Need</span>
-                                    <span class="mono font-black text-sm" id="payNeedAmount">@storeCurrency() 0.00</span>
-                                </div>
-
-                                <div class="text-xs text-gray-500 mt-1" id="payNeedNote">Auto match করতে amount ঠিক করুন</div>
-                                <div class="text-xs text-gray-500 mt-1">
-                                    Paid/Entered: <b class="mono" id="payEntered">@storeCurrency() 0.00</b>
-                                </div>
-                            </div>
-
-                            <div id="refundRows" class="mt-4 grid gap-2"></div>
-
-                            <div class="mt-4 flex justify-end gap-2">
-                                <button class="btn btn-soft" data-close="settleModal" type="button" style="height:36px!important;min-height:36px!important">Cancel</button>
-                                <button id="btnConfirmSave" class="btn btn-pos" type="button" style="height:36px!important;min-height:36px!important">
-                                    Confirm & Save
-                                </button>
-                            </div>
-
-                            <div class="text-xs text-gray-500 mt-2" id="payFooter">
-                                Refund total auto-match করতে amount adjust করুন।
-                            </div>
-                        </div>
-
+                    <div class="exchange-help tiny muted"><span>Suggestions appear automatically while you type.</span><span>Set Qty and Price, then click <b>+ Add</b>.</span></div>
+                    <div class="overflow-auto section">
+                        <table>
+                            <thead><tr><th style="width:42px">SL</th><th>Product</th><th style="width:160px">Batch / Lot</th><th style="width:85px" class="num">Stock</th><th style="width:95px" class="num">Price</th><th style="width:90px">Qty</th><th style="width:105px" class="num">Total</th><th style="width:48px"></th></tr></thead>
+                            <tbody id="exchangeRows"><tr><td colspan="8" class="text-center muted py-5">Search and add products to exchange cart.</td></tr></tbody>
+                        </table>
                     </div>
                 </div>
             </div>
         </div>
 
-        {{-- payment transaction accounts only --}}
-        <script>
-            window.__ACCOUNTS__ = @json(($accounts ?? collect())->map(fn($a) => [
-                'id' => $a->id,
-                'name' => $a->name,
-                'account_no' => $a->account_no,
-                'provider' => $a->provider,
-            ])->values());
-        </script>
-
-        <script>
-
-            (function() {
-                $.ajaxSetup({
-                    headers: {
-                        "X-CSRF-TOKEN": $('meta[name="csrf-token"]').attr("content")
-                    }
-                });
-
-                const money = n => (Number(n || 0)).toFixed(2);
-                const num = n => Number(n || 0);
-
-                function esc(s) {
-                    return (s ?? "").toString()
-                        .replaceAll("&", "&amp;").replaceAll("<", "&lt;")
-                        .replaceAll(">", "&gt;").replaceAll('"', "&quot;")
-                        .replaceAll("'", "&#039;");
-                }
-
-                function toast(msg, type = "success") {
-                    const $c = $("#toastContainer");
-                    const $t = $(`
-                        <div class="toast ${type==='error'?'err':'ok'} flex items-start justify-between gap-3 min-w-[260px]">
-                            <div>${msg}</div>
-                            <button class="text-gray-600 hover:text-gray-900 font-black">✕</button>
-                        </div>
-                    `);
-                    $t.find("button").on("click", () => $t.remove());
-                    $c.append($t);
-                    setTimeout(() => $t.fadeOut(200, () => $t.remove()), 2600);
-                }
-
-                function openModal(id) {
-                    $("#" + id).removeClass("hidden");
-                }
-
-                function closeModal(id) {
-                    $("#" + id).addClass("hidden");
-                }
-                $(document).on("click", "[data-close]", function() {
-                    closeModal($(this).attr("data-close"));
-                });
-
-                $("#settleModal").on("click", function(e) {
-                    if (e.target === this) closeModal("settleModal");
-                });
-
-                // ----------------- state -----------------
-                let sale = null;
-                let invoiceItems = [];
-                let cart = [];
-                let exchangeCart = [];
-                let suggestReq = null;
-                let exReq = null;
-                let saving = false;
-
-                // ----------------- totals -----------------
-                function round2(n) {
-                    return Math.round((Number(n || 0) + Number.EPSILON) * 100) / 100;
-                }
-
-                function totalsReturn() {
-                    const sub = cart.reduce((s, r) => s + (num(r.qty) * num(r.price)), 0);
-                    const discount = Math.max(0, num($("#discount").val()));
-                    const vat = Math.max(0, num($("#vat").val()));
-                    const grand = Math.max(0, sub - discount + vat);
-                    return {
-                        sub,
-                        discount,
-                        vat,
-                        grand
-                    };
-                }
-
-                function totalsExchange() {
-                    const total = exchangeCart.reduce((s, r) => s + (num(r.qty) * num(r.price)), 0);
-                    return {
-                        total
-                    };
-                }
-
-                function diffAmount() {
-                    const rt = totalsReturn().grand;
-                    const et = totalsExchange().total;
-                    return round2(et - rt); // exchange - return
-                }
-
-                function refundSum() {
-                    let s = 0;
-                    $("#refundRows .rf-amount").each(function() {
-                        s += num($(this).val());
-                    });
-                    return round2(s);
-                }
-
-                function clearRefundRows() {
-                    $("#refundRows").html("");
-                }
-
-                function setFirstRefundAmount(val) {
-                    const $first = $("#refundRows .rf-row:first .rf-amount");
-                    if ($first.length) $first.val(money(val));
-                }
-
-                function ensureOneRefundRow() {
-                    if ($("#refundRows .rf-row").length === 0) addRefundRow();
-                }
-
-                // ----------------- UI label logic -----------------
-                function updatePaymentUI() {
-                    const mode = $("#mode").val();
-                    const rt = totalsReturn().grand;
-                    const et = totalsExchange().total;
-                    const diff = diffAmount();
-
-                    $("#exchangePanel").toggleClass("hidden", mode !== "exchange");
-                    $("#exchangeBox").toggleClass("hidden", mode !== "exchange");
-                    $("#adjustBox").toggleClass("hidden", mode !== "adjustment");
-
-                    if (mode === "exchange") {
-                        $("#mExchangeTotal").text(money(et));
-                        $("#mDiff").text(money(diff));
-                    }
-
-                    if (mode === "adjustment") {
-                        $("#refundPanel").addClass("hidden");
-                        $("#payNeedBox").addClass("hidden");
-                        clearRefundRows();
-                        return;
-                    }
-
-                    $("#refundPanel").removeClass("hidden");
-
-                    // entered sum
-                    $("#payEntered").text("@storeCurrency() " + money(refundSum()));
-
-                    if (mode === "refund") {
-                        $("#payTitle").text("Refund Payments");
-                        $("#payHint").text("Refund হলে multi-account possible");
-                        $("#payNeedLabel").text("Refund Amount");
-                        $("#payNeedAmount").text("@storeCurrency() " + money(rt));
-                        $("#payNeedNote").text("Total refund amount = Return Total");
-                        $("#payFooter").text("Refund total auto-match করতে “amount” adjust করুন।");
-                        $("#payNeedBox").removeClass("hidden");
-
-                        ensureOneRefundRow();
-                        setFirstRefundAmount(rt);
-                        $("#payEntered").text("@storeCurrency() " + money(refundSum()));
-                        return;
-                    }
-
-                    // exchange
-                    const need = Math.abs(diff);
-
-                    if (need <= 0.0001) {
-                        $("#payTitle").text("No Settlement Needed");
-                        $("#payHint").text("Difference = 0, so no payment required");
-                        $("#payNeedBox").addClass("hidden");
-                        clearRefundRows();
-                        return;
-                    }
-
-                    $("#payNeedBox").removeClass("hidden");
-
-                    if (diff > 0) {
-                        $("#payTitle").text("Customer Payment (Extra)");
-                        $("#payHint").text("Customer pays the difference (Exchange > Return)");
-                        $("#payNeedLabel").text("Customer Pays");
-                        $("#payNeedAmount").text("@storeCurrency() " + money(need));
-                        $("#payNeedNote").text("Receive this amount from customer");
-                        $("#payFooter").text("Customer pay auto-match করতে “amount” adjust করুন।");
-                    } else {
-                        $("#payTitle").text("Refund Payments (Difference)");
-                        $("#payHint").text("Refund the difference (Return > Exchange)");
-                        $("#payNeedLabel").text("Refund Amount");
-                        $("#payNeedAmount").text("@storeCurrency() " + money(need));
-                        $("#payNeedNote").text("Pay this amount to customer");
-                        $("#payFooter").text("Refund difference auto-match করতে “amount” adjust করুন।");
-                    }
-
-                    ensureOneRefundRow();
-                    setFirstRefundAmount(need);
-                    $("#payEntered").text("@storeCurrency() " + money(refundSum()));
-                }
-
-                // ----------------- render cart -----------------
-                function renderCart() {
-                    $("#cartCount").text(cart.length);
-
-                    if (!cart.length) {
-                        $("#cartTbody").html(
-                            `<tr><td colspan="6" class="pos-empty">No return items</td></tr>`
-                        );
-                    } else {
-                        const rows = cart.map((r, i) => {
-                            const line = num(r.qty) * num(r.price);
-                            const invMeta = r.sale_item_id ?
-                                `<div class="cart-meta">INV Line #${r.sale_item_id} • Avail: ${money(r.available_qty)}</div>` :
-                                `<div class="cart-meta">Direct Return</div>`;
-                            const codes =
-                                `<div class="cart-meta">${esc(r.sku||'-')}${r.barcode?` • ${esc(r.barcode)}`:''}${r.product_code?` • ${esc(r.product_code)}`:''}</div>`;
-
-                            return `
-                                <tr>
-                                    <td class="sl-col mono font-bold">${i + 1}</td>
-
-                                    <td>
-                                        <div class="cart-product-title">${esc(r.name)}</div>
-                                        ${codes}
-                                        ${invMeta}
-                                    </td>
-
-                                    <td>
-                                        <input class="form-control text-end mono fw-bold"
-                                            type="number" step="0.01" min="0" value="${money(r.price)}" data-price="${r.key}">
-                                    </td>
-
-                                    <td>
-                                        <input class="form-control text-end mono fw-bold"
-                                            type="number" step="0.001" min="0.001" value="${Number(r.qty).toFixed(3)}" data-qty="${r.key}">
-                                    </td>
-
-                                    <td class="text-end mono fw-bold">${money(line)}</td>
-
-                                    <td class="text-end">
-                                        <button type="button" class="btn btn-danger-soft"
-                                            data-remove="${r.key}">×</button>
-                                    </td>
-                                </tr>
-                            `;
-                        }).join("");
-                        $("#cartTbody").html(rows);
-                    }
-
-                    const t = totalsReturn();
-                    $("#subTotal").text(money(t.sub));
-                    $("#grandTotal").text(money(t.grand));
-                    $("#mReturnTotal").text(money(t.grand));
-
-                    updatePaymentUI();
-                }
-
-                function renderExchangeCart() {
-                    if (!exchangeCart.length) {
-                        $("#exchangeCart").html(`<div class="text-sm text-gray-500">No exchange items</div>`);
-                    } else {
-                        $("#exchangeCart").html(exchangeCart.map(r => {
-                            const line = num(r.qty) * num(r.price);
-                            return `
-                                <div class="pos-border bg-white p-2 flex items-center gap-2">
-                                    <div class="flex-1 min-w-0">
-                                        <div class="font-extrabold truncate">${esc(r.name)}</div>
-                                        <div class="text-xs text-gray-500 mono truncate">${esc(r.sku||'-')}</div>
-                                    </div>
-
-                                    <input class="in !h-10 w-[110px] text-right mono font-extrabold ex-qty"
-                                        data-ex-qty="${r.key}" type="number" step="0.001" min="0.001" value="${Number(r.qty).toFixed(3)}">
-
-                                    <input class="in !h-10 w-[140px] text-right mono font-extrabold ex-price"
-                                        data-ex-price="${r.key}" type="number" step="0.01" min="0" value="${money(r.price)}">
-
-                                    <div class="w-[130px] text-right mono font-black">@storeCurrency() ${money(line)}</div>
-
-                                    <button class="h-10 w-10 pos-border bg-white hover:bg-red-50 font-black text-red-600 ex-del"
-                                        data-ex-del="${r.key}" type="button">✕</button>
-                                </div>
-                            `;
-                        }).join(""));
-                    }
-
-                    updatePaymentUI();
-                }
-
-                // ----------------- cart ops -----------------
-                function makeKey(type, id) {
-                    return `${type}:${id}`;
-                }
-
-                function addReturnItem(item) {
-                    const idx = cart.findIndex(x => Number(x.product_id) === Number(item.product_id) &&
-                        Number(x.sale_item_id || 0) === Number(item.sale_item_id || 0));
-                    if (idx >= 0) {
-                        cart[idx].qty = num(cart[idx].qty) + num(item.qty || 1);
-                    } else {
-                        cart.push(item);
-                    }
-                    renderCart();
-                }
-
-                function removeReturnItem(key) {
-                    cart = cart.filter(x => x.key !== key);
-                    renderCart();
-                }
-
-                function setReturnQty(key, qty) {
-                    const idx = cart.findIndex(x => x.key === key);
-                    if (idx < 0) return;
-                    qty = Math.max(0.001, num(qty));
-
-                    if (cart[idx].sale_item_id && qty > num(cart[idx].available_qty)) {
-                        qty = num(cart[idx].available_qty);
-                        toast("Qty limited by invoice available qty.", "error");
-                    }
-
-                    cart[idx].qty = qty;
-                    renderCart();
-                }
-
-                function setReturnPrice(key, price) {
-                    const idx = cart.findIndex(x => x.key === key);
-                    if (idx < 0) return;
-                    cart[idx].price = Math.max(0, num(price));
-                    renderCart();
-                }
-
-                function clearAll() {
-                    cart = [];
-                    exchangeCart = [];
-                    sale = null;
-                    invoiceItems = [];
-
-                    $("#invTxt").text("-");
-                    $("#custTxt").text("-");
-
-                    $("#invoiceItems").html(
-                        `<div class="px-4 py-10 text-center text-gray-500">Load an invoice to start…</div>`
-                    );
-                    $("#invoiceInput").val("");
-
-                    $("#productSearch").val("");
-                    $("#productSuggest").addClass("hidden").html("");
-
-                    $("#discount").val("0");
-                    $("#vat").val("0");
-                    $("#reason").val("");
-                    $("#note").val("");
-
-                    clearRefundRows();
-                    addRefundRow();
-
-                    renderCart();
-                    renderExchangeCart();
-                    updatePaymentUI();
-                }
-
-                // ----------------- invoice load -----------------
-                async function loadInvoice() {
-                    const inv = ($("#invoiceInput").val() || "").trim();
-                    if (!inv) return toast("Enter invoice no.", "error");
-
-                    $("#invoiceItems").html(`<div class="px-4 py-10 text-center text-gray-500">Loading invoice…</div>`);
-
-                    try {
-                        const res = await $.get("{{ route('store-panel.pos_return.invoice.find') }}", {
-                            invoice_no: inv
-                        });
-
-                        if (!res.ok) {
-                            $("#invoiceItems").html(
-                                `<div class="px-4 py-10 text-center text-gray-500">${esc(res.message||'Not found')}</div>`
-                            );
-                            sale = null;
-                            invoiceItems = [];
-                            $("#invTxt").text("-");
-                            $("#custTxt").text("-");
-                            return;
-                        }
-
-                        sale = res.sale;
-                        invoiceItems = res.items || [];
-
-                        $("#invTxt").text(sale.invoice_no || inv);
-
-                        if (sale.customer && (sale.customer.name || sale.customer.phone)) {
-                            $("#custTxt").text(`${sale.customer.name || '-'}${sale.customer.phone ? ' • ' + sale.customer.phone : ''}`);
-                        } else {
-                            $("#custTxt").text(sale.customer_id ? ("#" + sale.customer_id) : "-");
-                        }
-
-                        if (!invoiceItems.length) {
-                            $("#invoiceItems").html(`<div class="px-4 py-10 text-center text-gray-500">No items</div>`);
-                            return;
-                        }
-
-                        $("#invoiceItems").html(invoiceItems.map(it => {
-                            const avail = num(it.available_qty);
-                            const disabled = avail <= 0 ? "opacity-50 pointer-events-none" : "";
-                            const badge = avail <= 0 ?
-                                `<span class="text-xs font-black text-red-600">No Qty</span>` :
-                                `<span class="text-xs text-gray-500">Avail: <b class="mono">${money(avail)}</b></span>`;
-
-                            return `
-                                <div class="pos-border p-3 hover:bg-gray-50 ${disabled}">
-                                    <div class="flex items-start justify-between gap-3">
-                                        <div class="min-w-0">
-                                            <div class="font-extrabold text-gray-900 truncate">${esc(it.name)}</div>
-                                            <div class="text-xs text-gray-500 mono mt-0.5">${esc(it.sku||'-')}${it.barcode?` • ${esc(it.barcode)}`:''}</div>
-                                            <div class="text-xs text-gray-500 mt-1">
-                                                Sold: <b class="mono">${money(it.sold_qty)}</b> •
-                                                Returned: <b class="mono">${money(it.returned_qty)}</b> • ${badge}
-                                            </div>
-                                        </div>
-                                        <div class="text-right">
-                                            <div class="text-lg font-black">@storeCurrency() ${money(it.unit_price)}</div>
-                                            <div class="mt-2 flex items-center gap-2 justify-end">
-                                                <input class="in !h-10 w-[110px] text-right mono font-extrabold inv-qty"
-                                                    type="number" step="0.001" min="0.001"
-                                                    value="${avail>0? "1.000":"0.000"}"
-                                                    data-inv-qty="${it.sale_item_id}" ${avail<=0?'disabled':''}>
-                                                <button class="h-10 px-3 pos-border bg-white hover:bg-gray-50 font-black"
-                                                    data-add-inv="${it.sale_item_id}" ${avail<=0?'disabled':''}>
-                                                    Add
-                                                </button>
-                                            </div>
-                                        </div>
-                                    </div>
-                                </div>
-                            `;
-                        }).join(""));
-
-                    } catch (e) {
-                        $("#invoiceItems").html(`<div class="px-4 py-10 text-center text-gray-500">Failed</div>`);
-                    }
-                }
-
-                // ----------------- product search -----------------
-                async function searchProducts(q, target = "productSuggest") {
-                    q = (q || "").trim();
-                    if (!q) {
-                        $("#" + target).addClass("hidden").html("");
-                        return;
-                    }
-
-                    if (target === "productSuggest") {
-                        if (suggestReq) suggestReq.abort();
-                        suggestReq = $.get("{{ route('store-panel.pos_return.products.search') }}", {
-                            q
-                        });
-                    } else {
-                        if (exReq) exReq.abort();
-                        exReq = $.get("{{ route('store-panel.pos_return.products.search') }}", {
-                            q
-                        });
-                    }
-
-                    try {
-                        const res = await (target === "productSuggest" ? suggestReq : exReq);
-                        if (!res.ok) return;
-
-                        const items = res.items || [];
-                        if (!items.length) {
-                            $("#" + target).removeClass("hidden").html(
-                                `<div class="px-3 py-3 text-sm text-gray-500">No product found</div>`
-                            );
-                            return;
-                        }
-
-                        const html = items.map(p => `
-                            <button type="button"
-                                class="w-full text-left px-3 py-3 hover:bg-gray-50 border-b border-gray-100"
-                                data-p='${JSON.stringify(p).replaceAll("'","&#039;")}'>
-                                <div class="font-extrabold text-gray-900">${esc(p.name)}</div>
-                                <div class="text-xs text-gray-500 mono">${esc(p.sku||'-')}${p.barcode?` • ${esc(p.barcode)}`:''}${p.product_code?` • ${esc(p.product_code)}`:''}</div>
-                                <div class="text-xs text-gray-500 mt-1">
-                                    Price: <b class="mono">@storeCurrency() ${money(p.sell_price)}</b>
-                                    • Stock: <b class="mono">${num(p.stock||0)}</b>
-                                </div>
-                            </button>
-                        `).join("");
-
-                        $("#" + target).removeClass("hidden").html(html);
-                    } catch (e) {}
-                }
-
-                // ----------------- refund rows (account only) -----------------
-                function accountOptions() {
-                    return (window.__ACCOUNTS__ || []).map(a => {
-                        const label = [a.name, a.account_no, a.provider].filter(Boolean).join(' • ');
-                        return `<option value="${a.id}">${esc(label)}</option>`;
-                    }).join("");
-                }
-
-                function addRefundRow(accountId = "", amount = "", reference = "") {
-                    const acc = accountOptions();
-
-                    const $row = $(`
-                        <div class="grid grid-cols-12 gap-2 items-center rf-row">
-                            <select class="rf-account in col-span-12 md:col-span-6 bg-white">
-                                <option value="">-- Select Payment Account --</option>
-                                ${acc}
-                            </select>
-
-                            <input class="rf-amount in col-span-6 md:col-span-3 text-right mono font-extrabold"
-                                type="number" step="0.01" min="0" placeholder="0.00">
-
-                            <input class="rf-ref in col-span-5 md:col-span-2" type="text"
-                                placeholder="Reference (optional)">
-
-                            <button class="rf-del h-11 w-11 pos-border bg-white hover:bg-red-50 font-black text-red-600 col-span-1"
-                                type="button">✕</button>
-                        </div>
-                    `);
-
-                    if (accountId) $row.find(".rf-account").val(accountId);
-                    $row.find(".rf-amount").val(amount);
-                    $row.find(".rf-ref").val(reference);
-
-                    $row.find(".rf-del").on("click", () => {
-                        $row.remove();
-                        updatePaymentUI();
-                    });
-
-                    $row.find(".rf-amount,.rf-account").on("input change", updatePaymentUI);
-                    $("#refundRows").append($row);
-                }
-
-                function refundPayload() {
-                    const pays = [];
-                    $("#refundRows .rf-row").each(function() {
-                        const accountId = $(this).find(".rf-account").val() || null;
-                        const amount = num($(this).find(".rf-amount").val());
-                        const reference = ($(this).find(".rf-ref").val() || "").trim();
-
-                        if (amount <= 0) return;
-
-                        pays.push({
-                            account_id: accountId,
-                            amount,
-                            reference: reference || null
-                        });
-                    });
-                    return pays;
-                }
-
-                // ----------------- exchange cart ops -----------------
-                function addExchangeItem(p) {
-                    const key = makeKey("ex", p.id);
-                    const idx = exchangeCart.findIndex(x => x.key === key);
-                    if (idx >= 0) {
-                        exchangeCart[idx].qty = num(exchangeCart[idx].qty) + 1;
-                    } else {
-                        exchangeCart.push({
-                            key,
-                            product_id: p.id,
-                            name: p.name,
-                            sku: p.sku,
-                            barcode: p.barcode,
-                            product_code: p.product_code,
-                            qty: 1,
-                            price: num(p.sell_price || 0)
-                        });
-                    }
-                    renderExchangeCart();
-                }
-
-                // ----------------- save -----------------
-                async function saveReturn() {
-                    if (saving) return;
-                    if (!cart.length) return toast("Return cart empty.", "error");
-
-                    const mode = $("#mode").val();
-                    const rt = totalsReturn().grand;
-                    const diff = diffAmount();
-                    const need = round2(mode === 'refund' ? rt : Math.abs(diff));
-                    const paySum = refundSum();
-
-                    if (mode === "exchange" && exchangeCart.length === 0) {
-                        toast("Exchange mode: add exchange items.", "error");
-                        return;
-                    }
-
-                    if (mode === "refund") {
-                        if (need > 0 && Math.abs(paySum - need) > 0.01) {
-                            toast(`Refund payments must equal Return Total (@storeCurrency() ${money(need)})`, "error");
-                            return;
-                        }
-                    } else if (mode === "exchange") {
-                        if (need > 0.0001 && Math.abs(paySum - need) > 0.01) {
-                            toast(`Settlement payments must equal Difference (@storeCurrency() ${money(need)})`, "error");
-                            return;
-                        }
-                    }
-
-                    // if there are payments, account selection recommended
-                    const pays = refundPayload();
-                    const needAccount = pays.some(p => !p.account_id);
-                    if ((mode === "refund" || mode === "exchange") && pays.length && needAccount) {
-                        toast("Please select Account for each payment row.", "error");
-                        return;
-                    }
-
-                    const payload = {
-                        mode: mode,
-                        sale_id: sale?.id || null,
-                        customer_id: sale?.customer_id || null,
-                        pos_register_id: $("#regSelect").val() || null,
-                        pos_register_session_id: null,
-
-                        return_items: cart.map(r => ({
-                            product_id: r.product_id,
-                            sale_item_id: r.sale_item_id || null,
-                            qty: num(r.qty),
-                            price: num(r.price),
-                        })),
-
-                        exchange_items: (mode === "exchange") ? exchangeCart.map(r => ({
-                            product_id: r.product_id,
-                            qty: num(r.qty),
-                            price: num(r.price),
-                        })) : [],
-
-                        refund_payments: (mode === "refund" || mode === "exchange") ? pays : [],
-
-                        reason: ($("#reason").val() || "").trim() || null,
-                        note: ($("#note").val() || "").trim() || null,
-
-                        discount: num($("#discount").val()),
-                        vat: num($("#vat").val()),
-                    };
-
-                    saving = true;
-                    try {
-                        const res = await $.ajax({
-                            url: "{{ route('store-panel.pos_return.store') }}",
-                            type: "POST",
-                            data: payload
-                        });
-
-                        if (!res?.ok) {
-                            toast(res?.message || "Save failed", "error");
-                            saving = false;
-                            return;
-                        }
-
-                        toast(res.message || "Return saved");
-
-                        closeModal("settleModal");
-
-                        if (res.print_url) {
-                            window.open(res.print_url, "_blank");
-                        }
-
-                        clearAll();
-
-                    } catch (xhr) {
-                        toast(xhr?.responseJSON?.message || "Request failed", "error");
-                    } finally {
-                        saving = false;
-                    }
-                }
-
-                // ----------------- events -----------------
-                $("#btnFocusInv").on("click", () => $("#invoiceInput").focus().select());
-                $("#btnLoadInvoice").on("click", loadInvoice);
-                $("#invoiceInput").on("keydown", function(e) {
-                    if (e.key === "Enter") {
-                        e.preventDefault();
-                        loadInvoice();
-                    }
-                });
-
-                // add invoice item
-                $(document).on("click", "[data-add-inv]", function() {
-                    const saleItemId = Number($(this).attr("data-add-inv"));
-                    const it = invoiceItems.find(x => Number(x.sale_item_id) === saleItemId);
-                    if (!it) return;
-
-                    const qtyInput = $(`[data-inv-qty="${saleItemId}"]`).val();
-                    let qty = Math.max(0.001, num(qtyInput));
-
-                    if (qty > num(it.available_qty)) {
-                        qty = num(it.available_qty);
-                        toast("Qty limited by available qty.", "error");
-                    }
-
-                    const key = makeKey("inv", saleItemId);
-
-                    addReturnItem({
-                        key,
-                        sale_item_id: it.sale_item_id,
-                        product_id: it.product_id,
-                        name: it.name,
-                        sku: it.sku,
-                        barcode: it.barcode,
-                        product_code: it.product_code,
-                        available_qty: num(it.available_qty),
-                        qty: qty,
-                        price: num(it.unit_price || 0)
-                    });
-                });
-
-                // direct search
-                let st = null;
-                $("#productSearch").on("input", function() {
-                    clearTimeout(st);
-                    st = setTimeout(() => searchProducts($(this).val(), "productSuggest"), 180);
-                });
-
-                $(document).on("click", "#productSuggest button", function() {
-                    const p = $(this).data("p");
-                    if (!p?.id) return;
-
-                    const key = makeKey("dir", p.id);
-
-                    addReturnItem({
-                        key,
-                        sale_item_id: null,
-                        product_id: p.id,
-                        name: p.name,
-                        sku: p.sku,
-                        barcode: p.barcode,
-                        product_code: p.product_code,
-                        available_qty: null,
-                        qty: 1,
-                        price: num(p.sell_price || 0)
-                    });
-
-                    $("#productSuggest").addClass("hidden").html("");
-                    $("#productSearch").val("").focus();
-                });
-
-                // exchange search inside modal
-                let et = null;
-                $("#exchangeSearch").on("input", function() {
-                    clearTimeout(et);
-                    et = setTimeout(() => searchProducts($(this).val(), "exchangeSuggest"), 180);
-                });
-
-                $(document).on("click", "#exchangeSuggest button", function() {
-                    const p = $(this).data("p");
-                    if (!p?.id) return;
-                    addExchangeItem(p);
-                    $("#exchangeSuggest").addClass("hidden").html("");
-                    $("#exchangeSearch").val("").focus();
-                });
-
-                // cart edits
-                $(document).on("input", "[data-qty]", function() {
-                    setReturnQty($(this).attr("data-qty"), $(this).val());
-                });
-                $(document).on("input", "[data-price]", function() {
-                    setReturnPrice($(this).attr("data-price"), $(this).val());
-                });
-                $(document).on("click", "[data-remove]", function() {
-                    removeReturnItem($(this).attr("data-remove"));
-                });
-
-                // exchange edits
-                $(document).on("input", ".ex-qty", function() {
-                    const key = $(this).attr("data-ex-qty");
-                    const idx = exchangeCart.findIndex(x => x.key === key);
-                    if (idx < 0) return;
-                    exchangeCart[idx].qty = Math.max(0.001, num($(this).val()));
-                    renderExchangeCart();
-                });
-                $(document).on("input", ".ex-price", function() {
-                    const key = $(this).attr("data-ex-price");
-                    const idx = exchangeCart.findIndex(x => x.key === key);
-                    if (idx < 0) return;
-                    exchangeCart[idx].price = Math.max(0, num($(this).val()));
-                    renderExchangeCart();
-                });
-                $(document).on("click", ".ex-del", function() {
-                    const key = $(this).attr("data-ex-del");
-                    exchangeCart = exchangeCart.filter(x => x.key !== key);
-                    renderExchangeCart();
-                });
-
-                $("#discount,#vat").on("input", renderCart);
-
-                $("#btnClear").on("click", clearAll);
-
-                // mode change
-                $("#mode").on("change", function() {
-                    const mode = $(this).val();
-
-                    if (mode === "adjustment") {
-                        toast("Adjustment: refund cash না, store credit হবে");
-                        clearRefundRows();
-                    } else {
-                        if ($("#refundRows .rf-row").length === 0) addRefundRow();
-                    }
-
-                    updatePaymentUI();
-                });
-
-                // settle modal open
-                function openSettle() {
-                    if (!cart.length) return toast("Return cart empty.", "error");
-
-                    const mode = $("#mode").val();
-                    if (mode !== "adjustment" && $("#refundRows .rf-row").length === 0) addRefundRow();
-
-                    $("#mReturnTotal").text(money(totalsReturn().grand));
-                    $("#mExchangeTotal").text(money(totalsExchange().total));
-                    $("#mDiff").text(money(diffAmount()));
-
-                    updatePaymentUI();
-                    openModal("settleModal");
-                }
-
-                $("#btnSettle,#btnPay").on("click", openSettle);
-                $("#btnConfirmSave").on("click", saveReturn);
-                $("#btnAddRefundRow").on("click", () => addRefundRow());
-
-                // shortcuts
-                $(document).on("keydown", function(e) {
-                    if (e.key === "F2") {
-                        e.preventDefault();
-                        $("#invoiceInput").focus().select();
-                    }
-                    if (e.key === "F4") {
-                        e.preventDefault();
-                        openSettle();
-                    }
-                    if (e.key === "Escape") {
-                        $("#settleModal").addClass("hidden");
-                    }
-                    if (e.ctrlKey && e.key === "Enter") {
-                        e.preventDefault();
-                        saveReturn();
-                    }
-                });
-
-                // init
-                addRefundRow();
-                renderCart();
-                renderExchangeCart();
-                updatePaymentUI();
-
-            })();
-        
-        </script>
+        <div>
+            <div class="card">
+                <div class="head">Return Source</div>
+                <div class="body">
+                    <div class="tiny font-bold mb-1">Return by Invoice</div>
+                    <div class="search-wrap">
+                        <div class="row"><input id="invoiceNo" class="ctl" autocomplete="off" placeholder="Type invoice number for suggestions..."><button id="loadInvoice" class="btn btnp">Load</button></div>
+                        <div id="invoiceSuggestions" class="results hidden"></div>
+                    </div>
+                    <div class="tiny muted mt-3" style="margin-top:5px">Choose a suggestion to load the invoice immediately.</div>
+                    <div id="invoiceInfo" class="hidden section"></div>
+                    <div id="invoiceItems" class="results hidden section"></div>
+
+                    <div class="border-t mt-3 pt-3">
+                        <div class="tiny font-bold">Direct Return <span class="danger">• Manager approval required</span></div>
+                        <div class="tiny muted mb-2">Use only when no sale invoice can be identified. Current selling price is locked by the server.</div>
+                        <div class="row"><input id="customerSearch" class="ctl" placeholder="Search customer name / phone"><button id="customerSearchBtn" class="btn">Search</button></div>
+                        <div id="customerResults" class="results hidden section"></div>
+                        <div id="selectedCustomer" class="hidden section ok"></div>
+                        <div class="row section"><input id="directSearch" class="ctl" placeholder="Search product / SKU / barcode"><button id="directSearchBtn" class="btn">Search</button></div>
+                        <div id="directResults" class="results hidden section"></div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="card section">
+                <div class="head">Settlement Summary</div>
+                <div class="body">
+                    <div class="summary">
+                        <div class="sum"><span class="tiny muted">Return Total</span><b id="sumReturn">0.00</b></div>
+                        <div class="sum"><span class="tiny muted">Old Due Reduced</span><b id="sumDue" class="warn">0.00</b></div>
+                        <div class="sum"><span class="tiny muted">Exchange Total</span><b id="sumExchange">0.00</b></div>
+                        <div class="sum"><span class="tiny muted">Points Value Restored</span><b id="sumPointValue">0.00</b></div>
+                        <div class="sum"><span class="tiny muted">Return Credit Available</span><b id="sumCredit" class="good">0.00</b></div>
+                        <div class="sum"><span class="tiny muted">Settlement</span><b id="sumSettlement">0.00</b><span id="sumDirection" class="tiny muted">None</span></div>
+                    </div>
+                    <div class="section"><label class="tiny font-bold">Reason *</label><input id="reason" class="ctl" maxlength="255" placeholder="Reason for return"></div>
+                    <div class="section"><label class="tiny font-bold">Note</label><textarea id="note" class="ctl" style="height:58px" maxlength="1000" placeholder="Optional note"></textarea></div>
+                    <div id="cashWarning" class="notice section {{ $openSession ? 'hidden' : '' }}">There is no open register session. Cash settlements will be blocked; non-cash account settlement is still allowed.</div>
+                    <div class="sticky-actions"><button id="openSettle" class="btn btnd w-full">Review & Complete Return</button></div>
+                </div>
+            </div>
+        </div>
     </div>
+</div>
 
-    @include('store-panel::layouts.partials.footer')
+<div id="settleModal" class="modal-back">
+    <div class="modal">
+        <div class="head flex justify-between"><span>Confirm Settlement</span><button id="closeSettle" class="btn">×</button></div>
+        <div class="body">
+            <div id="settleSummary" class="notice"></div>
+            <div id="managerWrap" class="section hidden"><label class="tiny font-bold">Manager Password *</label><input id="managerPassword" type="password" class="ctl" autocomplete="off" placeholder="Required for direct return"></div>
+            <div id="paymentWrap" class="section hidden">
+                <div class="flex justify-between items-center"><b>Cash / Bank Settlement</b><button id="addPayment" class="btn">+ Payment</button></div>
+                <div class="tiny muted">Payment total must exactly match the settlement amount.</div>
+                <div class="overflow-auto section"><table><thead><tr><th>Account</th><th style="width:115px">Amount</th><th>Reference</th><th style="width:42px"></th></tr></thead><tbody id="paymentRows"></tbody></table></div>
+            </div>
+            <div id="modalError" class="err section hidden"></div>
+            <div class="flex justify-end gap-2 section"><button id="cancelSettle" class="btn">Cancel</button><button id="submitReturn" class="btn btnd">Confirm Return</button></div>
+        </div>
+    </div>
+</div>
+
+<script>
+const CFG = {
+    invoiceUrl: @json(route('store-panel.pos_return.invoice.find')),
+    invoiceSearchUrl: @json(route('store-panel.pos_return.invoices.search')),
+    productUrl: @json(route('store-panel.pos_return.products.search')),
+    customerUrl: @json(route('store-panel.pos_return.customers.search')),
+    storeUrl: @json(route('store-panel.pos_return.store')),
+    csrf: @json(csrf_token()),
+    currency: @json(\App\StorePanel\Helpers\storeConfigHelper::currencySymbol()),
+    openSessionId: @json($openSession?->id),
+    openRegisterId: @json($openSession?->pos_register_id),
+    accounts: @json($accountsJs),
+};
+let sale = null, customer = null, returnCart = [], exchangeCart = [], invoiceItems = [];
+const $ = (id)=>document.getElementById(id);
+const money=(v)=>CFG.currency+' '+Number(v||0).toFixed(2);
+const esc=(v)=>String(v??'').replace(/[&<>'"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;',"'":'&#39;','"':'&quot;'}[c]));
+let invoiceSearchTimer=null, exchangeSearchTimer=null, invoiceSuggestIndex=-1;
+function flash(msg,type='ok'){const e=$('flash');e.className='section '+(type==='err'?'err':'ok');e.textContent=msg;e.classList.remove('hidden');setTimeout(()=>e.classList.add('hidden'),5000)}
+function errText(data){if(data?.errors){return Object.values(data.errors).flat().join(' ')}return data?.message||'Request failed.'}
+async function api(url, opts={}){const r=await fetch(url,opts);let d={};try{d=await r.json()}catch(e){} if(!r.ok)throw new Error(errText(d));return d}
+function batchOptions(batches, selected){const list=batches||[];let h=`<option value="">${list.length?'Select batch / lot':'No batch tracking'}</option>`;list.forEach(b=>{const label=[b.batch_no?'Batch '+b.batch_no:'',b.lot_no?'Lot '+b.lot_no:'',b.expiry_date?'EXP '+b.expiry_date:'',`Qty ${Number(b.qty).toFixed(3)}`].filter(Boolean).join(' • ');h+=`<option value="${b.id}" ${Number(selected)===Number(b.id)?'selected':''}>${esc(label)}</option>`});return h}
+function keyOf(r){return [r.sale_item_id||'D',r.product_id,r.product_variant_id||0].join(':')}
+function exKey(r){return [r.product_id,r.product_variant_id||0].join(':')}
+
+function addReturn(row){
+    const key=keyOf(row), found=returnCart.find(x=>keyOf(x)===key);
+    if(found){found.qty=Math.min(Number(found.max_qty||999999),Number(found.qty)+1)}else returnCart.push({...row,qty:Math.min(1,Number(row.max_qty||1)),disposition:'restock',product_batch_id:null});
+    renderReturn();
+}
+function renderReturn(){
+    const tb=$('returnRows'); $('returnCartCount').textContent=`${returnCart.length} item${returnCart.length===1?'':'s'}`;
+    if(!returnCart.length){tb.innerHTML='<tr><td colspan="8" class="text-center muted py-6">Load an invoice or add a direct-return product.</td></tr>';calc();return}
+    tb.innerHTML=returnCart.map((r,i)=>`<tr>
+        <td class="text-center">${i+1}</td><td><b>${esc(r.name)}</b>${r.variant_name?`<div class="tiny">${esc(r.variant_name)}</div>`:''}<div class="tiny muted">${esc(r.sku||r.barcode||r.product_code||'')}</div></td>
+        <td><select class="ctl" data-rbatch="${i}">${batchOptions(r.batches,r.product_batch_id)}</select></td>
+        <td><select class="ctl" data-disp="${i}"><option value="restock" ${r.disposition==='restock'?'selected':''}>Restock</option><option value="damaged" ${r.disposition==='damaged'?'selected':''}>Damaged</option><option value="expired" ${r.disposition==='expired'?'selected':''}>Expired</option><option value="scrap" ${r.disposition==='scrap'?'selected':''}>Scrap</option><option value="quarantine" ${r.disposition==='quarantine'?'selected':''}>Quarantine</option></select></td>
+        <td class="num"><b>${Number(r.price).toFixed(2)}</b>${r.original_unit_price&&Math.abs(Number(r.original_unit_price)-Number(r.price))>.001?`<div class="tiny muted">Sold ${Number(r.original_unit_price).toFixed(2)}</div>`:''}</td>
+        <td><input class="ctl" data-rqty="${i}" type="number" min="0.001" step="0.001" max="${r.max_qty||999999}" value="${Number(r.qty).toFixed(3)}"></td>
+        <td class="num font-bold">${Number(r.price*r.qty).toFixed(2)}</td><td><button class="btn btnd" data-rdel="${i}">×</button></td></tr>`).join('');
+    tb.querySelectorAll('[data-rqty]').forEach(e=>e.oninput=()=>{const i=+e.dataset.rqty;let q=Math.max(.001,Number(e.value||0));q=Math.min(q,Number(returnCart[i].max_qty||999999));returnCart[i].qty=q;renderReturn()});
+    tb.querySelectorAll('[data-disp]').forEach(e=>e.onchange=()=>{returnCart[+e.dataset.disp].disposition=e.value;calc()});
+    tb.querySelectorAll('[data-rbatch]').forEach(e=>e.onchange=()=>{returnCart[+e.dataset.rbatch].product_batch_id=e.value?+e.value:null;calc()});
+    tb.querySelectorAll('[data-rdel]').forEach(e=>e.onclick=()=>{returnCart.splice(+e.dataset.rdel,1);renderReturn()}); calc();
+}
+function addExchange(r, qty=1, price=null){
+    const stock=Math.max(0,Number(r.stock||0));
+    const q=Math.min(stock,Math.max(.001,Number(qty||1)));
+    const p=Math.max(.01,Number(price??r.price??0));
+    const k=exKey(r),f=exchangeCart.find(x=>exKey(x)===k);
+    if(f){f.qty=Math.min(Number(f.stock),Number(f.qty)+q);f.price=p}else exchangeCart.push({...r,qty:q,price:p,product_batch_id:(r.batches&&r.batches.length)?Number(r.batches[0].id):null});
+    $('exchangeResults').classList.add('hidden');$('exchangeSearch').value='';renderExchange();
+}
+function renderExchange(){const tb=$('exchangeRows');if(!exchangeCart.length){tb.innerHTML='<tr><td colspan="8" class="text-center muted py-5">Search and add products to exchange cart.</td></tr>';calc();return}
+    tb.innerHTML=exchangeCart.map((r,i)=>`<tr><td class="text-center">${i+1}</td><td><b>${esc(r.name)}</b>${r.variant_name?`<div class="tiny">${esc(r.variant_name)}</div>`:''}<div class="tiny muted">${esc(r.sku||r.barcode||'')}</div></td><td><select class="ctl" data-ebatch="${i}">${batchOptions(r.batches,r.product_batch_id)}</select></td><td class="num">${Number(r.stock).toFixed(3)}</td><td><input class="ctl num" data-eprice="${i}" type="number" min="0.01" step="0.01" value="${Number(r.price).toFixed(2)}"></td><td><input class="ctl" data-eqty="${i}" type="number" min="0.001" step="0.001" max="${r.stock}" value="${Number(r.qty).toFixed(3)}"></td><td class="num font-bold">${Number(r.price*r.qty).toFixed(2)}</td><td><button class="btn btnd" data-edel="${i}">×</button></td></tr>`).join('');
+    tb.querySelectorAll('[data-eqty]').forEach(e=>e.onchange=()=>{const i=+e.dataset.eqty;exchangeCart[i].qty=Math.min(Number(exchangeCart[i].stock),Math.max(.001,Number(e.value||0)));renderExchange()});
+    tb.querySelectorAll('[data-eprice]').forEach(e=>e.onchange=()=>{const i=+e.dataset.eprice;exchangeCart[i].price=Math.max(.01,Number(e.value||0));renderExchange()});
+    tb.querySelectorAll('[data-ebatch]').forEach(e=>e.onchange=()=>exchangeCart[+e.dataset.ebatch].product_batch_id=e.value?+e.value:null);
+    tb.querySelectorAll('[data-edel]').forEach(e=>e.onclick=()=>{exchangeCart.splice(+e.dataset.edel,1);renderExchange()});calc();
+}
+function calc(){
+    const ret=returnCart.reduce((a,r)=>a+Number(r.price)*Number(r.qty),0), ex=exchangeCart.reduce((a,r)=>a+Number(r.price)*Number(r.qty),0);
+    const due=Math.min(ret,Number(sale?.due_amount||0));
+    const goodsBase=Math.max(.01,Number(sale?.subtotal||0)-Number(sale?.discount||0)+Number(sale?.vat||0));
+    const ratio=sale?Math.min(1,ret/goodsBase):0;
+    const pointValue=sale?Math.min(Number(sale.point_discount_amount||0),Number(sale.point_discount_amount||0)*ratio):0;
+    const credit=Math.max(0,ret-due-pointValue); const mode=$('mode').value; let dir='none',settle=0;
+    if(mode==='refund'&&credit>0){dir='out';settle=credit}else if(mode==='adjustment'&&credit>0){dir='credit';settle=credit}else if(mode==='exchange'){const d=ex-credit;if(d>.009){dir='in';settle=d}else if(d<-.009){dir='out';settle=Math.abs(d)}}
+    $('sumReturn').textContent=money(ret);$('sumDue').textContent=money(due);$('sumExchange').textContent=money(ex);$('sumPointValue').textContent=money(pointValue);$('sumCredit').textContent=money(credit);$('sumSettlement').textContent=money(settle);$('sumDirection').textContent=dir==='in'?'Customer Pays':dir==='out'?'Refund Customer':dir==='credit'?'Store Credit':'No Cash Settlement';
+    return {ret,ex,due,pointValue,credit,dir,settle};
+}
+
+async function loadInvoice(invoiceNo=null){try{const n=(invoiceNo??$('invoiceNo').value).trim();if(!n)return flash('Enter invoice number.','err');$('invoiceNo').value=n;$('invoiceSuggestions').classList.add('hidden');const u=new URL(CFG.invoiceUrl,location.origin);u.searchParams.set('invoice_no',n);u.searchParams.set('warehouse_id',$('warehouse').value);const d=await api(u);sale=d.sale;customer=d.sale.customer;invoiceItems=d.items||[];returnCart=[];exchangeCart=[];
+    sale.point_discount_amount=Number(d.sale.point_discount_amount||0);
+    $('invoiceInfo').classList.remove('hidden');$('invoiceInfo').innerHTML=`<div class="ok"><b>${esc(sale.invoice_no)}</b> • ${esc(sale.sale_date||'')}<br>Customer: ${esc(customer?.name||'Walk-in')} ${customer?.phone?'• '+esc(customer.phone):''}<br>Total ${money(sale.total)} • Current Due ${money(sale.due_amount)}</div>`;
+    renderInvoiceItems(); renderReturn(); renderExchange(); showCustomer(); flash('Invoice loaded.');
+}catch(e){flash(e.message,'err')}}
+async function searchInvoices(){
+    const q=$('invoiceNo').value.trim(), box=$('invoiceSuggestions');invoiceSuggestIndex=-1;
+    if(!q){box.classList.add('hidden');box.innerHTML='';return}
+    try{const u=new URL(CFG.invoiceSearchUrl,location.origin);u.searchParams.set('q',q);const d=await api(u);const rows=d.items||[];box.classList.remove('hidden');box.innerHTML=rows.length?rows.map((r,i)=>`<div class="result invoice-suggest" data-invoice-index="${i}"><div><b>${esc(r.invoice_no)}</b><div class="tiny muted">${esc(r.sale_date||'')} • ${esc(r.customer_name||'Walk-in')}${r.customer_phone?' • '+esc(r.customer_phone):''}</div></div><div class="num"><b>${money(r.total)}</b><div class="tiny muted">Due ${money(r.due_amount)}</div></div></div>`).join(''):'<div class="p-3 muted">No matching invoice found.</div>';
+        box.querySelectorAll('[data-invoice-index]').forEach(el=>el.onclick=()=>loadInvoice(rows[+el.dataset.invoiceIndex].invoice_no));
+    }catch(e){box.classList.add('hidden')}
+}
+function moveInvoiceSuggestion(dir){const rows=[...document.querySelectorAll('#invoiceSuggestions [data-invoice-index]')];if(!rows.length)return false;invoiceSuggestIndex=Math.max(0,Math.min(rows.length-1,invoiceSuggestIndex+dir));rows.forEach((r,i)=>r.classList.toggle('selected',i===invoiceSuggestIndex));rows[invoiceSuggestIndex].scrollIntoView({block:'nearest'});return true}
+function renderInvoiceItems(){const e=$('invoiceItems');e.classList.remove('hidden');const rows=invoiceItems.filter(x=>Number(x.available_qty)>0);e.innerHTML=rows.length?rows.map((r,i)=>`<div class="result"><div><b>${esc(r.name)}</b>${r.variant_name?` <span class="badge">${esc(r.variant_name)}</span>`:''}<div class="tiny muted">Available ${Number(r.available_qty).toFixed(3)} • Refund ${money(r.net_refund_unit)}</div></div><button class="btn btnp" data-iadd="${i}">+ Add</button></div>`).join(''):'<div class="p-3 muted">No returnable quantity remains on this invoice.</div>';
+    e.querySelectorAll('[data-iadd]').forEach(btn=>btn.onclick=()=>{const r=rows[+btn.dataset.iadd];addReturn({sale_item_id:r.sale_item_id,product_id:r.product_id,product_variant_id:r.product_variant_id,name:r.name,variant_name:r.variant_name,sku:r.sku,barcode:r.barcode,product_code:r.product_code,price:Number(r.net_refund_unit),original_unit_price:Number(r.original_unit_price),max_qty:Number(r.available_qty),batches:r.batches||[]})});
+}
+async function productSearch(inputId,resultId,purpose){try{const q=$(inputId).value.trim(),box=$(resultId);if(!q){box.classList.add('hidden');box.innerHTML='';return}const u=new URL(CFG.productUrl,location.origin);u.searchParams.set('q',q);u.searchParams.set('warehouse_id',$('warehouse').value);u.searchParams.set('purpose',purpose);const d=await api(u);const rows=d.items||[];box.classList.remove('hidden');
+    if(purpose==='exchange'){
+        box.innerHTML=rows.length?rows.map((r,i)=>`<div class="suggest-row"><div><b>${esc(r.name)}</b>${r.variant_name?` <span class="badge">${esc(r.variant_name)}</span>`:''}<div class="tiny muted">${esc(r.sku||r.barcode||r.product_code||'')} • Stock ${Number(r.stock).toFixed(3)}</div></div><div><span class="field-label">Qty</span><input class="ctl" data-sqty="${i}" type="number" min="0.001" step="0.001" max="${r.stock}" value="1.000"></div><div><span class="field-label">Price</span><input class="ctl num" data-sprice="${i}" type="number" min="0.01" step="0.01" value="${Number(r.price).toFixed(2)}"></div><button class="btn btnp" data-add="${i}">+ Add</button></div>`).join(''):'<div class="p-3 muted">No products found.</div>';
+        box.querySelectorAll('[data-add]').forEach(b=>b.onclick=()=>{const i=+b.dataset.add,r=rows[i],qty=Number(box.querySelector(`[data-sqty="${i}"]`).value||1),price=Number(box.querySelector(`[data-sprice="${i}"]`).value||r.price);if(qty<=0)return flash('Exchange quantity must be greater than zero.','err');if(qty>Number(r.stock))return flash(`Only ${Number(r.stock).toFixed(3)} stock is available.`,'err');if(price<=0)return flash('Exchange price must be greater than zero.','err');addExchange(r,qty,price)});
+    } else {
+        box.innerHTML=rows.length?rows.map((r,i)=>`<div class="result"><div><b>${esc(r.name)}</b>${r.variant_name?` <span class="badge">${esc(r.variant_name)}</span>`:''}<div class="tiny muted">${esc(r.sku||r.barcode||r.product_code||'')} • Stock ${Number(r.stock).toFixed(3)} • ${money(r.price)}</div></div><button class="btn btnp" data-add="${i}">+ Add</button></div>`).join(''):'<div class="p-3 muted">No products found.</div>';
+        box.querySelectorAll('[data-add]').forEach(b=>b.onclick=()=>addReturn({...rows[+b.dataset.add],max_qty:999999}));
+    }
+}catch(e){flash(e.message,'err')}}
+async function customerSearch(){try{const q=$('customerSearch').value.trim();if(!q)return;const u=new URL(CFG.customerUrl,location.origin);u.searchParams.set('q',q);const d=await api(u);const b=$('customerResults');b.classList.remove('hidden');b.innerHTML=(d.items||[]).length?(d.items||[]).map((r,i)=>`<div class="result"><div><b>${esc(r.name)}</b><div class="tiny muted">${esc(r.phone||r.email||'')} • Credit ${money(r.wallet_balance)}</div></div><button class="btn" data-c="${i}">Select</button></div>`).join(''):'<div class="p-3 muted">No customers found.</div>';b.querySelectorAll('[data-c]').forEach(x=>x.onclick=()=>{customer=d.items[+x.dataset.c];sale=null;returnCart=[];invoiceItems=[];$('invoiceInfo').classList.add('hidden');$('invoiceItems').classList.add('hidden');b.classList.add('hidden');showCustomer();renderReturn()})}catch(e){flash(e.message,'err')}}
+function showCustomer(){const e=$('selectedCustomer');if(customer){e.classList.remove('hidden');e.innerHTML=`Selected customer: <b>${esc(customer.name)}</b>${customer.phone?' • '+esc(customer.phone):''}`}else e.classList.add('hidden')}
+function resetForWarehouse(){returnCart=[];exchangeCart=[];invoiceItems=[];sale=null;$('invoiceInfo').classList.add('hidden');$('invoiceItems').classList.add('hidden');$('invoiceSuggestions').classList.add('hidden');$('exchangeResults').classList.add('hidden');renderReturn();renderExchange();flash('Warehouse changed. Reload invoice/product stock for this warehouse.')}
+
+function accountOptions(selected=''){return '<option value="">Select account</option>'+CFG.accounts.map(a=>`<option value="${a.id}" ${String(selected)===String(a.id)?'selected':''}>${esc(a.name)}${a.account_no?' • '+esc(a.account_no):''}${a.method_name?' • '+esc(a.method_name):''}</option>`).join('')}
+function addPaymentRow(amount=''){const tr=document.createElement('tr');tr.innerHTML=`<td><select class="ctl pay-account">${accountOptions()}</select></td><td><input class="ctl pay-amount" type="number" min="0.01" step="0.01" value="${amount}"></td><td><input class="ctl pay-ref" maxlength="120"></td><td><button class="btn btnd pay-del">×</button></td>`;tr.querySelector('.pay-del').onclick=()=>tr.remove();$('paymentRows').appendChild(tr)}
+function openSettle(){const s=calc();if(!returnCart.length)return flash('Return cart is empty.','err');if(returnCart.some(r=>(r.batches||[]).length&&!r.product_batch_id))return flash('Select Batch / Lot for every batch-managed return item.','err');if(!$('reason').value.trim())return flash('Return reason is required.','err');if($('mode').value==='exchange'&&!exchangeCart.length)return flash('Add exchange products first.','err');if($('mode').value==='exchange'&&exchangeCart.some(r=>(r.batches||[]).length&&!r.product_batch_id))return flash('Select Batch / Lot for every batch-managed exchange item.','err');if(!sale&&!customer)return flash('Select a customer for direct return.','err');
+    $('managerWrap').classList.toggle('hidden',!!sale);$('paymentWrap').classList.toggle('hidden',!['in','out'].includes(s.dir));$('paymentRows').innerHTML='';if(['in','out'].includes(s.dir))addPaymentRow(s.settle.toFixed(2));$('settleSummary').innerHTML=`Return ${money(s.ret)} • Due reduction ${money(s.due)} • Points value restored ${money(s.pointValue)} • Exchange ${money(s.ex)}<br><b>${s.dir==='in'?'Customer pays':s.dir==='out'?'Refund customer':s.dir==='credit'?'Store credit':'No cash settlement'}: ${money(s.settle)}</b>`;$('modalError').classList.add('hidden');$('settleModal').classList.add('show')}
+function closeSettle(){$('settleModal').classList.remove('show')}
+async function submitReturn(){const s=calc();const payments=[...document.querySelectorAll('#paymentRows tr')].map(tr=>({account_id:Number(tr.querySelector('.pay-account').value||0),amount:Number(tr.querySelector('.pay-amount').value||0),reference:tr.querySelector('.pay-ref').value.trim()})).filter(x=>x.account_id&&x.amount>0);
+    const payload={mode:$('mode').value,sale_id:sale?.id||null,customer_id:customer?.id||sale?.customer_id||null,warehouse_id:Number($('warehouse').value),pos_register_id:CFG.openRegisterId||null,pos_register_session_id:CFG.openSessionId||null,reason:$('reason').value.trim(),note:$('note').value.trim(),manager_password:$('managerPassword').value,return_items:returnCart.map(r=>({sale_item_id:r.sale_item_id||null,product_id:r.product_id,product_variant_id:r.product_variant_id||null,product_batch_id:r.product_batch_id||null,disposition:r.disposition,qty:Number(r.qty)})),exchange_items:$('mode').value==='exchange'?exchangeCart.map(r=>({product_id:r.product_id,product_variant_id:r.product_variant_id||null,product_batch_id:r.product_batch_id||null,qty:Number(r.qty),unit_price:Number(r.price)})):[],refund_payments:payments};
+    $('submitReturn').disabled=true;const er=$('modalError');er.classList.add('hidden');try{const d=await api(CFG.storeUrl,{method:'POST',headers:{'Content-Type':'application/json','Accept':'application/json','X-CSRF-TOKEN':CFG.csrf},body:JSON.stringify(payload)});closeSettle();flash(d.message||'Return saved.');if(d.print_url)window.open(d.print_url,'_blank');sale=null;customer=null;returnCart=[];exchangeCart=[];invoiceItems=[];$('invoiceNo').value='';$('reason').value='';$('note').value='';$('managerPassword').value='';$('invoiceInfo').classList.add('hidden');$('invoiceItems').classList.add('hidden');showCustomer();renderReturn();renderExchange()}catch(e){er.textContent=e.message;er.classList.remove('hidden')}finally{$('submitReturn').disabled=false}}
+
+$('loadInvoice').onclick=()=>loadInvoice();
+$('invoiceNo').addEventListener('input',()=>{clearTimeout(invoiceSearchTimer);invoiceSearchTimer=setTimeout(searchInvoices,220)});
+$('invoiceNo').addEventListener('keydown',e=>{if(e.key==='ArrowDown'){e.preventDefault();moveInvoiceSuggestion(1);return}if(e.key==='ArrowUp'){e.preventDefault();moveInvoiceSuggestion(-1);return}if(e.key==='Enter'){e.preventDefault();const rows=[...document.querySelectorAll('#invoiceSuggestions [data-invoice-index]')];if(invoiceSuggestIndex>=0&&rows[invoiceSuggestIndex])rows[invoiceSuggestIndex].click();else loadInvoice()}});
+$('directSearchBtn').onclick=()=>productSearch('directSearch','directResults','return');$('directSearch').addEventListener('keydown',e=>{if(e.key==='Enter')productSearch('directSearch','directResults','return')});
+$('exchangeSearchBtn').onclick=()=>productSearch('exchangeSearch','exchangeResults','exchange');
+$('exchangeSearch').addEventListener('input',()=>{clearTimeout(exchangeSearchTimer);exchangeSearchTimer=setTimeout(()=>productSearch('exchangeSearch','exchangeResults','exchange'),220)});
+$('exchangeSearch').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();productSearch('exchangeSearch','exchangeResults','exchange')}});
+$('customerSearchBtn').onclick=customerSearch;$('customerSearch').addEventListener('keydown',e=>{if(e.key==='Enter')customerSearch()});
+$('mode').onchange=()=>{$('exchangeSection').classList.toggle('hidden',$('mode').value!=='exchange');if($('mode').value!=='exchange')exchangeCart=[];renderExchange();calc()};$('warehouse').onchange=resetForWarehouse;$('openSettle').onclick=openSettle;$('closeSettle').onclick=closeSettle;$('cancelSettle').onclick=closeSettle;$('addPayment').onclick=()=>addPaymentRow('');$('submitReturn').onclick=submitReturn;$('settleModal').onclick=e=>{if(e.target===$('settleModal'))closeSettle()};
+document.addEventListener('click',e=>{if(!e.target.closest('#invoiceNo')&&!e.target.closest('#invoiceSuggestions'))$('invoiceSuggestions').classList.add('hidden');if(!e.target.closest('#exchangeSearch')&&!e.target.closest('#exchangeResults'))$('exchangeResults').classList.add('hidden')});
+renderReturn();renderExchange();calc();
+</script>
 </body>
-
 </html>

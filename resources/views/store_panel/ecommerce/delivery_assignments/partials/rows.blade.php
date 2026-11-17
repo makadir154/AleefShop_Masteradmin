@@ -5,7 +5,7 @@
         return match ($status) {
             'pending' => 'bg-slate-100 text-slate-700 border-slate-200',
             'ready' => 'bg-blue-50 text-blue-700 border-blue-100',
-            'shipped' => 'bg-indigo-50 text-indigo-700 border-indigo-100',
+            'out_for_delivery' => 'bg-indigo-50 text-indigo-700 border-indigo-100',
             'delivered' => 'bg-emerald-50 text-emerald-700 border-emerald-100',
             'failed' => 'bg-red-50 text-red-700 border-red-100',
             'returned' => 'bg-orange-50 text-orange-700 border-orange-100',

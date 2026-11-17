@@ -12,6 +12,7 @@ class ProductBatch extends Model
         'product_id',
         'product_variant_id',
         'batch_no',
+        'lot_no',
         'mfg_date',
         'expiry_date',
         'qty',

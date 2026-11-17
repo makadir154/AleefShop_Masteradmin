@@ -6357,4 +6357,5 @@ Smartly or Earn. ',
   'Login to Store' => 'Login to Store',
   'prescription_order_hint' => 'Prescription order hint',
   'General Pos is not available for the Pharmacy module.' => 'General Pos is not available for the Pharmacy module.',
+  'Ecommerce is not available for the Grocery module.' => 'Ecommerce is not available for the Grocery module.',
 );

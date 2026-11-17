@@ -8,6 +8,7 @@ use App\Models\StorePanel\CourierPayment;
 use App\Models\StorePanel\CourierShipment;
 use App\Models\StorePanel\CustomerPayment;
 use App\Models\StorePanel\EcommerceOrder;
+use App\Models\StorePanel\EcommerceOrderRefund;
 use App\Models\StorePanel\Expense;
 use App\Models\StorePanel\Product;
 use App\Models\StorePanel\Purchase;
@@ -229,6 +230,14 @@ class AccountingJournalService
 
     public function syncSale(Sale $sale): ?StoreJournal
     {
+        // A POS record created from an existing online/e-commerce order is an
+        // operational mirror only. The e-commerce order remains the authoritative
+        // financial document, otherwise revenue, VAT and COGS would be posted twice.
+        if ($sale->online_order_id) {
+            $this->void('sale', (int) $sale->id);
+            return null;
+        }
+
         if (in_array($sale->status, ['cancelled', 'void'], true) || $sale->is_hold) {
             $this->void('sale', $sale->id);
             return null;
@@ -401,16 +410,34 @@ class AccountingJournalService
 
     public function syncEcommerceOrder(EcommerceOrder $order): ?StoreJournal
     {
-        if (in_array($order->order_status, ['canceled', 'cancelled', 'returned'], true)) { $this->void('ecommerce_order', $order->id); return null; }
-        if (! in_array($order->order_status, ['confirmed', 'processing', 'packed', 'shipped', 'delivered'], true)) return null;
+        if (in_array($order->order_status, ['canceled', 'cancelled', 'returned', 'refunded'], true) || $order->payment_status === 'refunded') { $this->void('ecommerce_order', $order->id); return null; }
+        if (! in_array($order->order_status, ['pending', 'confirmed', 'processing', 'packed', 'handover', 'shipped', 'picked_up', 'failed', 'delivered'], true)) return null;
         $order->loadMissing('payments');
         $total = max(0, (float) $order->total); if ($total <= 0) return null;
         $vat = max(0, min($total, (float) $order->vat)); $revenue = $total - $vat; $remaining = $total; $lines = [];
         foreach ($order->payments as $payment) {
-            $amount = min($remaining, max(0, (float) $payment->amount)); if ($amount <= 0) continue;
+            if ((string) $payment->payment_status !== 'paid') continue;
+            $netAmount = max(0, (float) $payment->amount - (float) ($payment->refunded_amount ?? 0));
+            $amount = min($remaining, $netAmount); if ($amount <= 0) continue;
             $lines[] = ['account_id' => $this->paymentAccount($payment->account_id ?? null, $payment->payment_method)->id, 'debit' => $amount, 'narration' => 'E-commerce payment'];
             $remaining -= $amount;
         }
+
+        // Legacy website gateway orders can be marked paid/partially paid without
+        // child order_payments rows. Reconstruct that tender from the order snapshot
+        // so a paid legacy order is not posted entirely to Accounts Receivable.
+        if ($order->payments->where('payment_status', 'paid')->isEmpty() && $remaining > 0.009) {
+            $pointSnapshot = max(0, (float) ($order->point_discount_amount ?? 0));
+            $legacyPaid = (string) $order->payment_status === 'paid'
+                ? max(0, $total - $pointSnapshot)
+                : max(0, (float) ($order->partially_paid_amount ?? 0) - $pointSnapshot);
+            $legacyCash = min($remaining, $legacyPaid);
+            if ($legacyCash > 0.009) {
+                $lines[] = ['account_id' => $this->paymentAccount(null, $order->payment_method)->id, 'debit' => $legacyCash, 'narration' => 'Legacy e-commerce payment'];
+                $remaining -= $legacyCash;
+            }
+        }
+
         $pointDiscount = min($remaining, max(0, (float) ($order->point_discount_amount ?? 0)));
         if ($pointDiscount > 0) {
             $lines[] = ['account_id' => $this->account('LOYALTY-EXPENSE')->id, 'debit' => $pointDiscount, 'narration' => 'E-commerce point redemption'];
@@ -433,6 +460,59 @@ class AccountingJournalService
             $lines[] = ['account_id' => $this->account('INVENTORY-RESALE')->id, 'credit' => $cogs, 'narration' => 'E-commerce inventory issued'];
         }
         return $this->post(['journal_date' => $order->order_date ?? now(), 'source_type' => 'ecommerce_order', 'source_id' => $order->id, 'source_no' => $order->order_no, 'description' => 'E-commerce order '.$order->order_no], $lines);
+    }
+
+    public function syncEcommerceRefund(EcommerceOrderRefund $refund): ?StoreJournal
+    {
+        $refund->loadMissing('order.payments');
+        $order = $refund->order;
+        $amount = max(0, (float) $refund->amount);
+        if (! $order || $amount <= 0.009) {
+            $this->void('ecommerce_refund_transfer', (int) $refund->id, 'posted', (int) $refund->store_id);
+            return null;
+        }
+
+        $refundAccount = $this->paymentAccount($refund->account_id, $refund->payment_method);
+        $remaining = $amount;
+        $lines = [];
+        $paidRows = $order->payments->where('payment_status', 'paid');
+
+        foreach ($paidRows as $payment) {
+            if ($remaining <= 0.009) break;
+            $source = $this->paymentAccount($payment->account_id ?? null, $payment->payment_method);
+            $available = max(0, (float) $payment->amount);
+            $part = min($remaining, $available);
+            if ($part <= 0.009) continue;
+            if ((int) $source->id !== (int) $refundAccount->id) {
+                $lines[] = ['account_id' => $source->id, 'debit' => $part, 'narration' => 'Original E-commerce tender retained'];
+                $lines[] = ['account_id' => $refundAccount->id, 'credit' => $part, 'narration' => 'E-commerce refund paid'];
+            }
+            $remaining -= $part;
+        }
+
+        if ($remaining > 0.009) {
+            $source = $this->paymentAccount(null, $order->payment_method);
+            if ((int) $source->id !== (int) $refundAccount->id) {
+                $lines[] = ['account_id' => $source->id, 'debit' => $remaining, 'narration' => 'Legacy E-commerce tender retained'];
+                $lines[] = ['account_id' => $refundAccount->id, 'credit' => $remaining, 'narration' => 'E-commerce refund paid'];
+            }
+            $remaining = 0;
+        }
+
+        if ($lines === []) {
+            $this->void('ecommerce_refund_transfer', (int) $refund->id, 'posted', (int) $refund->store_id);
+            return null;
+        }
+
+        return $this->post([
+            'store_id' => (int) $refund->store_id,
+            'journal_date' => $refund->created_at ?? now(),
+            'journal_type' => 'transfer',
+            'source_type' => 'ecommerce_refund_transfer',
+            'source_id' => (int) $refund->id,
+            'source_no' => $refund->reference ?: ('EC-REF-' . $refund->id),
+            'description' => 'E-commerce refund account settlement for ' . $order->order_no,
+        ], $lines);
     }
 
     public function syncRestaurantOrder(RestaurantOrder $order, ?int $accountId = null): ?StoreJournal

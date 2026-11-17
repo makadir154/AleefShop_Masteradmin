@@ -2,126 +2,64 @@
 <html lang="en">
 <head>
     <meta charset="utf-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="viewport" content="width=device-width,initial-scale=1">
     <title>Shipment {{ $shipment->shipment_no }}</title>
-    <script src="https://cdn.tailwindcss.com"></script>
     <style>
-        @media print {
-            .no-print { display: none !important; }
-            body { background: #fff !important; }
-        }
+        *{box-sizing:border-box} body{margin:0;background:#f5f5f5;color:#111827;font-family:Arial,Helvetica,sans-serif;font-size:12px}.page{max-width:900px;margin:18px auto;background:#fff;border:2px solid #111827;padding:24px}.toolbar{max-width:900px;margin:18px auto 0;display:flex;justify-content:flex-end;gap:8px}.btn{border:1px solid #d1d5db;background:#fff;padding:10px 16px;font-weight:700;cursor:pointer}.btn.primary{background:#111827;color:#fff;border-color:#111827}.top{display:flex;justify-content:space-between;gap:20px;border-bottom:2px solid #111827;padding-bottom:15px}.title{font-size:24px;font-weight:900}.muted{color:#6b7280}.mono{font-family:Consolas,monospace}.grid2{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-top:16px}.box{border:1px solid #d1d5db;padding:14px}.box-title{font-size:10px;text-transform:uppercase;font-weight:800;color:#6b7280;letter-spacing:.05em}.big{font-size:18px;font-weight:900;margin-top:5px}.row{display:flex;justify-content:space-between;gap:12px;padding:4px 0}.section{margin-top:16px}.section-title{font-size:13px;font-weight:900;margin-bottom:7px}.table-wrap{border:1px solid #d1d5db;overflow:hidden}.tbl{width:100%;border-collapse:collapse}.tbl th,.tbl td{padding:8px;border-bottom:1px solid #e5e7eb;vertical-align:top}.tbl th{background:#f3f4f6;text-align:left;font-size:11px}.tbl td.num,.tbl th.num{text-align:right}.tbl tr:last-child td{border-bottom:0}.status{display:inline-block;border:1px solid #cbd5e1;border-radius:999px;padding:4px 8px;font-size:10px;font-weight:800}.totals{margin-left:auto;max-width:360px}.total-row{display:flex;justify-content:space-between;padding:5px 0}.grand{border-top:2px solid #111827;margin-top:5px;padding-top:8px;font-size:16px;font-weight:900}.signature{display:grid;grid-template-columns:1fr 1fr;gap:50px;margin-top:50px}.sig{border-top:1px solid #111827;padding-top:6px;text-align:center;font-weight:700}@media(max-width:700px){.grid2{grid-template-columns:1fr}.top{flex-direction:column}.page{margin:0;border:0}.toolbar{margin:8px}}@media print{body{background:#fff}.toolbar{display:none}.page{margin:0;max-width:none;border:0;padding:8mm}@page{size:A4;margin:8mm}}
     </style>
 </head>
-<body class="bg-gray-100 text-gray-900">
-    <div class="max-w-4xl mx-auto p-4">
-        <div class="no-print mb-4 flex justify-end gap-2">
-            <button onclick="window.print()" class="px-4 h-10 bg-gray-900 text-white font-bold">Print</button>
-            <button onclick="window.close()" class="px-4 h-10 border-2 border-gray-200 bg-white font-bold">Close</button>
+<body>
+@php
+    $fmt = fn($n) => number_format((float)($n ?? 0), 2);
+    $dm = $order->deliveryMan;
+    $dmName = $dm ? trim(($dm->f_name ?? '').' '.($dm->l_name ?? '')) : '';
+@endphp
+<div class="toolbar"><button class="btn primary" onclick="window.print()">Print</button><button class="btn" onclick="window.close()">Close</button></div>
+<div class="page">
+    <div class="top">
+        <div><div class="title">SHIPMENT LABEL</div><div class="muted">E-commerce delivery / courier copy</div></div>
+        <div style="text-align:right"><div class="muted">Shipment No</div><div class="big mono">{{ $shipment->shipment_no }}</div><div class="muted">Order: {{ $order->order_no }}</div></div>
+    </div>
+
+    <div class="grid2">
+        <div class="box">
+            <div class="box-title">Receiver</div>
+            <div class="big">{{ $order->customer_name ?: '-' }}</div>
+            <div class="mono" style="font-weight:800;margin-top:4px">{{ $order->customer_phone ?: '-' }}</div>
+            @if($order->customer_email)<div class="muted" style="margin-top:3px">{{ $order->customer_email }}</div>@endif
+            <div style="margin-top:10px;line-height:1.6">{{ $order->shipping_address ?: '-' }}@if($order->shipping_area), {{ $order->shipping_area }}@endif @if($order->shipping_city), {{ $order->shipping_city }}@endif</div>
         </div>
-
-        <div class="bg-white border-2 border-gray-900 p-6">
-            <div class="flex justify-between gap-4 border-b-2 border-gray-900 pb-4">
-                <div>
-                    <div class="text-2xl font-black">SHIPMENT LABEL</div>
-                    <div class="text-sm text-gray-600 mt-1">E-commerce Delivery / Courier Copy</div>
-                </div>
-                <div class="text-right">
-                    <div class="text-xs text-gray-500">Shipment No</div>
-                    <div class="text-xl font-black font-mono">{{ $shipment->shipment_no }}</div>
-                    <div class="text-xs text-gray-500 mt-1">Order: {{ $order->order_no }}</div>
-                </div>
-            </div>
-
-            <div class="grid md:grid-cols-2 gap-4 mt-5">
-                <div class="border-2 border-gray-200 p-4">
-                    <div class="text-xs font-bold text-gray-500 uppercase tracking-wide">Receiver</div>
-                    <div class="text-xl font-black mt-1">{{ $order->customer_name }}</div>
-                    <div class="font-mono font-bold mt-1">{{ $order->customer_phone }}</div>
-                    @if ($order->customer_email)
-                        <div class="text-sm text-gray-600">{{ $order->customer_email }}</div>
-                    @endif
-                    <div class="text-sm mt-3 leading-6">
-                        {{ $order->shipping_address }}
-                        @if ($order->shipping_area), {{ $order->shipping_area }} @endif
-                        @if ($order->shipping_city), {{ $order->shipping_city }} @endif
-                    </div>
-                </div>
-
-                <div class="border-2 border-gray-200 p-4">
-                    <div class="text-xs font-bold text-gray-500 uppercase tracking-wide">Courier</div>
-                    <div class="text-lg font-black mt-1">{{ $shipment->courier_name ?: '-' }}</div>
-                    <div class="text-sm mt-2">Tracking No:</div>
-                    <div class="text-xl font-black font-mono">{{ $shipment->tracking_no ?: '-' }}</div>
-                    <div class="grid grid-cols-2 gap-3 mt-4 text-sm">
-                        <div>
-                            <div class="text-xs text-gray-500">Status</div>
-                            <div class="font-bold">{{ ucfirst(str_replace('_', ' ', $shipment->status)) }}</div>
-                        </div>
-                        <div>
-                            <div class="text-xs text-gray-500">Charge</div>
-                            <div class="font-bold font-mono">{{ number_format((float) $shipment->shipping_charge, 2) }}</div>
-                        </div>
-                        <div>
-                            <div class="text-xs text-gray-500">Shipped Date</div>
-                            <div class="font-bold">{{ $shipment->shipped_date ? $shipment->shipped_date->format('Y-m-d') : '-' }}</div>
-                        </div>
-                        <div>
-                            <div class="text-xs text-gray-500">Delivered Date</div>
-                            <div class="font-bold">{{ $shipment->delivered_date ? $shipment->delivered_date->format('Y-m-d') : '-' }}</div>
-                        </div>
-                    </div>
-                </div>
-            </div>
-
-            <div class="mt-5 border-2 border-gray-200 overflow-hidden">
-                <table class="w-full text-sm">
-                    <thead class="bg-gray-100">
-                        <tr>
-                            <th class="text-left px-3 py-2 font-black">Product</th>
-                            <th class="text-right px-3 py-2 font-black">Qty</th>
-                            <th class="text-right px-3 py-2 font-black">Price</th>
-                            <th class="text-right px-3 py-2 font-black">Total</th>
-                        </tr>
-                    </thead>
-                    <tbody class="divide-y divide-gray-200">
-                        @foreach ($order->items as $item)
-                            <tr>
-                                <td class="px-3 py-2">
-                                    <div class="font-semibold">{{ $item->product_name }}</div>
-                                    @if ($item->sku)
-                                        <div class="text-xs text-gray-500 font-mono">{{ $item->sku }}</div>
-                                    @endif
-                                </td>
-                                <td class="px-3 py-2 text-right font-mono">{{ number_format((float) $item->qty, 2) }}</td>
-                                <td class="px-3 py-2 text-right font-mono">{{ number_format((float) $item->unit_price, 2) }}</td>
-                                <td class="px-3 py-2 text-right font-mono font-bold">{{ number_format((float) $item->line_total, 2) }}</td>
-                            </tr>
-                        @endforeach
-                    </tbody>
-                </table>
-            </div>
-
-            <div class="grid md:grid-cols-2 gap-4 mt-5">
-                <div class="border-2 border-gray-200 p-4">
-                    <div class="text-xs font-bold text-gray-500 uppercase tracking-wide">Note</div>
-                    <div class="text-sm mt-2 whitespace-pre-line">{{ $shipment->note ?: '-' }}</div>
-                </div>
-                <div class="border-2 border-gray-200 p-4">
-                    <div class="flex justify-between py-1"><span>Subtotal</span><b class="font-mono">{{ number_format((float) $order->subtotal, 2) }}</b></div>
-                    <div class="flex justify-between py-1"><span>Discount</span><b class="font-mono">{{ number_format((float) $order->discount, 2) }}</b></div>
-                    <div class="flex justify-between py-1"><span>VAT</span><b class="font-mono">{{ number_format((float) $order->vat, 2) }}</b></div>
-                    <div class="flex justify-between py-1"><span>Shipping</span><b class="font-mono">{{ number_format((float) $order->shipping_charge, 2) }}</b></div>
-                    <div class="flex justify-between border-t-2 border-gray-200 mt-2 pt-2 text-lg"><span class="font-black">Total</span><b class="font-mono">{{ number_format((float) $order->total, 2) }}</b></div>
-                    <div class="flex justify-between py-1"><span>Paid</span><b class="font-mono">{{ number_format((float) $order->paid_amount, 2) }}</b></div>
-                    <div class="flex justify-between py-1"><span>Due</span><b class="font-mono">{{ number_format((float) $order->due_amount, 2) }}</b></div>
-                </div>
-            </div>
-
-            <div class="grid grid-cols-2 gap-12 mt-12 text-sm">
-                <div class="border-t-2 border-gray-900 pt-2 text-center font-bold">Prepared By</div>
-                <div class="border-t-2 border-gray-900 pt-2 text-center font-bold">Received By</div>
-            </div>
+        <div class="box">
+            <div class="box-title">Fulfillment</div>
+            <div class="row"><span>Courier</span><b>{{ $shipment->courier_name ?: ($dmName ?: 'Own Delivery') }}</b></div>
+            <div class="row"><span>Delivery Man</span><b>{{ $dmName ?: '-' }}</b></div>
+            <div class="row"><span>Tracking</span><b class="mono">{{ $shipment->tracking_no ?: $order->tracking_no ?: '-' }}</b></div>
+            <div class="row"><span>Status</span><span class="status">{{ ucwords(str_replace('_',' ', $shipment->status ?: $order->delivery_status)) }}</span></div>
+            <div class="row"><span>Shipping Charge</span><b class="mono">{{ $fmt($order->shipping_charge) }}</b></div>
+            <div class="row"><span>Shipped</span><b>{{ $shipment->shipped_date ? \Carbon\Carbon::parse($shipment->shipped_date)->format('d M Y') : '-' }}</b></div>
+            <div class="row"><span>Delivered</span><b>{{ $shipment->delivered_date ? \Carbon\Carbon::parse($shipment->delivered_date)->format('d M Y') : '-' }}</b></div>
         </div>
     </div>
+
+    <div class="section">
+        <div class="section-title">Products</div>
+        <div class="table-wrap"><table class="tbl"><thead><tr><th>Product</th><th>Batch / Expiry</th><th class="num">Qty</th><th class="num">Price</th><th class="num">Total</th></tr></thead><tbody>
+        @forelse($order->items as $item)
+            <tr><td><b>{{ $item->product_name }}</b>@if($item->variant_name)<div class="muted">{{ $item->variant_name }}</div>@endif @if($item->sku)<div class="mono muted">{{ $item->sku }}</div>@endif</td><td>@if($item->batch_no)<div>Batch: <b>{{ $item->batch_no }}</b></div>@endif @if($item->lot_no)<div>Lot: {{ $item->lot_no }}</div>@endif @if($item->expiry_date)<div>EXP: {{ optional($item->expiry_date)->format('d M Y') }}</div>@endif @if(!$item->batch_no && !$item->lot_no && !$item->expiry_date)-@endif</td><td class="num mono">{{ number_format((float)$item->qty, 3) }}</td><td class="num mono">{{ $fmt($item->unit_price) }}</td><td class="num mono"><b>{{ $fmt($item->line_total) }}</b></td></tr>
+        @empty<tr><td colspan="5" style="text-align:center;color:#6b7280">No items.</td></tr>@endforelse
+        </tbody></table></div>
+    </div>
+
+    <div class="grid2 section">
+        <div class="box"><div class="box-title">Shipment / Delivery Note</div><div style="margin-top:8px;white-space:pre-line">{{ $shipment->note ?: $order->delivery_note ?: '-' }}</div></div>
+        <div class="box totals"><div class="total-row"><span>Subtotal</span><b class="mono">{{ $fmt($order->subtotal) }}</b></div><div class="total-row"><span>Discount</span><b class="mono">{{ $fmt($order->discount) }}</b></div><div class="total-row"><span>VAT</span><b class="mono">{{ $fmt($order->vat) }}</b></div><div class="total-row"><span>Shipping</span><b class="mono">{{ $fmt($order->shipping_charge) }}</b></div><div class="total-row grand"><span>Total</span><span class="mono">{{ $fmt($order->total) }}</span></div><div class="total-row"><span>Paid</span><b class="mono">{{ $fmt($order->paid_amount) }}</b></div><div class="total-row"><span>Due / COD</span><b class="mono">{{ $fmt($order->due_amount) }}</b></div></div>
+    </div>
+
+    @if($order->payments->isNotEmpty())
+    <div class="section"><div class="section-title">Payment History</div><div class="table-wrap"><table class="tbl"><thead><tr><th>Date</th><th>Method</th><th>Account</th><th>Reference</th><th class="num">Amount</th></tr></thead><tbody>@foreach($order->payments as $payment)<tr><td>{{ optional($payment->created_at)->format('d M Y H:i') }}</td><td>{{ ucfirst($payment->payment_method ?: '-') }}</td><td>{{ $payment->account?->name ?: '-' }}</td><td class="mono">{{ $payment->transaction_ref ?: '-' }}</td><td class="num mono">{{ $fmt($payment->amount) }}</td></tr>@endforeach</tbody></table></div></div>
+    @endif
+
+    <div class="signature"><div class="sig">Prepared By</div><div class="sig">Received By</div></div>
+</div>
 </body>
 </html>

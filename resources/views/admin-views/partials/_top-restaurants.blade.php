@@ -8,7 +8,7 @@
     @else
         @php($zone_name = translate('messages.all'))
     @endif
-    <a href="{{ route('admin.store.list') }}" class="fz-12px font-medium text-006AE5">{{ translate('view_all') }}</a>
+    <a href="{{ route('admin.store.list', array_filter(['module_id' => Config::get('module.current_module_id')])) }}" class="fz-12px font-medium text-006AE5">{{ translate('view_all') }}</a>
 </div>
 
 <div class="card-body __top-resturant-card">

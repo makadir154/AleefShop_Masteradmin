@@ -181,7 +181,7 @@
                             <option value="">All Status</option>
                             <option value="pending">Pending</option>
                             <option value="ready">Ready</option>
-                            <option value="shipped">Shipped</option>
+                            <option value="out_for_delivery">Out for Delivery</option>
                             <option value="delivered">Delivered</option>
                             <option value="failed">Failed</option>
                             <option value="returned">Returned</option>
@@ -244,7 +244,7 @@
                         <select id="assign_delivery_status" class="e-in">
                             <option value="pending">Pending</option>
                             <option value="ready">Ready</option>
-                            <option value="shipped">Shipped</option>
+                            <option value="out_for_delivery">Out for Delivery</option>
                             <option value="delivered">Delivered</option>
                             <option value="failed">Failed</option>
                             <option value="returned">Returned</option>
@@ -257,6 +257,25 @@
                     <input id="tracking_no" class="e-in" placeholder="Optional. Auto generated if empty.">
                 </div>
 
+                <div class="mt-3 grid gap-3 md:grid-cols-2">
+                    <div>
+                        <label class="e-label">COD Collection Account</label>
+                        <select id="assign_cod_account_id" class="e-in"><option value="">Only required when Delivered has due</option>@foreach($paymentAccounts as $a)<option value="{{ $a->id }}">{{ $a->name }}</option>@endforeach</select>
+                    </div>
+                    <div>
+                        <label class="e-label">Refund From Account</label>
+                        <select id="assign_refund_account_id" class="e-in"><option value="">Original payment account / select if needed</option>@foreach($paymentAccounts as $a)<option value="{{ $a->id }}">{{ $a->name }}</option>@endforeach</select>
+                    </div>
+                </div>
+
+                <div class="mt-3">
+                    <label class="e-label">Reason</label>
+                    <input id="assign_reason" class="e-in" placeholder="Required for Failed / Returned">
+                </div>
+                <div class="mt-3">
+                    <label class="e-label">Refund Reference</label>
+                    <input id="assign_refund_reference" class="e-in" placeholder="Optional bank/mobile/reference no">
+                </div>
                 <div class="mt-3">
                     <label class="e-label">Delivery Note</label>
                     <textarea id="assign_note" class="e-in min-h-[74px] py-2" placeholder="Optional delivery instruction or note"></textarea>
@@ -329,9 +348,13 @@
                 el('assignOrderId').value = button.dataset.assignOrder || '';
                 el('assignOrderText').textContent = button.dataset.orderNo || 'Order';
                 el('delivery_man_id').value = button.dataset.deliveryMan || '';
-                el('assign_delivery_status').value = button.dataset.deliveryStatus || 'shipped';
+                el('assign_delivery_status').value = button.dataset.deliveryStatus || 'assigned';
                 el('tracking_no').value = button.dataset.tracking || '';
                 el('assign_note').value = button.dataset.note || '';
+                el('assign_reason').value = '';
+                el('assign_cod_account_id').value = '';
+                el('assign_refund_account_id').value = '';
+                el('assign_refund_reference').value = '';
                 el('assignModal').classList.add('show');
             }
 
@@ -359,7 +382,12 @@
                             delivery_man_id: el('delivery_man_id').value || null,
                             delivery_status: el('assign_delivery_status').value,
                             tracking_no: el('tracking_no').value,
-                            note: el('assign_note').value
+                            note: el('assign_note').value,
+                            reason: el('assign_reason').value,
+                            cod_account_id: el('assign_cod_account_id').value || null,
+                            refund_account_id: el('assign_refund_account_id').value || null,
+                            refund_reference: el('assign_refund_reference').value || null,
+                            idempotency_key: 'delivery-' + orderId + '-' + el('assign_delivery_status').value
                         })
                     });
 

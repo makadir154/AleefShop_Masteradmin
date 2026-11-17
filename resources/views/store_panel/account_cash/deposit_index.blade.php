@@ -74,9 +74,7 @@
         </tbody>
       </table>
     </div>
-
     <div>{{ $items->links() }}</div>
-
   </div>
 </div>
 @endsection

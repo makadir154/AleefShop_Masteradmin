@@ -132,8 +132,12 @@ class ResturentPosController extends Controller
             }
         }
 
+        $pointConfig = LoyaltyPointService::config();
+
         return compact('categories', 'tables', 'waiters', 'accounts', 'vatConfig', 'restaurantWorkflow') + [
-            'pointRate' => (float) LoyaltyPointService::config()['exchange_rate'],
+            'pointEnabled' => (bool) ($pointConfig['redeem_enabled'] ?? $pointConfig['enabled']),
+            'pointRate' => (float) $pointConfig['exchange_rate'],
+            'pointMinimumRedeem' => (float) ($pointConfig['minimum_point'] ?? 0),
             'currencySymbol' => storeConfigHelper::currencySymbol(),
             'defaultVatRate' => (float) ($vatConfig['enabled'] ? $vatConfig['rate'] : 0),
             'restaurantStore' => storeConfigHelper::store(),
@@ -611,30 +615,47 @@ class ResturentPosController extends Controller
                     ]);
                 }
 
-                if (!$pointConfig['enabled']) {
+                if (!($pointConfig['redeem_enabled'] ?? $pointConfig['enabled'])) {
                     throw ValidationException::withMessages([
                         'point_redeemed' => 'Point payment is disabled.',
                     ]);
                 }
 
                 $pointBalanceBefore = LoyaltyPointService::balance($customer);
-                $maxByRemaining = floor(max(0, $remainingBefore) * $pointRate);
-                $usedPoints = min($requestedPoints, $pointBalanceBefore, $maxByRemaining);
+                $usedPoints = round(max(0, $requestedPoints), 3);
+                $maxByRemaining = LoyaltyPointService::maxRedeemablePointsForAmount($remainingBefore);
 
                 if ($usedPoints <= 0) {
                     throw ValidationException::withMessages([
-                        'point_redeemed' => 'Customer does not have enough usable points.',
+                        'point_redeemed' => 'Enter a valid point amount.',
                     ]);
                 }
 
-                $minimumPoint = max(0, (float) ($pointConfig['minimum_point'] ?? 0));
-                if ($minimumPoint > 0 && $usedPoints < $minimumPoint) {
+                $minimumRedeemPoint = max(0, (float) ($pointConfig['minimum_point'] ?? 0));
+                if ($usedPoints + 0.0001 < $minimumRedeemPoint) {
                     throw ValidationException::withMessages([
-                        'point_redeemed' => 'Minimum redeem point is ' . number_format($minimumPoint, 0) . '.',
+                        'point_redeemed' => 'Minimum ' . number_format($minimumRedeemPoint, 3, '.', '') . ' points must be redeemed per payment.',
                     ]);
                 }
 
-                $pointDiscount = round($usedPoints / $pointRate, 2);
+                if ($usedPoints > $pointBalanceBefore + 0.0005) {
+                    throw ValidationException::withMessages([
+                        'point_redeemed' => 'Customer does not have enough points.',
+                    ]);
+                }
+
+                if ($usedPoints > $maxByRemaining + 0.0005) {
+                    throw ValidationException::withMessages([
+                        'point_redeemed' => 'Point payment cannot be greater than the remaining due.',
+                    ]);
+                }
+
+                $pointDiscount = LoyaltyPointService::pointsToMoney($usedPoints);
+                if ($pointDiscount <= 0) {
+                    throw ValidationException::withMessages([
+                        'point_redeemed' => 'The selected points have no payable currency value.',
+                    ]);
+                }
                 $pointBalanceAfter = round($pointBalanceBefore - $usedPoints, 3);
             }
 
@@ -828,6 +849,7 @@ class ResturentPosController extends Controller
         $name = trim((string) ($user->name ?: trim(($user->f_name ?? '') . ' ' . ($user->l_name ?? ''))));
         $name = $name !== '' ? $name : 'Customer #' . $user->id;
         $points = LoyaltyPointService::balance((int) $user->id);
+        $pointConfig = LoyaltyPointService::config();
 
         return [
             'id' => $user->id,
@@ -837,7 +859,9 @@ class ResturentPosController extends Controller
             'email' => $user->email,
             'point_balance' => $points,
             'point_value' => LoyaltyPointService::pointsToMoney($points),
-            'point_rate' => (float) LoyaltyPointService::config()['exchange_rate'],
+            'point_rate' => (float) $pointConfig['exchange_rate'],
+            'point_enabled' => (bool) ($pointConfig['redeem_enabled'] ?? $pointConfig['enabled']),
+            'point_minimum_redeem' => (float) ($pointConfig['minimum_point'] ?? 0),
         ];
     }
 

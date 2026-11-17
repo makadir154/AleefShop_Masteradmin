@@ -17,7 +17,19 @@
         <div class="sp-payment-grid">
             <div class="sp-payment-fields">
                 <div><label class="block font-bold">Date *</label><input type="date" name="payment_date" value="{{ old('payment_date',$payment?->payment_date?->format('Y-m-d')??now()->toDateString()) }}" class="w-full border" required></div>
-                <div><label class="block font-bold">{{ $partyLabel }} *</label><select id="party" name="{{ $partyField }}" class="w-full border searchable" data-searchable data-placeholder="Select {{ $partyLabel }}" required><option value="">Select {{ $partyLabel }}</option>@foreach($parties as $p)<option value="{{ $p->id }}" @selected((string)old($partyField,$partyId)===(string)$p->id)>{{ $p->name }}{{ ($p->code??null)?' · '.$p->code:'' }}{{ ($p->phone??null)?' · '.$p->phone:'' }}</option>@endforeach</select></div>
+                <div>
+                    <label class="block font-bold">{{ $partyLabel }} *</label>
+                    <select id="party" name="{{ $partyField }}" class="w-full border searchable" data-searchable data-placeholder="{{ $isCustomer ? 'Search customer name / phone / code' : 'Search '.$partyLabel }}" required>
+                        <option value="">{{ $isCustomer ? 'Select customer' : 'Select '.$partyLabel }}</option>
+                        @foreach($parties as $p)
+                            @php($partyName = $isCustomer ? ($p->display_name ?? $p->name ?? ('Customer #'.$p->id)) : ($p->name ?? ($p->company_name ?? ($partyLabel.' #'.$p->id))))
+                            <option value="{{ $p->id }}" @selected((string)old($partyField,$partyId)===(string)$p->id)>{{ $partyName }}{{ ($p->code??null) ? ' · '.$p->code : '' }}{{ ($p->phone??null) ? ' · '.$p->phone : '' }}</option>
+                        @endforeach
+                    </select>
+                    @if($isCustomer)
+                        <p class="sp-muted mt-1">Search and select the customer by name, customer code or phone number.</p>
+                    @endif
+                </div>
                 <div><label class="block font-bold">Payment Account *</label><select id="account" name="account_id" class="w-full border searchable" data-searchable data-placeholder="Search cash / bank / mobile bank account" required><option value="">Select Account</option>@foreach($accounts as $a)<option value="{{ $a->id }}" data-code="{{ strtolower((string)($a->method?->code ?? $a->method?->type ?? $a->type ?? '')) }}" data-provider="{{ strtolower((string)($a->provider ?? '')) }}" @selected((string)old('account_id',$payment?->account_id)===(string)$a->id)>{{ $a->code }} - {{ $a->name }}{{ $a->account_no?' · '.$a->account_no:'' }}{{ $a->provider?' · '.$a->provider:'' }}</option>@endforeach</select><div class="sp-muted mt-1">Cash, bank and mobile-bank transaction accounts only.</div></div>
                 <div><label class="block font-bold">{{ $isCustomer?'Received Amount':'Paid Amount' }} *</label><input id="amount" type="number" step="0.01" min="0.01" name="amount" value="{{ old('amount',$payment?->amount) }}" class="w-full border text-right font-black" required><div class="sp-muted mt-1">Amount above selected dues will be saved as advance.</div></div>
                 <div><label class="block font-bold">Reference / Slip No</label><input name="reference" value="{{ old('reference',$payment?->reference) }}" class="w-full border"></div>

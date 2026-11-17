@@ -21,15 +21,19 @@
         }
 
         $gst = json_decode($store->gst ?? '{}', true) ?: [];
-        $gstStatus = old('gst_status', $gst['status'] ?? null);
+        $gstStatus = (string) old('gst_status', ($gst['status'] ?? '0') == '1' ? '1' : '0') === '1';
         $gstCode = old('gst_code', $gst['code'] ?? null);
 
         $selectedCurrency = old('currency_code', $store->currency_code);
         $selectedCountry = old('country_code', $store->country_code);
+        $selectedModuleId = (int) old('module_id', $store->module_id);
 
-        if (!$selectedCountry && $selectedCurrency) {
-            $matchedCurrency = $currencies->firstWhere('currency_code', $selectedCurrency);
-            $selectedCountry = $matchedCurrency?->country_code;
+        $countryOptionCode = null;
+        if ($selectedCurrency) {
+            $countryOptionCode = $currencies->firstWhere('currency_code', $selectedCurrency)?->currency_code;
+        }
+        if (!$countryOptionCode && $selectedCountry) {
+            $countryOptionCode = $currencies->firstWhere('country_code', $selectedCountry)?->currency_code;
         }
     @endphp
 
@@ -71,16 +75,40 @@
                                 @checked(old('schedule_order', $store->schedule_order))>
                         </label>
 
-                        <label class="flex items-center justify-between border rounded-lg px-4 py-3">
-                            <span class="font-semibold text-sm">Delivery</span>
-                            <input type="checkbox" name="delivery" value="1" class="accent-emerald-700"
-                                @checked(old('delivery', $store->delivery))>
+                        <label class="flex items-center justify-between gap-4 border rounded-lg px-4 py-3">
+                            <span>
+                                <span class="block font-semibold text-sm">Take Away</span>
+                                <span class="block text-xs text-gray-500 mt-1">Walk-in POS order collected from the store.</span>
+                            </span>
+                            <input type="checkbox" name="take_away" value="1" class="accent-emerald-700"
+                                @checked(old('take_away', $store->take_away ?? true))>
                         </label>
 
-                        <label class="flex items-center justify-between border rounded-lg px-4 py-3">
-                            <span class="font-semibold text-sm">Take Away</span>
-                            <input type="checkbox" name="take_away" value="1" class="accent-emerald-700"
-                                @checked(old('take_away', $store->take_away))>
+                        <label class="flex items-center justify-between gap-4 border rounded-lg px-4 py-3">
+                            <span>
+                                <span class="block font-semibold text-sm">Allow Home Delivery</span>
+                                <span class="block text-xs text-gray-500 mt-1">Show Home Delivery in POS and require customer delivery details.</span>
+                            </span>
+                            <input id="allowHomeDelivery" type="checkbox" name="allow_home_delivery" value="1" class="accent-emerald-700"
+                                @checked(old('allow_home_delivery', $config->allow_home_delivery ?? $store->delivery ?? false))>
+                        </label>
+
+                        <label class="flex items-center justify-between gap-4 border rounded-lg px-4 py-3">
+                            <span>
+                                <span class="block font-semibold text-sm">Allow Online / E-commerce Delivery</span>
+                                <span class="block text-xs text-gray-500 mt-1">Show E-commerce Delivery in POS and allow online order conversion.</span>
+                            </span>
+                            <input id="allowOnlineDelivery" type="checkbox" name="allow_online_delivery" value="1" class="accent-emerald-700"
+                                @checked(old('allow_online_delivery', $config->allow_online_delivery ?? false))>
+                        </label>
+
+                        <label class="flex items-center justify-between gap-4 border rounded-lg px-4 py-3">
+                            <span>
+                                <span class="block font-semibold text-sm">Use Own Delivery Men</span>
+                                <span class="block text-xs text-gray-500 mt-1">Allow cashier to assign an active delivery man from POS.</span>
+                            </span>
+                            <input id="selfDeliverySystem" type="checkbox" name="self_delivery_system" value="1" class="accent-emerald-700"
+                                @checked(old('self_delivery_system', $store->self_delivery_system ?? false))>
                         </label>
 
                         <label class="flex items-center justify-between border rounded-lg px-4 py-3">
@@ -97,6 +125,57 @@
                             <input type="checkbox" name="allow_negative_stock_sale" value="1" class="accent-emerald-700"
                                 @checked(old('allow_negative_stock_sale', $config->allow_negative_stock_sale ?? false))>
                         </label>
+
+                        <label class="flex items-center justify-between gap-4 border rounded-lg px-4 py-3 md:col-span-2">
+                            <span>
+                                <span class="block font-semibold text-sm">GRN (Goods Received Note)</span>
+                                <span class="block text-xs text-gray-500 mt-1">When active, a purchase does not change stock. Stock is added only after the GRN is completed, with batch number, lot number, production date and expiry date.</span>
+                            </span>
+                            <input type="checkbox" name="grn_enabled" value="1" class="accent-emerald-700"
+                                @checked(old('grn_enabled', $config->grn_enabled ?? false))>
+                        </label>
+                    </div>
+                </div>
+
+                @error('take_away')
+                    <div class="border border-red-200 bg-red-50 text-red-700 px-4 py-3 rounded-lg">{{ $message }}</div>
+                @enderror
+
+                {{-- Delivery Team --}}
+                <div class="bg-white border border-gray-200 rounded-xl shadow-sm">
+                    <div class="px-5 py-4 border-b border-gray-200 flex items-center justify-between gap-3">
+                        <div>
+                            <div class="font-bold">🚚 Delivery Men</div>
+                            <p class="text-sm text-gray-500 mt-1">Used for POS Home Delivery and Online / E-commerce Delivery.</p>
+                        </div>
+                        @if (\Illuminate\Support\Facades\Route::has('store-panel.delivery-men.index'))
+                            <a href="{{ route('store-panel.delivery-men.index') }}" class="h-10 px-4 rounded-lg bg-[#107980] text-white font-bold inline-flex items-center justify-center">Manage Delivery Men</a>
+                        @endif
+                    </div>
+                    <div class="p-5">
+                        <div class="grid grid-cols-2 md:grid-cols-4 gap-3 mb-4">
+                            <div class="border rounded-lg p-3"><div class="text-xs text-gray-500">Total Delivery Men</div><div class="text-xl font-extrabold">{{ (int) ($deliveryManCount ?? 0) }}</div></div>
+                            <div class="border rounded-lg p-3"><div class="text-xs text-gray-500">Active / Available</div><div class="text-xl font-extrabold text-emerald-700">{{ (int) ($activeDeliveryManCount ?? 0) }}</div></div>
+                        </div>
+                        @if (($deliveryMen ?? collect())->count())
+                            <div class="overflow-x-auto border rounded-lg">
+                                <table class="w-full text-sm">
+                                    <thead class="bg-gray-50"><tr><th class="text-left px-3 py-2">Name</th><th class="text-left px-3 py-2">Phone</th><th class="text-left px-3 py-2">Status</th><th class="text-right px-3 py-2">Current Orders</th></tr></thead>
+                                    <tbody class="divide-y">
+                                        @foreach ($deliveryMen as $dm)
+                                            <tr>
+                                                <td class="px-3 py-2 font-semibold">{{ trim(($dm->f_name ?? '') . ' ' . ($dm->l_name ?? '')) ?: ('Delivery Man #' . $dm->id) }}</td>
+                                                <td class="px-3 py-2">{{ $dm->phone ?: '-' }}</td>
+                                                <td class="px-3 py-2">{{ ($dm->status && $dm->active && $dm->application_status === 'approved') ? 'Available' : ucfirst((string) ($dm->application_status ?: 'inactive')) }}</td>
+                                                <td class="px-3 py-2 text-right font-mono">{{ (int) ($dm->current_orders ?? 0) }}</td>
+                                            </tr>
+                                        @endforeach
+                                    </tbody>
+                                </table>
+                            </div>
+                        @else
+                            <div class="border border-dashed rounded-lg p-5 text-sm text-gray-500 text-center">No delivery man added yet. Add delivery men before assigning delivery orders.</div>
+                        @endif
                     </div>
                 </div>
 
@@ -105,16 +184,16 @@
                     <div class="px-5 py-4 border-b border-gray-200">
                         <div class="font-bold">🎯 Default Loyalty Point Settings</div>
                         <p class="text-sm text-gray-500 mt-1">
-                            Product-specific coin is used first. When product coin is zero, the default rate below is used.
+                            Product-specific points are used first. When a product has no points, the default rate below is used.
                         </p>
                     </div>
 
-                    <div class="p-5 grid grid-cols-1 md:grid-cols-2 gap-5">
+                    <div class="p-5 grid grid-cols-1 md:grid-cols-3 gap-5">
                         <div class="border rounded-lg p-4 space-y-4">
                             <label class="flex items-center justify-between gap-4">
                                 <span>
                                     <span class="block font-semibold text-sm">Default Product Point Applicable</span>
-                                    <span class="block text-xs text-gray-500 mt-1">Apply only when the item's own coin/point is zero.</span>
+                                    <span class="block text-xs text-gray-500 mt-1">Apply only when the item's own point value is zero.</span>
                                 </span>
                                 <input id="defaultPointApplicable" type="checkbox" name="default_point_applicable" value="1"
                                     class="accent-emerald-700"
@@ -132,6 +211,58 @@
                                     <p class="mt-1 text-sm text-red-600">{{ $message }}</p>
                                 @enderror
                             </div>
+
+                            <div class="rounded-lg border border-amber-200 bg-amber-50 p-3">
+                                <div class="flex items-center justify-between gap-4">
+                                    <span>
+                                        <span class="block font-semibold text-sm">Allow Negative Reward Wallet</span>
+                                        <span class="block text-xs text-gray-500 mt-1">When off, customer rewards are limited by the store point wallet balance. When on, rewards may take the store point wallet below zero.</span>
+                                    </span>
+                                    <input type="checkbox" name="allow_negative_point_balance" value="1" class="accent-emerald-700"
+                                        @checked(old('allow_negative_point_balance', $config->allow_negative_point_balance ?? false))>
+                                </div>
+                                <div class="mt-3 text-xs font-semibold text-gray-700">Current reward wallet balance: <span class="font-mono">{{ number_format((float) ($store->coin ?? 0), 3) }}</span></div>
+                            </div>
+                        </div>
+
+                        <div class="border rounded-lg p-4 space-y-4">
+                            <label class="flex items-center justify-between gap-4">
+                                <span>
+                                    <span class="block font-semibold text-sm uppercase">POINT REDEEM</span>
+                                    <span class="block text-xs text-gray-500 mt-1">Allow this store's customers to use their loyalty points as payment in POS.</span>
+                                </span>
+                                <input id="pointRedeemEnabled" type="checkbox" name="point_redeem_enabled" value="1"
+                                    class="accent-emerald-700"
+                                    @checked(old('point_redeem_enabled', $config->point_redeem_enabled ?? true))>
+                            </label>
+
+                            <div>
+                                <label class="text-sm font-semibold">Redemption Value per Point (@storeCurrency())</label>
+                                <input id="pointValuePerPoint" name="point_value_per_point" type="number"
+                                    min="0.000001" step="0.000001"
+                                    value="{{ old('point_value_per_point', $config->point_value_per_point ?? $defaultPointValuePerPoint) }}"
+                                    class="mt-2 w-full h-11 border rounded-lg px-3"
+                                    placeholder="0.010000" required>
+                                <p class="text-xs text-gray-500 mt-1">Money value of one point. Example: 0.10 means 1 point = 0.10 and 10 points = 1.00.</p>
+                                @error('point_value_per_point')
+                                    <p class="mt-1 text-sm text-red-600">{{ $message }}</p>
+                                @enderror
+                            </div>
+
+                            <div>
+                                <label class="text-sm font-semibold">Minimum Redeem Points by Customer</label>
+                                <input id="minimumRedeemPoint" name="minimum_redeem_point" type="number"
+                                    min="0" step="0.001"
+                                    value="{{ old('minimum_redeem_point', $config->minimum_redeem_point ?? 0) }}"
+                                    class="mt-2 w-full h-11 border rounded-lg px-3"
+                                    placeholder="0.000">
+                                <p class="text-xs text-gray-500 mt-1">Minimum points a customer must redeem in one POS transaction. Set 0 for no minimum.</p>
+                                @error('minimum_redeem_point')
+                                    <p class="mt-1 text-sm text-red-600">{{ $message }}</p>
+                                @enderror
+                            </div>
+
+                            <p class="text-xs text-gray-500">This store-level option works only when Customer Loyalty Points are enabled in the Admin Panel.</p>
                         </div>
 
                         <div class="border rounded-lg p-4 space-y-4">
@@ -169,16 +300,16 @@
                     <div class="p-5 grid grid-cols-1 md:grid-cols-3 gap-4">
                         <div>
                             <label class="text-sm font-semibold">Store Category</label>
-                            <select name="store_category" class="mt-2 w-full h-11 border rounded-lg px-3">
+                            <select name="module_id" class="mt-2 w-full h-11 border rounded-lg px-3" data-no-search>
                                 <option value="">Select Store Category</option>
-                                <option value="grocery" @selected(old('store_category', $store->store_category) === 'grocery')>Grocery</option>
-                                <option value="pharmacy" @selected(old('store_category', $store->store_category) === 'pharmacy')>Pharmacy</option>
-                                <option value="food_gallery" @selected(old('store_category', $store->store_category) === 'food_gallery')>Food Gallery</option>
-                                <option value="fresh_sea_food" @selected(old('store_category', $store->store_category) === 'fresh_sea_food')>Fresh Fish & Sea Foods</option>
-                                <option value="parcel_delivery" @selected(old('store_category', $store->store_category) === 'parcel_delivery')>Parcel Delivery</option>
+                                @foreach ($modules as $moduleOption)
+                                    <option value="{{ $moduleOption->id }}" @selected($selectedModuleId === (int) $moduleOption->id)>
+                                        {{ $moduleOption->module_name }}
+                                    </option>
+                                @endforeach
                             </select>
 
-                            @error('store_category')
+                            @error('module_id')
                                 <p class="mt-1 text-sm text-red-600">{{ $message }}</p>
                             @enderror
                         </div>
@@ -192,10 +323,7 @@
                                     <option
                                         value="{{ $currency->country_code }}"
                                         data-currency-code="{{ $currency->currency_code }}"
-                                        @selected(
-                                            $selectedCountry === $currency->country_code ||
-                                            $selectedCurrency === $currency->currency_code
-                                        )
+                                        @selected($countryOptionCode === $currency->currency_code)
                                     >
                                         {{ $currency->country }} ({{ $currency->currency_code }})
                                     </option>
@@ -384,7 +512,7 @@
                                 $isOff = !$schedule;
                             @endphp
 
-                            <div class="py-4 grid grid-cols-1 md:grid-cols-5 gap-3 items-center">
+                            <div class="py-4 grid grid-cols-1 md:grid-cols-4 gap-3 items-center">
                                 <div class="font-semibold">{{ $dayName }} :</div>
 
                                 <label class="inline-flex items-center gap-2">
@@ -403,10 +531,6 @@
                                 <input type="time" name="schedules[{{ $dayNo }}][closing_time]"
                                     value="{{ old("schedules.$dayNo.closing_time", $schedule?->closing_time ? substr($schedule->closing_time, 0, 5) : '23:59') }}"
                                     class="h-11 border rounded-lg px-3">
-
-                                <button type="button" class="h-9 w-9 rounded bg-[#107980] text-white font-bold">
-                                    +
-                                </button>
                             </div>
                         @endforeach
                     </div>
@@ -423,8 +547,9 @@
             const selectedOption = this.options[this.selectedIndex];
             const currencyCode = selectedOption.getAttribute('data-currency-code');
 
-            if (currencyCode) {
+            if (currencyCode && currencySelect.value !== currencyCode) {
                 currencySelect.value = currencyCode;
+                currencySelect.dispatchEvent(new Event('sync'));
             }
         });
 
@@ -432,8 +557,9 @@
             const selectedOption = this.options[this.selectedIndex];
             const countryCode = selectedOption.getAttribute('data-country-code');
 
-            if (countryCode) {
+            if (countryCode && countrySelect.value !== countryCode) {
                 countrySelect.value = countryCode;
+                countrySelect.dispatchEvent(new Event('sync'));
             }
         });
 
@@ -457,5 +583,19 @@
         defaultPointApplicable?.addEventListener('change', syncPointInputs);
         courierPointApplicable?.addEventListener('change', syncPointInputs);
         syncPointInputs();
+
+        const allowHomeDelivery = document.getElementById('allowHomeDelivery');
+        const allowOnlineDelivery = document.getElementById('allowOnlineDelivery');
+        const selfDeliverySystem = document.getElementById('selfDeliverySystem');
+        function syncDeliverySettings() {
+            if (!selfDeliverySystem) return;
+            const enabled = !!(allowHomeDelivery?.checked || allowOnlineDelivery?.checked);
+            selfDeliverySystem.disabled = !enabled;
+            if (!enabled) selfDeliverySystem.checked = false;
+            selfDeliverySystem.closest('label')?.classList.toggle('opacity-50', !enabled);
+        }
+        allowHomeDelivery?.addEventListener('change', syncDeliverySettings);
+        allowOnlineDelivery?.addEventListener('change', syncDeliverySettings);
+        syncDeliverySettings();
 </script>
 @endsection

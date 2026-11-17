@@ -29,7 +29,7 @@ class CustomerPaymentController extends Controller
             ->when($request->integer('customer_id'),fn($q,$id)=>$q->where('customer_id',$id))
             ->when($request->filled('q'),function($q)use($request){$term=trim((string)$request->q);$q->where(fn($x)=>$x->where('payment_no','like',"%{$term}%")->orWhere('reference','like',"%{$term}%")->orWhere('transaction_no','like',"%{$term}%")->orWhereHas('customer',fn($c)=>$c->where('name','like',"%{$term}%")->orWhere('phone','like',"%{$term}%")));})
             ->orderByDesc('payment_date')->orderByDesc('id')->paginate(20)->withQueryString();
-        $customers=User::forCurrentStore()->orderBy('name')->get(['id','name','phone']);
+        $customers=User::forCurrentStore()->orderBy('name')->get(['id','name','f_name','l_name','code','phone']);
         return view('store-panel::payments.index',['kind'=>'customer','title'=>'Customer Payments','payments'=>$payments,'parties'=>$customers,'partyLabel'=>'Customer','partyField'=>'customer_id','rangeLabel'=>$label]);
     }
 
@@ -39,7 +39,7 @@ class CustomerPaymentController extends Controller
     private function form(?CustomerPayment $payment,int $partyId=0)
     {
         app(ChartOfAccountsService::class)->ensureDefaults();
-        $customers=User::forCurrentStore()->orderBy('name')->get(['id','name','phone','opening_balance']);
+        $customers=User::forCurrentStore()->orderBy('name')->get(['id','name','f_name','l_name','code','phone','opening_balance']);
         $accounts=Account::query()->paymentTransaction()->with('method:id,name,code,type')->orderByDesc('is_primary')->orderBy('name')->get(['id','name','code','account_no','provider','payment_method_id','type','is_primary']);
         $documents=$partyId?$this->customerDocuments($partyId,$payment?->id):collect();
         $payment?->load('allocations');

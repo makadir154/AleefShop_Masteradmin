@@ -344,6 +344,55 @@ class storeConfigHelper
         };
     }
 
+    public static function grnEnabled(): bool
+    {
+        $storeId = self::storeId();
+        if (! $storeId || ! \Illuminate\Support\Facades\Schema::hasTable('store_configs') || ! \Illuminate\Support\Facades\Schema::hasColumn('store_configs', 'grn_enabled')) {
+            return false;
+        }
+
+        return (bool) \Illuminate\Support\Facades\DB::table('store_configs')
+            ->where('store_id', $storeId)
+            ->value('grn_enabled');
+    }
+
+    /**
+     * Shared delivery infrastructure (delivery men, vehicles and POS delivery queue)
+     * is available to normal store modules when either Home Delivery or Online
+     * Delivery is enabled. The dedicated E-commerce module keeps delivery enabled
+     * by default.
+     */
+    public static function deliveryEnabled(): bool
+    {
+        if (self::moduleType() === 'ecommerce') {
+            return true;
+        }
+
+        $storeId = self::storeId();
+
+        if ($storeId && Schema::hasTable('store_configs')) {
+            $hasHome = Schema::hasColumn('store_configs', 'allow_home_delivery');
+            $hasOnline = Schema::hasColumn('store_configs', 'allow_online_delivery');
+
+            if ($hasHome || $hasOnline) {
+                $config = DB::table('store_configs')->where('store_id', $storeId)->first();
+
+                if ($config) {
+                    $homeEnabled = $hasHome && (bool) ($config->allow_home_delivery ?? false);
+                    $onlineEnabled = $hasOnline && (bool) ($config->allow_online_delivery ?? false);
+
+                    if ($homeEnabled || $onlineEnabled) {
+                        return true;
+                    }
+                }
+            }
+        }
+
+        // Backward compatibility with the original store-level Delivery switch.
+        $store = self::store();
+        return $store ? (bool) ($store->delivery ?? false) : false;
+    }
+
     public static function supports(string $feature): bool
     {
         $type = self::moduleType();

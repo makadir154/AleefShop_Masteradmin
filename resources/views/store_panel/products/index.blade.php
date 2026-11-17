@@ -101,6 +101,7 @@
                             <th class="px-4 py-3 font-bold min-w-[90px]">Unit</th>
                             <th class="px-4 py-3 font-bold min-w-[110px] text-right">Cost Price</th>
                             <th class="px-4 py-3 font-bold min-w-[120px] text-right">{{ \App\StorePanel\Helpers\storeConfigHelper::isB2b() ? 'B2B Price' : 'Retail Price' }}</th>
+                            <th class="px-4 py-3 font-bold min-w-[80px] text-right">Point</th>
                             <th class="px-4 py-3 font-bold min-w-[110px] text-right">Stock</th>
                             <th class="px-4 py-3 font-bold min-w-[150px]">Status / Flags</th>
                             <th class="px-4 py-3 font-bold min-w-[120px] text-right">Actions</th>
@@ -199,7 +200,7 @@
             function loadingRow() {
                 $("#productTbody").html(`
                     <tr>
-                        <td colspan="11" class="px-4 py-8 text-center text-gray-500">
+                        <td colspan="13" class="px-4 py-8 text-center text-gray-500">
                             Loading products...
                         </td>
                     </tr>
@@ -209,7 +210,7 @@
             function emptyRow() {
                 $("#productTbody").html(`
                     <tr>
-                        <td colspan="11" class="px-4 py-8 text-center text-gray-500">
+                        <td colspan="13" class="px-4 py-8 text-center text-gray-500">
                             No products found.
                         </td>
                     </tr>

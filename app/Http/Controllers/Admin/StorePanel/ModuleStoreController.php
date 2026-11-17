@@ -7,6 +7,7 @@ use App\Models\Module;
 use App\Models\StorePanel\Store;
 use App\StorePanel\Helpers\storeConfigHelper;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Config;
 
 class ModuleStoreController extends Controller
 {
@@ -32,9 +33,25 @@ class ModuleStoreController extends Controller
             ->orderBy('name')
             ->paginate(20);
 
-        session()->put('store_panel.module_id', (int) $module->id);
+        $this->rememberAdminModule($module);
 
         return view('admin-views.store-panel.stores', compact('module', 'stores'));
+    }
+
+    /**
+     * The top module switcher lands here. Persist the choice in the same
+     * session key the rest of the admin panel (including Store list) reads,
+     * otherwise the next page falls back to the first module, usually grocery.
+     */
+    private function rememberAdminModule(Module $module): void
+    {
+        $moduleId = (int) $module->id;
+
+        session()->put('current_module', $moduleId);
+        session()->put('current_module_id', $moduleId);
+        session()->put('store_panel.module_id', $moduleId);
+        Config::set('module.current_module_id', $moduleId);
+        Config::set('module.current_module_type', $module->module_type);
     }
 
     public function enter(Request $request, Module $module, Store $store)

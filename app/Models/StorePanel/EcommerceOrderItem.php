@@ -8,11 +8,35 @@ class EcommerceOrderItem extends Model
 {
     protected $table = 'order_details';
     protected $guarded = ['id'];
-    protected $casts = ['price' => 'decimal:2', 'discount_on_item' => 'decimal:2', 'quantity' => 'integer', 'tax_amount' => 'decimal:2'];
+    protected $casts = [
+        'price' => 'decimal:2',
+        'discount_on_item' => 'decimal:2',
+        'quantity' => 'decimal:3',
+        'tax_amount' => 'decimal:2',
+        'buy_price' => 'decimal:6',
+        'buy_total' => 'decimal:6',
+        'mfg_date' => 'date',
+        'expiry_date' => 'date',
+    ];
 
     public function order()
     {
         return $this->belongsTo(EcommerceOrder::class, 'order_id');
+    }
+
+    public function product()
+    {
+        return $this->belongsTo(Product::class, 'item_id');
+    }
+
+    public function variant()
+    {
+        return $this->belongsTo(ProductVariant::class, 'product_variant_id');
+    }
+
+    public function batch()
+    {
+        return $this->belongsTo(ProductBatch::class, 'product_batch_id');
     }
 
     private function snapshot(): array
@@ -31,9 +55,15 @@ class EcommerceOrderItem extends Model
         return (string) ($this->snapshot()['name'] ?? $this->snapshot()['product_name'] ?? ('Product #' . $this->item_id));
     }
 
+    public function getVariantNameAttribute(): ?string
+    {
+        $variation = is_array($this->variation) ? $this->variation : json_decode((string) $this->variation, true);
+        return $this->snapshot()['variant_name'] ?? ($variation['name'] ?? null) ?? $this->variant?->name;
+    }
+
     public function getSkuAttribute(): ?string
     {
-        return $this->snapshot()['sku'] ?? $this->snapshot()['product_code'] ?? null;
+        return $this->snapshot()['variant_sku'] ?? $this->snapshot()['sku'] ?? $this->snapshot()['product_code'] ?? null;
     }
 
     public function getQtyAttribute(): float

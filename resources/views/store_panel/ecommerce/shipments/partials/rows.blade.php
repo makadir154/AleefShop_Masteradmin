@@ -1,13 +1,15 @@
 @forelse($items as $s)
     @php
+        $displayStatus = \App\StorePanel\Services\EcommerceOrderWorkflowService::normalizeDeliveryStatus($s->delivery_status ?: $s->status);
         $badge = [
             'pending' => 'bg-gray-100 text-gray-700 border-gray-200',
+            'assigned' => 'bg-cyan-50 text-cyan-700 border-cyan-200',
             'ready' => 'bg-blue-50 text-blue-700 border-blue-200',
-            'shipped' => 'bg-amber-50 text-amber-700 border-amber-200',
+            'out_for_delivery' => 'bg-amber-50 text-amber-700 border-amber-200',
             'delivered' => 'bg-green-50 text-green-700 border-green-200',
             'failed' => 'bg-red-50 text-red-700 border-red-200',
             'returned' => 'bg-purple-50 text-purple-700 border-purple-200',
-        ][$s->status] ?? 'bg-gray-100 text-gray-700 border-gray-200';
+        ][$displayStatus] ?? 'bg-gray-100 text-gray-700 border-gray-200';
     @endphp
     <tr class="hover:bg-gray-50">
         <td class="px-4 py-3 font-mono font-bold">{{ $items->firstItem() + $loop->index }}</td>
@@ -39,7 +41,7 @@
 
         <td class="px-4 py-3">
             <span class="inline-flex items-center px-2.5 py-1 text-xs font-bold border rounded-full {{ $badge }}">
-                {{ ucfirst(str_replace('_', ' ', $s->status)) }}
+                {{ \App\StorePanel\Services\EcommerceOrderWorkflowService::deliveryLabel($displayStatus) }}
             </span>
             <div class="text-xs text-gray-500 mt-1">Order: {{ ucfirst($s->order_delivery_status ?? '-') }}</div>
         </td>
@@ -68,7 +70,7 @@
                     data-courier_name="{{ e($s->courier_name) }}"
                     data-tracking_no="{{ e($s->tracking_no) }}"
                     data-shipping_charge="{{ $s->shipping_charge }}"
-                    data-status="{{ $s->status }}"
+                    data-status="{{ $displayStatus }}"
                     data-shipped_date="{{ $s->shipped_date ? \Carbon\Carbon::parse($s->shipped_date)->format('Y-m-d') : '' }}"
                     data-delivered_date="{{ $s->delivered_date ? \Carbon\Carbon::parse($s->delivered_date)->format('Y-m-d') : '' }}"
                     data-note="{{ e($s->note) }}">✎</button>

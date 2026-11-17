@@ -31,7 +31,6 @@
         "matanyadaev/laravel-eloquent-spatial": "^4.8",
         "mercadopago/dx-php": "3.0.7",
         "mpdf/mpdf": "^8.2",
-        "paypal/paypal-checkout-sdk": "^1.0",
         "predis/predis": "^2.3",
         "rap2hpoutre/fast-excel": "^5.13",
         "razorpay/razorpay": "^2.8",

@@ -10,8 +10,12 @@
                     <p class="text-gray-500">{{ $adj->type }} • {{ $adj->adjustment_date->format('Y-m-d') }} • By
                         {{ $adj->user->name ?? '-' }}</p>
                 </div>
-                <a href="{{ route('store-panel.stock_adjustments.index') }}"
-                    class="h-10 px-4 border-2 border-gray-200 hover:bg-gray-50 inline-flex items-center">← Back</a>
+                <div class="flex gap-2">
+                    <a href="{{ route('store-panel.stock_adjustments.edit', $adj) }}"
+                        class="h-10 px-4 bg-green-900 text-white hover:bg-gray-800 inline-flex items-center">Edit</a>
+                    <a href="{{ route('store-panel.stock_adjustments.index') }}"
+                        class="h-10 px-4 border-2 border-gray-200 hover:bg-gray-50 inline-flex items-center">← Back</a>
+                </div>
             </div>
 
             <div class="bg-white border-2 border-gray-200 p-6">

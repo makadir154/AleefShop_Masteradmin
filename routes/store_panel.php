@@ -38,6 +38,7 @@ use App\Http\Controllers\StorePanel\ProductionReportController;
 use App\Http\Controllers\StorePanel\ProductQuickPriceController;
 use App\Http\Controllers\StorePanel\ProductUnitController;
 use App\Http\Controllers\StorePanel\ProfitReportController;
+use App\Http\Controllers\StorePanel\GrnController;
 use App\Http\Controllers\StorePanel\PurchaseController;
 use App\Http\Controllers\StorePanel\PurchasePosController;
 use App\Http\Controllers\StorePanel\PurchaseReportController;
@@ -73,9 +74,11 @@ use App\Http\Controllers\StorePanel\CourierPaymentController;
 use App\Http\Controllers\StorePanel\CourierServiceController;
 use App\Http\Controllers\StorePanel\CourierShipmentController;
 use App\Http\Controllers\StorePanel\EcommerceAdminController;
+use App\Http\Controllers\StorePanel\EcommerceOrderController;
 use App\Http\Controllers\StorePanel\EcommerceShipmentController;
 use App\Http\Controllers\StorePanel\ProductBundleController;
 use App\Http\Controllers\StorePanel\DeliveryManController;
+use App\Http\Controllers\StorePanel\SaleDeliveryController;
 use App\Http\Controllers\StorePanel\VehicleController;
 use App\Http\Controllers\StorePanel\VatSettingController;
 use App\Http\Controllers\StorePanel\EcommerceDeliveryAssignmentController;
@@ -171,6 +174,7 @@ Route::middleware(['store-panel.auth', 'store-panel.context', 'store-panel.modul
         Route::get('/fetch', [ProductController::class, 'fetch'])->name('fetch');
         Route::get('/create', [ProductController::class, 'create'])->name('create');
         Route::post('/', [ProductController::class, 'store'])->name('store');
+        Route::post('/video-chunk', [ProductController::class, 'uploadVideoChunk'])->name('video_chunk');
         Route::get('/{product}/edit', [ProductController::class, 'edit'])->name('edit');
         Route::get('/{product}/price-preview', [ProductController::class, 'pricePreview'])->name('price.preview');
         Route::post('/{product}/price-tiers', [ProductController::class, 'updatePriceTiers'])->name('price_tiers.update');
@@ -211,11 +215,26 @@ Route::middleware(['store-panel.auth', 'store-panel.context', 'store-panel.modul
 
 
 
+    Route::prefix('batch-expiry-products')->name('batch-expiry-products.')->middleware(CheckPermission::class . ':products.view')->group(function () {
+        Route::get('/', [GrnController::class, 'expiryProducts'])->name('index');
+        Route::get('/{product}', [GrnController::class, 'expiryProductDetails'])->name('show');
+    });
+
+    Route::prefix('grn')->name('grn.')->middleware(CheckPermission::class . ':purchases.view')->group(function () {
+        Route::get('/', [GrnController::class, 'index'])->name('index');
+        Route::get('/create', [GrnController::class, 'create'])->name('create');
+        Route::get('/expiry-products', [GrnController::class, 'expiryProducts'])->name('expiry-products');
+        Route::post('/', [GrnController::class, 'store'])->name('store');
+        Route::get('/{grn}/print', [GrnController::class, 'print'])->name('print');
+        Route::get('/{grn}', [GrnController::class, 'show'])->name('show');
+    });
+
     Route::prefix('purchases')->name('purchases.')->middleware(CheckPermission::class . ':purchases.view')->group(function () {
         Route::get('/', [PurchaseController::class, 'index'])->name('index');
         Route::get('/fetch', [PurchaseController::class, 'fetch'])->name('fetch');
         Route::get('/create', [PurchaseController::class, 'create'])->name('create');
         Route::post('/', [PurchaseController::class, 'store'])->name('store');
+        Route::get('/{purchase}', [PurchaseController::class, 'show'])->name('show');
         Route::get('/{purchase}/edit', [PurchaseController::class, 'edit'])->name('edit');
         Route::put('/{purchase}', [PurchaseController::class, 'update'])->name('update');
         Route::delete('/{purchase}', [PurchaseController::class, 'destroy'])->name('destroy');
@@ -533,12 +552,16 @@ Route::middleware(['store-panel.auth', 'store-panel.context', 'store-panel.modul
 
     Route::prefix('pos-return')->name('pos_return.')->middleware(CheckPermission::class . ':sale_returns.view')->group(function () {
         Route::get('/', [PosReturnController::class, 'screen'])->name('screen');
-        // invoice lookup
+        // invoice lookup / autocomplete
+        Route::get('/invoices/search', [PosReturnController::class, 'searchInvoices'])->name('invoices.search');
         Route::get('/invoice', [PosReturnController::class, 'findInvoice'])->name('invoice.find');
         // direct product search (no invoice)
         Route::get('/products/search', [PosReturnController::class, 'searchProducts'])->name('products.search');
+        Route::get('/customers/search', [PosReturnController::class, 'searchCustomers'])->name('customers.search');
         // save return
-        Route::post('/', [PosReturnController::class, 'store'])->name('store');
+        Route::post('/', [PosReturnController::class, 'store'])
+            ->middleware(CheckPermission::class . ':sale_returns.create,sale_returns.manage')
+            ->name('store');
         // thermal/print
         Route::get('/{sale_return}/print', [PosReturnController::class, 'print'])
             ->whereNumber('sale_return')
@@ -549,6 +572,9 @@ Route::middleware(['store-panel.auth', 'store-panel.context', 'store-panel.modul
         Route::get('/', [SaleReturnController::class, 'index'])->name('sale_returns.index');
         Route::get('/fetch', [SaleReturnController::class, 'fetch'])->name('sale_returns.fetch');
         Route::get('/{saleReturn}/print', [SaleReturnController::class, 'print'])->name('sale_returns.print');
+        Route::delete('/{saleReturn}/void', [SaleReturnController::class, 'void'])
+            ->middleware(CheckPermission::class . ':sale_returns.delete,sale_returns.manage')
+            ->name('sale_returns.void');
         Route::delete('/{saleReturn}', [SaleReturnController::class, 'destroy'])->name('sale_returns.destroy');
     });
 
@@ -601,8 +627,11 @@ Route::middleware(['store-panel.auth', 'store-panel.context', 'store-panel.modul
     Route::prefix('stock-adjustments')->name('stock_adjustments.')->middleware(CheckPermission::class . ':stock_adjustments.view')->group(function () {
         Route::get('/', [StockAdjustmentController::class, 'index'])->name('index');
         Route::get('/fetch', [StockAdjustmentController::class, 'fetch'])->name('fetch');
+        Route::get('/products/search', [StockAdjustmentController::class, 'searchProducts'])->name('products.search');
         Route::get('/create', [StockAdjustmentController::class, 'create'])->name('create');
         Route::post('/', [StockAdjustmentController::class, 'store'])->name('store');
+        Route::get('/{stock_adjustment}/edit', [StockAdjustmentController::class, 'edit'])->name('edit');
+        Route::put('/{stock_adjustment}', [StockAdjustmentController::class, 'update'])->name('update');
         Route::get('/{stock_adjustment}', [StockAdjustmentController::class, 'show'])->name('show');
         Route::delete('/{stock_adjustment}', [StockAdjustmentController::class, 'destroy'])->name('destroy');
     });
@@ -754,16 +783,17 @@ Route::middleware(['store-panel.auth', 'store-panel.context', 'store-panel.modul
         Route::get('/register/status', [POSController::class, 'registerStatus'])->name('register.status');
         Route::post('/register/open', [POSController::class, 'openRegister'])->name('register.open');
         Route::post('/register/close', [POSController::class, 'closeRegister'])->name('register.close');
-        Route::get('/suggest', [PharmacyPosController::class, 'suggest'])->name('suggest');
-        Route::post('/sale', [PharmacyPosController::class, 'store'])->name('store');
-        Route::get('/customers', [PharmacyPosController::class, 'customers'])->name('customers');
+        Route::get('/suggest', [POSController::class, 'searchProducts'])->name('suggest');
+        Route::post('/sale', [POSController::class, 'storeSale'])->name('store');
+        Route::get('/customers', [POSController::class, 'searchCustomers'])->name('customers');
         Route::post('/customers', [PharmacyPosController::class, 'storeCustomer'])->name('customers.store');
         Route::get('/accounts', [PharmacyPosController::class, 'accounts'])->name('accounts');
+        Route::get('/accounts/by-method/{method}', [POSController::class, 'accountsByMethod'])->name('accounts.by_method');
         Route::post('/hold', [PharmacyPosController::class, 'hold'])->name('hold');
         Route::get('/holds', [PharmacyPosController::class, 'holds'])->name('holds');
         Route::post('/hold/{id}/resume', [PharmacyPosController::class, 'resumeHold'])->name('hold.resume');
         Route::delete('/hold/{id}', [PharmacyPosController::class, 'deleteHold'])->name('hold.delete');
-        Route::get('/print/{id}', [PharmacyPosController::class, 'print'])->name('print');
+        Route::get('/print/{sale}', [POSController::class, 'receipt'])->name('print');
     });
 
     Route::prefix('courier')->name('courier.')->middleware(CheckPermission::class . ':courier.manage')->group(function () {
@@ -838,59 +868,68 @@ Route::middleware(['store-panel.auth', 'store-panel.context', 'store-panel.modul
 
 
 
-    Route::prefix('ecommerce')->name('ecommerce.')->middleware(CheckPermission::class . ':ecommerce.manage')->group(function () {
-        Route::get('/', [EcommerceAdminController::class, 'dashboard'])->name('dashboard');
+    Route::prefix('ecommerce')->name('ecommerce.')->group(function () {
+        Route::get('/', [EcommerceAdminController::class, 'dashboard'])->middleware(CheckPermission::class . ':ecommerce.view,ecommerce.manage')->name('dashboard');
 
-        Route::get('categories', [EcommerceAdminController::class, 'categories'])->name('categories.index');
-        Route::get('categories/fetch', [EcommerceAdminController::class, 'categoryFetch'])->name('categories.fetch');
+        Route::get('categories', [EcommerceAdminController::class, 'categories'])->middleware(CheckPermission::class . ':ecommerce.catalog.view,ecommerce.manage')->name('categories.index');
+        Route::get('categories/fetch', [EcommerceAdminController::class, 'categoryFetch'])->middleware(CheckPermission::class . ':ecommerce.catalog.view,ecommerce.manage')->name('categories.fetch');
 
-        Route::get('products', [EcommerceAdminController::class, 'products'])->name('products.index');
-        Route::get('products/fetch', [EcommerceAdminController::class, 'productFetch'])->name('products.fetch');
+        Route::get('products', [EcommerceAdminController::class, 'products'])->middleware(CheckPermission::class . ':ecommerce.catalog.view,ecommerce.manage')->name('products.index');
+        Route::get('products/fetch', [EcommerceAdminController::class, 'productFetch'])->middleware(CheckPermission::class . ':ecommerce.catalog.view,ecommerce.manage')->name('products.fetch');
 
         Route::get('customers', [EcommerceAdminController::class, 'customers'])
+            ->middleware(CheckPermission::class . ':ecommerce.customers.view,ecommerce.manage')
             ->middleware(\App\Http\Middleware\StorePanel\DisableCustomerManagement::class)
             ->name('customers.index');
         Route::get('customers/fetch', [EcommerceAdminController::class, 'customerFetch'])
+            ->middleware(CheckPermission::class . ':ecommerce.customers.view,ecommerce.manage')
             ->middleware(\App\Http\Middleware\StorePanel\DisableCustomerManagement::class)
             ->name('customers.fetch');
 
-        Route::get('orders', [EcommerceAdminController::class, 'orders'])->name('orders.index');
-        Route::get('orders/create', [EcommerceAdminController::class, 'orderCreate'])->name('orders.create');
-        Route::get('orders/fetch', [EcommerceAdminController::class, 'orderFetch'])->name('orders.fetch');
-        Route::get('orders/search-products', [EcommerceAdminController::class, 'productSearch'])->name('orders.search_products');
-        Route::get('orders/search-customers', [EcommerceAdminController::class, 'customerSearch'])->name('orders.search_customers');
-        Route::post('orders', [EcommerceAdminController::class, 'orderStore'])->name('orders.store');
+        Route::get('orders', [EcommerceOrderController::class, 'index'])->middleware(CheckPermission::class . ':ecommerce.orders.view,ecommerce.manage')->name('orders.index');
+        Route::get('orders/create', [EcommerceOrderController::class, 'create'])->middleware(CheckPermission::class . ':ecommerce.orders.create,ecommerce.manage')->name('orders.create');
+        Route::get('orders/fetch', [EcommerceOrderController::class, 'fetch'])->middleware(CheckPermission::class . ':ecommerce.orders.view,ecommerce.manage')->name('orders.fetch');
+        Route::get('orders/search-products', [EcommerceOrderController::class, 'productSearch'])->middleware(CheckPermission::class . ':ecommerce.orders.create,ecommerce.manage')->name('orders.search_products');
+        Route::get('orders/search-customers', [EcommerceOrderController::class, 'customerSearch'])->middleware(CheckPermission::class . ':ecommerce.orders.create,ecommerce.manage')->name('orders.search_customers');
+        Route::post('orders', [EcommerceOrderController::class, 'store'])->middleware(CheckPermission::class . ':ecommerce.orders.create,ecommerce.manage')->name('orders.store');
 
-        Route::get('orders/{order}', [EcommerceAdminController::class, 'orderShow'])->name('orders.show');
-        Route::get('orders/{order}/print', [EcommerceAdminController::class, 'orderPrint'])->name('orders.print');
-        Route::post('orders/{order}/status', [EcommerceAdminController::class, 'orderStatus'])->name('orders.status');
-        Route::post('orders/{order}/payment', [EcommerceAdminController::class, 'orderPayment'])->name('orders.payment');
-        Route::post('orders/{order}/assign-delivery-man', [EcommerceAdminController::class, 'assignDeliveryMan'])->name('orders.assign_delivery_man');
+        Route::get('orders/{order}', [EcommerceOrderController::class, 'show'])->middleware(CheckPermission::class . ':ecommerce.orders.view,ecommerce.manage')->name('orders.show');
+        Route::get('orders/{order}/print', [EcommerceOrderController::class, 'print'])->middleware(CheckPermission::class . ':ecommerce.orders.view,ecommerce.manage')->name('orders.print');
+        Route::post('orders/{order}/status', [EcommerceOrderController::class, 'status'])->middleware(CheckPermission::class . ':ecommerce.orders.status,ecommerce.manage')->name('orders.status');
+        Route::post('orders/{order}/note', [EcommerceOrderController::class, 'note'])->middleware(CheckPermission::class . ':ecommerce.orders.status,ecommerce.manage')->name('orders.note');
+        Route::post('orders/{order}/payment', [EcommerceOrderController::class, 'payment'])->middleware(CheckPermission::class . ':ecommerce.orders.payment,ecommerce.manage')->name('orders.payment');
+        Route::post('orders/{order}/assign-delivery-man', [EcommerceOrderController::class, 'assignDeliveryMan'])->middleware(CheckPermission::class . ':ecommerce.orders.delivery,ecommerce.manage')->name('orders.assign_delivery_man');
 
-        Route::get('delivery-assignments', [EcommerceDeliveryAssignmentController::class, 'index'])->name('delivery_assignments.index');
-        Route::get('delivery-assignments/fetch', [EcommerceDeliveryAssignmentController::class, 'fetch'])->name('delivery_assignments.fetch');
-        Route::get('delivery-assignments/delivery-men-search', [EcommerceDeliveryAssignmentController::class, 'deliveryMenSearch'])->name('delivery_assignments.delivery_men_search');
-        Route::post('delivery-assignments/{order}/assign', [EcommerceDeliveryAssignmentController::class, 'assign'])->name('delivery_assignments.assign');
+        Route::get('delivery-assignments', [EcommerceDeliveryAssignmentController::class, 'index'])->middleware(CheckPermission::class . ':ecommerce.orders.delivery,ecommerce.manage')->name('delivery_assignments.index');
+        Route::get('delivery-assignments/fetch', [EcommerceDeliveryAssignmentController::class, 'fetch'])->middleware(CheckPermission::class . ':ecommerce.orders.delivery,ecommerce.manage')->name('delivery_assignments.fetch');
+        Route::get('delivery-assignments/delivery-men-search', [EcommerceDeliveryAssignmentController::class, 'deliveryMenSearch'])->middleware(CheckPermission::class . ':ecommerce.orders.delivery,ecommerce.manage')->name('delivery_assignments.delivery_men_search');
+        Route::post('delivery-assignments/{order}/assign', [EcommerceDeliveryAssignmentController::class, 'assign'])->middleware(CheckPermission::class . ':ecommerce.orders.delivery,ecommerce.manage')->name('delivery_assignments.assign');
 
-        Route::get('coupons', [EcommerceAdminController::class, 'coupons'])->name('coupons.index');
-        Route::get('coupons/fetch', [EcommerceAdminController::class, 'couponFetch'])->name('coupons.fetch');
-        Route::post('coupons', [EcommerceAdminController::class, 'couponStore'])->name('coupons.store');
-        Route::put('coupons/{coupon}', [EcommerceAdminController::class, 'couponUpdate'])->name('coupons.update');
-        Route::delete('coupons/{coupon}', [EcommerceAdminController::class, 'couponDestroy'])->name('coupons.destroy');
+        Route::get('coupons', [EcommerceAdminController::class, 'coupons'])->middleware(CheckPermission::class . ':ecommerce.coupons.manage,ecommerce.manage')->name('coupons.index');
+        Route::get('coupons/fetch', [EcommerceAdminController::class, 'couponFetch'])->middleware(CheckPermission::class . ':ecommerce.coupons.manage,ecommerce.manage')->name('coupons.fetch');
+        Route::post('coupons', [EcommerceAdminController::class, 'couponStore'])->middleware(CheckPermission::class . ':ecommerce.coupons.manage,ecommerce.manage')->name('coupons.store');
+        Route::put('coupons/{coupon}', [EcommerceAdminController::class, 'couponUpdate'])->middleware(CheckPermission::class . ':ecommerce.coupons.manage,ecommerce.manage')->name('coupons.update');
+        Route::delete('coupons/{coupon}', [EcommerceAdminController::class, 'couponDestroy'])->middleware(CheckPermission::class . ':ecommerce.coupons.manage,ecommerce.manage')->name('coupons.destroy');
 
-        Route::get('banners', [EcommerceAdminController::class, 'banners'])->name('banners.index');
-        Route::get('banners/fetch', [EcommerceAdminController::class, 'bannerFetch'])->name('banners.fetch');
-        Route::post('banners', [EcommerceAdminController::class, 'bannerStore'])->name('banners.store');
-        Route::put('banners/{banner}', [EcommerceAdminController::class, 'bannerUpdate'])->name('banners.update');
-        Route::delete('banners/{banner}', [EcommerceAdminController::class, 'bannerDestroy'])->name('banners.destroy');
+        Route::get('banners', [EcommerceAdminController::class, 'banners'])->middleware(CheckPermission::class . ':ecommerce.banners.manage,ecommerce.manage')->name('banners.index');
+        Route::get('banners/fetch', [EcommerceAdminController::class, 'bannerFetch'])->middleware(CheckPermission::class . ':ecommerce.banners.manage,ecommerce.manage')->name('banners.fetch');
+        Route::post('banners', [EcommerceAdminController::class, 'bannerStore'])->middleware(CheckPermission::class . ':ecommerce.banners.manage,ecommerce.manage')->name('banners.store');
+        Route::put('banners/{banner}', [EcommerceAdminController::class, 'bannerUpdate'])->middleware(CheckPermission::class . ':ecommerce.banners.manage,ecommerce.manage')->name('banners.update');
+        Route::delete('banners/{banner}', [EcommerceAdminController::class, 'bannerDestroy'])->middleware(CheckPermission::class . ':ecommerce.banners.manage,ecommerce.manage')->name('banners.destroy');
 
-        Route::get('shipments', [EcommerceShipmentController::class, 'index'])->name('shipments.index');
-        Route::get('shipments/fetch', [EcommerceShipmentController::class, 'fetch'])->name('shipments.fetch');
-        Route::get('shipments/orders-search', [EcommerceShipmentController::class, 'orderSearch'])->name('shipments.orders_search');
-        Route::post('shipments', [EcommerceShipmentController::class, 'store'])->name('shipments.store');
-        Route::put('shipments/{shipment}', [EcommerceShipmentController::class, 'update'])->name('shipments.update');
-        Route::delete('shipments/{shipment}', [EcommerceShipmentController::class, 'destroy'])->name('shipments.destroy');
-        Route::get('shipments/{shipment}/print', [EcommerceShipmentController::class, 'print'])->name('shipments.print');
+        Route::get('shipments', [EcommerceShipmentController::class, 'index'])->middleware(CheckPermission::class . ':ecommerce.shipments.manage,ecommerce.manage')->name('shipments.index');
+        Route::get('shipments/fetch', [EcommerceShipmentController::class, 'fetch'])->middleware(CheckPermission::class . ':ecommerce.shipments.manage,ecommerce.manage')->name('shipments.fetch');
+        Route::get('shipments/orders-search', [EcommerceShipmentController::class, 'orderSearch'])->middleware(CheckPermission::class . ':ecommerce.shipments.manage,ecommerce.manage')->name('shipments.orders_search');
+        Route::post('shipments', [EcommerceShipmentController::class, 'store'])->middleware(CheckPermission::class . ':ecommerce.shipments.manage,ecommerce.manage')->name('shipments.store');
+        Route::put('shipments/{shipment}', [EcommerceShipmentController::class, 'update'])->middleware(CheckPermission::class . ':ecommerce.shipments.manage,ecommerce.manage')->name('shipments.update');
+        Route::delete('shipments/{shipment}', [EcommerceShipmentController::class, 'destroy'])->middleware(CheckPermission::class . ':ecommerce.shipments.manage,ecommerce.manage')->name('shipments.destroy');
+        Route::get('shipments/{shipment}/print', [EcommerceShipmentController::class, 'print'])->middleware(CheckPermission::class . ':ecommerce.shipments.manage,ecommerce.manage')->name('shipments.print');
+    });
+
+    Route::prefix('delivery-orders')->name('delivery-orders.')->middleware(CheckPermission::class . ':delivery.manage')->group(function () {
+        Route::get('/', [SaleDeliveryController::class, 'index'])->name('index');
+        Route::post('/{sale}/assign', [SaleDeliveryController::class, 'assign'])->name('assign');
+        Route::post('/{sale}/status', [SaleDeliveryController::class, 'updateStatus'])->name('status');
     });
 
     Route::prefix('delivery-men')->name('delivery-men.')->middleware(CheckPermission::class . ':delivery.manage')->group(function () {

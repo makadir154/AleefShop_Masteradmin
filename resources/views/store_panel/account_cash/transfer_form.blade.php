@@ -8,7 +8,7 @@
    <div class="sp-field"><label>From Bank Account</label><select name="from_account_id" class="searchable" data-placeholder="Search bank" required><option value="">Select bank</option>@foreach($accounts as $a)<option value="{{ $a->id }}" @selected((int)old('from_account_id',$debitRow->account_id??0)===(int)$a->id)>{{ $a->name }} ({{ number_format((float)($a->current_balance??0),2) }})</option>@endforeach</select></div>
    <div class="sp-field"><label>To Bank Account</label><select name="to_account_id" class="searchable" data-placeholder="Search bank" required><option value="">Select bank</option>@foreach($accounts as $a)<option value="{{ $a->id }}" @selected((int)old('to_account_id',$creditRow->account_id??0)===(int)$a->id)>{{ $a->name }}</option>@endforeach</select></div>
    <div class="sp-field"><label>Amount</label><input name="amount" type="number" min="0.01" step="0.01" value="{{ old('amount',$debitRow->amount??'') }}" required></div>
-   <div class="sp-field"><label>Date</label><input name="tx_date" type="date" value="{{ old('tx_date',isset($debitRow)&&$debitRow?->tx_date?->format('Y-m-d'):now()->format('Y-m-d')) }}" required></div>
+   <div class="sp-field"><label>Date</label><input name="tx_date" type="date" value="{{ old('tx_date',isset($debitRow)&&$debitRow?->tx_date?->format('Y-m-d')??now()->format('Y-m-d')) }}" required></div>
    <div class="sp-field"><label>Reference No.</label><input name="reference_no" value="{{ old('reference_no',$debitRow->reference_no??'') }}"></div>
    <div class="sp-field"><label>Remark</label><input name="remark" value="{{ old('remark',$debitRow->remark??'') }}"></div>
   </div>

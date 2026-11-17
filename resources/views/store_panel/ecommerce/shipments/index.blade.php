@@ -80,7 +80,7 @@
                                     <select id="status" class="w-full h-10 border-1 border-gray-200 px-3 focus:outline-none focus:border-gray-900">
                                         <option value="pending">Pending</option>
                                         <option value="ready">Ready</option>
-                                        <option value="shipped">Shipped</option>
+                                        <option value="out_for_delivery">Out for Delivery</option>
                                         <option value="delivered">Delivered</option>
                                         <option value="failed">Failed</option>
                                         <option value="returned">Returned</option>
@@ -89,20 +89,14 @@
                                 </div>
                             </div>
 
+                            <div class="border border-gray-200 bg-gray-50 p-3 text-xs text-gray-600">Shipment and delivered dates are set automatically from the workflow status.</div>
+
                             <div class="grid gap-3 sm:grid-cols-2">
-                                <div class="space-y-2">
-                                    <label class="text-sm font-medium">Shipped Date</label>
-                                    <input id="shipped_date" type="date"
-                                        class="w-full h-10 border-1 border-gray-200 px-3 focus:outline-none focus:border-gray-900">
-                                    <p class="text-sm text-red-600 hidden" data-err="shipped_date"></p>
-                                </div>
-                                <div class="space-y-2">
-                                    <label class="text-sm font-medium">Delivered Date</label>
-                                    <input id="delivered_date" type="date"
-                                        class="w-full h-10 border-1 border-gray-200 px-3 focus:outline-none focus:border-gray-900">
-                                    <p class="text-sm text-red-600 hidden" data-err="delivered_date"></p>
-                                </div>
+                                <div class="space-y-2"><label class="text-sm font-medium">COD Collection Account</label><select id="cod_account_id" class="w-full h-10 border border-gray-200 px-3"><option value="">Required only if Delivered has due</option>@foreach($paymentAccounts as $a)<option value="{{ $a->id }}">{{ $a->name }}</option>@endforeach</select></div>
+                                <div class="space-y-2"><label class="text-sm font-medium">Refund From Account</label><select id="refund_account_id" class="w-full h-10 border border-gray-200 px-3"><option value="">Original payment account / select if needed</option>@foreach($paymentAccounts as $a)<option value="{{ $a->id }}">{{ $a->name }}</option>@endforeach</select></div>
                             </div>
+                            <div class="space-y-2"><label class="text-sm font-medium">Status Reason</label><input id="status_reason" class="w-full h-10 border border-gray-200 px-3" placeholder="Required for Failed / Returned"></div>
+                            <div class="space-y-2"><label class="text-sm font-medium">Refund Reference</label><input id="refund_reference" class="w-full h-10 border border-gray-200 px-3" placeholder="Optional bank/mobile/reference no"></div>
 
                             <div class="space-y-2">
                                 <label class="text-sm font-medium">Note</label>
@@ -136,7 +130,7 @@
                                     <option value="">All Status</option>
                                     <option value="pending">Pending</option>
                                     <option value="ready">Ready</option>
-                                    <option value="shipped">Shipped</option>
+                                    <option value="out_for_delivery">Out for Delivery</option>
                                     <option value="delivered">Delivered</option>
                                     <option value="failed">Failed</option>
                                     <option value="returned">Returned</option>
@@ -257,9 +251,9 @@
                 $("#tracking_no").val("");
                 $("#shipping_charge").val("");
                 $("#status").val("pending");
-                $("#shipped_date").val("");
-                $("#delivered_date").val("");
                 $("#note").val("");
+                $("#cod_account_id,#refund_account_id").val("");
+                $("#status_reason,#refund_reference").val("");
                 $("#btnSave").text("+ Save Shipment");
             }
 
@@ -329,8 +323,11 @@
                     tracking_no: $("#tracking_no").val(),
                     shipping_charge: $("#shipping_charge").val(),
                     status: $("#status").val(),
-                    shipped_date: $("#shipped_date").val(),
-                    delivered_date: $("#delivered_date").val(),
+                    cod_account_id: $("#cod_account_id").val(),
+                    refund_account_id: $("#refund_account_id").val(),
+                    refund_reference: $("#refund_reference").val(),
+                    reason: $("#status_reason").val(),
+                    idempotency_key: 'shipment-' + ($("#ship_id").val() || $("#ecommerce_order_id").val()) + '-' + $("#status").val(),
                     note: $("#note").val(),
                 };
             }
@@ -387,8 +384,6 @@
                 $("#tracking_no").val($b.data("tracking_no"));
                 $("#shipping_charge").val($b.data("shipping_charge"));
                 $("#status").val($b.data("status"));
-                $("#shipped_date").val($b.data("shipped_date"));
-                $("#delivered_date").val($b.data("delivered_date"));
                 $("#note").val($b.data("note"));
                 $("#btnSave").text("Update Shipment");
                 toast("Edit mode enabled");

@@ -296,18 +296,23 @@ class SupplierController extends Controller
 
         $storeId = $this->storeId();
 
-        $fromDate = $request->get('from_date')
-            ? Carbon::parse($request->get('from_date'))->toDateString()
+        $validated = $request->validate([
+            'from_date' => ['nullable', 'date_format:Y-m-d'],
+            'to_date' => ['nullable', 'date_format:Y-m-d', 'after_or_equal:from_date'],
+            'page' => ['nullable', 'integer', 'min:1'],
+            'per_page' => ['nullable', 'integer', 'in:10,20,30,50,100'],
+        ]);
+
+        $fromDate = !empty($validated['from_date'])
+            ? Carbon::createFromFormat('Y-m-d', $validated['from_date'])->toDateString()
             : now()->startOfMonth()->toDateString();
 
-        $toDate = $request->get('to_date')
-            ? Carbon::parse($request->get('to_date'))->toDateString()
+        $toDate = !empty($validated['to_date'])
+            ? Carbon::createFromFormat('Y-m-d', $validated['to_date'])->toDateString()
             : now()->endOfDay()->toDateString();
 
-        $perPage = (int) $request->get('per_page', 20);
-        $perPage = in_array($perPage, [10, 20, 30, 50, 100], true) ? $perPage : 20;
-
-        $page = max((int) $request->get('page', 1), 1);
+        $perPage = (int) ($validated['per_page'] ?? 20);
+        $page = (int) ($validated['page'] ?? 1);
 
         $opening = $this->openingBeforeDate($supplier, $fromDate);
         $union = $this->ledgerUnionQuery((int) $supplier->id, $storeId);
@@ -318,7 +323,7 @@ class SupplierController extends Controller
             ->orderBy('t.tx_date')
             ->orderBy('t.sort_id');
 
-        $total = (clone $rangeQ)->count();
+        $total = (clone $rangeQ)->reorder()->count();
 
         $rows = (clone $rangeQ)->forPage($page, $perPage)->get();
 
@@ -328,6 +333,7 @@ class SupplierController extends Controller
             $first = $rows->first();
 
             $netBeforePage = (clone $rangeQ)
+                ->reorder()
                 ->where(function ($q) use ($first) {
                     $q->where('t.tx_date', '<', $first->tx_date)
                         ->orWhere(function ($w) use ($first) {
@@ -342,6 +348,7 @@ class SupplierController extends Controller
         }
 
         $sum = (clone $rangeQ)
+            ->reorder()
             ->selectRaw('COALESCE(SUM(t.debit),0) as total_debit, COALESCE(SUM(t.credit),0) as total_credit')
             ->first();
 

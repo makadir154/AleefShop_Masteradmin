@@ -1,657 +1,741 @@
 @php
     $shop = restaurant();
 
+    $items = $purchase->items ?? collect();
     $subtotal = (float) ($purchase->subtotal ?? 0);
     $discount = (float) ($purchase->discount ?? 0);
     $vat = (float) ($purchase->vat ?? 0);
     $shipping = (float) ($purchase->shipping_cost ?? 0);
     $other = (float) ($purchase->other_cost ?? 0);
-    $total = (float) ($purchase->total ?? 0);
-
-    $items = $purchase->items ?? collect();
+    $total = (float) ($purchase->effective_total ?? $purchase->total ?? 0);
+    $totalQty = $items->sum(fn ($item) => (float) ($item->qty ?? 0));
     $autoPrint = request()->boolean('autoprint');
+
+    $logoUrl = !empty($shop->logo_path)
+        ? \App\CentralLogics\Helpers::get_full_url('store', $shop->logo_path, 'public')
+        : null;
+
+    $status = strtolower((string) ($purchase->status ?? 'draft'));
+    $statusLabel = ucfirst(str_replace('_', ' ', $status));
+    $discountLabel = ($purchase->discount_type ?? 'fixed') === 'percent' && (float) ($purchase->discount_percent ?? 0) > 0
+        ? 'Discount (' . number_format((float) $purchase->discount_percent, 2) . '%)'
+        : 'Discount';
+    $vatLabel = ($purchase->vat_type ?? 'fixed') === 'percent' && (float) ($purchase->vat_percent ?? 0) > 0
+        ? 'VAT (' . number_format((float) $purchase->vat_percent, 2) . '%)'
+        : 'VAT';
 @endphp
 
 <!doctype html>
 <html lang="en">
-
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>Purchase Invoice - {{ $purchase->po_number }}</title>
+    <title>Purchase Invoice - {{ $purchase->po_number ?? 'Purchase' }}</title>
 
     <style>
-        * {
-            box-sizing: border-box;
+        :root {
+            --ink: #17212b;
+            --muted: #64748b;
+            --line: #dbe3ea;
+            --soft: #f4f7f9;
+            --soft-2: #f8fafc;
+            --brand: #0f766e;
+            --brand-dark: #115e59;
+            --brand-soft: #e8f4f2;
+            --paper: #ffffff;
         }
 
-        html,
-        body {
+        * { box-sizing: border-box; }
+
+        html, body {
             margin: 0;
             padding: 0;
-            background: #ffffff;
-            color: #111111;
-            font-family: Inter, "Segoe UI", Arial, Helvetica, sans-serif;
+            background: #eef2f5;
+            color: var(--ink);
+            font-family: Arial, "Segoe UI", sans-serif;
             font-size: 12px;
-            line-height: 1.35;
+            line-height: 1.45;
+            -webkit-print-color-adjust: exact;
+            print-color-adjust: exact;
+        }
+
+        .toolbar {
+            position: sticky;
+            top: 0;
+            z-index: 20;
+            display: flex;
+            justify-content: center;
+            gap: 10px;
+            padding: 12px;
+            background: rgba(248, 250, 252, .96);
+            border-bottom: 1px solid var(--line);
+        }
+
+        .toolbar button {
+            height: 38px;
+            padding: 0 17px;
+            border: 1px solid #cbd5e1;
+            border-radius: 6px;
+            background: #fff;
+            color: var(--ink);
+            font-size: 12px;
+            font-weight: 700;
+            cursor: pointer;
+        }
+
+        .toolbar .primary {
+            color: #fff;
+            background: var(--brand-dark);
+            border-color: var(--brand-dark);
         }
 
         .page {
             width: 210mm;
             min-height: 297mm;
-            margin: 0 auto;
-            padding: 10mm 11mm;
-            background: #ffffff;
-        }
-
-        .top-border {
-            border-top: 2px solid #111111;
-            margin-bottom: 10px;
+            margin: 18px auto;
+            padding: 13mm 13mm 11mm;
+            background: var(--paper);
+            box-shadow: 0 8px 30px rgba(15, 23, 42, .10);
         }
 
         .header {
             display: grid;
-            grid-template-columns: 1fr 245px;
-            gap: 20px;
-            padding-bottom: 10px;
-            border-bottom: 1px solid #111111;
+            grid-template-columns: minmax(0, 1fr) 255px;
+            gap: 22px;
+            align-items: center;
+            padding: 0 0 17px;
+            border-bottom: 3px solid var(--brand);
+        }
+
+        .brand {
+            display: flex;
+            align-items: center;
+            gap: 14px;
+            min-width: 0;
+        }
+
+        .brand-logo {
+            width: 66px;
+            height: 66px;
+            flex: 0 0 66px;
+            object-fit: contain;
+            padding: 5px;
+            border: 1px solid var(--line);
+            border-radius: 10px;
+            background: #fff;
+        }
+
+        .brand-mark {
+            width: 66px;
+            height: 66px;
+            flex: 0 0 66px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            border-radius: 10px;
+            color: #fff;
+            background: var(--brand);
+            font-size: 25px;
+            font-weight: 800;
+            letter-spacing: -1px;
         }
 
         .company-name {
-            font-size: 22px;
-            font-weight: 900;
+            margin: 0;
+            color: var(--ink);
+            font-size: 23px;
+            line-height: 1.15;
+            font-weight: 800;
+            letter-spacing: .15px;
             text-transform: uppercase;
-            letter-spacing: .3px;
-            margin-bottom: 4px;
+            overflow-wrap: anywhere;
         }
 
-        .company-info {
-            font-size: 11.5px;
-            color: #222222;
-            margin-bottom: 2px;
-        }
-
-        .invoice-box {
-            border: 1px solid #111111;
-            padding: 9px 10px;
-        }
-
-        .invoice-box-title {
-            font-size: 16px;
-            font-weight: 900;
-            text-align: center;
+        .company-tagline {
+            margin-top: 4px;
+            color: var(--brand-dark);
+            font-size: 10px;
+            font-weight: 700;
+            letter-spacing: 1.5px;
             text-transform: uppercase;
-            border-bottom: 1px solid #111111;
-            padding-bottom: 6px;
-            margin-bottom: 6px;
+        }
+
+        .company-contact {
+            margin-top: 7px;
+            color: var(--muted);
+            font-size: 10.5px;
+            line-height: 1.55;
+            overflow-wrap: anywhere;
+        }
+
+        .company-contact span { display: inline-block; margin-right: 12px; }
+
+        .invoice-card {
+            padding: 12px 14px;
+            border: 1px solid #cfe2df;
+            border-top: 4px solid var(--brand);
+            border-radius: 7px;
+            background: var(--brand-soft);
+        }
+
+        .invoice-label {
+            margin-bottom: 7px;
+            color: var(--brand-dark);
+            font-size: 14px;
+            font-weight: 800;
+            letter-spacing: 1.2px;
+            text-transform: uppercase;
+        }
+
+        .invoice-number {
+            margin-bottom: 9px;
+            color: var(--ink);
+            font-family: Consolas, "Courier New", monospace;
+            font-size: 14px;
+            font-weight: 800;
+            overflow-wrap: anywhere;
         }
 
         .meta-row {
             display: flex;
             justify-content: space-between;
-            gap: 8px;
+            gap: 12px;
             padding: 3px 0;
-            font-size: 11.5px;
+            border-top: 1px solid rgba(15, 118, 110, .12);
+            font-size: 10.5px;
         }
 
-        .meta-row span:first-child {
-            font-weight: 700;
-            color: #333333;
-        }
+        .meta-row span:first-child { color: var(--muted); }
+        .meta-row strong { text-align: right; font-weight: 700; }
 
-        .meta-row span:last-child {
+        .status {
+            display: inline-block;
+            padding: 3px 8px;
+            border: 1px solid #cbd5e1;
+            border-radius: 20px;
+            background: #fff;
+            color: #334155;
+            font-size: 9px;
             font-weight: 800;
-            text-align: right;
+            letter-spacing: .5px;
+            text-transform: uppercase;
         }
 
-        .main-title {
-            text-align: center;
-            font-size: 24px;
-            font-weight: 900;
+        .status.received { color: #166534; border-color: #bbf7d0; background: #f0fdf4; }
+        .status.ordered { color: #1d4ed8; border-color: #bfdbfe; background: #eff6ff; }
+        .status.cancelled { color: #b91c1c; border-color: #fecaca; background: #fef2f2; }
+        .status.draft, .status.pending { color: #92400e; border-color: #fde68a; background: #fffbeb; }
+
+        .document-heading {
+            display: flex;
+            justify-content: space-between;
+            align-items: end;
+            gap: 12px;
+            margin: 18px 0 11px;
+        }
+
+        .document-heading h2 {
+            margin: 0;
+            color: var(--ink);
+            font-size: 16px;
+            font-weight: 800;
+            letter-spacing: .8px;
             text-transform: uppercase;
+        }
+
+        .document-heading p {
+            margin: 3px 0 0;
+            color: var(--muted);
+            font-size: 10px;
+        }
+
+        .copy-label {
+            color: var(--muted);
+            font-size: 9px;
+            font-weight: 700;
             letter-spacing: 1px;
-            margin: 15px 0 12px;
+            text-transform: uppercase;
         }
 
         .details-grid {
             display: grid;
             grid-template-columns: 1fr 1fr;
-            gap: 10px;
-            margin-bottom: 12px;
+            gap: 12px;
+            margin-bottom: 15px;
         }
 
-        .box {
-            border: 1px solid #111111;
-            min-height: 92px;
+        .info-card {
+            overflow: hidden;
+            border: 1px solid var(--line);
+            border-radius: 6px;
+            background: #fff;
+            break-inside: avoid;
         }
 
-        .box-title {
-            font-size: 11px;
-            font-weight: 900;
+        .info-card-title {
+            padding: 8px 11px;
+            border-bottom: 1px solid var(--line);
+            background: var(--soft-2);
+            color: #334155;
+            font-size: 9px;
+            font-weight: 800;
+            letter-spacing: .9px;
             text-transform: uppercase;
-            letter-spacing: .4px;
-            padding: 6px 8px;
-            border-bottom: 1px solid #111111;
-            background: #ffffff;
         }
 
-        .box-body {
-            padding: 8px;
-        }
+        .info-card-body { padding: 10px 11px; }
 
-        .supplier-name {
+        .party-name {
+            margin-bottom: 5px;
+            color: var(--ink);
             font-size: 13px;
-            font-weight: 900;
-            margin-bottom: 4px;
+            font-weight: 800;
         }
 
-        .muted {
-            color: #333333;
-            font-size: 11.5px;
-            margin-bottom: 2px;
+        .party-line {
+            margin-top: 3px;
+            color: #475569;
+            font-size: 10.5px;
+            overflow-wrap: anywhere;
         }
 
-        .info-table {
-            width: 100%;
-            border-collapse: collapse;
+        .detail-list {
+            display: grid;
+            grid-template-columns: 105px minmax(0, 1fr);
+            gap: 5px 8px;
+            font-size: 10.5px;
         }
 
-        .info-table td {
-            padding: 3px 0;
-            vertical-align: top;
-            font-size: 11.5px;
-        }
+        .detail-list .label { color: var(--muted); }
+        .detail-list .value { color: var(--ink); font-weight: 700; overflow-wrap: anywhere; }
 
-        .info-table td:first-child {
-            width: 110px;
-            font-weight: 700;
-            color: #333333;
-        }
-
-        .info-table td:nth-child(2) {
-            width: 8px;
-            text-align: center;
-        }
-
-        .info-table td:last-child {
-            font-weight: 700;
-            color: #111111;
+        .items-wrap {
+            margin-top: 14px;
+            border: 1px solid var(--line);
+            border-radius: 6px;
+            overflow: hidden;
         }
 
         table.items {
             width: 100%;
             border-collapse: collapse;
             table-layout: fixed;
-            margin-top: 8px;
         }
 
-        .items th,
-        .items td {
-            border: 1px solid #111111;
-            padding: 6px 6px;
-            vertical-align: top;
-        }
+        .items thead { display: table-header-group; }
 
         .items th {
-            background: #ffffff;
-            color: #111111;
-            font-size: 10.5px;
-            font-weight: 900;
+            padding: 9px 7px;
+            border-right: 1px solid rgba(255,255,255,.16);
+            background: #1f3b45;
+            color: #fff;
+            font-size: 9px;
+            font-weight: 800;
+            letter-spacing: .55px;
+            text-align: left;
             text-transform: uppercase;
-            text-align: center;
         }
+
+        .items th:last-child { border-right: 0; }
 
         .items td {
-            font-size: 11.5px;
-        }
-
-        .center {
-            text-align: center;
-        }
-
-        .right {
-            text-align: right;
-        }
-
-        .product-name {
-            font-weight: 800;
-            margin-bottom: 2px;
-        }
-
-        .product-code {
+            padding: 9px 7px;
+            border-top: 1px solid var(--line);
+            color: #334155;
             font-size: 10.5px;
-            color: #333333;
+            vertical-align: top;
+            overflow-wrap: anywhere;
         }
 
-        .after-table {
-            display: grid;
-            grid-template-columns: 1fr 310px;
-            gap: 12px;
-            align-items: start;
-            margin-top: 12px;
+        .items tbody tr:nth-child(even) { background: #f8fafc; }
+        .items tbody tr { break-inside: avoid; page-break-inside: avoid; }
+
+        .product-title {
+            color: var(--ink);
+            font-size: 10.8px;
+            font-weight: 800;
         }
 
-        .remarks {
-            border: 1px solid #111111;
-            min-height: 102px;
-        }
-
-        .remarks-body {
-            padding: 8px;
-            font-size: 11.5px;
-            color: #222222;
-            min-height: 70px;
-        }
-
-        .totals {
-            border: 1px solid #111111;
-        }
-
-        .total-row,
-        .grand-row {
-            display: grid;
-            grid-template-columns: 1fr 120px;
-            border-bottom: 1px solid #111111;
-        }
-
-        .total-row:last-child {
-            border-bottom: 0;
-        }
-
-        .total-row span,
-        .grand-row span {
-            padding: 6px 8px;
-            font-size: 11.8px;
-        }
-
-        .total-row span:first-child,
-        .grand-row span:first-child {
-            border-right: 1px solid #111111;
+        .variant-line {
+            display: inline-block;
+            margin-top: 3px;
+            padding: 2px 6px;
+            border-radius: 3px;
+            background: var(--brand-soft);
+            color: var(--brand-dark);
+            font-size: 9px;
             font-weight: 700;
         }
 
-        .total-row span:last-child,
-        .grand-row span:last-child {
-            text-align: right;
-            font-weight: 800;
+        .product-meta {
+            margin-top: 4px;
+            color: var(--muted);
+            font-size: 9px;
+            line-height: 1.45;
         }
 
-        .grand-row {
-            border-top: 1px solid #111111;
-            border-bottom: 0;
-        }
+        .center { text-align: center !important; }
+        .right { text-align: right !important; }
+        .nowrap { white-space: nowrap; }
 
-        .grand-row span {
-            font-size: 14px;
-            font-weight: 900;
-            text-transform: uppercase;
-        }
-
-        .amount-words {
-            margin-top: 10px;
-            border: 1px solid #111111;
+        .bottom-grid {
             display: grid;
-            grid-template-columns: 130px 1fr;
+            grid-template-columns: minmax(0, 1fr) 285px;
+            gap: 14px;
+            align-items: start;
+            margin-top: 15px;
         }
 
-        .amount-words div {
-            padding: 7px 8px;
-            font-size: 11.5px;
+        .notes-card {
+            min-height: 105px;
+            border: 1px solid var(--line);
+            border-radius: 6px;
+            overflow: hidden;
+            break-inside: avoid;
         }
 
-        .amount-words div:first-child {
-            font-weight: 900;
+        .notes-body {
+            min-height: 75px;
+            padding: 10px 11px;
+            color: #475569;
+            font-size: 10.5px;
+            white-space: pre-line;
+            overflow-wrap: anywhere;
+        }
+
+        .totals-card {
+            border: 1px solid var(--line);
+            border-radius: 6px;
+            overflow: hidden;
+            break-inside: avoid;
+        }
+
+        .total-row {
+            display: flex;
+            justify-content: space-between;
+            gap: 12px;
+            padding: 7px 10px;
+            border-bottom: 1px solid var(--line);
+            color: #475569;
+            font-size: 10.5px;
+        }
+
+        .total-row strong { color: var(--ink); font-weight: 700; text-align: right; }
+        .total-row.discount strong { color: #b91c1c; }
+
+        .grand-total {
+            display: flex;
+            justify-content: space-between;
+            gap: 12px;
+            padding: 12px 10px;
+            background: var(--brand);
+            color: #fff;
+            font-size: 12px;
+            font-weight: 800;
             text-transform: uppercase;
-            border-right: 1px solid #111111;
+        }
+
+        .grand-total strong {
+            font-size: 15px;
+            font-weight: 900;
+            white-space: nowrap;
+        }
+
+        .signature-grid {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 18px;
+            margin-top: 48px;
+            break-inside: avoid;
         }
 
         .signature {
-            display: grid;
-            grid-template-columns: repeat(4, 1fr);
-            gap: 16px;
-            margin-top: 38px;
-        }
-
-        .sig-box {
-            text-align: center;
             padding-top: 7px;
-            border-top: 1px solid #111111;
-            font-size: 11.5px;
+            border-top: 1px solid #94a3b8;
+            color: #475569;
+            font-size: 9.5px;
             font-weight: 700;
+            text-align: center;
         }
 
         .footer {
-            margin-top: 18px;
-            padding-top: 8px;
-            border-top: 1px solid #111111;
             display: flex;
             justify-content: space-between;
-            gap: 10px;
-            font-size: 10.5px;
-            color: #333333;
+            gap: 12px;
+            margin-top: 18px;
+            padding-top: 9px;
+            border-top: 1px solid var(--line);
+            color: var(--muted);
+            font-size: 9px;
         }
 
-        .status {
-            display: inline-block;
-            font-weight: 900;
-            text-transform: uppercase;
-        }
+        .footer strong { color: #334155; }
 
-        .preview-toolbar {
-            position: sticky;
-            top: 0;
-            z-index: 50;
-            display: flex;
-            justify-content: center;
-            gap: 10px;
-            padding: 10px;
-            background: #f3f4f6;
-            border-bottom: 1px solid #d1d5db;
-        }
-
-        .preview-toolbar button {
-            border: 1px solid #111827;
-            background: #ffffff;
-            color: #111827;
-            border-radius: 5px;
-            padding: 8px 16px;
-            font-size: 13px;
-            font-weight: 700;
-            cursor: pointer;
-        }
-
-        .preview-toolbar button.primary {
-            background: #111827;
-            color: #ffffff;
-        }
+        @page { size: A4; margin: 10mm; }
 
         @media print {
-            @page {
-                size: A4;
-                margin: 0;
-            }
-
-            html,
-            body {
-                background: #ffffff;
-            }
-
-            .preview-toolbar {
-                display: none !important;
-            }
-
+            html, body { background: #fff; }
+            .toolbar { display: none !important; }
             .page {
-                width: 210mm;
-                min-height: 297mm;
+                width: auto;
+                min-height: 0;
                 margin: 0;
-                padding: 10mm 11mm;
+                padding: 0;
+                box-shadow: none;
             }
+            .header, .details-grid, .bottom-grid, .signature-grid { break-inside: avoid; }
+            .items-wrap { overflow: visible; }
+            .items th { background: #1f3b45 !important; color: #fff !important; }
+            .grand-total { background: var(--brand) !important; color: #fff !important; }
+        }
+
+        @media screen and (max-width: 850px) {
+            .page { width: 100%; min-height: 0; margin: 0; padding: 18px; }
+            .header { grid-template-columns: 1fr; }
+            .invoice-card { max-width: none; }
+            .details-grid, .bottom-grid { grid-template-columns: 1fr; }
+            .items-wrap { overflow-x: auto; }
+            table.items { min-width: 650px; }
+            .signature-grid { grid-template-columns: repeat(2, 1fr); }
         }
     </style>
 </head>
 
 <body>
     @unless ($autoPrint)
-        <div class="preview-toolbar">
+        <div class="toolbar">
             <button type="button" class="primary" onclick="window.print()">Print / Save as PDF</button>
             <button type="button" onclick="window.close()">Close</button>
         </div>
     @endunless
 
-    <div class="page">
-        <div class="top-border"></div>
-
-        {{-- HEADER --}}
-        <div class="header">
-            <div>
-                <div class="company-name">{{ $shop->name ?? 'My Shop' }}</div>
-
-                @if (!empty($shop->address))
-                    <div class="company-info">{{ $shop->address }}</div>
+    <main class="page">
+        <header class="header">
+            <div class="brand">
+                @if ($logoUrl)
+                    <img class="brand-logo" src="{{ $logoUrl }}" alt="{{ $shop->name ?? 'Company' }} logo">
+                @else
+                    <div class="brand-mark">{{ \Illuminate\Support\Str::upper(\Illuminate\Support\Str::substr($shop->name ?? 'S', 0, 1)) }}</div>
                 @endif
 
-                @if (!empty($shop->mobile))
-                    <div class="company-info">Phone: {{ $shop->mobile }}</div>
-                @endif
-
-                @if (!empty($shop->email))
-                    <div class="company-info">Email: {{ $shop->email }}</div>
-                @endif
+                <div>
+                    <h1 class="company-name">{{ $shop->name ?? config('app.name') }}</h1>
+                    <div class="company-tagline">Business Purchase Management</div>
+                    <div class="company-contact">
+                        @if (!empty($shop->address))
+                            <span>{{ $shop->address }}</span>
+                        @endif
+                        @if (!empty($shop->mobile ?? $shop->phone))
+                            <span>Phone: {{ $shop->mobile ?? $shop->phone }}</span>
+                        @endif
+                        @if (!empty($shop->email))
+                            <span>Email: {{ $shop->email }}</span>
+                        @endif
+                    </div>
+                </div>
             </div>
 
-            <div class="invoice-box">
-                <div class="invoice-box-title">Purchase Invoice</div>
-
+            <section class="invoice-card">
+                <div class="invoice-label">Purchase Invoice</div>
+                <div class="invoice-number">{{ $purchase->po_number ?? '—' }}</div>
                 <div class="meta-row">
-                    <span>PO No</span>
-                    <span>{{ $purchase->po_number ?? '—' }}</span>
+                    <span>Purchase Date</span>
+                    <strong>{{ optional($purchase->purchase_date)->format('d M Y') ?? '—' }}</strong>
                 </div>
-
-                <div class="meta-row">
-                    <span>Date</span>
-                    <span>{{ optional($purchase->purchase_date)->format('Y-m-d') ?? '—' }}</span>
-                </div>
-
                 <div class="meta-row">
                     <span>Status</span>
-                    <span class="status">{{ $purchase->status ?? '—' }}</span>
+                    <strong><span class="status {{ $status }}">{{ $statusLabel }}</span></strong>
                 </div>
-
-                @if (!empty($purchase->received_at))
+                @if ($purchase->received_at)
                     <div class="meta-row">
-                        <span>Received</span>
-                        <span>{{ \Carbon\Carbon::parse($purchase->received_at)->format('Y-m-d') }}</span>
+                        <span>Received On</span>
+                        <strong>{{ \Illuminate\Support\Carbon::parse($purchase->received_at)->format('d M Y') }}</strong>
                     </div>
                 @endif
+            </section>
+        </header>
+
+        <div class="document-heading">
+            <div>
+                <h2>Purchase Details</h2>
+                <p>Official record of goods and costs purchased from the supplier.</p>
             </div>
+            <div class="copy-label">Purchase Document</div>
         </div>
 
-        <div class="main-title">Purchase Invoice</div>
-
-        {{-- DETAILS --}}
-        <div class="details-grid">
-            <div class="box">
-                <div class="box-title">Supplier Details</div>
-                <div class="box-body">
-                    <div class="supplier-name">{{ $purchase->supplier->name ?? '—' }}</div>
-
-                    @if (!empty($purchase->supplier->code))
-                        <div class="muted">Code: {{ $purchase->supplier->code }}</div>
+        <section class="details-grid">
+            <div class="info-card">
+                <div class="info-card-title">Supplier Information</div>
+                <div class="info-card-body">
+                    <div class="party-name">{{ $purchase->supplier?->name ?? 'Supplier not specified' }}</div>
+                    @if ($purchase->supplier?->code)
+                        <div class="party-line">Supplier Code: {{ $purchase->supplier->code }}</div>
                     @endif
-
-                    @if (!empty($purchase->supplier->phone))
-                        <div class="muted">Phone: {{ $purchase->supplier->phone }}</div>
+                    @if ($purchase->supplier?->phone)
+                        <div class="party-line">Phone: {{ $purchase->supplier->phone }}</div>
                     @endif
-
-                    @if (!empty($purchase->supplier->email))
-                        <div class="muted">Email: {{ $purchase->supplier->email }}</div>
+                    @if ($purchase->supplier?->email)
+                        <div class="party-line">Email: {{ $purchase->supplier->email }}</div>
                     @endif
-
-                    @if (!empty($purchase->supplier->address))
-                        <div class="muted">Address: {{ $purchase->supplier->address }}</div>
+                    @if ($purchase->supplier?->address)
+                        <div class="party-line">Address: {{ $purchase->supplier->address }}</div>
                     @endif
                 </div>
             </div>
 
-            <div class="box">
-                <div class="box-title">Invoice Details</div>
-                <div class="box-body">
-                    <table class="info-table">
-                        <tr>
-                            <td>Created</td>
-                            <td>:</td>
-                            <td>{{ optional($purchase->created_at)->format('Y-m-d H:i') ?? '—' }}</td>
-                        </tr>
+            <div class="info-card">
+                <div class="info-card-title">Purchase Information</div>
+                <div class="info-card-body">
+                    <div class="detail-list">
+                        <div class="label">PO Number</div>
+                        <div class="value">{{ $purchase->po_number ?? '—' }}</div>
 
-                        <tr>
-                            <td>Total Items</td>
-                            <td>:</td>
-                            <td>{{ $items->count() }}</td>
-                        </tr>
+                        <div class="label">Warehouse</div>
+                        <div class="value">{{ $purchase->warehouse?->name ?? '—' }}</div>
 
-                        <tr>
-                            <td>Printed</td>
-                            <td>:</td>
-                            <td>{{ now()->format('Y-m-d H:i') }}</td>
-                        </tr>
+                        <div class="label">Reference</div>
+                        <div class="value">{{ $purchase->reference_no ?: '—' }}</div>
 
-                        @if (!empty($purchase->reference_no))
-                            <tr>
-                                <td>Reference</td>
-                                <td>:</td>
-                                <td>{{ $purchase->reference_no }}</td>
-                            </tr>
-                        @endif
-                    </table>
+                        <div class="label">Created At</div>
+                        <div class="value">{{ optional($purchase->created_at)->format('d M Y, h:i A') ?? '—' }}</div>
+
+                        <div class="label">Prepared By</div>
+                        <div class="value">{{ $purchase->user?->name ?? '—' }}</div>
+                    </div>
                 </div>
             </div>
-        </div>
+        </section>
 
-        {{-- ITEMS --}}
-        <table class="items">
-            <thead>
-                <tr>
-                    <th style="width: 36px;">SL</th>
-                    <th>Product Description</th>
-                    <th style="width: 70px;">Unit</th>
-                    <th style="width: 90px;">Unit Cost</th>
-                    <th style="width: 80px;">Qty</th>
-                    <th style="width: 105px;">Amount</th>
-                </tr>
-            </thead>
-
-            <tbody>
-                @forelse ($items as $i => $it)
+        <section class="items-wrap">
+            <table class="items">
+                <colgroup>
+                    <col style="width: 34px">
+                    <col>
+                    <col style="width: 58px">
+                    <col style="width: 76px">
+                    <col style="width: 88px">
+                    <col style="width: 98px">
+                </colgroup>
+                <thead>
                     <tr>
-                        <td class="center">{{ $i + 1 }}</td>
-
-                        <td>
-                            <div class="product-name">{{ $it->product->name ?? '—' }}</div>
-
-                            @if (!empty($it->product->sku) || !empty($it->product->barcode) || !empty($it->product->product_code))
-                                <div class="product-code">
-                                    @if (!empty($it->product->sku))
-                                        SKU: {{ $it->product->sku }}
-                                    @endif
-
-                                    @if (!empty($it->product->barcode))
-                                        | Barcode: {{ $it->product->barcode }}
-                                    @endif
-
-                                    @if (!empty($it->product->product_code))
-                                        | Code: {{ $it->product->product_code }}
-                                    @endif
+                        <th class="center">SL</th>
+                        <th>Product / Variation</th>
+                        <th class="center">Unit</th>
+                        <th class="right">Qty</th>
+                        <th class="right">Unit Cost</th>
+                        <th class="right">Line Total</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @forelse ($items as $i => $it)
+                        @php
+                            $product = $it->product;
+                            $variant = $it->variant;
+                            $sku = $variant?->sku ?: $product?->sku;
+                            $barcode = $variant?->barcode ?: $product?->barcode;
+                            $unitName = $it->unit?->short_name ?: ($it->unit?->unit ?: ($it->unit?->name ?? '—'));
+                        @endphp
+                        <tr>
+                            <td class="center">{{ $i + 1 }}</td>
+                            <td>
+                                <div class="product-title">{{ $product?->name ?? '—' }}</div>
+                                @if ($variant?->name)
+                                    <div class="variant-line">{{ $variant->name }}</div>
+                                @endif
+                                <div class="product-meta">
+                                    @if ($sku) SKU: {{ $sku }} @endif
+                                    @if ($barcode) {{ $sku ? ' • ' : '' }}Barcode: {{ $barcode }} @endif
+                                    @if ($product?->product_code) • Code: {{ $product->product_code }} @endif
                                 </div>
-                            @endif
-                        </td>
+                            </td>
+                            <td class="center">{{ $unitName }}</td>
+                            <td class="right nowrap">{{ number_format((float) ($it->qty ?? 0), 3) }}</td>
+                            <td class="right nowrap">@storeCurrency(){{ number_format((float) ($it->unit_cost ?? 0), 2) }}</td>
+                            <td class="right nowrap">@storeCurrency(){{ number_format((float) ($it->line_total ?? 0), 2) }}</td>
+                        </tr>
+                    @empty
+                        <tr>
+                            <td colspan="6" class="center">No purchase items found.</td>
+                        </tr>
+                    @endforelse
+                </tbody>
+            </table>
+        </section>
 
-                        <td class="center">
-                            {{ $it->unit?->short_name ?? ($it->unit?->name ?? '—') }}
-                        </td>
-
-                        <td class="right">
-                            {{ number_format((float) ($it->unit_cost ?? 0), 2) }}
-                        </td>
-
-                        <td class="right">
-                            {{ number_format((float) ($it->qty ?? 0), 3) }}
-                        </td>
-
-                        <td class="right">
-                            {{ number_format((float) ($it->line_total ?? 0), 2) }}
-                        </td>
-                    </tr>
-                @empty
-                    <tr>
-                        <td colspan="6" class="center">No purchase items found.</td>
-                    </tr>
-                @endforelse
-            </tbody>
-        </table>
-
-        {{-- NOTES + TOTALS --}}
-        <div class="after-table">
-            <div class="remarks">
-                <div class="box-title">Remarks / Notes</div>
-                <div class="remarks-body">
-                    {{ $purchase->notes ?: '—' }}
-                </div>
+        <section class="bottom-grid">
+            <div class="notes-card">
+                <div class="info-card-title">Remarks / Notes</div>
+                <div class="notes-body">{{ $purchase->notes ?: 'No additional remarks.' }}</div>
             </div>
 
-            <div class="totals">
+            <div class="totals-card">
                 <div class="total-row">
                     <span>Subtotal</span>
-                    <span>{{ number_format($subtotal, 2) }}</span>
+                    <strong>@storeCurrency(){{ number_format($subtotal, 2) }}</strong>
                 </div>
 
                 @if ($discount > 0)
-                    <div class="total-row">
-                        <span>Discount</span>
-                        <span>- {{ number_format($discount, 2) }}</span>
+                    <div class="total-row discount">
+                        <span>{{ $discountLabel }}</span>
+                        <strong>- @storeCurrency(){{ number_format($discount, 2) }}</strong>
                     </div>
                 @endif
 
                 @if ($vat > 0)
                     <div class="total-row">
-                        <span>VAT</span>
-                        <span>{{ number_format($vat, 2) }}</span>
+                        <span>{{ $vatLabel }}</span>
+                        <strong>@storeCurrency(){{ number_format($vat, 2) }}</strong>
                     </div>
                 @endif
 
                 @if ($shipping > 0)
                     <div class="total-row">
-                        <span>Shipping Cost</span>
-                        <span>{{ number_format($shipping, 2) }}</span>
+                        <span>Shipping / Transport</span>
+                        <strong>@storeCurrency(){{ number_format($shipping, 2) }}</strong>
                     </div>
                 @endif
 
                 @if ($other > 0)
                     <div class="total-row">
                         <span>Other Cost</span>
-                        <span>{{ number_format($other, 2) }}</span>
+                        <strong>@storeCurrency(){{ number_format($other, 2) }}</strong>
                     </div>
                 @endif
 
-                <div class="grand-row">
+                <div class="grand-total">
                     <span>Grand Total</span>
-                    <span>{{ number_format($total, 2) }}</span>
+                    <strong>@storeCurrency(){{ number_format($total, 2) }}</strong>
                 </div>
             </div>
-        </div>
+        </section>
 
-        {{-- SIGNATURE --}}
-        <div class="signature">
-            <div class="sig-box">Prepared By</div>
-            <div class="sig-box">Checked By</div>
-            <div class="sig-box">Received By</div>
-            <div class="sig-box">Authorized By</div>
-        </div>
+        <section class="signature-grid">
+            <div class="signature">Prepared By</div>
+            <div class="signature">Checked By</div>
+            <div class="signature">Received By</div>
+            <div class="signature">Authorized By</div>
+        </section>
 
-        {{-- FOOTER --}}
-        <div class="footer">
-            <div>Generated by purchase management system</div>
-            <div>{{ $shop->name ?? 'My Shop' }}</div>
-        </div>
-    </div>
+        <footer class="footer">
+            <span>This is a computer-generated purchase document.</span>
+            <span><strong>{{ $shop->name ?? config('app.name') }}</strong> · Printed {{ now()->format('d M Y, h:i A') }}</span>
+        </footer>
+    </main>
 
     <script>
         const autoPrint = @json($autoPrint);
 
-        window.addEventListener('load', function() {
+        window.addEventListener('load', function () {
             if (!autoPrint) return;
-
-            setTimeout(function() {
+            setTimeout(function () {
                 window.focus();
                 window.print();
-            }, 250);
+            }, 300);
         });
 
-        window.addEventListener('afterprint', function() {
-            if (autoPrint && window.opener) {
-                window.close();
-            }
+        window.addEventListener('afterprint', function () {
+            if (autoPrint && window.opener) window.close();
         });
     </script>
 </body>
-
 </html>

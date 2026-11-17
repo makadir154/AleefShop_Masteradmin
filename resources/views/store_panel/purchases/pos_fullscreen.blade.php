@@ -190,7 +190,7 @@
 
         .quick-row {
             display: grid;
-            grid-template-columns: minmax(360px, 1fr) 130px 112px 96px;
+            grid-template-columns: minmax(320px, 1fr) 130px 112px 96px 78px;
             gap: 6px;
             align-items: start;
         }
@@ -603,8 +603,10 @@ table th,table td{padding-top:4px!important;padding-bottom:4px!important}
 
                     <select id="statusSelect" class="title-select">
                         <option value="draft">Draft</option>
-                        <option value="ordered">Ordered</option>
-                        <option value="received" selected>Received</option>
+                        <option value="ordered" @selected(!empty($grnEnabled))>Ordered</option>
+                        @if (empty($grnEnabled))
+                            <option value="received" selected>Received</option>
+                        @endif
                         <option value="cancelled">Cancelled</option>
                     </select>
 
@@ -646,10 +648,13 @@ table th,table td{padding-top:4px!important;padding-bottom:4px!important}
                             <input id="quickQty" type="number" step="0.001" min="0.001"
                                 class="form-control search-input mono text-right font-extrabold" value="1"
                                 title="Quantity">
+
+                            <button id="btnQuickAdd" type="button" class="btn btn-pos"
+                                title="Add selected product to purchase cart">+ Add</button>
                         </div>
 
                         <div class="flex justify-between items-center mt-2 flex-wrap gap-1 text-gray-500 text-[11px]">
-                            <div><span class="mono">Enter</span> pick/add • Only draft and ordered are editable after load</div>
+                            <div><span class="mono">Enter</span> pick/add • Or select a product and click <b>+ Add</b></div>
                             <div>Items: <b id="cartCount" class="mono">0</b></div>
                         </div>
                     </div>
@@ -909,7 +914,7 @@ table th,table td{padding-top:4px!important;padding-bottom:4px!important}
                 setStatusPill(status || "draft");
 
                 const lockSel =
-                    "#cartArea, #supplierSearch, #quickProduct, #quickUnit, #quickCost, #quickQty, #btnSave, #statusSelect, #discountType, #discountVal, #vatType, #vatVal, #shipCost, #otherCost, #notes, #btnLoadPO, #warehouseSelect";
+                    "#cartArea, #supplierSearch, #quickProduct, #quickUnit, #quickCost, #quickQty, #btnQuickAdd, #btnSave, #statusSelect, #discountType, #discountVal, #vatType, #vatVal, #shipCost, #otherCost, #notes, #btnLoadPO, #warehouseSelect";
                 if (!editable) $(lockSel).addClass("disabled-ui");
                 else $(lockSel).removeClass("disabled-ui");
             }
@@ -1012,6 +1017,10 @@ table th,table td{padding-top:4px!important;padding-bottom:4px!important}
                 $("#grandTotal").text(money(t.grand));
             }
 
+            function purchaseLineKey(row) {
+                return `${Number(row.product_id)}:${Number(row.product_variant_id || 0)}`;
+            }
+
             function renderCart() {
                 updateTotalsOnly();
 
@@ -1029,6 +1038,7 @@ table th,table td{padding-top:4px!important;padding-bottom:4px!important}
 
                 <td>
                     <div class="font-extrabold">${esc(r.name)}</div>
+                    ${r.variant_name?`<div class="text-xs font-semibold text-teal-700">Variation: ${esc(r.variant_name)}</div>`:''}
                     <div class="text-[11px] text-gray-500 mono mt-0.5">
                         ${esc(r.sku||'-')}
                         ${r.barcode?` • ${esc(r.barcode)}`:''}
@@ -1037,25 +1047,25 @@ table th,table td{padding-top:4px!important;padding-bottom:4px!important}
                 </td>
 
                 <td>
-                    <select class="form-select font-bold" data-unit="${esc(r.product_id)}">
+                    <select class="form-select font-bold" data-unit="${esc(purchaseLineKey(r))}">
                         ${unitOptions(r.unit_id)}
                     </select>
                 </td>
 
                 <td class="text-right">
                     <input class="form-control text-right mono font-extrabold" type="number" step="0.01" min="0"
-                        value="${money(r.unit_cost)}" data-cost="${esc(r.product_id)}">
+                        value="${money(r.unit_cost)}" data-cost="${esc(purchaseLineKey(r))}">
                 </td>
 
                 <td class="text-right">
                     <input class="form-control text-right mono font-extrabold" type="number" step="0.001" min="0.001"
-                        value="${Number(r.qty).toFixed(3)}" data-qty="${esc(r.product_id)}">
+                        value="${Number(r.qty).toFixed(3)}" data-qty="${esc(purchaseLineKey(r))}">
                 </td>
 
                 <td class="text-right mono font-extrabold">${money(line)}</td>
 
                 <td class="text-right">
-                    <button class="btn btn-danger-soft" data-del="${esc(r.product_id)}">×</button>
+                    <button class="btn btn-danger-soft" data-del="${esc(purchaseLineKey(r))}">×</button>
                 </td>
             </tr>`;
                 }).join("");
@@ -1080,6 +1090,7 @@ table th,table td{padding-top:4px!important;padding-bottom:4px!important}
                 $("#prodSuggest").removeClass("hidden").html(items.map((p, idx) => `
             <button type="button" data-idx="${idx}" class="${idx===activeIndex?'active':''}">
                 <div class="font-extrabold text-gray-900">${esc(p.name)}</div>
+                ${p.variant_name?`<div class="text-xs font-semibold text-teal-700">Variation: ${esc(p.variant_name)}</div>`:''}
                 <div class="text-xs text-gray-500 mono mt-0.5">
                     ${esc(p.sku||'-')}
                     ${p.barcode?` • ${esc(p.barcode)}`:''}
@@ -1128,7 +1139,7 @@ table th,table td{padding-top:4px!important;padding-bottom:4px!important}
 
                 $("#prodSuggest").addClass("hidden").html("");
                 $("#quickProduct").removeClass("hide-input-text");
-                $("#quickProduct").val(p.name);
+                $("#quickProduct").val(p.variant_name ? `${p.name} - ${p.variant_name}` : p.name);
 
                 setTimeout(() => $("#quickQty").focus().select(), 30);
             }
@@ -1187,6 +1198,10 @@ table th,table td{padding-top:4px!important;padding-bottom:4px!important}
                 }
             });
 
+            $("#btnQuickAdd").on("click", function() {
+                addPickedToCart();
+            });
+
             function addPickedToCart() {
                 if (!editable) return;
                 if (!pickedProduct?.id) return toast("Select product first", "error");
@@ -1195,8 +1210,10 @@ table th,table td{padding-top:4px!important;padding-bottom:4px!important}
                 const qty = Math.max(0.001, num($("#quickQty").val()));
                 const cost = Math.max(0, num($("#quickCost").val()));
 
-                const id = Number(pickedProduct.id);
-                const idx = cart.findIndex(x => Number(x.product_id) === id);
+                const id = Number(pickedProduct.product_id || pickedProduct.id);
+                const variantId = Number(pickedProduct.product_variant_id || 0) || null;
+                const lineKey = `${id}:${variantId || 0}`;
+                const idx = cart.findIndex(x => purchaseLineKey(x) === lineKey);
 
                 if (idx >= 0) {
                     cart[idx].qty = num(cart[idx].qty) + qty;
@@ -1205,6 +1222,8 @@ table th,table td{padding-top:4px!important;padding-bottom:4px!important}
                 } else {
                     cart.push({
                         product_id: id,
+                        product_variant_id: variantId,
+                        variant_name: pickedProduct.variant_name || null,
                         name: pickedProduct.name,
                         sku: pickedProduct.sku,
                         barcode: pickedProduct.barcode,
@@ -1301,8 +1320,8 @@ table th,table td{padding-top:4px!important;padding-bottom:4px!important}
             $(document).on("input", "[data-qty]", function() {
                 if (!editable) return;
                 const $el = $(this);
-                const id = Number($el.attr("data-qty"));
-                const idx = cart.findIndex(x => Number(x.product_id) === id);
+                const key = String($el.attr("data-qty") || "");
+                const idx = cart.findIndex(x => purchaseLineKey(x) === key);
                 if (idx < 0) return;
 
                 const n = parseDecimalLoose($el.val());
@@ -1323,8 +1342,8 @@ table th,table td{padding-top:4px!important;padding-bottom:4px!important}
             $(document).on("input", "[data-cost]", function() {
                 if (!editable) return;
                 const $el = $(this);
-                const id = Number($el.attr("data-cost"));
-                const idx = cart.findIndex(x => Number(x.product_id) === id);
+                const key = String($el.attr("data-cost") || "");
+                const idx = cart.findIndex(x => purchaseLineKey(x) === key);
                 if (idx < 0) return;
 
                 const n = parseDecimalLoose($el.val());
@@ -1346,8 +1365,8 @@ table th,table td{padding-top:4px!important;padding-bottom:4px!important}
             $(document).on("blur change", "[data-qty]", function() {
                 if (!editable) return;
                 const $el = $(this);
-                const id = Number($el.attr("data-qty"));
-                const idx = cart.findIndex(x => Number(x.product_id) === id);
+                const key = String($el.attr("data-qty") || "");
+                const idx = cart.findIndex(x => purchaseLineKey(x) === key);
                 if (idx < 0) return;
 
                 const n = parseDecimalLoose($el.val());
@@ -1365,8 +1384,8 @@ table th,table td{padding-top:4px!important;padding-bottom:4px!important}
             $(document).on("blur change", "[data-cost]", function() {
                 if (!editable) return;
                 const $el = $(this);
-                const id = Number($el.attr("data-cost"));
-                const idx = cart.findIndex(x => Number(x.product_id) === id);
+                const key = String($el.attr("data-cost") || "");
+                const idx = cart.findIndex(x => purchaseLineKey(x) === key);
                 if (idx < 0) return;
 
                 const n = parseDecimalLoose($el.val());
@@ -1383,16 +1402,16 @@ table th,table td{padding-top:4px!important;padding-bottom:4px!important}
 
             $(document).on("change", "[data-unit]", function() {
                 if (!editable) return;
-                const id = Number($(this).attr("data-unit"));
-                const idx = cart.findIndex(x => Number(x.product_id) === id);
+                const key = String($(this).attr("data-unit") || "");
+                const idx = cart.findIndex(x => purchaseLineKey(x) === key);
                 if (idx < 0) return;
                 cart[idx].unit_id = Number($(this).val());
             });
 
             $(document).on("click", "[data-del]", function() {
                 if (!editable) return;
-                const id = Number($(this).attr("data-del"));
-                cart = cart.filter(x => Number(x.product_id) !== id);
+                const key = String($(this).attr("data-del") || "");
+                cart = cart.filter(x => purchaseLineKey(x) !== key);
                 renderCart();
             });
 
@@ -1451,6 +1470,7 @@ table th,table td{padding-top:4px!important;padding-bottom:4px!important}
                     warehouse_id: warehouseId,
                     items: cart.map(r => ({
                         product_id: r.product_id,
+                        product_variant_id: r.product_variant_id || null,
                         unit_id: r.unit_id,
                         qty: num(r.qty),
                         unit_cost: num(r.unit_cost),
@@ -1491,6 +1511,12 @@ table th,table td{padding-top:4px!important;padding-bottom:4px!important}
                     }
 
                     // Return the Purchase POS to a clean, new-purchase state immediately.
+                    if (res.grn_url) {
+                        toast(res.message || "Purchase saved. Complete the GRN to add stock.");
+                        window.location.href = res.grn_url;
+                        return;
+                    }
+
                     resetPurchasePos();
                     toast(`${savedPoNumber || "Purchase"} saved successfully`);
                 } catch (xhr) {
@@ -1538,6 +1564,8 @@ table th,table td{padding-top:4px!important;padding-bottom:4px!important}
 
                     cart = (p.items || []).map(it => ({
                         product_id: it.product_id,
+                        product_variant_id: it.product_variant_id || null,
+                        variant_name: it.variant_name || null,
                         name: it.name,
                         sku: it.sku,
                         barcode: it.barcode,

@@ -127,6 +127,7 @@
         };
 
         $currentImageUrl = $imageUrlFromName($imageName);
+        $currentVideoUrl = $imageUrlFromName($product->video ?? null);
 
         /*
         |--------------------------------------------------------------------------
@@ -225,6 +226,14 @@
                             </div>
                         @endif
 
+                        @if ($currentVideoUrl)
+                            <div class="mt-3">
+                                <div class="text-xs font-semibold text-gray-700 mb-1">Product Video</div>
+                                <video controls preload="metadata" class="w-full max-h-56 bg-black border border-gray-200">
+                                    <source src="{{ $currentVideoUrl }}">
+                                </video>
+                            </div>
+                        @endif
                         <div class="mt-3 border-2 border-gray-200 p-3 text-xs text-gray-600 space-y-1">
                             <div>
                                 <span class="font-semibold text-gray-800">Image:</span>
@@ -300,6 +309,11 @@
                                 <div class="font-semibold text-gray-900 font-mono">
                                     {{ $money($sellPrice, $currency) }}
                                 </div>
+                            </div>
+
+                            <div class="border-2 border-gray-200 p-4">
+                                <div class="text-xs text-gray-500">Point</div>
+                                <div class="font-semibold text-gray-900 font-mono">{{ number_format((float) ((float) ($product->point ?? 0) > 0 ? $product->point : ($product->coin ?? 0)), 3) }}</div>
                             </div>
 
                             <div class="border-2 border-gray-200 p-4">
@@ -400,6 +414,11 @@
                             <div class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3">
                                 @foreach ($variationArray as $variation)
                                     <div class="border border-gray-200 p-4">
+                                        @if (!empty($variation['image']))
+                                            <img src="{{ $imageUrlFromName($variation['image']) }}"
+                                                class="w-full h-32 object-cover border border-gray-200 mb-3"
+                                                alt="{{ $variation['type'] ?? 'Variation' }}">
+                                        @endif
                                         <div class="font-bold text-gray-900 font-mono">
                                             {{ $variation['type'] ?? $variation['name'] ?? '-' }}
                                         </div>
@@ -676,7 +695,8 @@
                     </div>
                 </div>
 
-                {{-- Medicine / Batch --}}
+                @if (\App\StorePanel\Helpers\storeConfigHelper::supports('medicine_fields'))
+                {{-- Medicine / Batch: pharmacy stores only --}}
                 <div class="border-2 border-gray-200 bg-white">
                     <div class="p-5 border-b border-gray-200">
                         <h3 class="text-lg font-bold">Medicine, Batch & Expiry</h3>
@@ -713,6 +733,7 @@
                         </div>
                     </div>
                 </div>
+                @endif
 
                 {{-- Availability / Rating --}}
                 <div class="border-2 border-gray-200 bg-white">

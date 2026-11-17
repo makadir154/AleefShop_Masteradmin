@@ -105,6 +105,18 @@
                 {{ optional($sale->sale_at ?? $sale->sold_at)->format('d-m-Y h:i A') ?? now()->format('d-m-Y h:i A') }}
             </div>
             <div><b>Sold By:</b> {{ optional($sale->user)->name ?? '-' }}</div>
+            @php $receiptOrderType = $sale->order_type ?? 'takeaway'; @endphp
+            <div><b>Order Type:</b> {{ $receiptOrderType === 'home_delivery' ? 'Home Delivery' : ($receiptOrderType === 'online_delivery' ? 'Online / E-commerce Delivery' : 'Take Away') }}</div>
+
+            @if (in_array($receiptOrderType, ['home_delivery', 'online_delivery'], true))
+                <div><b>Delivery Customer:</b> {{ $sale->delivery_customer_name ?: optional($sale->customer)->name ?: '-' }}</div>
+                <div><b>Phone:</b> {{ $sale->delivery_phone ?: optional($sale->customer)->phone ?: '-' }}</div>
+                <div><b>Address:</b> {{ $sale->delivery_address ?: '-' }}</div>
+                @if($sale->delivery_area)<div><b>Area:</b> {{ $sale->delivery_area }}</div>@endif
+                @if($sale->delivery_note)<div><b>Delivery Note:</b> {{ $sale->delivery_note }}</div>@endif
+                @if($sale->deliveryMan)<div><b>Delivery Man:</b> {{ $sale->deliveryMan->full_name }}{{ $sale->deliveryMan->phone ? ' - '.$sale->deliveryMan->phone : '' }}</div>@endif
+                <div><b>Delivery Status:</b> {{ ucwords(str_replace('_', ' ', $sale->delivery_status ?: 'pending')) }}</div>
+            @endif
 
             @if (($sale->sale_type ?? ($sale->payment_type ?? '')) === 'credit')
                 <div><b>Customer:</b> {{ optional($sale->customer)->name ?? '-' }}</div>
@@ -115,7 +127,20 @@
 
         {{-- Items --}}
         <table>
+            @php $printedBundleGroups = []; @endphp
             @foreach ($sale->items as $it)
+                @if ($it->product_bundle_id && $it->bundle_group_uuid && !isset($printedBundleGroups[$it->bundle_group_uuid]))
+                    @php
+                        $printedBundleGroups[$it->bundle_group_uuid] = true;
+                        $bundleComponentRows = $sale->items->where('bundle_group_uuid', $it->bundle_group_uuid);
+                    @endphp
+                    <tr>
+                        <td colspan="2" class="h" style="padding-top: 6px;">
+                            Bundle: {{ $it->bundle_name ?: 'Product Bundle' }}
+                            ({{ number_format((float) ($it->bundle_qty ?? 1), 0) }} × {{ number_format((float) $bundleComponentRows->sum('line_total') / max(1, (float) ($it->bundle_qty ?? 1)), 2) }})
+                        </td>
+                    </tr>
+                @endif
                 @php
                     $name = $it->product_name ?? (optional($it->product)->name ?? 'Item');
 
@@ -134,6 +159,16 @@
                 <tr>
                     <td colspan="2">
                         <div class="h">{{ $name }}</div>
+                        @if ($it->variant?->name)
+                            <div class="tiny muted">{{ $it->variant->name }}</div>
+                        @endif
+                        @php $receiptAddOns = is_array($it->add_ons ?? null) ? $it->add_ons : []; @endphp
+                        @if (count($receiptAddOns))
+                            <div class="tiny muted">Add-ons:
+                                {{ collect($receiptAddOns)->map(fn ($addon) => ($addon['name'] ?? 'Add-on') . ' × ' . number_format((float) ($addon['quantity'] ?? 1), 3))->implode(', ') }}
+                                ({{ number_format((float) ($it->total_add_on_price ?? 0), 2) }})
+                            </div>
+                        @endif
                         <div class="tiny muted">
                             @if (!empty($it->sku))
                                 SKU: {{ $it->sku }}
@@ -164,6 +199,7 @@
         @php
             // your fields might be: sub_total / subtotal, grand_total / total, paid_total / paid_amount, due_total / due_amount
             $sub = (float) ($sale->sub_total ?? ($sale->subtotal ?? 0));
+            $addOnTotal = (float) ($sale->add_on_total ?? $sale->items->sum('total_add_on_price'));
             $discount = (float) ($sale->discount ?? 0);
             $vat = (float) ($sale->vat ?? 0);
             $shipping = (float) ($sale->shipping_charge ?? 0);
@@ -181,6 +217,13 @@
                 <td>Sub Total</td>
                 <td class="right">{{ number_format($sub, 2) }}</td>
             </tr>
+
+            @if ($addOnTotal > 0)
+                <tr>
+                    <td>Add-ons</td>
+                    <td class="right">{{ number_format($addOnTotal, 2) }}</td>
+                </tr>
+            @endif
 
             @if ($discount > 0)
                 <tr>
@@ -203,6 +246,13 @@
                 </tr>
             @endif
 
+            @if ((float) ($sale->point_discount_amount ?? 0) > 0)
+                <tr>
+                    <td>Point Discount</td>
+                    <td class="right">{{ number_format((float) $sale->point_discount_amount, 2) }}</td>
+                </tr>
+            @endif
+
             @if ($rounding != 0)
                 <tr>
                     <td>Rounding</td>
@@ -220,12 +270,14 @@
                 <td class="right">{{ number_format($paid, 2) }}</td>
             </tr>
 
-            <tr>
-                <td>Due</td>
-                <td class="right">{{ number_format($due, 2) }}</td>
-            </tr>
+            @if ($due > 0.009)
+                <tr>
+                    <td>Due</td>
+                    <td class="right">{{ number_format($due, 2) }}</td>
+                </tr>
+            @endif
 
-            @if ($change > 0)
+            @if ($change > 0.009)
                 <tr>
                     <td>Change</td>
                     <td class="right">{{ number_format($change, 2) }}</td>

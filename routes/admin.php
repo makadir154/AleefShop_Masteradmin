@@ -821,7 +821,7 @@ Route::group(['namespace' => 'Admin', 'as' => 'admin.'], function () {
     });
 });
 // Integrated Store ERP module -> store selection flow.
-Route::prefix('store-erp')->name('admin.store-panel.')->middleware(['admin'])->group(function () {
+Route::prefix('store-erp')->name('admin.store-panel.')->middleware(['admin', 'current-module'])->group(function () {
     Route::get('/modules', [\App\Http\Controllers\Admin\StorePanel\ModuleStoreController::class, 'modules'])->name('modules');
     Route::get('/modules/{module}/stores', [\App\Http\Controllers\Admin\StorePanel\ModuleStoreController::class, 'stores'])->name('stores');
     Route::post('/modules/{module}/stores/{store}/enter', [\App\Http\Controllers\Admin\StorePanel\ModuleStoreController::class, 'enter'])->name('enter');

@@ -65,6 +65,11 @@ class Purchase extends StoreScopedModel
         return $this->belongsTo(User::class);
     }
 
+    public function warehouse()
+    {
+        return $this->belongsTo(Warehouse::class, 'warehouse_id');
+    }
+
     /* ---------------- Helpers ---------------- */
 
     public function isReceived(): bool

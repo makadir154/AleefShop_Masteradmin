@@ -134,8 +134,15 @@
                                         <label class="text-sm font-medium">Status</label>
                                         <select name="status"
                                             class="w-full h-10 border-2 border-gray-200 px-3 focus:outline-none focus:border-gray-900">
-                                            <option value="received">Received</option>
+                                            @if (!empty($grnEnabled))
+                                                <option value="ordered">Ordered — stock after GRN</option>
+                                            @else
+                                                <option value="received">Received</option>
+                                            @endif
                                         </select>
+                                        @if (!empty($grnEnabled))
+                                            <p class="text-xs text-gray-500">Stock is added only after the GRN is completed.</p>
+                                        @endif
                                         <p class="text-sm text-red-600 hidden" data-err="status"></p>
                                     </div>
                                 </div>
@@ -566,7 +573,7 @@
             toast(res.message || "Saved");
 
             if (res.print_url) window.open(res.print_url, "_blank");
-            window.location.href = res.redirect || "{{ route('store-panel.purchases.index') }}";
+            window.location.href = res.grn_url || res.redirect || "{{ route('store-panel.purchases.index') }}";
         })
         .fail(xhr => {
             if (xhr.status === 422) {

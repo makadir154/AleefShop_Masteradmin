@@ -10,6 +10,8 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\Request;
 use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
 
 class ModuleRepository implements ModuleRepositoryInterface
 {
@@ -64,15 +66,40 @@ class ModuleRepository implements ModuleRepositoryInterface
 
     public function delete(string $id): bool
     {
-        $module = $this->module->find($id);
-        if($module->thumbnail)
-        {
-       
-            Helpers::check_and_delete('module/' , $module['thumbnail']);
-            
+        $module = $this->module->withoutGlobalScope('translate')->with('storage')->find($id);
+        if (!$module) {
+            return false;
         }
-        $module->translations()->delete();
-        $module->delete();
+
+        $filesToDelete = [];
+        foreach (['icon', 'thumbnail'] as $key) {
+            $filename = $module->getRawOriginal($key);
+            if (!$filename || $filename === 'def.png') {
+                continue;
+            }
+
+            $storage = $module->storage->firstWhere('key', $key);
+            $disk = $storage && $storage->value ? $storage->value : Helpers::getDisk();
+            $filesToDelete[] = ['disk' => $disk, 'path' => 'module/' . $filename];
+        }
+
+        DB::transaction(function () use ($module): void {
+            $module->translations()->delete();
+            $module->storage()->delete();
+            $module->delete();
+        });
+
+        foreach ($filesToDelete as $file) {
+            try {
+                Storage::disk($file['disk'])->delete($file['path']);
+            } catch (\Throwable $exception) {
+                Log::warning('Unable to remove a deleted business module image.', [
+                    'path' => $file['path'],
+                    'disk' => $file['disk'],
+                    'error' => $exception->getMessage(),
+                ]);
+            }
+        }
 
         return true;
     }

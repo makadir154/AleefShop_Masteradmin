@@ -22,6 +22,8 @@
 
         <td class="px-4 py-3 text-right">
             <div class="flex justify-end gap-2">
+                <a href="{{ route('store-panel.stock_adjustments.edit', $a) }}" class="p-2 hover:bg-gray-100 rounded"
+                    title="Edit">✎</a>
                 <a href="{{ route('store-panel.stock_adjustments.show', $a) }}" class="p-2 hover:bg-gray-100 rounded"
                     title="View">👁</a>
                 <button class="p-2 text-red-600 hover:bg-red-50 rounded" data-delete data-id="{{ $a->id }}"

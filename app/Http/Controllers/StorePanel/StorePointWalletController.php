@@ -48,7 +48,7 @@ class StorePointWalletController extends Controller
             'balance' => (float) ($store->coin ?? 0),
             'totalCredit' => (float) ($summary->total_credit ?? 0),
             'totalDebit' => (float) ($summary->total_debit ?? 0),
-            'allowNegativePointBalance' => (bool) ($pointConfig['allow_negative_point_balance'] ?? true),
+            'allowNegativePointBalance' => (bool) ($pointConfig['allow_negative_point_balance'] ?? false),
         ]);
     }
 }

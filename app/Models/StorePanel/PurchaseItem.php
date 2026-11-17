@@ -11,6 +11,7 @@ class PurchaseItem extends StoreScopedModel
     protected $fillable = [
         'purchase_id',
         'product_id',
+        'product_variant_id',
         'unit_id',           // ✅ REQUIRED
         'qty',
         'qty_base',
@@ -23,6 +24,7 @@ class PurchaseItem extends StoreScopedModel
     ];
 
     protected $casts = [
+        'product_variant_id' => 'integer',
         'qty'              => 'decimal:3',
         'qty_base'         => 'decimal:6',
 
@@ -49,6 +51,11 @@ class PurchaseItem extends StoreScopedModel
     public function unit()
     {
         return $this->belongsTo(ProductUnit::class, 'unit_id');
+    }
+
+    public function variant()
+    {
+        return $this->belongsTo(ProductVariant::class, 'product_variant_id');
     }
 
     /* ---------------- Helpers ---------------- */

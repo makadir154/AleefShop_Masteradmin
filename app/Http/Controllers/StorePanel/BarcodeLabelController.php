@@ -4,6 +4,7 @@ namespace App\Http\Controllers\StorePanel;
 
 use App\StorePanel\Helpers\storeConfigHelper;
 use App\Models\StorePanel\Product;
+use App\Models\StorePanel\ProductBatch;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
 
@@ -87,6 +88,8 @@ class BarcodeLabelController extends Controller
             'show_name' => ['nullable', 'boolean'],
             'show_price' => ['nullable', 'boolean'],
             'show_code' => ['nullable', 'boolean'],
+            'show_mfg_date' => ['nullable', 'boolean'],
+            'show_expiry_date' => ['nullable', 'boolean'],
 
             'barcode_height' => ['nullable', 'numeric', 'min:6', 'max:40'],
             'bar_width' => ['nullable', 'numeric', 'min:0.8', 'max:3.0'],
@@ -124,6 +127,16 @@ class BarcodeLabelController extends Controller
             $tpl['defaults']['show_code'] ?? true
         );
 
+        $show_mfg_date = (bool) $request->boolean(
+            'show_mfg_date',
+            $tpl['defaults']['show_mfg_date'] ?? false
+        );
+
+        $show_expiry_date = (bool) $request->boolean(
+            'show_expiry_date',
+            $tpl['defaults']['show_expiry_date'] ?? false
+        );
+
         $barcodeHeight = (float) ($request->get('barcode_height', $tpl['barcode']['h'] ?? 16));
         $barWidth = (float) ($request->get('bar_width', $tpl['barcode']['w'] ?? 1.35));
 
@@ -137,6 +150,25 @@ class BarcodeLabelController extends Controller
             ->whereIn('items.id', $ids)
             ->get()
             ->keyBy('id');
+
+        // Use the newest active received batch as a fallback for label dates.
+        // Product-level manufactured_at / expiry_date are preferred because GRN receipt
+        // already keeps those fields in sync with the latest received batch.
+        $latestBatches = ProductBatch::query()
+            ->whereIn('product_id', $ids)
+            ->where(function ($query) {
+                $query->where('status', 'active')->orWhereNull('status');
+            })
+            ->orderByDesc('id')
+            ->get()
+            ->unique('product_id')
+            ->keyBy('product_id');
+
+        foreach ($products as $product) {
+            $batch = $latestBatches->get($product->id);
+            $product->setAttribute('label_mfg_date', $product->manufactured_at ?: $batch?->mfg_date);
+            $product->setAttribute('label_expiry_date', $product->expiry_date ?: $batch?->expiry_date);
+        }
 
         $labels = [];
 
@@ -171,6 +203,8 @@ class BarcodeLabelController extends Controller
             'show_name' => $show_name,
             'show_price' => $show_price,
             'show_code' => $show_code,
+            'show_mfg_date' => $show_mfg_date,
+            'show_expiry_date' => $show_expiry_date,
 
             'barcodeHeight' => $barcodeHeight,
             'barWidth' => $barWidth,

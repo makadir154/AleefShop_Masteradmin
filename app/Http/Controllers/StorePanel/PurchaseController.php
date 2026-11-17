@@ -6,6 +6,7 @@ use App\StorePanel\Helpers\storeConfigHelper;
 use App\Models\StorePanel\Product;
 use App\Models\StorePanel\ProductUnit;
 use App\Models\StorePanel\Supplier;
+use App\Models\StorePanel\GoodsReceivedNote;
 use App\Models\StorePanel\Purchase;
 use App\Models\StorePanel\PurchaseItem;
 use App\Models\StorePanel\Warehouse;
@@ -34,27 +35,53 @@ class PurchaseController extends Controller
     {
         $storeId = $this->currentStoreId();
 
-        $q = trim((string) $request->get('q', ''));
-        $status = $this->normalizeStatus(trim((string) $request->get('status', '')));
-        $supplier = (int) $request->get('supplier_id', 0);
-        $from = trim((string) $request->get('from_date', ''));
-        $to = trim((string) $request->get('to_date', ''));
+        $q = trim((string) $request->query('q', ''));
+        $status = $this->normalizeStatus(trim((string) $request->query('status', '')));
+        $allowedStatuses = ['draft', 'ordered', 'received', 'cancelled'];
+        if ($status !== null && ! in_array($status, $allowedStatuses, true)) {
+            $status = null;
+        }
 
-        $perPage = (int) $request->get('per_page', 10);
+        $supplier = max(0, (int) $request->query('supplier_id', 0));
+        $from = trim((string) $request->query('from_date', ''));
+        $to = trim((string) $request->query('to_date', ''));
+
+        // Ignore malformed date values rather than allowing a bad filter to break
+        // the AJAX request. Valid YYYY-MM-DD values are still applied normally.
+        $isValidDate = static function (string $value): bool {
+            if ($value === '') {
+                return false;
+            }
+
+            $date = \DateTime::createFromFormat('!Y-m-d', $value);
+
+            return $date !== false && $date->format('Y-m-d') === $value;
+        };
+        if (! $isValidDate($from)) {
+            $from = '';
+        }
+        if (! $isValidDate($to)) {
+            $to = '';
+        }
+
+        $perPage = (int) $request->query('per_page', 10);
         $perPage = in_array($perPage, [10, 20, 30, 40, 50, 100], true) ? $perPage : 10;
+        $page = max(1, (int) $request->query('page', 1));
 
+        // Keep the paginated purchase query lean. Eloquent withCount/withSum
+        // generated correlated subqueries against the store-scoped item model;
+        // on some existing database versions this can fail the whole list query.
+        // Fetch item counts and line totals in one grouped query after pagination.
         $items = Purchase::query()
             ->with(['supplier:id,name,phone'])
-            ->withCount('items')
-            ->withSum('items as items_sum_line_total', 'line_total')
-            ->where('store_id', $storeId)
-            ->when($q, fn ($qr) => $qr->where('po_number', 'like', "%{$q}%"))
-            ->when($status, fn ($qr) => $qr->where('status', $status))
-            ->when($supplier, fn ($qr) => $qr->where('supplier_id', $supplier))
-            ->when($from, fn ($qr) => $qr->whereDate('purchase_date', '>=', $from))
-            ->when($to, fn ($qr) => $qr->whereDate('purchase_date', '<=', $to))
-            ->orderByDesc('id')
-            ->paginate($perPage)
+            ->where('store_purchases.store_id', $storeId)
+            ->when($q !== '', fn ($query) => $query->where('store_purchases.po_number', 'like', '%' . addcslashes($q, '%_\\') . '%'))
+            ->when($status, fn ($query) => $query->where('store_purchases.status', $status))
+            ->when($supplier > 0, fn ($query) => $query->where('store_purchases.supplier_id', $supplier))
+            ->when($from !== '', fn ($query) => $query->whereDate('store_purchases.purchase_date', '>=', $from))
+            ->when($to !== '', fn ($query) => $query->whereDate('store_purchases.purchase_date', '<=', $to))
+            ->orderByDesc('store_purchases.id')
+            ->paginate($perPage, ['store_purchases.*'], 'page', $page)
             ->appends([
                 'q' => $q,
                 'status' => $status,
@@ -63,6 +90,27 @@ class PurchaseController extends Controller
                 'to_date' => $to,
                 'per_page' => $perPage,
             ]);
+
+        $purchaseIds = $items->getCollection()->pluck('id')->map(fn ($id) => (int) $id)->all();
+        $itemAggregates = collect();
+
+        if (! empty($purchaseIds)) {
+            $itemAggregates = DB::table('purchase_items')
+                ->select('purchase_id')
+                ->selectRaw('COUNT(*) as items_count')
+                ->selectRaw('COALESCE(SUM(line_total), 0) as items_sum_line_total')
+                ->where('store_id', $storeId)
+                ->whereIn('purchase_id', $purchaseIds)
+                ->groupBy('purchase_id')
+                ->get()
+                ->keyBy('purchase_id');
+        }
+
+        foreach ($items->getCollection() as $purchase) {
+            $aggregate = $itemAggregates->get($purchase->id);
+            $purchase->setAttribute('items_count', (int) ($aggregate->items_count ?? 0));
+            $purchase->setAttribute('items_sum_line_total', (float) ($aggregate->items_sum_line_total ?? 0));
+        }
 
         return response()->json([
             'ok' => true,
@@ -104,15 +152,16 @@ class PurchaseController extends Controller
 
         $units = $this->unitOptions();
         $warehouses = Warehouse::query()->where('store_id', $storeId)->where('vendor_id', storeConfigHelper::vendorId())->where('is_active', true)->orderBy('name')->get(['id', 'name']);
+        $grnEnabled = storeConfigHelper::grnEnabled();
 
-        return view('store-panel::purchases.create', compact('suppliers', 'products', 'units', 'warehouses'));
+        return view('store-panel::purchases.create', compact('suppliers', 'products', 'units', 'warehouses', 'grnEnabled'));
     }
 
     public function store(Request $request)
     {
         $storeId = $this->currentStoreId();
 
-        $validated = $this->validatePurchase($request, $storeId);
+        $validated = $this->holdReceiptForGrn($this->validatePurchase($request, $storeId));
 
         return DB::transaction(function () use ($validated, $storeId) {
             $po = $this->generatePoNumber($storeId);
@@ -145,7 +194,7 @@ class PurchaseController extends Controller
                 $purchase->items()->create($item);
             }
 
-            if ($purchase->status === 'received') {
+            if ($purchase->status === 'received' && ! storeConfigHelper::grnEnabled()) {
                 $this->applyStockForPurchase($purchase->id, +1, $storeId);
             }
 
@@ -156,9 +205,12 @@ class PurchaseController extends Controller
 
             return response()->json([
                 'ok' => true,
-                'message' => 'Purchase order created successfully.',
+                'message' => storeConfigHelper::grnEnabled()
+                    ? 'Purchase saved. Complete the GRN before stock is added.'
+                    : 'Purchase order created successfully.',
                 'print_url' => route('store-panel.purchases.print', $purchase),
                 'redirect' => route('store-panel.purchases.index'),
+                'grn_url' => $this->grnUrl($purchase),
             ]);
         });
     }
@@ -175,14 +227,39 @@ class PurchaseController extends Controller
         ]);
     }
 
+    /**
+     * Display a purchase detail page. Printing remains available as a separate action.
+     */
+    public function show(Purchase $purchase)
+    {
+        $storeId = $this->currentStoreId();
+        $this->ensureOwnPurchase($purchase, $storeId);
+
+        $purchase->load([
+            'supplier',
+            'warehouse',
+            'user',
+            'items.product',
+            'items.product.unit',
+            'items.variant',
+            'items.unit',
+        ]);
+
+        return view('store-panel::purchases.show', compact('purchase'));
+    }
+
     public function update(Request $request, Purchase $purchase)
     {
         $storeId = $this->currentStoreId();
         $this->ensureOwnPurchase($purchase, $storeId);
 
         $validated = $this->validatePurchase($request, $storeId);
+        if ($purchase->status !== 'received') {
+            $validated = $this->holdReceiptForGrn($validated);
+        }
 
         return DB::transaction(function () use ($purchase, $validated, $storeId) {
+            $this->guardCompletedGrn($purchase);
             $oldProductIds = $purchase->items()->pluck('product_id')->unique()->values()->all();
 
             if ($purchase->status === 'received') {
@@ -228,9 +305,12 @@ class PurchaseController extends Controller
 
             return response()->json([
                 'ok' => true,
-                'message' => 'Purchase order updated successfully.',
+                'message' => storeConfigHelper::grnEnabled()
+                    ? 'Purchase saved. Complete the GRN before stock is added.'
+                    : 'Purchase order updated successfully.',
                 'print_url' => route('store-panel.purchases.print', $purchase),
                 'redirect' => route('store-panel.purchases.index'),
+                'grn_url' => $this->grnUrl($purchase),
             ]);
         });
     }
@@ -241,6 +321,7 @@ class PurchaseController extends Controller
         $this->ensureOwnPurchase($purchase, $storeId);
 
         return DB::transaction(function () use ($purchase, $storeId) {
+            $this->guardCompletedGrn($purchase);
             $oldProductIds = $purchase->items()->pluck('product_id')->unique()->values()->all();
 
             if ($purchase->status === 'received') {
@@ -265,8 +346,11 @@ class PurchaseController extends Controller
 
         $purchase->load([
             'supplier',
+            'warehouse',
+            'user',
             'items.product',
             'items.product.unit',
+            'items.variant',
             'items.unit',
         ]);
 
@@ -513,6 +597,31 @@ class PurchaseController extends Controller
             403,
             'This purchase does not belong to your store.'
         );
+    }
+
+    private function holdReceiptForGrn(array $validated): array
+    {
+        if (storeConfigHelper::grnEnabled() && ($validated['status'] ?? null) === 'received') {
+            $validated['status'] = 'ordered';
+        }
+
+        return $validated;
+    }
+
+    private function grnUrl(Purchase $purchase): ?string
+    {
+        if (! storeConfigHelper::grnEnabled() || $purchase->status === 'cancelled' || $purchase->status === 'received') {
+            return null;
+        }
+
+        return route('store-panel.grn.create', ['purchase_id' => $purchase->id]);
+    }
+
+    private function guardCompletedGrn(Purchase $purchase): void
+    {
+        if (GoodsReceivedNote::blocksPurchaseChange((int) $purchase->id)) {
+            abort(422, 'This purchase already has a completed GRN and cannot be changed.');
+        }
     }
 
     private function normalizeStatus(?string $status): ?string

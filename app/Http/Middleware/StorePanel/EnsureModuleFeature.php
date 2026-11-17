@@ -21,6 +21,14 @@ class EnsureModuleFeature
             abort(403, 'Product and item management is disabled for this store by the administrator.');
         }
 
+        // Delivery men, vehicles and the POS delivery queue are shared delivery
+        // infrastructure. They must not be treated as E-commerce-only pages.
+        // Grocery/Food/B2B stores can use them whenever delivery is enabled in
+        // Store Settings.
+        if ($this->isSharedDeliveryRoute($name) && ! storeConfigHelper::deliveryEnabled()) {
+            abort(403, 'Delivery is disabled for this store. Enable Home Delivery or Online Delivery in Store Settings.');
+        }
+
         $feature = $this->featureForRoute($name);
         if ($feature && !storeConfigHelper::supports($feature)) {
             abort(403, sprintf(
@@ -44,7 +52,7 @@ class EnsureModuleFeature
         if ($this->startsWithAny($route, ['courier.'])) {
             return 'courier';
         }
-        if ($this->startsWithAny($route, ['ecommerce.', 'delivery-men.', 'vehicles.'])) {
+        if ($this->startsWithAny($route, ['ecommerce.'])) {
             return 'ecommerce';
         }
         if ($this->startsWithAny($route, ['pos-registers.', 'pos-register-flow.'])) {
@@ -58,6 +66,15 @@ class EnsureModuleFeature
         }
 
         return null;
+    }
+
+    private function isSharedDeliveryRoute(string $route): bool
+    {
+        return $this->startsWithAny($route, [
+            'delivery-orders.',
+            'delivery-men.',
+            'vehicles.',
+        ]);
     }
 
     private function isPosRoute(string $route): bool

@@ -1,198 +1,755 @@
-{{-- resources/views/pharmacy/pos.blade.php --}}
-<!doctype html>
-<html lang="en" class="h-full">
+{{-- resources/views/pos/index.blade.php --}}
+<!DOCTYPE html>
+<html lang="en">
 
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width,initial-scale=1">
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="csrf-token" content="{{ csrf_token() }}">
-    <title>Pharmacy POS – Quick Sale</title>
-
-    <script src="https://cdn.tailwindcss.com"></script>
-    <script src="https://unpkg.com/@zxing/library@0.20.0"></script>
+    <title>Pharmacy POS</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css">
 
     <style>
         :root {
             --primary: #107980;
             --primary-dark: #0d665d;
-            --primary-soft: #14766e;
-            --primary-hover: #1b7f76;
-            --primary-bg: rgba(0, 134, 143, .08);
-            --primary-ring: rgba(0, 134, 143, .18);
-            --primary-border: rgba(0, 134, 143, .24);
+            --pos-primary: #107980;
+            --pos-primary-dark: #0d665d;
+            --pos-primary-soft: rgba(0, 134, 143, .10);
+            --pos-soft: #f5f8f7;
+            --pos-border: #dfe7e5;
+            --pos-border-soft: #edf3f2;
+            --pos-text: #0f172a;
+            --pos-muted: #64748b;
+            --pos-success: #16a34a;
+            --pos-danger: #dc2626;
+            --pos-warning: #d97706;
+            --pos-ring: rgba(0, 134, 143, .14);
+            --primary-gradient: linear-gradient(135deg, #107980 0%, #0d665d 100%);
         }
 
+        * {
+            box-sizing: border-box;
+        }
+
+        html,
+        body {
+            height: 100%;
+            margin: 0;
+            padding: 0;
+            overflow: hidden;
+        }
+
+        body {
+            min-height: 100dvh;
+            background: var(--pos-soft);
+            color: var(--pos-text);
+            font-family: Inter, Arial, Helvetica, sans-serif;
+            font-size: 13px;
+            line-height: 1.35;
+        }
+
+        button,
+        input,
+        select,
+        textarea {
+            font: inherit;
+        }
+
+        .mono {
+            font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+        }
+
+        .page-wrap {
+            height: 100dvh;
+            padding: 8px;
+            overflow: hidden;
+        }
+
+        .pos-shell {
+            height: calc(100dvh - 16px);
+            display: grid;
+            grid-template-rows: auto minmax(0, 1fr);
+            gap: 8px;
+            overflow: hidden;
+        }
+
+        .pos-titlebar {
+            background: var(--primary-gradient);
+            color: #fff;
+            border: 1px solid var(--primary-dark);
+            min-height: 54px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 8px 10px;
+            gap: 8px;
+            flex-wrap: wrap;
+        }
+
+        .brand {
+            font-weight: 900;
+            font-size: 15px;
+            letter-spacing: .2px;
+        }
+
+        .subtitle {
+            font-size: 11px;
+            opacity: .92;
+            margin-top: 1px;
+        }
+
+        .title-actions {
+            display: flex;
+            gap: 6px;
+            flex-wrap: wrap;
+            justify-content: flex-end;
+            align-items: center;
+        }
+
+        .title-pill,
+        .title-btn {
+            min-height: 28px;
+            height: 28px;
+            padding: 2px 9px;
+            border: 1px solid rgba(255, 255, 255, .18);
+            background: rgba(255, 255, 255, .10);
+            color: #fff;
+            display: inline-flex;
+            align-items: center;
+            gap: 5px;
+            text-decoration: none;
+            font-size: 12px;
+            font-weight: 800;
+            border-radius: 0;
+        }
+
+        .title-btn:hover {
+            color: #fff;
+            background: rgba(255, 255, 255, .16);
+        }
+
+        .pos-app {
+            min-height: 0;
+            height: 100%;
+            display: grid;
+            grid-template-columns: minmax(0, 1fr) 320px;
+            gap: 8px;
+            overflow: hidden;
+        }
+
+        .pos-panel {
+            background: #fff;
+            border: 1px solid var(--pos-border);
+            min-height: 0;
+            height: 100%;
+            overflow: hidden;
+            display: flex;
+            flex-direction: column;
+        }
+
+        .panel-head {
+            padding: 8px 10px;
+            border-bottom: 1px solid var(--pos-border);
+            background: #fcfffe;
+            flex: 0 0 auto;
+        }
+
+        .panel-title {
+            font-weight: 900;
+            font-size: 13px;
+            margin: 0;
+        }
+
+        .panel-subtitle {
+            font-size: 11px;
+            color: var(--pos-muted);
+            margin-top: 1px;
+        }
+
+        .center-top {
+            padding: 8px 8px 0;
+            flex: 0 0 auto;
+        }
+
+        .flags {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            flex-wrap: wrap;
+            margin-bottom: 6px;
+        }
+
+        .flag {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            min-height: 24px;
+            padding: 2px 8px;
+            border: 1px solid var(--pos-border);
+            background: #fff;
+            font-size: 11px;
+            font-weight: 700;
+            color: #334155;
+        }
+
+        .flag input,
         input[type="checkbox"] {
             accent-color: var(--primary);
         }
 
-        body {
-            font-family: Inter, ui-sans-serif, system-ui, -apple-system, "Segoe UI", Inter, Arial;
-            font-synthesis-weight: none;
-        }
-
-        .theme-topbar {
-            background: linear-gradient(135deg, var(--primary), var(--primary-dark));
-            border-bottom: 1px solid var(--primary-dark);
-        }
-
-        .theme-pill {
-            background: var(--primary);
-            color: #fff;
-            border: 1px solid var(--primary-dark);
-        }
-
-        .theme-pill:hover {
-            background: var(--primary-hover);
-        }
-
-        .theme-soft-badge {
-            background: var(--primary-bg);
-            border-color: var(--primary-border);
-            color: var(--primary);
-        }
-
-        .dd-active,
-        .dd-item:hover {
-            background: var(--primary-bg) !important;
-        }
-
-        .toast-success,
-        .toast-info {
-            background: var(--primary) !important;
-        }
-
-        .toast-warning {
-            background: #d97706 !important;
-        }
-
-        .toast-danger {
-            background: #dc2626 !important;
-        }
-
-        .scroll-slim::-webkit-scrollbar {
-            width: 8px;
-            height: 8px;
-        }
-
-        .scroll-slim::-webkit-scrollbar-thumb {
-            background: #cbd5e1;
-            border-radius: 999px;
-        }
-
-        .kbd {
-            border: 1px solid #e5e7eb;
-            border-bottom-width: 2px;
-            padding: .12rem .35rem;
-            border-radius: .5rem;
-            background: #fff;
-            font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-            font-size: .75rem;
-            color: #0f172a;
-        }
-
-        .amount {
-            font-variant-numeric: tabular-nums;
-        }
-
-        .pos-input {
-            height: 40px;
-            border: 1px solid #dbe2ea;
-            border-radius: 12px;
-            padding: 0 12px;
-            outline: none;
-            background: #fff;
-            font-size: 13px;
-            font-weight: 600;
-        }
-
-        .pos-input:focus {
-            border-color: var(--primary);
-            box-shadow: 0 0 0 3px var(--primary-ring);
-        }
-
-        .btn {
-            height: 34px;
-            border-radius: 10px;
-            padding: 0 12px;
-            font-size: 13px;
-            font-weight: 800;
-            display: inline-flex;
-            align-items: center;
-            justify-content: center;
+        .product-search-row {
+            display: grid;
+            grid-template-columns: minmax(0, 1fr) 92px 82px;
             gap: 6px;
-            transition: .15s ease;
-            border: 1px solid transparent;
+            align-items: center;
         }
 
-        .btn-dark {
-            background: var(--primary-dark);
-            border-color: var(--primary-dark);
-            color: #fff;
+        .pos-search-wrap,
+        .customer-wrap {
+            position: relative;
         }
 
-        .btn-dark:hover {
-            background: var(--primary-hover);
-            color: #fff;
+        .form-control,
+        .form-select,
+        .btn,
+        .input-sm {
+            border-radius: 0 !important;
+            min-height: 28px !important;
+            height: 28px !important;
+            padding: 2px 6px !important;
+            font-size: 12px !important;
+            box-shadow: none !important;
         }
 
-        .btn-success {
-            background: var(--primary);
-            color: #fff;
-            border-color: var(--primary);
+        .search-input {
+            height: 34px !important;
+            min-height: 34px !important;
+            font-size: 13px !important;
+            padding-left: 9px !important;
         }
 
-        .btn-success:hover {
-            background: var(--primary-hover);
+        .form-control:focus,
+        .form-select:focus,
+        .search-input:focus {
+            border-color: var(--primary) !important;
+            box-shadow: 0 0 0 .12rem var(--pos-ring) !important;
+            outline: none !important;
         }
 
-        .btn-primary {
-            background: var(--primary-soft);
-            color: #fff;
-            border-color: var(--primary-soft);
+        .btn-pos {
+            background: var(--primary) !important;
+            border-color: var(--primary) !important;
+            color: #fff !important;
+            font-weight: 900 !important;
         }
 
-        .btn-primary:hover {
-            background: var(--primary-hover);
+        .btn-pos:hover {
+            background: var(--primary-dark) !important;
+            border-color: var(--primary-dark) !important;
         }
 
-        .btn-outline {
+        .btn-soft {
+            background: #f8fafc !important;
+            border: 1px solid #e2e8f0 !important;
+            color: #334155 !important;
+            font-weight: 800 !important;
+        }
+
+        .btn-danger-soft {
+            background: #fff !important;
+            border: 1px solid #fecaca !important;
+            color: #dc2626 !important;
+            font-weight: 800 !important;
+        }
+
+        .suggest {
+            position: absolute;
+            top: calc(100% + 2px);
+            left: 0;
+            right: 0;
+            z-index: 2100;
+            display: none;
             background: #fff;
-            color: #334155;
-            border-color: #dbe2ea;
+            border: 1px solid var(--pos-border);
+            box-shadow: 0 10px 20px rgba(15, 23, 42, .08);
+            max-height: 260px;
+            overflow-y: auto;
+            overflow-x: hidden;
         }
 
-        .btn-outline:hover {
+        .suggest-item {
+            padding: 7px 8px;
+            cursor: pointer;
+            border-bottom: 1px solid #f1f5f9;
+            font-size: 12px;
+        }
+
+        .suggest-item:hover,
+        .suggest-item.active {
+            background: var(--pos-primary-soft);
+        }
+
+        .suggest-title {
+            font-weight: 900;
+            color: #0f172a;
+            display: flex;
+            justify-content: space-between;
+            gap: 8px;
+        }
+
+        .suggest-meta {
+            margin-top: 2px;
+            color: #64748b;
+            font-size: 11px;
+            display: flex;
+            flex-wrap: wrap;
+            gap: 8px;
+        }
+
+        .suggest-price {
+            color: var(--primary);
+            font-weight: 900;
+            white-space: nowrap;
+        }
+
+        /* Desktop POS product suggestions use a compact inventory-style table. */
+        #productSuggest {
+            max-height: 390px;
+            overflow-y: auto;
+            overflow-x: hidden;
+        }
+
+        .product-suggest-desktop {
+            display: block;
+            width: 100%;
+        }
+
+        .product-suggest-mobile {
+            display: none;
+        }
+
+        .product-suggest-table {
+            width: 100%;
+            min-width: 700px;
+            table-layout: fixed;
+            border-collapse: separate;
+            border-spacing: 0;
+            font-size: 11px;
+            background: #fff;
+        }
+
+        .product-suggest-table th {
+            position: sticky;
+            top: 0;
+            z-index: 2;
+            padding: 8px 7px;
+            background: #edf3f6;
+            color: #28465d;
+            border: 1px solid #cbd5df;
+            border-top: 0;
+            font-size: 10px;
+            font-weight: 900;
+            letter-spacing: .025em;
+            text-transform: uppercase;
+            white-space: nowrap;
+            text-align: left;
+        }
+
+        .product-suggest-table th:first-child,
+        .product-suggest-table td:first-child {
+            text-align: center;
+        }
+
+        .product-suggest-table th.text-end {
+            text-align: right;
+        }
+
+        .product-suggest-table td {
+            padding: 8px 7px;
+            border-right: 1px solid #d5dee7;
+            border-bottom: 1px solid #d5dee7;
+            color: #172033;
+            background: #fff;
+            vertical-align: middle;
+            overflow-wrap: anywhere;
+        }
+
+        .product-suggest-table td:first-child {
+            border-left: 1px solid #d5dee7;
+            color: #475569;
+            font-size: 10px;
+        }
+
+        .product-suggest-table tbody tr {
+            cursor: pointer;
+        }
+
+        .product-suggest-table tbody tr:nth-child(even) td {
             background: #f8fafc;
         }
 
-        .btn-danger-outline {
+        .product-suggest-table tbody tr:hover td,
+        .product-suggest-table tbody tr.active td {
+            background: var(--pos-primary-soft);
+        }
+
+        .product-suggest-table .ps-code,
+        .product-suggest-table .ps-barcode,
+        .product-suggest-table .ps-number {
+            white-space: nowrap;
+        }
+
+        .product-suggest-table .ps-number {
+            text-align: right;
+            font-weight: 400;
+            font-variant-numeric: tabular-nums;
+        }
+
+        .product-suggest-table .ps-name {
+            font-weight: 400;
+            line-height: 1.25;
+        }
+
+        .product-suggest-table .ps-variant {
+            display: block;
+            margin-top: 2px;
+            color: #64748b;
+            font-size: 10px;
+            font-weight: 400;
+        }
+
+        .product-suggest-table .ps-bundle {
+            display: inline-block;
+            margin-right: 4px;
+            padding: 1px 4px;
+            background: #dbeafe;
+            color: #1d4ed8;
+            font-size: 9px;
+            font-weight: 900;
+        }
+
+        @media (max-width: 700px) {
+            #productSuggest {
+                max-height: 260px;
+            }
+
+            .product-suggest-desktop {
+                display: none;
+            }
+
+            .product-suggest-mobile {
+                display: block;
+            }
+        }
+
+        .cart-area {
+            flex: 1 1 auto;
+            min-height: 0;
+            padding: 8px;
+            overflow: hidden;
+            display: flex;
+        }
+
+        .cart-scroll {
+            flex: 1 1 auto;
+            min-height: 0;
+            overflow: auto;
+            border: 1px solid var(--pos-border);
             background: #fff;
-            color: #dc2626;
-            border-color: #fecaca;
         }
 
-        .btn-danger-outline:hover {
-            background: #fef2f2;
+        .cart-table {
+            margin-bottom: 0;
+            min-width: 760px;
         }
 
-        .toast {
-            min-width: 280px;
-            border-radius: 14px;
-            padding: 12px 14px;
-            box-shadow: 0 15px 40px rgba(15, 23, 42, .18);
+        .cart-table thead th {
+            position: sticky;
+            top: 0;
+            z-index: 2;
+            background: #f8fafc;
+            border-bottom: 1px solid var(--pos-border);
+            white-space: nowrap;
+            padding: 5px 6px !important;
+            font-size: 11px;
+        }
+
+        .cart-table td {
+            padding: 4px 6px !important;
+            font-size: 12px;
+            vertical-align: middle;
+        }
+
+        .cart-table td.sheet-cell {
+            padding: 2px !important;
+        }
+
+        .cart-table .sheet-input {
+            width: 100% !important;
+            height: 30px !important;
+            min-height: 30px !important;
+            max-height: 30px !important;
+            margin: 0 !important;
+            padding: 2px 8px !important;
+            border: 1px solid transparent !important;
+            border-radius: 3px !important;
+            background: transparent !important;
+            box-shadow: none !important;
+            color: #111827 !important;
+            font-size: 13px !important;
+            font-weight: 700 !important;
+            line-height: 24px !important;
+            text-align: right !important;
+            font-variant-numeric: tabular-nums;
+        }
+
+        .cart-table .sheet-input:hover {
+            border-color: #cbd5e1 !important;
+            background: #fff !important;
+        }
+
+        .cart-table .sheet-input:focus {
+            border-color: #107980 !important;
+            background: #fff !important;
+            outline: 2px solid #107980 !important;
+            outline-offset: -2px;
+        }
+
+        .cart-table tr.is-active td {
+            background: #f3fbfa;
+        }
+
+        .cart-product-title {
+            font-weight: 800;
+            line-height: 1.2;
+        }
+
+        .cart-meta {
+            color: var(--pos-muted);
+            font-size: 10.5px;
+            margin-top: 1px;
+        }
+
+        .pos-empty {
+            text-align: center;
+            color: #6b7280;
+            padding: 28px 10px !important;
+            font-size: 12px;
+        }
+
+        .right-wrap {
+            height: 100%;
+            min-height: 0;
+            padding: 8px;
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+            overflow-y: auto;
+            overflow-x: hidden;
+            background: #fff;
+            border: 1px solid var(--pos-border);
+        }
+
+        .summary-box,
+        .info-box {
+            border: 1px solid var(--pos-border);
+            background: #fff;
+            padding: 8px;
+            flex: 0 0 auto;
+        }
+
+        .box-title {
+            font-weight: 900;
             font-size: 13px;
-            font-weight: 700;
+            margin-bottom: 6px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .mini-line,
+        .row-line {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 8px;
+            margin: 4px 0;
+        }
+
+        .mini-label,
+        .label {
+            color: var(--pos-muted);
+            font-size: 12px;
+        }
+
+        .mini-value,
+        .value {
+            font-weight: 900;
+            font-variant-numeric: tabular-nums;
+        }
+
+        .row-line.total {
+            margin-top: 7px;
+            padding-top: 7px;
+            border-top: 1px dashed var(--pos-border);
+        }
+
+        .row-line.total .value {
+            font-size: 20px;
+            color: var(--primary);
+        }
+
+        .customer-card {
+            display: none;
+            border: 1px solid var(--pos-border);
+            background: #f8fafc;
+            padding: 8px;
+            margin-top: 6px;
+        }
+
+        .customer-name {
+            font-weight: 900;
+        }
+
+        .point-note {
+            background: var(--pos-primary-soft);
+            border: 1px solid rgba(0, 134, 143, .16);
+            color: #0d665d;
+            padding: 6px 8px;
+            font-size: 11px;
+            font-weight: 800;
+        }
+
+        .actions-sticky {
+            margin-top: auto;
+            display: grid;
+            gap: 6px;
+            position: sticky;
+            bottom: 0;
+            background: #fff;
+            padding-top: 6px;
+        }
+
+        .grand-card {
+            background: var(--primary);
             color: #fff;
+            padding: 10px;
+            border: 1px solid var(--primary-dark);
+        }
+
+        .grand-card .mini-label {
+            color: rgba(255, 255, 255, .78);
+        }
+
+        .grand-card .mini-value {
+            font-size: 24px;
+        }
+
+        .modal {
+            z-index: 3000 !important;
         }
 
         .modal-backdrop {
-            background: rgba(15, 23, 42, .58);
+            z-index: 2990 !important;
         }
 
-        @media print {
-            .no-print {
-                display: none !important;
+        .modal-content {
+            border: 0;
+            border-radius: 0;
+        }
+
+        .modal-header {
+            background: var(--primary-gradient);
+            color: #fff;
+            border-radius: 0;
+        }
+
+        .modal-title-sub {
+            font-size: 11px;
+            color: rgba(255, 255, 255, .82);
+        }
+
+        .pay-summary-box {
+            border: 1px solid var(--pos-border);
+            background: #f8fafc;
+            padding: 10px;
+        }
+
+        .pay-point-box {
+            border: 1px solid rgba(0, 134, 143, .18);
+            background: var(--pos-primary-soft);
+            padding: 10px;
+        }
+
+        .toast-wrap {
+            position: fixed;
+            top: 12px;
+            right: 12px;
+            z-index: 4000;
+            display: grid;
+            gap: 8px;
+        }
+
+        .toast-msg {
+            background: #fff;
+            border: 1px solid var(--pos-border);
+            box-shadow: 0 12px 24px rgba(15, 23, 42, .12);
+            padding: 9px 11px;
+            min-width: 240px;
+            font-weight: 800;
+        }
+
+        .toast-msg.ok {
+            border-color: #bbf7d0;
+            color: #166534;
+        }
+
+        .toast-msg.err {
+            border-color: #fecaca;
+            color: #991b1b;
+        }
+
+        @media (max-width: 1100px) {
+
+            html,
+            body {
+                overflow: auto;
+            }
+
+            .page-wrap {
+                height: auto;
+                min-height: 100dvh;
+            }
+
+            .pos-shell {
+                height: auto;
+                min-height: calc(100dvh - 16px);
+            }
+
+            .pos-app {
+                grid-template-columns: 1fr;
+            }
+
+            .right-wrap {
+                height: auto;
+                overflow: visible;
+            }
+        }
+
+        @media (max-width: 700px) {
+            .product-search-row {
+                grid-template-columns: 1fr;
+            }
+
+            .pos-titlebar {
+                align-items: flex-start;
+                flex-direction: column;
+            }
+
+            .title-actions {
+                justify-content: flex-start;
             }
         }
     
@@ -206,1668 +763,1913 @@
             min-height:30px!important; max-height:30px!important; height:30px!important;
         }
 </style>
-
-<style id="store-panel-unified-controls">
-body,button,input,select,textarea{font-family:Inter,ui-sans-serif,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif!important}
-button:not(.search-select-toggle),.btn:not(.search-select-toggle),a.btn,a[role="button"],input[type="button"],input[type="submit"]{height:30px!important;min-height:30px!important;max-height:30px!important;padding:3px 9px!important;background:#107980!important;border-color:#107980!important;color:#fff!important;border-radius:3px!important;box-shadow:none!important;display:inline-flex!important;align-items:center!important;justify-content:center!important;line-height:22px!important}
-button:not(.search-select-toggle):hover,.btn:not(.search-select-toggle):hover,a.btn:hover,a[role="button"]:hover,input[type="button"]:hover,input[type="submit"]:hover{background:#0d665d!important;border-color:#0d665d!important;color:#fff!important}
-input:not([type="checkbox"]):not([type="radio"]):not([type="file"]):not([type="hidden"]),select,.form-control:not(textarea),.form-select,.search-input{height:30px!important;min-height:30px!important;max-height:30px!important;border-radius:3px!important}
-table th,table td{padding-top:4px!important;padding-bottom:4px!important}
-</style>
     <link rel="stylesheet" href="{{ asset('store-panel/assets/standalone-theme.css') }}">
-    <style>
-        #searchDropdown {
-            width: min(760px, calc(100vw - 32px));
-            min-width: 100%;
+    <style id="pos-modal-viewport-fix">
+        /*
+         * Keep every Bootstrap POS dialog independent from the standalone theme.
+         * The theme contains generic modal/layout rules that can otherwise
+         * constrain dialogs to the cart column and clip their right side.
+         */
+        .modal-modern.modal {
+            position: fixed !important;
+            inset: 0 !important;
+            width: 100vw !important;
+            max-width: none !important;
+            height: 100vh !important;
+            height: 100dvh !important;
+            margin: 0 !important;
+            padding: 16px !important;
+            overflow-x: hidden !important;
+            overflow-y: auto !important;
         }
-        #searchDropdown .dd-item {
-            display: grid;
-            grid-template-columns: minmax(180px, 1fr) minmax(150px, .75fr) auto;
-            align-items: center;
-            gap: 12px;
-            min-height: 54px;
+
+        .modal-modern.modal.show {
+            display: flex !important;
+            align-items: center !important;
+            justify-content: center !important;
         }
-        #pharmacyCartTable {
-            table-layout: fixed;
+
+        .modal-modern .modal-dialog {
+            width: 100% !important;
+            max-width: calc(100vw - 32px) !important;
+            min-height: 0 !important;
+            margin: auto !important;
         }
-        #pharmacyCartTable th,
-        #pharmacyCartTable td {
-            vertical-align: middle !important;
+
+        #paymentModal .modal-dialog {
+            max-width: 900px !important;
         }
-        #pharmacyCartTable .cart-product-cell {
-            min-width: 0;
-            overflow-wrap: anywhere;
+
+        #addonSelectionModal .modal-dialog { max-width: 560px !important; }
+        #addonSelectionRows .addon-choice { display:grid; grid-template-columns:minmax(0,1fr) 100px 110px; gap:10px; align-items:center; padding:10px 12px; border:1px solid #dbe3ea; border-radius:9px; background:#fff; }
+        #addonSelectionRows .addon-choice label { display:flex; gap:8px; align-items:center; min-width:0; margin:0; }
+        #addonSelectionRows .addon-choice .addon-name { overflow-wrap:anywhere; }
+        #addonSelectionRows .addon-choice .addon-price { text-align:right; white-space:nowrap; font-variant-numeric:tabular-nums; }
+        #addonSelectionRows .addon-choice input[type=number] { width:100%; min-width:0; }
+        @media (max-width: 575.98px) {
+            #addonSelectionRows .addon-choice { grid-template-columns:minmax(0,1fr) 78px; }
+            #addonSelectionRows .addon-choice .addon-price { grid-column:1; grid-row:2; text-align:left; padding-left:26px; }
+            #addonSelectionRows .addon-choice input[type=number] { grid-column:2; grid-row:1 / span 2; }
         }
-        #pharmacyCartTable .btn-del,
-        #pharmacyCartTable .btn-del:hover,
-        #pharmacyCartTable .btn-del:focus {
-            width: 30px !important;
-            height: 30px !important;
-            min-width: 30px !important;
-            min-height: 30px !important;
-            padding: 0 !important;
-            border: 0 !important;
-            border-radius: 0 !important;
-            background: transparent !important;
-            box-shadow: none !important;
-            color: #dc2626 !important;
+
+        #registerSubmitModal .modal-dialog {
+            max-width: 720px !important;
         }
-        .pharmacy-summary-rows {
-            display: grid;
-            gap: 6px;
+
+        #onlineOrdersModal .modal-dialog {
+            max-width: 1200px !important;
         }
-        .pharmacy-summary-rows > div {
-            min-height: 20px;
-            align-items: center;
-            line-height: 1.35;
+
+        .modal-modern .modal-content {
+            width: 100% !important;
+            min-width: 0 !important;
+            max-height: calc(100vh - 32px) !important;
+            max-height: calc(100dvh - 32px) !important;
+            display: flex !important;
+            flex-direction: column !important;
+            overflow: hidden !important;
         }
-        #paymentModal > .payment-modal-shell {
-            width: min(1120px, calc(100vw - 32px)) !important;
-            max-width: 1120px !important;
-            max-height: calc(100vh - 32px);
-            margin-top: 16px;
+
+        .modal-modern .modal-body {
+            min-height: 0;
+            overflow-x: hidden;
             overflow-y: auto;
         }
-        #onlineOrdersModal > .online-orders-shell {
-            width: min(1040px, calc(100vw - 32px)) !important;
-            max-width: 1040px !important;
+
+        .modal-modern .modal-header,
+        .modal-modern .modal-footer {
+            flex: 0 0 auto;
         }
-        @media (max-width: 767px) {
-            #searchDropdown .dd-item {
-                grid-template-columns: 1fr;
-                gap: 3px;
+
+        .modal-modern .pos-modal-close {
+            width: 32px !important;
+            min-width: 32px !important;
+            height: 32px !important;
+            min-height: 32px !important;
+            margin: 0 0 0 12px !important;
+            padding: 0 !important;
+            border: 0 !important;
+            background: transparent !important;
+            color: #fff !important;
+            display: inline-flex !important;
+            align-items: center !important;
+            justify-content: center !important;
+            flex: 0 0 32px;
+            font-size: 28px !important;
+            font-weight: 400;
+            line-height: 1 !important;
+            opacity: .9;
+            cursor: pointer;
+        }
+
+        .modal-modern .pos-modal-close:hover,
+        .modal-modern .pos-modal-close:focus-visible {
+            color: #fff !important;
+            opacity: 1;
+            outline: 2px solid rgba(255, 255, 255, .75);
+            outline-offset: 1px;
+        }
+
+        #onlineOrdersModal #onlineOrderList {
+            width: 100%;
+            max-width: 100%;
+            overflow-x: auto !important;
+            overflow-y: visible;
+        }
+
+        #onlineOrdersModal #onlineOrderList > table {
+            width: 100%;
+            min-width: 760px;
+            margin-bottom: 0;
+        }
+
+        .delivery-fields { display:grid; grid-template-columns:1fr 1fr; gap:8px; }
+        .delivery-fields .full { grid-column:1 / -1; }
+        .delivery-required { color:#dc2626; font-weight:800; }
+        #deliveryInfoBox textarea.form-control { min-height:58px; resize:vertical; }
+        .order-mode-badge { font-size:10px; font-weight:800; text-transform:uppercase; letter-spacing:.04em; }
+
+        @media (max-width: 575.98px) {
+            .delivery-fields { grid-template-columns:1fr; }
+            .delivery-fields .full { grid-column:auto; }
+            .modal-modern.modal {
+                padding: 8px !important;
+            }
+
+            .modal-modern.modal.show {
+                align-items: flex-start !important;
+            }
+
+            .modal-modern .modal-dialog {
+                max-width: calc(100vw - 16px) !important;
+            }
+
+            .modal-modern .modal-content {
+                max-height: calc(100vh - 16px) !important;
+                max-height: calc(100dvh - 16px) !important;
             }
         }
     </style>
     @include('store-panel::layouts.partials.suggestion-readability')
 </head>
 
-<body class="h-full overflow-hidden bg-[#eef2f7] text-slate-900">
-    <div class="h-14 theme-topbar text-white flex items-center px-3 select-none">
-        <div class="flex items-center gap-3 mr-auto">
-            <div class="font-black tracking-wide">Pharmacy POS</div>
-            <div class="hidden md:block text-xs opacity-70">Quick Sale · <span id="currentTime">—</span></div>
-            <span class="ml-2 text-sm">Cashier: {{ \App\StorePanel\Helpers\storeConfigHelper::actor()->name ?? 'Admin' }}</span>
-        </div>
-        <div class="flex items-center gap-2">
-            <button class="btn btn-dark" id="btnRegisterPanel" type="button" title="POS Register">
-                🧾 Register: <span id="registerTopStatus">{{ $openSession ? 'Open #' . $openSession->id : 'Closed' }}</span>
-            </button>
-            <div class="relative">
-                <button class="btn btn-dark" id="btnHoldsDD" title="Holds (F10)">📥 Holds</button>
-                <div id="holdsMenu"
-                    class="hidden absolute right-0 top-10 z-[2000] w-[310px] rounded-xl border border-slate-200 bg-white text-slate-700 shadow-2xl p-2">
-                    <div class="text-slate-500 text-xs px-2 py-2">No holds</div>
-                </div>
-            </div>
-            <button class="btn btn-dark" id="btnReload" title="Reload (Ctrl+R)">↻ Reload</button>
-            <button class="btn btn-dark" id="btnKiosk" title="Toggle Fullscreen (F11)">⛶ Kiosk</button>
-        </div>
-    </div>
-
-    <div class="h-[calc(100%-56px)] grid grid-cols-1 xl:grid-cols-[1fr_365px] gap-3 p-3 min-h-0">
-        <div class="bg-white border border-slate-200 rounded-2xl shadow-lg shadow-slate-900/5 flex flex-col min-h-0">
-            <div class="p-3 pb-0">
-                <div class="relative">
-                    <div class="grid grid-cols-12 gap-2 items-end">
-                        <div class="relative col-span-12 lg:col-span-5">
-                            <label class="block mb-1 text-sm font-semibold text-slate-700">Search product / barcode /
-                                item code
-                                <span class="text-slate-500 text-xs font-normal">(Enter to add)</span></label>
-                            <div class="flex">
-                                <input id="inpSearch" class="pos-input w-full"
-                                    placeholder="Type name / scan barcode / SKU / item code" autocomplete="off"
-                                    autofocus>
-                            </div>
-                            <div id="searchDropdown"
-                                class="hidden absolute z-[4000] left-0 top-full bg-white border border-slate-200 rounded-xl mt-1 max-h-[320px] overflow-auto shadow-2xl scroll-slim">
-                            </div>
-                        </div>
-                        <div class="col-span-6 lg:col-span-2">
-                            <label class="block mb-1 text-sm font-semibold text-slate-700">MRP</label>
-                            <input id="inpMrp" type="number" min="0" step="0.01" class="pos-input w-full"
-                                placeholder="0.00">
-                        </div>
-                        <div class="col-span-6 lg:col-span-2">
-                            <label class="block mb-1 text-sm font-semibold text-slate-700">Qty</label>
-                            <input id="inpQty" type="number" min="1" step="1" value="1"
-                                class="pos-input w-full">
-                        </div>
-                        <div class="col-span-6 lg:col-span-2">
-                            <label class="block mb-1 text-sm font-semibold text-slate-700">Expire</label>
-                            <input id="inpExpire" type="date" class="pos-input w-full">
-                        </div>
-                        <div class="col-span-6 lg:col-span-1">
-                            <button id="btnAdd" class="btn btn-success w-full h-10">＋ Add</button>
-                        </div>
-                    </div>
-                    <div class="border-t border-dashed border-slate-200 mt-3 pt-2 flex flex-wrap items-center gap-3">
-                        <label class="inline-flex items-center gap-2 text-sm"><input type="checkbox" id="voiceToggle">
-                            Voice</label>
-                        <label class="inline-flex items-center gap-2 text-sm"><input type="checkbox" id="imageToggle">
-                            Image</label>
-                        <label class="inline-flex items-center gap-2 text-sm"><input type="checkbox" id="autoQtyToggle"
-                                checked> Auto-qty 1</label>
-                        <span class="inline-flex items-center text-xs font-bold {{ \App\StorePanel\Helpers\storeConfigHelper::allowNegativeStockSale() ? 'text-emerald-700' : 'text-slate-500' }}">
-                            Negative stock: {{ \App\StorePanel\Helpers\storeConfigHelper::allowNegativeStockSale() ? 'Allowed' : 'Blocked' }}
-                        </span>
-                        <div class="ml-auto flex gap-2">
-                            <button class="btn btn-outline" id="btnVoice" title="Voice">🎙</button>
-                            <button class="btn btn-outline" id="btnImage" title="Image">🖼</button>
-                            <button class="btn btn-primary" id="btnBarcode" title="Barcode (F3)">▦ Scan</button>
-                        </div>
-                    </div>
-                </div>
-            </div>
-
-            <div class="p-2 pt-2 overflow-auto min-h-0 flex-1 scroll-slim">
-                <table id="pharmacyCartTable" class="w-full text-sm">
-                    <colgroup>
-                        <col style="width:54px">
-                        <col>
-                        <col style="width:112px">
-                        <col style="width:112px">
-                        <col style="width:122px">
-                        <col style="width:54px">
-                    </colgroup>
-                    <thead class="sticky top-0 z-10 bg-slate-50">
-                        <tr class="border-b border-slate-200 text-slate-700">
-                            <th class="px-2 py-3 text-center font-black">SL</th>
-                            <th class="text-left px-2 py-3 font-black">Product</th>
-                            <th class="text-right px-2 py-3 font-black w-[110px]">Quantity</th>
-                            <th class="text-right px-2 py-3 font-black w-[110px]">Price</th>
-                            <th class="text-right px-2 py-3 font-black w-[120px]">Line Total</th>
-                            <th class="px-2 py-3 text-center font-black">Action</th>
-                        </tr>
-                    </thead>
-                    <tbody id="tbodySale" class="divide-y divide-slate-100"></tbody>
-                </table>
-                <div id="emptyHint" class="text-center text-slate-500 py-10">💊 No items. Search and press <span
-                        class="kbd">Enter</span>.</div>
-            </div>
-        </div>
-
-        <div
-            class="bg-white border border-slate-200 rounded-2xl shadow-lg shadow-slate-900/5 p-3 min-w-[340px] flex flex-col min-h-0 overflow-auto scroll-slim">
-            <div id="registerPanel" class="rounded-xl border border-slate-200 bg-slate-50 p-3 mb-3">
-                <div class="flex items-center justify-between gap-2 mb-2">
-                    <h6 class="font-black text-sm">🧾 POS Register</h6>
-                    <span id="registerBadge" class="px-2 py-1 rounded-full text-xs font-black {{ $openSession ? 'bg-emerald-100 text-emerald-700' : 'bg-slate-200 text-slate-600' }}">
-                        {{ $openSession ? 'Open' : 'Closed' }}
-                    </span>
-                </div>
-                <select id="registerSelect" class="pos-input w-full mb-2" {{ $openSession ? 'disabled' : '' }}>
-                    @forelse ($registers ?? [] as $register)
-                        <option value="{{ $register->id }}" @selected((int) ($defaultRegisterId ?? 0) === (int) $register->id)>{{ $register->name }}</option>
-                    @empty
-                        <option value="">No active register configured</option>
-                    @endforelse
-                </select>
-                <div id="registerOpenControls" class="{{ $openSession ? 'hidden' : '' }}">
-                    <label class="block mb-1 text-xs font-semibold text-slate-600">Opening Cash</label>
-                    <input id="openingCash" class="pos-input w-full text-right mb-2" type="number" min="0" step="0.01" value="0">
-                    <button id="btnOpenRegister" type="button" class="btn btn-success w-full" @disabled(empty($registers) || $registers->isEmpty())>Open Register</button>
-                </div>
-                <div id="registerActiveControls" class="{{ $openSession ? '' : 'hidden' }}">
-                    <div class="text-xs text-slate-500 mb-2">Session <b id="registerSessionNo">{{ $openSession ? '#' . $openSession->id : '-' }}</b> is tracking this cashier.</div>
-                    <button id="btnCloseRegister" type="button" class="btn btn-outline w-full">Submit / Close Register</button>
-                </div>
-            </div>
-
-            <div id="onlineOrderPanel" class="rounded-xl border border-slate-200 bg-slate-50 p-3 mb-3">
-                <div class="flex items-center justify-between gap-2 mb-2">
-                    <h6 class="font-black text-sm">🌐 Online Orders</h6>
-                    <span class="px-2 py-1 rounded-full text-[11px] font-black bg-cyan-100 text-cyan-800">Orders</span>
-                </div>
-                <div id="activeOnlineOrderBox" class="text-xs text-slate-500 mb-2">No online order loaded.</div>
-                <button id="btnOnlineOrders" type="button" class="btn btn-outline w-full">Open Online Orders</button>
-            </div>
-
-            <div class="flex items-center justify-between mb-2">
-                <h6 class="font-black text-sm">👤 Customer</h6>
-                <button class="btn btn-outline h-8 px-2" id="btnClearCustomer" title="Clear">Walk-in</button>
-            </div>
-
-            <input type="hidden" id="selCustomer" value="">
-            <div class="relative mb-2">
-                <input id="customerSearch" class="pos-input w-full h-9 text-sm"
-                    placeholder="Search user by name / phone / email" autocomplete="off">
-                <div id="customerDropdown"
-                    class="hidden absolute z-[2500] left-0 right-0 top-[40px] bg-white border border-slate-200 rounded-xl mt-1 max-h-[260px] overflow-auto shadow-2xl scroll-slim">
-                </div>
-            </div>
-
-            <div id="customerCard" class="rounded-xl border border-slate-200 bg-slate-50 p-3 mb-2">
-                <div class="font-black text-sm" id="customerName">Walk-in Customer</div>
-                <div class="text-xs text-slate-500" id="customerPhone">No user selected</div>
-                <div class="grid grid-cols-2 gap-2 mt-2">
-                    <div class="rounded-lg border border-[var(--primary-border)] bg-white p-2">
-                        <div class="text-[11px] text-slate-500">Available Points</div>
-                        <div class="font-black amount text-[var(--primary)]" id="customerPoints">0</div>
-                    </div>
-                    <div class="rounded-lg border border-[var(--primary-border)] bg-white p-2">
-                        <div class="text-[11px] text-slate-500">Point Value</div>
-                        <div class="font-black amount text-[var(--primary)]" id="customerPointValue">@storeCurrency()0.00</div>
-                    </div>
-                </div>
-                <div class="text-[11px] text-slate-500 mt-2">{{ number_format((float) ($pos['sales']['point_rate'] ?? 100), 3) }} points =
-                    {{ $pos['sales']['currency_symbol'] ?? \App\StorePanel\Helpers\storeConfigHelper::currencySymbol() }}1</div>
-            </div>
-
-            <div class="rounded-xl border border-[var(--primary-border)] bg-[var(--primary-bg)] p-3 mb-2">
-                <div class="flex items-start gap-2 text-xs text-slate-600">
-                    <span class="font-black text-[var(--primary)]">Point Wallet</span>
-                    <span>can be applied from the payment popup. {{ number_format((float) ($pos['sales']['point_rate'] ?? 100), 3) }} points =
-                        {{ $pos['sales']['currency_symbol'] ?? \App\StorePanel\Helpers\storeConfigHelper::currencySymbol() }}1.</span>
-                </div>
-            </div>
-
-            <div class="grid grid-cols-12 gap-2 mt-2">
-                <div class="col-span-7">
-                    <label class="block mb-1 text-sm font-semibold text-slate-700">Discount <span
-                            class="text-slate-500 text-xs">(F7)</span></label>
-                    <input id="inpDiscount" type="number" min="0" step="0.01" class="pos-input w-full"
-                        placeholder="0.00">
-                </div>
-                <div class="col-span-5">
-                    <label class="block mb-1 text-sm font-semibold text-slate-700">Type</label>
-                    <select id="selDiscType" class="pos-input w-full">
-                        <option value="percent">%</option>
-                        <option value="fixed">Fixed</option>
-                    </select>
-                </div>
-            </div>
-
-
-            <div class="mb-2">
-                <label class="block mb-1 text-sm font-semibold text-slate-700">🚚 Delivery Man</label>
-
-                <select id="selDeliveryMan" class="pos-input w-full h-9 text-sm">
-                    <option value="">No Delivery Man</option>
-
-                    @foreach ($deliveryMen ?? [] as $dm)
-                        @php
-                            $dmName = trim(($dm->f_name ?? '') . ' ' . ($dm->l_name ?? ''));
-                        @endphp
-
-                        <option value="{{ $dm->id }}">
-                            {{ $dmName ?: 'Delivery Man #' . $dm->id }}
-                            @if ($dm->phone)
-                                — {{ $dm->phone }}
-                            @endif
-                        </option>
-                    @endforeach
-                </select>
-            </div>
-
-            <div class="mt-3">
-                <div class="flex items-center justify-between">
-                    <div
-                        class="inline-flex items-center gap-2 rounded-full border border-[var(--primary-border)] bg-[var(--primary-bg)] text-[var(--primary)] px-3 py-1 text-xs font-bold">
-                        🧾 Summary</div>
-                    <span id="lblItemsCount" class="text-slate-500 text-xs">0 items</span>
-                </div>
-                <div class="mt-2 pharmacy-summary-rows">
-                    <div class="flex justify-between gap-3 text-sm"><span class="text-slate-500">Subtotal</span><span
-                            id="tSub" class="amount font-bold">@storeCurrency()0.00</span></div>
-                    <div class="flex justify-between gap-3 text-sm"><span class="text-slate-500">Discount</span><span
-                            id="tDisc" class="amount font-bold">-@storeCurrency()0.00</span></div>
-                    <div class="flex justify-between gap-3 text-sm"><span class="text-slate-500">Tax (<span
-                                id="lblTaxRate">0</span>%)</span><span id="tTax"
-                            class="amount font-bold">@storeCurrency()0.00</span></div>
-                    <div class="flex justify-between gap-3 text-sm"><span class="text-slate-500">Round Off</span><span
-                            id="tRound" class="amount font-bold">@storeCurrency()0.00</span></div>
-                    <div class="flex justify-between gap-3 font-black pt-1"><span class="text-slate-500">Grand
-                            Total</span><span id="tGrand" class="amount text-xl">@storeCurrency()0.00</span></div>
-                    <div class="flex justify-between gap-3 text-sm"><span class="text-slate-500">Point
-                            Wallet</span><span id="tPointDiscount"
-                            class="amount font-bold text-[var(--primary)]">-@storeCurrency()0.00</span></div>
-                    <div class="flex justify-between gap-3 font-black border-t border-dashed border-slate-200 pt-1">
-                        <span class="text-slate-500">Payable</span><span id="tPayable"
-                            class="amount text-lg text-[var(--primary)]">@storeCurrency()0.00</span>
-                    </div>
-                    <div class="flex justify-between gap-3 text-sm"><span class="text-slate-500">Account Paid <span
-                                class="text-xs">(F8)</span></span><span id="tPaid"
-                            class="amount font-bold">@storeCurrency()0.00</span></div>
-                    <div class="flex justify-between gap-3 text-sm"><span class="text-slate-500">Change</span><span
-                            id="tChange" class="amount font-bold">@storeCurrency()0.00</span></div>
-                    <div class="flex justify-between gap-3 text-sm"><span>Due</span><span id="tDue"
-                            class="amount font-bold text-red-600">@storeCurrency()0.00</span></div>
-                </div>
-            </div>
-
-            <div class="mt-3 grid gap-2">
-                <div class="flex gap-2"><button class="btn btn-outline w-full" id="btnCalcOpen">🧮
-                        Calculator</button><button id="btnHold" class="btn btn-outline w-full">📥 Hold
-                        (F10)</button></div>
-                <button id="btnProcess" class="btn btn-success h-12 text-base w-full">💳 Payment (F9)</button>
-                <div class="flex gap-2"><button id="btnPrintLast"
-                        class="btn btn-outline w-full text-[var(--primary)]">🖨 Print Last</button><button
-                        id="btnClear" class="btn btn-danger-outline w-full">🗑 Clear</button></div>
-            </div>
-        </div>
-    </div>
-
-    <div
-        class="fixed left-3 bottom-2 z-[1050] flex gap-2 items-center bg-white/80 border border-[var(--primary-border)] rounded-xl px-2 py-1.5 backdrop-blur overflow-x-auto max-w-[65vw] scroll-slim no-print shadow-lg shadow-slate-900/5">
-        <div class="theme-pill rounded-lg px-2 py-1 text-xs flex-none"><span class="kbd">F2</span> Search</div>
-        <div class="theme-pill rounded-lg px-2 py-1 text-xs flex-none"><span class="kbd">F3</span> Barcode</div>
-        <div class="theme-pill rounded-lg px-2 py-1 text-xs flex-none"><span class="kbd">F4</span> Qty</div>
-        <div class="theme-pill rounded-lg px-2 py-1 text-xs flex-none"><span class="kbd">F7</span> Discount</div>
-        <div class="theme-pill rounded-lg px-2 py-1 text-xs flex-none"><span class="kbd">F8</span> Payment</div>
-        <div class="theme-pill rounded-lg px-2 py-1 text-xs flex-none"><span class="kbd">F9</span> Payment</div>
-        <div class="theme-pill rounded-lg px-2 py-1 text-xs flex-none"><span class="kbd">F10</span> Hold</div>
-    </div>
-
-
-    <div id="paymentModal" class="hidden fixed inset-0 z-[9999] modal-backdrop p-4">
-        <div class="payment-modal-shell sp-modal-wide bg-white rounded-2xl shadow-2xl mx-auto overflow-hidden">
-            <div class="p-4 theme-topbar text-white flex items-center justify-between">
+<body>
+    <div class="page-wrap">
+        <div class="pos-shell">
+            <header class="pos-titlebar">
                 <div>
-                    <h5 class="font-black text-lg">💳 Payment</h5>
-                    <div class="text-xs opacity-80">Customer points, payment account and final confirmation</div>
+                    <div class="brand">Pharmacy POS</div>
+                    <div class="subtitle">Pharmacy sales • barcode and variant search • add-ons • delivery modes • payment popup • {{ number_format((float) ($pointConfig['exchange_rate'] ?? 100), 3) }} points = 1 taka</div>
                 </div>
-                <button class="font-black text-xl" data-close-modal="paymentModal">✕</button>
-            </div>
-
-            <div class="p-4 grid grid-cols-1 lg:grid-cols-12 gap-4">
-                <div class="lg:col-span-5 rounded-2xl border border-slate-200 bg-slate-50 p-4">
-                    <div class="flex items-center justify-between mb-3">
-                        <div>
-                            <div class="text-xs text-slate-500">Selected Customer</div>
-                            <div class="font-black text-slate-900" id="payCustomerName">Walk-in Customer</div>
-                            <div class="text-xs text-slate-500" id="payCustomerPhone">No user selected</div>
-                        </div>
-                    </div>
-
-                    <div class="grid grid-cols-2 gap-2 mb-3">
-                        <div class="rounded-xl border border-[var(--primary-border)] bg-white p-3">
-                            <div class="text-[11px] text-slate-500">Available Points</div>
-                            <div class="font-black amount text-[var(--primary)]" id="payCustomerPoints">0</div>
-                        </div>
-                        <div class="rounded-xl border border-[var(--primary-border)] bg-white p-3">
-                            <div class="text-[11px] text-slate-500">Point Value</div>
-                            <div class="font-black amount text-[var(--primary)]" id="payCustomerPointValue">@storeCurrency()0.00
-                            </div>
-                        </div>
-                    </div>
-
-                    <div class="rounded-xl border border-[var(--primary-border)] bg-[var(--primary-bg)] p-3">
-                        <label class="inline-flex items-center gap-2 text-sm font-black text-[var(--primary)]">
-                            <input type="checkbox" id="usePoints"> Use point wallet
-                        </label>
-                        <div class="grid grid-cols-12 gap-2 mt-2 items-end">
-                            <div class="col-span-8">
-                                <label class="block mb-1 text-xs font-semibold text-slate-600">Points to redeem</label>
-                                <input id="redeemPoints" type="number" min="0" step="1"
-                                    value="0" class="pos-input w-full h-9 text-sm" disabled>
-                            </div>
-                            <div class="col-span-4">
-                                <button id="btnMaxPoint" class="btn btn-outline h-9 w-full" disabled>Max</button>
-                            </div>
-                        </div>
-                        <div class="flex justify-between gap-3 text-xs mt-2">
-                            <span class="text-slate-500">Point discount</span>
-                            <span id="tPointDiscountMini" class="font-black amount text-[var(--primary)]">@storeCurrency()0.00</span>
-                        </div>
-                    </div>
+                <div class="title-actions">
+                    <span class="title-pill"><i class="fa fa-user"></i> {{ \App\StorePanel\Helpers\storeConfigHelper::actor()->name ?? 'User' }}</span>
+                    <span class="title-pill"><i class="fa fa-clock"></i> <span id="clockTxt"
+                            class="mono">--:--:--</span></span>
+                    <span class="title-pill">Register: <span id="regTxt" class="mono">Checking...</span></span>
                 </div>
+            </header>
 
-                <div class="lg:col-span-4 rounded-2xl border border-slate-200 bg-white p-4">
-                    <h6 class="font-black text-sm mb-3">Payment Account</h6>
+            <main class="pos-app">
+                <section class="pos-panel">
+                    <div class="panel-head">
+                        <div class="panel-title">Cart Table</div>
+                        <div class="panel-subtitle">Search suggestion dropdown; select item to auto input cart. Use
+                            quantity before adding.</div>
+                    </div>
 
-                    <div class="mb-3">
-                        <label class="block mb-1 text-sm font-semibold text-slate-700">Account</label>
-                        <input id="accountSearch" class="pos-input w-full h-10 text-sm mb-2" placeholder="Search cash / bank / mobile bank account">
-                        <select id="selAccount" class="pos-input w-full h-10 text-sm">
-                            @if (isset($accounts) && $accounts->count())
-                                @foreach ($accounts as $a)
-                                    <option value="{{ $a->id }}" data-type="{{ $a->method?->type ?? $a->type ?? 'cash' }}">
-                                        {{ $a->name }} — {{ ucfirst($a->type ?? 'cash') }}</option>
-                                @endforeach
-                            @else
-                                <option value="">No account</option>
+                    <div class="center-top">
+                        <div class="flags">
+                            <label class="flag"><input id="scanMode" type="checkbox" checked> Scan Mode</label>
+                            <label class="flag"><input id="creditToggle" type="checkbox"> Credit</label>
+                            <label class="flag"><input id="affectsStock" type="checkbox" checked> Stock Out</label>
+                            <label class="flag" title="Controlled from Store Configuration">
+                                <input id="allowOOS" type="checkbox" disabled
+                                    @checked(\App\StorePanel\Helpers\storeConfigHelper::allowNegativeStockSale())>
+                                Negative Stock {{ \App\StorePanel\Helpers\storeConfigHelper::allowNegativeStockSale() ? 'Allowed' : 'Blocked' }}
+                            </label>
+                            <label class="flag"><input id="autoPrint" type="checkbox" checked> Auto Print</label>
+                        </div>
+
+                        <div class="product-search-row">
+                            <div class="pos-search-wrap">
+                                <input id="productSearch" class="form-control search-input"
+                                    placeholder="Search product or bundle name, barcode, code" autocomplete="off">
+                                <div id="productSuggest" class="suggest"></div>
+                            </div>
+                            <input id="quickQty" class="form-control search-input mono text-end" type="number"
+                                min="0.001" step="0.001" value="1" title="Quantity">
+                            <button id="btnAddFirst" type="button" class="btn btn-pos"
+                                style="height:30px!important;min-height:30px!important;max-height:30px!important">Add</button>
+                        </div>
+                        <div class="d-flex justify-content-between align-items-center mt-2 flex-wrap gap-1 text-muted"
+                            style="font-size:11px">
+                            <div><span class="mono">F2</span> search • <span class="mono">Enter</span> add selected
+                                • <span class="mono">Tab / arrows</span> edit cart • <span class="mono">F4</span> payment</div>
+                            <div>Items: <b id="cartCount" class="mono">0</b></div>
+                        </div>
+                    </div>
+
+                    <div class="cart-area">
+                        <div class="cart-scroll">
+                            <table class="table cart-table">
+                                <thead>
+                                    <tr>
+                                        <th style="width:54px">SL</th>
+                                        <th>Product</th>
+                                        <th class="text-end" style="width:105px">Qty</th>
+                                        <th class="text-end" style="width:105px">Price</th>
+                                        <th class="text-end" style="width:120px">Line Total</th>
+                                        <th class="text-end" style="width:48px">Action</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="cartBody">
+                                    <tr>
+                                        <td colspan="6" class="pos-empty">No items in cart.</td>
+                                    </tr>
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </section>
+
+                <aside class="right-wrap">
+                    <div class="info-box">
+                        <div class="box-title d-flex justify-content-between align-items-center">
+                            <span>POS Register</span>
+                            <span class="badge {{ $openSession ? 'bg-success' : 'bg-secondary' }}" id="autoRegisterBadge">{{ $openSession ? 'Open' : 'Closed' }}</span>
+                        </div>
+                        <select id="registerSelect" class="form-select mb-2" {{ $openSession ? 'disabled' : '' }}>
+                            @foreach ($registers ?? [] as $register)
+                                <option value="{{ $register->id }}" @selected((int) ($defaultRegisterId ?? 0) === (int) $register->id)>
+                                    {{ $register->name }}
+                                </option>
+                            @endforeach
+                        </select>
+                        <div id="registerOpenControls" class="{{ $openSession ? 'd-none' : '' }}">
+                            <label class="mini-label">Opening Cash</label>
+                            <input id="openingCash" class="form-control mono text-end mb-2" type="number" min="0" step="0.01" value="0">
+                            <button id="btnOpenRegister" type="button" class="btn btn-pos w-100">Open Register</button>
+                        </div>
+                        <div id="registerActiveControls" class="{{ $openSession ? '' : 'd-none' }}">
+                            <div class="small text-muted mb-2">Session <b id="registerSessionNo">{{ $openSession ? '#'.$openSession->id : '-' }}</b> is tracking this cashier.</div>
+                            <button id="btnSubmitRegister" type="button" class="btn btn-soft w-100">Submit / Close Register</button>
+                        </div>
+                    </div>
+
+                    <div class="info-box">
+                        <div class="box-title">Order Type</div>
+                        <select id="orderTypeSelect" class="form-select">
+                            @if (($deliveryOptions['takeaway'] ?? true))
+                                <option value="takeaway">Take Away</option>
+                            @endif
+                            @if (($deliveryOptions['home_delivery'] ?? false))
+                                <option value="home_delivery">Home Delivery</option>
+                            @endif
+                            @if (($deliveryOptions['online_delivery'] ?? false))
+                                <option value="online_delivery">Online / E-commerce Delivery</option>
                             @endif
                         </select>
-                        <div class="text-[11px] text-slate-500 mt-1">If points fully cover payable, account is not
-                            required.</div>
+                        <div id="orderTypeHint" class="small text-muted mt-2">Walk-in order collected from store.</div>
                     </div>
 
+                    @if (($deliveryOptions['online_delivery'] ?? false))
+                        <div class="info-box">
+                            <div class="box-title">Online Orders</div>
+                            <div id="activeOnlineOrderBox" class="small text-muted mb-2">No online order loaded.</div>
+                            <button id="btnOnlineOrders" type="button" class="btn btn-soft w-100">Open Online Orders</button>
+                        </div>
+                    @else
+                        <div id="activeOnlineOrderBox" class="d-none">No online order loaded.</div>
+                        <button id="btnOnlineOrders" type="button" class="d-none"></button>
+                    @endif
+
+                    <div class="info-box customer-card-box">
+                        <div class="box-title">Customer / Point Wallet</div>
+                        <div class="customer-wrap">
+                            <input id="customerSearch" class="form-control"
+                                placeholder="Search user name, phone, code, email" autocomplete="off">
+                            <div id="customerSuggest" class="suggest"></div>
+                        </div>
+
+                        <div id="customerCard" class="customer-card">
+                            <div class="d-flex justify-content-between gap-2 align-items-start">
+                                <div>
+                                    <div class="customer-name" id="customerName">Customer</div>
+                                    <div class="text-muted mono" id="customerPhone" style="font-size:11px">-</div>
+                                    <div class="text-muted" id="customerEmail" style="font-size:11px">-</div>
+                                </div>
+                                <button id="btnClearCustomer" type="button" class="btn btn-danger-soft">×</button>
+                            </div>
+                            <div class="mt-2">
+                                <div class="mini-line"><span class="mini-label">Available Points</span><span
+                                        class="mini-value mono" id="customerPoint">0.000</span></div>
+                                <div class="mini-line"><span class="mini-label">Point Value</span><span
+                                        class="mini-value mono" id="customerPointValue">0.00</span></div>
+                                <div class="mini-line"><span class="mini-label">Wallet Balance</span><span
+                                        class="mini-value mono" id="customerWallet">0.00</span></div>
+                            </div>
+                        </div>
+                    </div>
+                    <div id="deliveryInfoBox" class="info-box d-none">
+                        <div class="box-title d-flex justify-content-between align-items-center">
+                            <span>Delivery Information</span>
+                            <span id="deliveryModeBadge" class="order-mode-badge">Delivery</span>
+                        </div>
+                        <div class="delivery-fields">
+                            <div>
+                                <label class="mini-label">Customer Name <span class="delivery-required">*</span></label>
+                                <input id="deliveryCustomerName" class="form-control" maxlength="150" placeholder="Delivery customer name">
+                            </div>
+                            <div>
+                                <label class="mini-label">Phone <span class="delivery-required">*</span></label>
+                                <input id="deliveryPhone" class="form-control" maxlength="30" placeholder="Mobile number">
+                            </div>
+                            <div class="full">
+                                <label class="mini-label">Delivery Address <span class="delivery-required">*</span></label>
+                                <textarea id="deliveryAddress" class="form-control" maxlength="1000" placeholder="House / road / area / landmark"></textarea>
+                            </div>
+                            <div>
+                                <label class="mini-label">Area / Zone</label>
+                                <input id="deliveryArea" class="form-control" maxlength="150" placeholder="Area or zone">
+                            </div>
+                            <div>
+                                <label class="mini-label">Delivery Charge</label>
+                                <input id="deliveryCharge" class="form-control mono text-end" type="number" min="0" step="0.01" value="0">
+                            </div>
+                            <div class="full">
+                                <label class="mini-label">Delivery Note</label>
+                                <input id="deliveryNote" class="form-control" maxlength="500" placeholder="Floor, landmark, calling instruction...">
+                            </div>
+                            @if (($storeSettings?->self_delivery_system ?? false) && (($deliveryOptions['home_delivery'] ?? false) || ($deliveryOptions['online_delivery'] ?? false)))
+                                <div class="full">
+                                    <label class="mini-label">Delivery Man</label>
+                                    <select id="deliveryManSelect" class="form-select">
+                                        <option value="">Assign later / No Delivery Man</option>
+                                        @foreach ($deliveryMen ?? [] as $dm)
+                                            @php $dmName = trim(($dm->f_name ?? '') . ' ' . ($dm->l_name ?? '')); @endphp
+                                            <option value="{{ $dm->id }}">{{ $dmName ?: 'Delivery Man #' . $dm->id }}{{ $dm->phone ? ' - ' . $dm->phone : '' }}</option>
+                                        @endforeach
+                                    </select>
+                                </div>
+                            @else
+                                <input type="hidden" id="deliveryManSelect" value="">
+                            @endif
+                        </div>
+                    </div>
+                    <div class="summary-box">
+                        <div class="box-title">Total Summary</div>
+                        <div class="summary-lines">
+                            <div class="row-line"><span class="label">Items Qty</span><span class="value mono"
+                                    id="sumItems">0.000</span></div>
+                            <div class="row-line"><span class="label">Sub Total</span><span class="value mono"
+                                    id="subTotal">0.00</span></div>
+                            <div class="row-line"><span class="label">Discount</span><input id="discount"
+                                    class="form-control mono text-end" type="number" min="0" step="0.01"
+                                    value="0" style="width:120px"></div>
+                            <div class="row-line" id="addOnSummaryRow" style="display:none"><span class="label">Add-ons</span><span class="value mono" id="addOnTotal">0.00</span></div>
+                            <div class="row-line"><span class="label">VAT <small>({{ number_format((float) ($storeSettings?->tax ?? 0), 2) }}%)</small></span><input id="vat"
+                                    class="form-control mono text-end" type="number" min="0" step="0.01"
+                                    value="0" style="width:120px"></div>
+                            <div class="row-line"><span class="label">Delivery / Shipping Charge</span><span class="value mono" id="shippingCharge">0.00</span></div>
+                            <div class="row-line"><span class="label">Earn Point</span><span class="value mono"
+                                    id="pointEarned">0.000</span></div>
+                            <div class="row-line"><span class="label">Point Used</span><span class="value mono"
+                                    id="pointUsedShow">0.000</span></div>
+                            <div class="row-line"><span class="label">Point Discount</span><span class="value mono"
+                                    id="pointDiscount">0.00</span></div>
+                        </div>
+                    </div>
+
+                    <div class="grand-card">
+                        <div class="mini-line"><span class="mini-label">Grand Total</span><span
+                                class="mini-value mono" id="grandTotal">0.00</span></div>
+                        <div class="mini-line"><span class="mini-label">Paid</span><span class="mini-value mono"
+                                id="paidShow">0.00</span></div>
+                        <div class="mini-line" id="dueShowRow"><span class="mini-label">Due</span><span class="mini-value mono"
+                                id="dueShow">0.00</span></div>
+                        <div class="mini-line" id="changeShowRow" style="display:none"><span class="mini-label">Change</span><span class="mini-value mono"
+                                id="changeShow">0.00</span></div>
+                    </div>
+
+                    <div class="info-box">
+                        <div class="box-title">Sale Note</div>
+                        <textarea id="saleNote" class="form-control" rows="2" style="height:auto!important;min-height:54px!important"
+                            placeholder="Optional note"></textarea>
+                    </div>
+
+                    <div class="actions-sticky">
+                        <button id="btnPay" type="button" class="btn btn-pos"
+                            style="height:34px!important;min-height:34px!important">Payment Popup (F4)</button>
+                        <div class="d-grid grid-template-columns-2"
+                            style="display:grid;grid-template-columns:1fr 1fr;gap:6px">
+                            <button id="btnClearCart" type="button" class="btn btn-soft">Clear</button>
+                            <button id="btnFocusSearch" type="button" class="btn btn-soft">Search F2</button>
+                        </div>
+                    </div>
+                </aside>
+            </main>
+        </div>
+    </div>
+
+    <div class="modal fade modal-modern" id="addonSelectionModal" tabindex="-1" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered">
+            <div class="modal-content">
+                <div class="modal-header">
                     <div>
-                        <label class="block mb-1 text-sm font-semibold text-slate-700">Account Paid</label>
-                        <div class="flex">
-                            <span
-                                class="h-10 w-10 rounded-l-lg border border-r-0 border-slate-300 bg-slate-50 flex items-center justify-center text-sm">{{ $pos['sales']['currency_symbol'] ?? \App\StorePanel\Helpers\storeConfigHelper::currencySymbol() }}</span>
-                            <input id="inpPaid" type="number" min="0" step="0.01"
-                                class="pos-input rounded-l-none h-10 w-full" placeholder="0.00">
+                        <h5 class="modal-title mb-0">Select Product Add-ons</h5>
+                        <div class="modal-title-sub" id="addonSelectionProduct">Choose optional add-ons for this product</div>
+                    </div>
+                    <button type="button" class="pos-modal-close" data-bs-dismiss="modal" aria-label="Close"><span aria-hidden="true">&times;</span></button>
+                </div>
+                <div class="modal-body">
+                    <div id="addonSelectionRows" class="d-grid gap-2"></div>
+                    <div class="d-flex justify-content-between align-items-center border-top mt-3 pt-3 fw-bold">
+                        <span>Selected add-ons total</span>
+                        <span class="mono" id="addonSelectionTotal">0.00</span>
+                    </div>
+                    <div class="small text-muted mt-1" id="addonSelectionHint">Add-on quantities are per product unit.</div>
+                </div>
+                <div class="modal-footer d-flex gap-2">
+                    <button type="button" class="btn btn-soft" id="btnAddonSkip">Add Without Add-ons</button>
+                    <button type="button" class="btn btn-pos" id="btnAddonConfirm">Add Selected Add-ons</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="modal fade modal-modern" id="paymentModal" tabindex="-1" aria-hidden="true">
+        <div class="modal-dialog modal-lg modal-dialog-centered">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <div>
+                        <h5 class="modal-title mb-0">Payment</h5>
+                        <div class="modal-title-sub">Cash / account payment + optional point wallet payment</div>
+                    </div>
+                    <button type="button" class="pos-modal-close" data-bs-dismiss="modal" aria-label="Close">
+                        <span aria-hidden="true">&times;</span>
+                    </button>
+                </div>
+                <div class="modal-body">
+                    <div class="row g-3">
+                        <div class="col-lg-5">
+                            <div class="pay-summary-box">
+                                <div class="mini-line"><span class="mini-label">Sub Total</span><span
+                                        class="mini-value mono" id="paySubTotal">0.00</span></div>
+                                <div class="mini-line"><span class="mini-label">Discount</span><span
+                                        class="mini-value mono" id="payDiscount">0.00</span></div>
+                                <div class="mini-line" id="payAddOnSummaryRow" style="display:none"><span class="mini-label">Add-ons</span><span class="mini-value mono" id="payAddOnTotal">0.00</span></div>
+                                <div class="mini-line"><span class="mini-label">VAT</span><span
+                                        class="mini-value mono" id="payVat">0.00</span></div>
+                                <div class="mini-line"><span class="mini-label">Online / Shipping Charge</span><span
+                                        class="mini-value mono" id="payShipping">0.00</span></div>
+                                <div class="mini-line"><span class="mini-label">Point Discount</span><span
+                                        class="mini-value mono" id="payPointDiscount">0.00</span></div>
+                                <hr class="my-2">
+                                <div class="mini-line"><span class="mini-label">Grand Total</span><span
+                                        class="mini-value mono fs-5" id="payGrand">0.00</span></div>
+                                <div class="mini-line"><span class="mini-label">Paid</span><span
+                                        class="mini-value mono" id="payPaid">0.00</span></div>
+                                <div class="mini-line" id="payDueRow"><span class="mini-label">Due</span><span
+                                        class="mini-value mono text-danger" id="payDue">0.00</span></div>
+                                <div class="mini-line" id="payChangeRow" style="display:none"><span class="mini-label">Change</span><span
+                                        class="mini-value mono text-success" id="payChange">0.00</span></div>
+                            </div>
+
+                            <div class="pay-point-box mt-3">
+                                <label class="d-flex align-items-center gap-2 fw-bold mb-2">
+                                    <input id="usePointWallet" type="checkbox" disabled> Use customer points
+                                </label>
+                                <div class="mini-line"><span class="mini-label">Available Points</span><span
+                                        class="mini-value mono" id="payAvailablePoint">0.000</span></div>
+                                <div class="mini-line"><span class="mini-label">Point Value</span><span
+                                        class="mini-value mono" id="payAvailablePointValue">0.00</span></div>
+                                <div class="row g-2 mt-1">
+                                    <div class="col-6">
+                                        <label class="mini-label">Points to Use</label>
+                                        <input id="redeemPoint" class="form-control mono text-end" type="number"
+                                            min="0" step="0.001" value="0" disabled>
+                                    </div>
+                                    <div class="col-6">
+                                        <label class="mini-label">Currency Value</label>
+                                        <input id="redeemAmount" class="form-control mono text-end" type="number"
+                                            min="0" step="0.01" value="0" disabled>
+                                    </div>
+                                </div>
+                                <button id="btnUseMaxPoint" type="button" class="btn btn-soft mt-2 w-100"
+                                    disabled>Use Maximum Points</button>
+                            </div>
+                        </div>
+
+                        <div class="col-lg-7">
+                            <div class="info-box p-3">
+                                <div class="box-title">Payment Account</div>
+                                <div class="row g-2">
+                                    <div class="col-12">
+                                        <label class="mini-label">Account</label>
+                                        <input id="paymentAccountSearch" class="form-control" list="paymentAccountOptions" autocomplete="off" placeholder="Type to search cash, bank or mobile account"
+                                            value="{{ optional($primaryAccount)->name }}{{ optional($primaryAccount)->code ? ' • '.optional($primaryAccount)->code : '' }}{{ optional($primaryAccount)->account_no ? ' • '.optional($primaryAccount)->account_no : '' }}{{ optional($primaryAccount)->provider ? ' • '.optional($primaryAccount)->provider : '' }}">
+                                        <input type="hidden" id="paymentAccount" value="{{ optional($primaryAccount)->id }}">
+                                        <datalist id="paymentAccountOptions">
+                                            @foreach ($accounts ?? [] as $account)
+                                                <option data-id="{{ $account->id }}" value="{{ $account->name }}{{ $account->code ? ' • '.$account->code : '' }}{{ $account->account_no ? ' • '.$account->account_no : '' }}{{ $account->provider ? ' • '.$account->provider : '' }}"></option>
+                                            @endforeach
+                                        </datalist>
+                                    </div>
+                                    <div class="col-md-6">
+                                        <label class="mini-label">Cash / Other Paid Amount</label>
+                                        <input id="paidAmount" class="form-control mono text-end" type="number"
+                                            min="0" step="0.01" value="0">
+                                    </div>
+                                    <div class="col-md-6">
+                                        <label class="mini-label">Reference</label>
+                                        <input id="paymentReference" class="form-control"
+                                            placeholder="Transaction / reference no">
+                                    </div>
+                                </div>
+                                <div class="alert alert-warning py-2 px-2 mt-3 mb-0" style="font-size:12px">
+                                    For credit sale, select customer first. Point payment will reduce payable amount
+                                    before cash payment.
+                                </div>
+                            </div>
                         </div>
                     </div>
-
-                    <div class="mt-4 grid grid-cols-2 gap-2">
-                        <button type="button" id="btnExactPay" class="btn btn-outline h-10 w-full">Exact
-                            Payable</button>
-                        <button type="button" id="btnClearPay" class="btn btn-outline h-10 w-full">Clear
-                            Paid</button>
-                    </div>
                 </div>
-
-                <div class="lg:col-span-3 rounded-2xl border border-slate-200 bg-slate-50 p-4">
-                    <h6 class="font-black text-sm mb-3">Final Summary</h6>
-                    <div class="space-y-2 text-sm">
-                        <div class="flex justify-between gap-3"><span class="text-slate-500">Grand Total</span><span
-                                id="payGrand" class="font-black amount">@storeCurrency()0.00</span></div>
-                        <div class="flex justify-between gap-3"><span class="text-slate-500">Point Wallet</span><span
-                                id="payPointDiscount" class="font-black amount text-[var(--primary)]">-@storeCurrency()0.00</span>
-                        </div>
-                        <div class="flex justify-between gap-3 border-t border-dashed border-slate-300 pt-2"><span
-                                class="text-slate-500">Payable</span><span id="payPayable"
-                                class="font-black amount text-lg text-[var(--primary)]">@storeCurrency()0.00</span></div>
-                        <div class="flex justify-between gap-3"><span class="text-slate-500">Account
-                                Paid</span><span id="payPaid" class="font-black amount">@storeCurrency()0.00</span></div>
-                        <div class="flex justify-between gap-3"><span class="text-slate-500">Change</span><span
-                                id="payChange" class="font-black amount">@storeCurrency()0.00</span></div>
-                        <div class="flex justify-between gap-3"><span class="text-slate-500">Due</span><span
-                                id="payDue" class="font-black amount text-red-600">@storeCurrency()0.00</span></div>
-                    </div>
-
-                    <button id="btnConfirmPayment" class="btn btn-success h-12 w-full text-base mt-5">✓ Confirm &
-                        Save</button>
-                    <button type="button" class="btn btn-outline h-10 w-full mt-2"
-                        data-close-modal="paymentModal">Cancel</button>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-soft" data-bs-dismiss="modal">Close</button>
+                    <button id="btnConfirmPayment" type="button" class="btn btn-pos">Confirm & Save</button>
                 </div>
             </div>
         </div>
     </div>
 
-    <div id="registerCloseModal" class="hidden fixed inset-0 z-[9999] modal-backdrop p-4">
-        <div class="bg-white rounded-2xl shadow-2xl w-full max-w-3xl mx-auto mt-12 overflow-hidden">
-            <div class="p-4 theme-topbar text-white flex items-center justify-between">
-                <div>
-                    <h5 class="font-black text-lg">Submit Pharmacy POS Register</h5>
-                    <div class="text-xs opacity-80">Count cash and close the current cashier session.</div>
+    <div class="modal fade modal-modern" id="registerSubmitModal" tabindex="-1" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <div><h5 class="modal-title mb-0">Submit POS Register</h5><div class="modal-title-sub">Count cash, submit the session and lock further sales until a new register is opened.</div></div>
+                    <button type="button" class="pos-modal-close" data-bs-dismiss="modal" aria-label="Close">
+                        <span aria-hidden="true">&times;</span>
+                    </button>
                 </div>
-                <button type="button" class="font-black text-xl" data-close-modal="registerCloseModal">✕</button>
-            </div>
-            <div class="p-4 space-y-4">
-                <div>
-                    <label class="block mb-1 text-sm font-semibold text-slate-700">Closing Cash</label>
-                    <input id="closingCash" class="pos-input w-full text-right" type="number" min="0" step="0.01" value="0">
+                <div class="modal-body">
+                    <label class="mini-label">Closing Cash</label>
+                    <input id="closingCash" class="form-control mono text-end mb-3" type="number" min="0" step="0.01" value="0">
+                    <label class="mini-label">Closing Note</label>
+                    <textarea id="closingNote" class="form-control" rows="3" placeholder="Optional shift note"></textarea>
+                    <div id="registerSubmitSummary" class="alert border border-success-subtle bg-success-subtle mt-3 mb-0 small">Loading current collection…</div>
                 </div>
-                <div>
-                    <label class="block mb-1 text-sm font-semibold text-slate-700">Closing Note</label>
-                    <textarea id="closingNote" class="w-full min-h-[90px] border border-slate-300 rounded-xl p-3" placeholder="Optional shift note"></textarea>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-soft" data-bs-dismiss="modal">Cancel</button>
+                    <button id="btnConfirmSubmitRegister" type="button" class="btn btn-pos">Submit Register</button>
                 </div>
-                <div id="registerCloseSummary" class="rounded-xl border border-teal-200 bg-teal-50 p-4 text-sm">Loading current collection…</div>
-            </div>
-            <div class="p-4 border-t border-slate-200 flex justify-end gap-2">
-                <button type="button" class="btn btn-outline" data-close-modal="registerCloseModal">Cancel</button>
-                <button id="btnConfirmCloseRegister" type="button" class="btn btn-success">Submit Register</button>
             </div>
         </div>
     </div>
 
-    <div id="onlineOrdersModal" class="hidden fixed inset-0 z-[9999] modal-backdrop p-4">
-        <div class="online-orders-shell bg-white rounded-2xl shadow-2xl mx-auto mt-8 overflow-hidden">
-            <div class="p-4 theme-topbar text-white flex items-center justify-between gap-3">
-                <div>
-                    <h5 class="font-black text-lg">🌐 Online Orders</h5>
-                    <div class="text-xs opacity-80">Load an unconverted order from the store orders table into Pharmacy POS.</div>
+    <div class="modal fade modal-modern" id="onlineOrdersModal" tabindex="-1" aria-hidden="true">
+        <div class="modal-dialog modal-xl modal-dialog-centered">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <div><h5 class="modal-title mb-0">Online Orders</h5><div class="modal-title-sub">Load a storefront order into this POS cart.</div></div>
+                    <button type="button" class="pos-modal-close" data-bs-dismiss="modal" aria-label="Close">
+                        <span aria-hidden="true">&times;</span>
+                    </button>
                 </div>
-                <div class="flex items-center gap-2">
-                    <a class="btn btn-dark" href="{{ route('store-panel.online-orders.index') }}">Full Order List</a>
-                    <button type="button" class="font-black text-xl" data-close-modal="onlineOrdersModal">✕</button>
+                <div class="modal-body">
+                    <div id="onlineOrderList" class="table-responsive"><div class="text-center text-muted py-4">Loading...</div></div>
                 </div>
-            </div>
-            <div id="onlineOrderList" class="p-4 max-h-[70vh] overflow-auto scroll-slim">
-                <div class="text-center text-slate-500 py-8">Loading...</div>
+                <div class="modal-footer">
+                    <a href="{{ route('store-panel.online-orders.index') }}" class="btn btn-soft">Full Online Order List</a>
+                    <button type="button" class="btn btn-soft" data-bs-dismiss="modal">Close</button>
+                </div>
             </div>
         </div>
     </div>
 
-    <div id="calcModal" class="hidden fixed inset-0 z-[9999] modal-backdrop p-4">
-        <div class="bg-white rounded-2xl shadow-2xl w-full max-w-sm mx-auto mt-24 overflow-hidden">
-            <div class="p-4 border-b flex items-center justify-between">
-                <h6 class="font-black">🧮 Calculator</h6><button class="text-slate-500 font-black"
-                    data-close-modal="calcModal">✕</button>
-            </div>
-            <div class="p-4"><input id="calcDisplay" class="pos-input w-full text-right mb-2" value="0"
-                    readonly>
-                <div class="grid grid-cols-4 gap-2"><button class="btn btn-outline calc-key">7</button><button
-                        class="btn btn-outline calc-key">8</button><button
-                        class="btn btn-outline calc-key">9</button><button
-                        class="btn btn-danger-outline calc-op">C</button><button
-                        class="btn btn-outline calc-key">4</button><button
-                        class="btn btn-outline calc-key">5</button><button
-                        class="btn btn-outline calc-key">6</button><button
-                        class="btn btn-outline calc-op">←</button><button
-                        class="btn btn-outline calc-key">1</button><button
-                        class="btn btn-outline calc-key">2</button><button
-                        class="btn btn-outline calc-key">3</button><button
-                        class="btn btn-outline calc-op">.</button><button
-                        class="btn btn-outline calc-key">0</button><button
-                        class="btn btn-outline calc-key">00</button><button class="btn btn-outline"
-                        id="calcGrand">Grand</button><button class="btn btn-primary" id="calcApply">Apply</button>
-                </div>
-            </div>
-            <div class="p-3 border-t flex justify-between">
-                <div class="flex gap-2"><button class="btn btn-outline h-8" id="calcToPaid">→ Paid</button><button
-                        class="btn btn-outline h-8" id="calcToDisc">→ Discount</button></div><button
-                    class="btn btn-dark h-8" data-close-modal="calcModal">Close</button>
-            </div>
-        </div>
-    </div>
+    <div id="toastWrap" class="toast-wrap"></div>
 
-    <div id="barcodeModal" class="hidden fixed inset-0 z-[9999] modal-backdrop p-4">
-        <div class="bg-white rounded-2xl shadow-2xl w-full max-w-lg mx-auto mt-16 overflow-hidden">
-            <div class="p-4 theme-topbar text-white flex items-center justify-between">
-                <h5 class="font-black">▦ Barcode Scanner</h5><button class="font-black"
-                    data-close-modal="barcodeModal">✕</button>
-            </div>
-            <video id="barcodeVideo" class="w-full h-[300px] object-cover" playsinline autoplay muted></video>
-            <div class="p-3 border-t flex justify-end gap-2"><button class="btn btn-outline" id="flipCamBtn">↻
-                    Flip</button><button class="btn btn-danger-outline" data-close-modal="barcodeModal">Close</button>
-            </div>
-        </div>
-    </div>
-
-    <div id="toastContainer" class="fixed top-4 right-4 z-[99999] grid gap-2"></div>
-
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
     <script>
-        (function() {
-            const CSRF = document.querySelector('meta[name="csrf-token"]').content;
-            const currencySymbol = '{{ $pos['sales']['currency_symbol'] ?? \App\StorePanel\Helpers\storeConfigHelper::currencySymbol() }}';
-            const TAX_RATE = Number('{{ $pos['sales']['tax_rate'] ?? 0 }}' || 0);
-            const ROUND_TO = Number('{{ $pos['sales']['round_to'] ?? 1 }}' || 1);
-            const ROUND_MODE = '{{ $pos['sales']['round_mode'] ?? 'nearest' }}';
-            const POINT_RATE = Number('{{ $pos['sales']['point_rate'] ?? 100 }}' || 100);
-            const INITIAL_ONLINE_ORDER_ID = Number('{{ $initialOnlineOrderId ?? 0 }}' || 0);
-            const routes = {
-                suggest: "{{ route('store-panel.pharmacy.suggest') }}",
-                customers: "{{ url('/store-erp/pharmacy/customers') }}",
-                store: "{{ route('store-panel.pharmacy.store') }}",
-                registerStatus: "{{ route('store-panel.pharmacy.register.status', ['session_id' => $openSession?->id]) }}",
-                registerOpen: "{{ route('store-panel.pharmacy.register.open') }}",
-                registerClose: "{{ route('store-panel.pharmacy.register.close') }}",
-                registerPreview: "{{ route('store-panel.pos-register-flow.preview', ['session_id' => $openSession?->id]) }}",
-                hold: "{{ route('store-panel.pharmacy.hold') }}",
-                holds: "{{ route('store-panel.pharmacy.holds') }}",
-                resumeHoldBase: "{{ url('/store-erp/pharmacy/hold') }}",
-                onlineRecent: "{{ route('store-panel.online-orders.recent') }}",
-                onlineDataBase: "{{ url('/store-erp/online-orders') }}"
+        const POS_ROUTES = {
+            products: @json(route('store-panel.pharmacy.suggest')),
+            customers: @json(route('store-panel.pharmacy.customers')),
+            accountsByMethod: @json(route('store-panel.pharmacy.accounts.by_method', ':id')),
+            registerStatus: @json(route('store-panel.pharmacy.register.status', ['session_id' => $openSession?->id])),
+            registerOpen: @json(route('store-panel.pharmacy.register.open')),
+            registerClose: @json(route('store-panel.pharmacy.register.close')),
+            registerPreview: @json(route('store-panel.pos-register-flow.preview', ['session_id' => $openSession?->id])),
+            onlineOrdersRecent: @json(route('store-panel.online-orders.recent')),
+            onlineOrderData: @json(route('store-panel.online-orders.pos-data', ':id')),
+            saleStore: @json(route('store-panel.pharmacy.store'))
+        };
+
+        const DELIVERY_OPTIONS = @json($deliveryOptions ?? ['takeaway' => true, 'home_delivery' => false, 'online_delivery' => false]);
+
+        const PRIMARY_ACCOUNT_ID = @json(optional($primaryAccount)->id);
+        const POINT_CONFIG = Object.assign({
+            enabled: true,
+            redeem_enabled: true,
+            exchange_rate: 100,
+            minimum_point: 0
+        }, @json($pointConfig ?? []));
+        const STORE_TAX_PERCENT = Number(@json((float) ($storeSettings?->tax ?? 0)) || 0);
+        const STORE_MINIMUM_ORDER = Number(@json((float) ($storeSettings?->minimum_order ?? 0)) || 0);
+        let vatTouched = false;
+
+        const CSRF = document.querySelector('meta[name="csrf-token"]').content;
+        const $ = id => document.getElementById(id);
+        let cart = [];
+        let productResults = [];
+        let customerResults = [];
+        let selectedProductIndex = -1;
+        let selectedCustomerIndex = -1;
+        let selectedCustomer = null;
+        let openSession = @json($openSession ?? null);
+        let activeOnlineOrderId = Number(@json($initialOnlineOrderId ?? 0)) || null;
+        let activeOnlineOrderPrepaidAmount = 0;
+        let activeOnlineOrderShippingCharge = 0;
+        let paymentModal = null;
+        let addonSelectionModal = null;
+        let pendingAddonProduct = null;
+        let pendingAddonQty = 1;
+        let registerSubmitModal = null;
+        let onlineOrdersModal = null;
+
+        function money(v) {
+            return Number(v || 0).toFixed(2);
+        }
+
+        function qtyFmt(v) {
+            return Number(v || 0).toFixed(3);
+        }
+
+        function pointFmt(v) {
+            return Number(v || 0).toFixed(3);
+        }
+
+        function escapeHtml(s) {
+            return String(s ?? '').replace(/[&<>'"]/g, c => ({
+                '&': '&amp;',
+                '<': '&lt;',
+                '>': '&gt;',
+                "'": '&#39;',
+                '"': '&quot;'
+            } [c]));
+        }
+
+        function debounce(fn, ms) {
+            let t;
+            return (...args) => {
+                clearTimeout(t);
+                t = setTimeout(() => fn(...args), ms);
             };
+        }
 
-            let cart = [],
-                selectedSuggest = null,
-                selectedCustomer = null,
-                autoPaid = true,
-                ddIndex = -1,
-                customerDDIndex = -1,
-                suggestTimer = null,
-                customerTimer = null,
-                lastSuggestAbort = null,
-                lastCustomerAbort = null,
-                onlineOrderId = null,
-                onlineOrderTax = null,
-                openSession = @json($openSession ?? null);
+        function pointRate() {
+            return Math.max(0.000001, Number(POINT_CONFIG.exchange_rate || 100));
+        }
 
-            const qs = id => document.getElementById(id);
-            const qsa = s => Array.from(document.querySelectorAll(s));
-            const money = x => currencySymbol + Number(x || 0).toFixed(2);
+        function pointsToMoney(points) {
+            return Number(points || 0) / pointRate();
+        }
 
-            qs('lblTaxRate').innerText = TAX_RATE;
+        function moneyToPoints(amount) {
+            return Math.round(Math.max(0, Number(amount || 0)) * pointRate() * 1000) / 1000;
+        }
 
-            function toast(m, t = 'info') {
-                const cls = {
-                    success: 'toast-success',
-                    danger: 'toast-danger',
-                    warning: 'toast-warning',
-                    info: 'toast-info'
-                } [t] || 'toast-info';
-                const d = document.createElement('div');
-                d.className = `toast ${cls}`;
-                d.innerHTML =
-                    `<div class="flex items-center justify-between gap-3"><span>${escapeHtml(m)}</span><button class="font-black opacity-80 hover:opacity-100">✕</button></div>`;
-                d.querySelector('button').onclick = () => d.remove();
-                qs('toastContainer').appendChild(d);
-                setTimeout(() => d.remove(), 2800);
+        function maxPointsForAmount(amount) {
+            return Math.floor(Math.max(0, Number(amount || 0)) * pointRate() * 1000) / 1000;
+        }
+
+        function customerPointBalance(customer) {
+            if (!customer) return 0;
+            const balance = customer.total_point ?? customer.loyalty_point ?? 0;
+            return Math.max(0, Number(balance || 0));
+        }
+
+        function customerPointValue(customer) {
+            if (!customer) return 0;
+            const suppliedValue = customer.point_value ?? customer.point_money;
+            if (suppliedValue !== undefined && suppliedValue !== null && suppliedValue !== '') {
+                return Math.max(0, Number(suppliedValue || 0));
             }
+            return pointsToMoney(customerPointBalance(customer));
+        }
 
-            function escapeHtml(s) {
-                return String(s || '').replace(/[&<>"']/g, m => ({
-                    '&': '&amp;',
-                    '<': '&lt;',
-                    '>': '&gt;',
-                    '"': '&quot;',
-                    "'": '&#39;'
-                } [m]));
+        function toast(message, type = 'ok') {
+            const el = document.createElement('div');
+            el.className = 'toast-msg ' + type;
+            el.textContent = message;
+            $('toastWrap').appendChild(el);
+            setTimeout(() => el.remove(), 3500);
+        }
+
+        async function api(url, options = {}) {
+            const headers = Object.assign({
+                'X-CSRF-TOKEN': CSRF,
+                'Accept': 'application/json'
+            }, options.headers || {});
+            if (options.body && !headers['Content-Type']) headers['Content-Type'] = 'application/json';
+            const res = await fetch(url, Object.assign({}, options, {
+                headers
+            }));
+            let data = {};
+            try {
+                data = await res.json();
+            } catch (e) {}
+            if (!res.ok || data.ok === false) throw new Error(data.message || 'Request failed.');
+            return data;
+        }
+
+        function productTableRow(p) {
+            const itemCode = p.product_code || p.sku || '-';
+            const costPrice = Number(p.buy_price ?? 0);
+            const salePrice = Number(p.price ?? p.sell_price ?? 0);
+            const name = escapeHtml(p.name || 'Product');
+            const variant = p.variant_name ? escapeHtml(p.variant_name) : '';
+            return `
+                <tr class="${p._i === selectedProductIndex ? 'active' : ''}" data-product-index="${p._i}">
+                    <td>${p._i + 1}</td>
+                    <td class="ps-code mono">${escapeHtml(itemCode)}</td>
+                    <td class="ps-barcode mono">${escapeHtml(p.barcode || '-')}</td>
+                    <td class="ps-name">
+                        ${p.is_bundle ? '<span class="ps-bundle">BUNDLE</span>' : ''}${name}
+                        ${variant ? `<span class="ps-variant">${variant}</span>` : ''}
+                    </td>
+                    <td class="ps-number">${money(costPrice)}</td>
+                    <td class="ps-number">${money(salePrice)}</td>
+                    <td class="ps-number">${qtyFmt(p.stock ?? 0)}</td>
+                </tr>`;
+        }
+
+        // Keep the familiar compact suggestion cards on phones; desktop uses
+        // the table above so cashiers can compare codes, prices and stock.
+        function productMobileRow(p) {
+            return `
+            <div class="suggest-item ${p._i === selectedProductIndex ? 'active' : ''}" data-product-index="${p._i}">
+                <div class="suggest-title">
+                    <span>${p.is_bundle ? '<span class="badge bg-primary me-1">Bundle</span>' : ''}${escapeHtml(p.name || 'Product')}${p.variant_name ? ` — ${escapeHtml(p.variant_name)}` : ''}</span>
+                    <span class="suggest-price">${money(p.price ?? p.sell_price ?? 0)}</span>
+                </div>
+                <div class="suggest-meta">
+                    <span>Code: <b>${escapeHtml(p.product_code || '-')}</b></span>
+                    ${p.variant_name ? `<span>Variant: <b>${escapeHtml(p.variant_name)}</b></span>` : ''}
+                    <span>SKU: <b>${escapeHtml(p.sku || '-')}</b></span>
+                    <span>Barcode: <b>${escapeHtml(p.barcode || '-')}</b></span>
+                    <span>${p.is_bundle ? 'Bundles available' : 'Stock'}: <b>${qtyFmt(p.stock || 0)}</b></span>
+                    ${p.is_bundle ? `<span>Contains: ${escapeHtml((p.components || []).map(c => `${c.name} × ${qtyFmt(c.qty)}`).join(', '))}</span>` : ''}
+                </div>
+            </div>`;
+        }
+
+        async function searchProducts() {
+            const q = $('productSearch').value.trim();
+            if (!q) {
+                productResults = [];
+                renderProductSuggest();
+                return;
             }
-
-            function tick() {
-                qs('currentTime').innerText = new Date().toLocaleString();
-            }
-            tick();
-            setInterval(tick, 1000);
-
-            function roundBy(v, step = ROUND_TO, mode = ROUND_MODE) {
-                if (!step || step <= 0) return v;
-                const f = v / step;
-                let r = Math.round(f);
-                if (mode === 'up') r = Math.ceil(f);
-                if (mode === 'down') r = Math.floor(f);
-                return r * step;
-            }
-
-            function methodFromAccountType(type) {
-                switch ((type || '').toLowerCase()) {
-                    case 'cash':
-                        return 'cash';
-                    case 'bank':
-                        return 'card';
-                    case 'credit':
-                        return 'credit';
-                    case 'wallet':
-                        return 'wallet';
-                    default:
-                        return 'other';
-                }
-            }
-
-            function currentAccountType() {
-                return String(qs('selAccount').selectedOptions[0]?.dataset?.type || 'cash').toLowerCase();
-            }
-
-            function ddItems() {
-                return Array.from(qs('searchDropdown').querySelectorAll('.dd-item'));
-            }
-
-            function setActive(i) {
-                const items = ddItems();
-                items.forEach(el => el.classList.remove('dd-active'));
-                if (!items.length) {
-                    ddIndex = -1;
-                    return;
-                }
-                if (i < 0) i = items.length - 1;
-                if (i >= items.length) i = 0;
-                ddIndex = i;
-                items[ddIndex].classList.add('dd-active');
-                items[ddIndex].scrollIntoView({
-                    block: 'nearest'
+            try {
+                const data = await api(POS_ROUTES.products + '?q=' + encodeURIComponent(q), {
+                    method: 'GET',
+                    headers: {
+                        'Content-Type': 'application/json'
+                    }
                 });
+                productResults = (data.items || []).map((p, i) => Object.assign({
+                    _i: i
+                }, p));
+                selectedProductIndex = productResults.length ? 0 : -1;
+                renderProductSuggest();
+                if ($('scanMode').checked && productResults.length === 1) {
+                    const only = productResults[0];
+                    const exact = [only.barcode, only.product_code, only.sku].filter(Boolean).some(v => String(v)
+                        .toLowerCase() === q.toLowerCase());
+                    if (exact) {
+                        addToCart(only, Number($('quickQty').value || 1));
+                        clearProductSearch();
+                    }
+                }
+            } catch (e) {
+                toast(e.message, 'err');
             }
+        }
 
-            function renderSearchItems(list) {
-                const box = qs('searchDropdown');
+        function renderProductSuggest() {
+            const box = $('productSuggest');
+            if (!productResults.length) {
+                box.style.display = 'none';
                 box.innerHTML = '';
-                if (!list || !list.length) {
-                    box.classList.add('hidden');
-                    return;
-                }
-                list.slice(0, 12).forEach(item => {
-                    const div = document.createElement('div');
-                    div.className = 'dd-item px-3 py-2 border-b border-slate-100 cursor-pointer';
-                    div.innerHTML =
-                        `<div class="min-w-0"><div class="font-bold text-slate-900 break-words">${escapeHtml(item.display_name || item.name || '—')}</div><div class="text-xs text-slate-500">${item.category ? escapeHtml(item.category) : 'Uncategorized'}${item.batch_no ? ' · Batch: '+escapeHtml(item.batch_no) : ''}</div></div><div class="text-xs text-slate-500"><div>Code: <b class="text-slate-700">${escapeHtml(item.product_code || item.sku || '—')}</b></div><div>${item.barcode ? 'Barcode: '+escapeHtml(item.barcode) : 'No barcode'}</div></div><div class="text-right"><div class="font-black text-[var(--primary)]">${money(item.sell_price ?? item.price ?? 0)}</div><div class="text-xs text-slate-500">Stock: ${Number(item.stock ?? 0)}</div></div>`;
-                    div.onmouseenter = () => setActive(ddItems().indexOf(div));
-                    div.onclick = () => pickSuggestion(item);
-                    box.appendChild(div);
+                return;
+            }
+            box.innerHTML = `
+                <div class="product-suggest-desktop">
+                    <table class="product-suggest-table">
+                        <colgroup>
+                            <col style="width:4%">
+                            <col style="width:9%">
+                            <col style="width:10%">
+                            <col style="width:39%">
+                            <col style="width:11%">
+                            <col style="width:11%">
+                            <col style="width:16%">
+                        </colgroup>
+                        <thead>
+                            <tr>
+                                <th>SL</th>
+                                <th>Item Code</th>
+                                <th>Barcode</th>
+                                <th>Name / Variant</th>
+                                <th class="text-end">Cost Price</th>
+                                <th class="text-end">Sale Price</th>
+                                <th class="text-end">Current Stock</th>
+                            </tr>
+                        </thead>
+                        <tbody>${productResults.map(productTableRow).join('')}</tbody>
+                    </table>
+                </div>
+                <div class="product-suggest-mobile">${productResults.map(productMobileRow).join('')}</div>`;
+            box.style.display = 'block';
+            box.querySelectorAll('[data-product-index]').forEach(el => el.addEventListener('click', () => {
+                addToCart(productResults[Number(el.dataset.productIndex)], Number($('quickQty').value || 1));
+                clearProductSearch();
+            }));
+        }
+
+        function clearProductSearch() {
+            $('productSearch').value = '';
+            productResults = [];
+            selectedProductIndex = -1;
+            renderProductSuggest();
+            if (!pendingAddonProduct) $('productSearch').focus();
+        }
+
+        function addonUnitTotal(item) {
+            return (Array.isArray(item?.add_ons) ? item.add_ons : []).reduce((sum, addon) => {
+                return sum + Math.max(0, Number(addon.price || 0)) * Math.max(0, Number(addon.quantity || 1));
+            }, 0);
+        }
+
+        function addonLineTotal(item) {
+            return Number((addonUnitTotal(item) * Math.max(0, Number(item?.qty || 0))).toFixed(2));
+        }
+
+        function cartLineTotal(item) {
+            return (Number(item?.price || 0) * Number(item?.qty || 0)) + addonLineTotal(item);
+        }
+
+        function addonSignature(addons) {
+            return (Array.isArray(addons) ? addons : [])
+                .map(addon => `${Number(addon.id)}:${Number(addon.quantity || 1).toFixed(3)}`)
+                .sort()
+                .join('|');
+        }
+
+        function selectedAddonRows() {
+            if (!$('addonSelectionRows')) return [];
+            return Array.from($('addonSelectionRows').querySelectorAll('[data-addon-toggle]:checked')).map(check => {
+                const row = check.closest('[data-addon-row]');
+                const quantityInput = row?.querySelector('[data-addon-qty]');
+                const quantity = Math.max(0.001, Number(quantityInput?.value || 1));
+                return {
+                    id: Number(check.value),
+                    name: check.dataset.name || '',
+                    price: Math.max(0, Number(check.dataset.price || 0)),
+                    quantity
+                };
+            }).filter(addon => addon.id > 0);
+        }
+
+        function updateAddonSelectionPreview() {
+            const unitTotal = selectedAddonRows().reduce((sum, addon) => sum + addon.price * addon.quantity, 0);
+            $('addonSelectionTotal').textContent = money(unitTotal * Math.max(0, pendingAddonQty));
+            $('addonSelectionHint').textContent = `For ${qtyFmt(pendingAddonQty)} product unit(s) · Add-on quantities are per product unit.`;
+        }
+
+        function openAddonSelection(product, qty) {
+            pendingAddonProduct = product;
+            pendingAddonQty = Math.max(0.001, Number(qty || 1));
+            $('addonSelectionProduct').textContent = `${product.name || 'Product'}${product.variant_name ? ' — ' + product.variant_name : ''} · Qty ${qtyFmt(pendingAddonQty)}`;
+            const options = Array.isArray(product.add_ons) ? product.add_ons : [];
+            $('addonSelectionRows').innerHTML = options.map(addon => `
+                <div class="addon-choice" data-addon-row>
+                    <label>
+                        <input type="checkbox" data-addon-toggle value="${Number(addon.id)}" data-name="${escapeHtml(addon.name || 'Add-on')}" data-price="${Number(addon.price || 0)}">
+                        <span class="addon-name">${escapeHtml(addon.name || 'Add-on')}</span>
+                    </label>
+                    <span class="addon-price">${money(addon.price || 0)}</span>
+                    <input class="form-control form-control-sm mono text-end" type="number" min="0.001" step="0.001" value="1" data-addon-qty disabled aria-label="Add-on quantity">
+                </div>`).join('');
+
+            $('addonSelectionRows').querySelectorAll('[data-addon-toggle]').forEach(check => {
+                check.addEventListener('change', () => {
+                    const quantityInput = check.closest('[data-addon-row]')?.querySelector('[data-addon-qty]');
+                    if (quantityInput) quantityInput.disabled = !check.checked;
+                    updateAddonSelectionPreview();
                 });
-                box.classList.remove('hidden');
-            }
+            });
+            $('addonSelectionRows').querySelectorAll('[data-addon-qty]').forEach(input => {
+                input.addEventListener('input', updateAddonSelectionPreview);
+                input.addEventListener('change', updateAddonSelectionPreview);
+            });
+            updateAddonSelectionPreview();
+            addonSelectionModal.show();
+        }
 
-            async function searchSuggest(q) {
-                if (suggestTimer) clearTimeout(suggestTimer);
-                if (lastSuggestAbort) lastSuggestAbort.abort();
-                if (!q) {
-                    qs('searchDropdown').classList.add('hidden');
-                    qs('searchDropdown').innerHTML = '';
-                    return;
-                }
-                suggestTimer = setTimeout(async () => {
-                    try {
-                        lastSuggestAbort = new AbortController();
-                        const res = await fetch(routes.suggest + '?q=' + encodeURIComponent(q), {
-                            signal: lastSuggestAbort.signal,
-                            headers: {
-                                Accept: 'application/json'
-                            }
-                        });
-                        renderSearchItems(await res.json());
-                    } catch (e) {}
-                }, 160);
-            }
+        function finishAddonSelection(includeSelected = true) {
+            if (!pendingAddonProduct) return;
+            const product = pendingAddonProduct;
+            const qty = pendingAddonQty;
+            const selected = includeSelected ? selectedAddonRows() : [];
+            pendingAddonProduct = null;
+            pendingAddonQty = 1;
+            addonSelectionModal.hide();
+            addToCart(product, qty, selected);
+        }
 
-            function pickSuggestion(item) {
-                selectedSuggest = item;
-                qs('inpSearch').value = item.name || item.display_name || '';
-                qs('inpMrp').value = Number(item.sell_price || item.price || 0).toFixed(2);
-                qs('inpExpire').value = item.expiry_date || '';
-                qs('searchDropdown').classList.add('hidden');
-                if (qs('autoQtyToggle').checked) {
-                    qs('inpQty').value = 1;
-                    addLine();
-                } else setTimeout(() => qs('inpQty').select(), 0);
+        function addToCart(product, qty = 1, selectedAddOns) {
+            qty = Math.max(0.001, Number(qty || 1));
+            const isBundle = !!product.bundle_id || !!product.is_bundle;
+            if (!isBundle && selectedAddOns === undefined && Array.isArray(product.add_ons) && product.add_ons.length) {
+                openAddonSelection(product, qty);
+                return;
             }
-
-            function clearEntry() {
-                qs('inpSearch').value = '';
-                qs('inpMrp').value = '';
-                qs('inpQty').value = 1;
-                qs('inpExpire').value = '';
-                selectedSuggest = null;
-                qs('inpSearch').focus();
-            }
-
-            function addLine() {
-                const name = qs('inpSearch').value.trim();
-                const price = Number(qs('inpMrp').value || selectedSuggest?.sell_price || selectedSuggest?.price || 0);
-                const qty = Math.max(1, parseInt(qs('inpQty').value || 1));
-                const exp = qs('inpExpire').value || null;
-                if (!selectedSuggest?.id) return toast('Select product from suggestion first', 'warning');
-                if (!name) return toast('Enter a product name', 'warning');
-                if (price <= 0) return toast('Enter a valid price', 'warning');
-                const key = `${selectedSuggest.id}|${price}|${exp || ''}`;
-                const found = cart.find(x => x.key === key);
-                if (found) {
-                    found.qty += qty;
-                    found.total = found.qty * found.price;
-                } else cart.push({
-                    key,
-                    id: selectedSuggest.id,
-                    name,
-                    price,
-                    qty,
-                    exp,
-                    stock: selectedSuggest?.stock ?? null,
-                    total: price * qty
+            if (isBundle) {
+                if (qty !== Math.floor(qty)) return toast('Bundle quantity must be a whole number.', 'err');
+                const bundleId = Number(product.bundle_id);
+                const found = cart.find(x => Number(x.bundle_id) === bundleId && bundleId > 0);
+                if (found) found.qty = Number(found.qty) + qty;
+                else cart.push({
+                    bundle_id: bundleId,
+                    product_id: null,
+                    variant_id: null,
+                    is_bundle: true,
+                    name: product.name || 'Bundle',
+                    sku: product.sku || null,
+                    barcode: product.barcode || null,
+                    product_code: product.product_code || null,
+                    price: Number(product.price ?? product.sell_price ?? 0),
+                    qty: qty,
+                    stock: Number(product.stock || 0),
+                    unit_short: 'bundle',
+                    point: Number(product.point ?? product.coin ?? 0),
+                    components: product.components || []
                 });
                 renderCart();
-                updatePaidAuto();
-                clearEntry();
+                return toast('Bundle added to cart.');
             }
-
-            function renderCart() {
-                const tb = qs('tbodySale');
-                tb.innerHTML = '';
-                if (!cart.length) {
-                    qs('emptyHint').classList.remove('hidden');
-                    qs('lblItemsCount').innerText = '0 items';
-                    recalcTotals();
-                    return;
-                }
-                qs('emptyHint').classList.add('hidden');
-                cart.forEach((it, idx) => {
-                    const tr = document.createElement('tr');
-                    tr.innerHTML =
-                        `<td class="px-2 py-2 text-center font-bold text-slate-600">${idx + 1}</td>
-                         <td class="cart-product-cell px-3 py-2"><div class="font-bold text-slate-900 break-words">${escapeHtml(it.name)}</div><div class="mt-1 text-xs text-slate-500">${it.exp ? 'EXP: '+escapeHtml(it.exp) : 'No expiry'}${it.stock !== null ? ' · Stock: '+Number(it.stock) : ''}</div></td>
-                         <td class="px-2 py-2"><input type="number" min="1" step="1" class="pos-input h-8 text-xs text-right inp-qty w-full" data-idx="${idx}" value="${it.qty}"></td>
-                         <td class="px-2 py-2"><input type="number" min="0" step="0.01" class="pos-input h-8 text-xs text-right inp-price w-full" data-idx="${idx}" value="${Number(it.price).toFixed(2)}"></td>
-                         <td class="cart-line-total px-3 py-2 text-right amount font-black text-slate-900">${money(it.total)}</td>
-                         <td class="px-2 py-2 text-center"><button type="button" class="btn-del" data-idx="${idx}" title="Remove item" aria-label="Remove item"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="M19 6l-1 14H6L5 6"/><path d="M10 11v5M14 11v5"/></svg></button></td>`;
-                    tb.appendChild(tr);
-                });
-                qs('lblItemsCount').innerText = `${cart.reduce((s, i) => s + Number(i.qty || 0), 0)} items`;
-                recalcTotals();
-            }
-
-            function customerItems() {
-                return Array.from(qs('customerDropdown').querySelectorAll('.cust-item'));
-            }
-
-            function setCustomerActive(i) {
-                const items = customerItems();
-                items.forEach(el => el.classList.remove('dd-active'));
-                if (!items.length) {
-                    customerDDIndex = -1;
-                    return;
-                }
-                if (i < 0) i = items.length - 1;
-                if (i >= items.length) i = 0;
-                customerDDIndex = i;
-                items[customerDDIndex].classList.add('dd-active');
-                items[customerDDIndex].scrollIntoView({
-                    block: 'nearest'
-                });
-            }
-
-            function renderCustomerItems(list) {
-                const box = qs('customerDropdown');
-                box.innerHTML = '';
-                if (!list || !list.length) {
-                    box.classList.add('hidden');
-                    return;
-                }
-                list.forEach(c => {
-                    const div = document.createElement('div');
-                    div.className = 'cust-item dd-item px-3 py-2 border-b border-slate-100 cursor-pointer';
-                    div.innerHTML =
-                        `<div class="font-bold text-slate-900">${escapeHtml(c.display_name || c.name || 'Customer')}</div><div class="text-xs text-slate-500">${escapeHtml(c.phone || 'No phone')} · Points: ${Number(c.point_balance || 0).toFixed(3)} · Value: ${money(c.point_value || 0)}</div>`;
-                    div.onmouseenter = () => setCustomerActive(customerItems().indexOf(div));
-                    div.onclick = () => pickCustomer(c);
-                    box.appendChild(div);
-                });
-                box.classList.remove('hidden');
-            }
-
-            async function searchCustomers(q) {
-                if (customerTimer) clearTimeout(customerTimer);
-                if (lastCustomerAbort) lastCustomerAbort.abort();
-                if (!q) {
-                    qs('customerDropdown').classList.add('hidden');
-                    qs('customerDropdown').innerHTML = '';
-                    return;
-                }
-                customerTimer = setTimeout(async () => {
-                    try {
-                        lastCustomerAbort = new AbortController();
-                        const res = await fetch(routes.customers + '?q=' + encodeURIComponent(q), {
-                            signal: lastCustomerAbort.signal,
-                            headers: {
-                                Accept: 'application/json'
-                            }
-                        });
-                        const data = await res.json();
-                        renderCustomerItems(data.items || data || []);
-                    } catch (e) {}
-                }, 180);
-            }
-
-            function pickCustomer(c) {
-                selectedCustomer = c;
-                qs('selCustomer').value = c.id || '';
-                qs('customerSearch').value = c.display_name || c.name || '';
-                qs('customerName').innerText = c.display_name || c.name || 'Customer';
-                qs('customerPhone').innerText = [c.phone, c.email].filter(Boolean).join(' · ') || 'No contact info';
-                qs('customerPoints').innerText = Number(c.point_balance || 0).toFixed(3);
-                qs('customerPointValue').innerText = money(c.point_value || 0);
-                qs('customerDropdown').classList.add('hidden');
-                qs('usePoints').disabled = false;
-                qs('btnMaxPoint').disabled = !qs('usePoints').checked;
-                qs('redeemPoints').disabled = !qs('usePoints').checked;
-                recalcTotals();
-            }
-
-            function clearCustomer() {
-                selectedCustomer = null;
-                qs('selCustomer').value = '';
-                qs('customerSearch').value = '';
-                qs('customerName').innerText = 'Walk-in Customer';
-                qs('customerPhone').innerText = 'No user selected';
-                qs('customerPoints').innerText = '0';
-                qs('customerPointValue').innerText = money(0);
-                qs('usePoints').checked = false;
-                qs('usePoints').disabled = false;
-                qs('redeemPoints').value = 0;
-                qs('redeemPoints').disabled = true;
-                qs('btnMaxPoint').disabled = true;
-                recalcTotals();
-            }
-
-            function baseTotals() {
-                const subtotal = cart.reduce((s, i) => s + (Number(i.price) * Number(i.qty)), 0);
-                const dVal = Math.max(0, parseFloat(qs('inpDiscount').value) || 0);
-                const disc = qs('selDiscType').value === 'percent' ? subtotal * (dVal / 100) : Math.min(dVal, subtotal);
-                const after = Math.max(0, subtotal - disc);
-                const tax = onlineOrderId && onlineOrderTax !== null ? Number(onlineOrderTax || 0) : after * (TAX_RATE / 100);
-                return {
-                    subtotal,
-                    disc,
-                    tax,
-                    gross: after + tax
-                };
-            }
-
-            function pointUsage(grand) {
-                if (!selectedCustomer || !qs('usePoints').checked) return {
-                    points: 0,
-                    value: 0
-                };
-                const available = Math.max(0, Number(selectedCustomer.point_balance || 0));
-                const maxByGrand = Math.floor(Number(grand || 0) * POINT_RATE);
-                const requested = Math.max(0, Math.floor(Number(qs('redeemPoints').value || 0)));
-                const points = Math.min(requested, available, maxByGrand);
-                return {
-                    points,
-                    value: +(points / POINT_RATE).toFixed(2)
-                };
-            }
-
-            function maxRedeemablePoints() {
-                const b = baseTotals();
-                const rounded = roundBy(b.gross);
-                const available = selectedCustomer ? Math.max(0, Number(selectedCustomer.point_balance || 0)) : 0;
-                return Math.min(available, Math.floor(rounded * POINT_RATE));
-            }
-
-            function totals() {
-                const b = baseTotals();
-                const rounded = roundBy(b.gross);
-                const roundOff = +(rounded - b.gross).toFixed(2);
-                const p = pointUsage(rounded);
-                const payable = Math.max(0, rounded - p.value);
-                return {
-                    subtotal: +b.subtotal.toFixed(2),
-                    disc: +b.disc.toFixed(2),
-                    tax: +b.tax.toFixed(2),
-                    roundOff,
-                    grand: +rounded.toFixed(2),
-                    pointRedeemed: p.points,
-                    pointDiscount: p.value,
-                    payable: +payable.toFixed(2)
-                };
-            }
-
-            function sumPaid() {
-                return currentAccountType() === 'credit' ? 0 : Math.max(0, parseFloat(qs('inpPaid').value) || 0);
-            }
-
-            function recalcTotals() {
-                const t = totals();
-                qs('tSub').innerText = money(t.subtotal);
-                qs('tDisc').innerText = '-' + money(t.disc);
-                qs('tTax').innerText = money(t.tax);
-                qs('tRound').innerText = (t.roundOff >= 0 ? '+' : '-') + money(Math.abs(t.roundOff));
-                qs('tGrand').innerText = money(t.grand);
-                qs('tPointDiscount').innerText = '-' + money(t.pointDiscount);
-                qs('tPointDiscountMini').innerText = money(t.pointDiscount);
-                qs('tPayable').innerText = money(t.payable);
-                if (autoPaid && currentAccountType() !== 'credit') qs('inpPaid').value = t.payable.toFixed(2);
-                else if (currentAccountType() === 'credit') qs('inpPaid').value = '';
-                const paid = Math.min(sumPaid(), t.payable);
-                const rawPaid = sumPaid();
-                const change = rawPaid > t.payable ? rawPaid - t.payable : 0;
-                const due = Math.max(0, t.payable - paid);
-                qs('tPaid').innerText = money(paid);
-                qs('tChange').innerText = money(change);
-                qs('tDue').innerText = money(due);
-                updatePaymentModal(t, paid, change, due);
-            }
-
-            function updatePaymentModal(t = null, paid = null, change = null, due = null) {
-                if (!qs('payGrand')) return;
-                t = t || totals();
-                const rawPaid = sumPaid();
-                paid = paid ?? Math.min(rawPaid, t.payable);
-                change = change ?? (rawPaid > t.payable ? rawPaid - t.payable : 0);
-                due = due ?? Math.max(0, t.payable - paid);
-
-                qs('payGrand').innerText = money(t.grand);
-                qs('payPointDiscount').innerText = '-' + money(t.pointDiscount);
-                qs('payPayable').innerText = money(t.payable);
-                qs('payPaid').innerText = money(paid);
-                qs('payChange').innerText = money(change);
-                qs('payDue').innerText = money(due);
-
-                qs('payCustomerName').innerText = selectedCustomer?.display_name || selectedCustomer?.name ||
-                    'Walk-in Customer';
-                qs('payCustomerPhone').innerText = selectedCustomer ? [selectedCustomer.phone, selectedCustomer.email]
-                    .filter(Boolean).join(' · ') || 'No contact info' : 'No user selected';
-                qs('payCustomerPoints').innerText = Number(selectedCustomer?.point_balance || 0).toFixed(3);
-                qs('payCustomerPointValue').innerText = money(selectedCustomer?.point_value || 0);
-            }
-
-            async function openPaymentModal() {
-                if (!cart.length) return toast('Cart is empty', 'warning');
-                if (!openSession) await checkRegister();
-                if (!openSession) {
-                    qs('registerPanel').scrollIntoView({behavior: 'smooth', block: 'start'});
-                    return toast('Open Pharmacy POS register before payment', 'warning');
-                }
-                updatePaidAuto();
-                updatePaymentModal();
-                qs('paymentModal').classList.remove('hidden');
-                setTimeout(() => qs('inpPaid')?.focus(), 80);
-            }
-
-            function refreshRegisterUi() {
-                const isOpen = !!openSession;
-                qs('registerTopStatus').innerText = isOpen ? `Open #${openSession.id}` : 'Closed';
-                qs('registerBadge').innerText = isOpen ? 'Open' : 'Closed';
-                qs('registerBadge').className = isOpen
-                    ? 'px-2 py-1 rounded-full text-xs font-black bg-emerald-100 text-emerald-700'
-                    : 'px-2 py-1 rounded-full text-xs font-black bg-slate-200 text-slate-600';
-                qs('registerOpenControls').classList.toggle('hidden', isOpen);
-                qs('registerActiveControls').classList.toggle('hidden', !isOpen);
-                qs('registerSelect').disabled = isOpen;
-                qs('registerSessionNo').innerText = isOpen ? `#${openSession.id}` : '-';
-                if (isOpen && openSession.pos_register_id) {
-                    qs('registerSelect').value = String(openSession.pos_register_id);
-                }
-            }
-
-            async function checkRegister() {
-                try {
-                    const res = await fetch(routes.registerStatus, {
-                        headers: {Accept: 'application/json', 'X-Requested-With': 'XMLHttpRequest'},
-                        credentials: 'same-origin'
-                    });
-                    const data = await res.json().catch(() => ({}));
-                    if (!res.ok) throw new Error(data.message || 'Could not check register');
-                    openSession = data.session || null;
-                } catch (e) {
-                    openSession = null;
-                }
-                refreshRegisterUi();
-                return openSession;
-            }
-
-            async function openRegister() {
-                const registerId = Number(qs('registerSelect').value || 0);
-                if (!registerId) return toast('Create or select an active POS register first', 'warning');
-                const button = qs('btnOpenRegister');
-                button.disabled = true;
-                try {
-                    const res = await fetch(routes.registerOpen, {
-                        method: 'POST',
-                        headers: {'Content-Type': 'application/json', 'X-CSRF-TOKEN': CSRF, Accept: 'application/json'},
-                        credentials: 'same-origin',
-                        body: JSON.stringify({
-                            pos_register_id: registerId,
-                            opening_cash: Math.max(0, Number(qs('openingCash').value || 0))
-                        })
-                    });
-                    const data = await res.json().catch(() => ({}));
-                    if (!res.ok || data.ok === false) throw new Error(data.message || 'Could not open register');
-                    openSession = data.session || null;
-                    refreshRegisterUi();
-                    toast(data.message || 'Pharmacy POS register opened', 'success');
-                } catch (e) {
-                    toast(e.message || 'Could not open register', 'danger');
-                    await checkRegister();
-                } finally {
-                    button.disabled = false;
-                }
-            }
-
-            async function closeRegister() {
-                if (!openSession) return toast('No open register session', 'warning');
-                const button = qs('btnConfirmCloseRegister');
-                const reportTab = window.open('', '_blank');
-                button.disabled = true;
-                try {
-                    const res = await fetch(routes.registerClose, {
-                        method: 'POST',
-                        headers: {'Content-Type': 'application/json', 'X-CSRF-TOKEN': CSRF, Accept: 'application/json'},
-                        credentials: 'same-origin',
-                        body: JSON.stringify({
-                            session_id: openSession.id,
-                            closing_cash: Math.max(0, Number(qs('closingCash').value || 0)),
-                            closing_note: qs('closingNote').value.trim() || null
-                        })
-                    });
-                    const data = await res.json().catch(() => ({}));
-                    if (!res.ok || data.ok === false) throw new Error(data.message || 'Could not close register');
-                    openSession = null;
-                    refreshRegisterUi();
-                    toast(data.message || 'Register submitted', 'success');
-                    if (reportTab) reportTab.location.href = data.report_url;
-                    else window.open(data.report_url, '_blank');
-                    window.location.assign("{{ route('store-panel.pos-register-flow.start') }}");
-                } catch (e) {
-                    if (reportTab) reportTab.close();
-                    toast(e.message || 'Could not close register', 'danger');
-                } finally {
-                    button.disabled = false;
-                }
-            }
-
-            async function loadRegisterClosePreview() {
-                const box = qs('registerCloseSummary');
-                box.className = 'rounded-xl border border-teal-200 bg-teal-50 p-4 text-sm';
-                box.textContent = 'Loading current collection…';
-                try {
-                    const res = await fetch(routes.registerPreview, {
-                        headers: {Accept: 'application/json', 'X-Requested-With': 'XMLHttpRequest'},
-                        credentials: 'same-origin'
-                    });
-                    const data = await res.json().catch(() => ({}));
-                    if (!res.ok || data.ok === false) throw new Error(data.message || 'Could not load register collection');
-                    const s = data.summary || {};
-                    box.innerHTML = `<div class="grid grid-cols-2 gap-x-6 gap-y-2"><span>Transactions</span><b class="text-right">${s.transaction_count || 0}</b><span>Total Sales</span><b class="text-right">${money(s.sales_total)}</b><span class="text-base font-black text-teal-800">Total Collection</span><b class="text-right text-base text-teal-800">${money(s.collection_total)}</b><span>Cash Collection</span><b class="text-right">${money(s.cash_sales_total)}</b><span>Opening Cash</span><b class="text-right">${money(s.opening_cash)}</b><span>Expected Drawer Cash</span><b class="text-right">${money(s.expected_cash)}</b></div>`;
-                    qs('closingCash').value = Number(s.expected_cash || 0).toFixed(2);
-                } catch (error) {
-                    box.className = 'rounded-xl border border-red-200 bg-red-50 p-4 text-sm font-bold text-red-700';
-                    box.textContent = error.message;
-                }
-            }
-
-            async function showOnlineOrders() {
-                qs('onlineOrdersModal').classList.remove('hidden');
-                qs('onlineOrderList').innerHTML = '<div class="text-center text-slate-500 py-8">Loading...</div>';
-                try {
-                    const res = await fetch(routes.onlineRecent, {
-                        headers: {Accept: 'application/json', 'X-Requested-With': 'XMLHttpRequest'},
-                        credentials: 'same-origin'
-                    });
-                    const data = await res.json().catch(() => ({}));
-                    if (!res.ok || data.ok === false) throw new Error(data.message || 'Could not load online orders');
-                    const items = data.items || [];
-                    if (!items.length) {
-                        qs('onlineOrderList').innerHTML = '<div class="text-center text-slate-500 py-8">No unconverted online orders for this pharmacy store.</div>';
-                        return;
-                    }
-                    qs('onlineOrderList').innerHTML = `<div class="overflow-x-auto"><table class="w-full text-sm"><thead><tr><th class="text-left">SL</th><th class="text-left">Order</th><th class="text-left">Customer</th><th class="text-left">Status</th><th class="text-left">Payment</th><th class="text-right">Amount</th><th class="text-right">Action</th></tr></thead><tbody>${items.map((o, i) => `<tr><td class="font-mono font-black">${i + 1}</td><td><b>#${o.id}</b><div class="text-xs text-slate-500">${escapeHtml(o.created_at || '')}</div></td><td><b>${escapeHtml(o.customer || 'Guest')}</b><div class="text-xs text-slate-500">${escapeHtml(o.phone || '')}</div></td><td>${escapeHtml(o.status || '')}</td><td>${escapeHtml(o.payment_status || '')}</td><td class="text-right font-black">${money(o.amount)}</td><td class="text-right"><button type="button" class="btn btn-success" data-load-online="${o.id}">Load to Cart</button></td></tr>`).join('')}</tbody></table></div>`;
-                    qs('onlineOrderList').querySelectorAll('[data-load-online]').forEach(button => {
-                        button.addEventListener('click', () => loadOnlineOrder(button.dataset.loadOnline));
-                    });
-                } catch (e) {
-                    qs('onlineOrderList').innerHTML = `<div class="text-center text-red-600 py-8">${escapeHtml(e.message || 'Could not load online orders')}</div>`;
-                }
-            }
-
-            function updatePaidAuto() {
-                if (!autoPaid) {
-                    recalcTotals();
-                    return;
-                }
-                const t = totals();
-                qs('inpPaid').value = currentAccountType() === 'credit' ? '' : t.payable.toFixed(2);
-                recalcTotals();
-            }
-
-            async function processSale() {
-                if (!cart.length) return toast('Cart is empty', 'warning');
-                if (!openSession) await checkRegister();
-                if (!openSession) return toast('Open Pharmacy POS register before completing the sale', 'warning');
-                const t = totals();
-                const paid = Math.min(sumPaid(), t.payable);
-                const due = Math.max(0, t.payable - paid);
-                const accId = qs('selAccount').value;
-                const custId = qs('selCustomer').value || null;
-                if (t.pointRedeemed > 0 && !custId) return toast('Select customer before using points', 'warning');
-                if (((currentAccountType() === 'credit') || due > 0) && !custId) return toast(
-                    'Select a customer for credit/due sale', 'warning');
-                if (paid > 0 && !accId) return toast('Select payment account', 'warning');
-
-                const payload = {
-                    session_id: openSession.id,
-                    online_order_id: onlineOrderId,
-                    items: cart.map(i => ({
-                        id: i.id,
-                        quantity: i.qty,
-                        name: i.name,
-                        price: i.price,
-                        expire: i.exp
-                    })),
-                    discount: Math.max(0, parseFloat(qs('inpDiscount').value) || 0),
-                    tax: t.tax,
-                    customer_id: custId,
-                    delivery_man_id: qs('selDeliveryMan').value ? parseInt(qs('selDeliveryMan').value, 10) :
-                        null,
-                    paid_amount: paid,
-                    account_id: paid > 0 && accId ? parseInt(accId, 10) : null,
-                    point_redeemed: t.pointRedeemed,
-                    point_discount_amount: t.pointDiscount,
-                    reference: '',
-                    note: ''
-                };
-
-                try {
-                    const btn = qs('btnConfirmPayment');
-                    const openBtn = qs('btnProcess');
-                    btn.disabled = true;
-                    openBtn.disabled = true;
-                    btn.innerHTML = 'Saving…';
-                    openBtn.innerHTML = 'Saving…';
-                    const res = await fetch(routes.store, {
-                        method: 'POST',
-                        headers: {
-                            'Content-Type': 'application/json',
-                            'X-CSRF-TOKEN': CSRF,
-                            'Accept': 'application/json'
-                        },
-                        body: JSON.stringify(payload)
-                    });
-                    const data = await res.json();
-                    if (!res.ok) throw data;
-                    window.LAST_RECEIPT = {
-                        saleId: data.sale_id || data.id,
-                        items: [...cart],
-                        totals: t,
-                        paid,
-                        due,
-                        change: Math.max(0, paid - t.payable),
-                        printUrl: data.print_url || null
-                    };
-                    toast(data.message || 'Sale completed', 'success');
-                    if (data.print_url) window.open(data.print_url, '_blank');
-                    if (selectedCustomer && data.point_balance !== undefined) {
-                        selectedCustomer.point_balance = Number(data.point_balance || 0);
-                        selectedCustomer.point_value = selectedCustomer.point_balance / POINT_RATE;
-                        pickCustomer(selectedCustomer);
-                    }
-                    cart = [];
-                    onlineOrderId = null;
-                    onlineOrderTax = null;
-                    qs('activeOnlineOrderBox').innerHTML = 'No online order loaded.';
-                    renderCart();
-                    qs('inpDiscount').value = '';
-                    qs('inpPaid').value = '';
-                    qs('redeemPoints').value = 0;
-                    qs('usePoints').checked = false;
-                    qs('redeemPoints').disabled = true;
-                    qs('btnMaxPoint').disabled = true;
-                    autoPaid = true;
-                    recalcTotals();
-                    qs('paymentModal').classList.add('hidden');
-                    btn.disabled = false;
-                    openBtn.disabled = false;
-                    btn.innerHTML = '✓ Confirm & Save';
-                    openBtn.innerHTML = '💳 Payment (F9)';
-                } catch (e) {
-                    toast(e.message || Object.values(e.errors || {})?.[0]?.[0] || 'Save failed', 'danger');
-                    qs('btnConfirmPayment').disabled = false;
-                    qs('btnConfirmPayment').innerHTML = '✓ Confirm & Save';
-                    qs('btnProcess').disabled = false;
-                    qs('btnProcess').innerHTML = '💳 Payment (F9)';
-                }
-            }
-
-            async function holdCurrent() {
-                if (!cart.length) return toast('Nothing to hold', 'warning');
-                try {
-                    const res = await fetch(routes.hold, {
-                        method: 'POST',
-                        headers: {
-                            'Content-Type': 'application/json',
-                            'X-CSRF-TOKEN': CSRF,
-                            'Accept': 'application/json'
-                        },
-                        body: JSON.stringify({
-                            customer_id: qs('selCustomer').value || null,
-                            cart: cart,
-                            grand_total: totals().grand,
-                            note: ''
-                        })
-                    });
-                    const data = await res.json();
-                    if (!res.ok) throw data;
-                    toast(data.message || 'Held current sale', 'success');
-                    cart = [];
-                    renderCart();
-                    refreshHoldsMenu();
-                } catch (e) {
-                    toast(e.message || 'Hold failed', 'danger');
-                }
-            }
-
-            async function refreshHoldsMenu() {
-                const menu = qs('holdsMenu');
-                menu.innerHTML = '<div class="text-slate-500 text-xs px-2 py-2">Loading...</div>';
-                try {
-                    const res = await fetch(routes.holds, {
-                        headers: {
-                            Accept: 'application/json'
-                        }
-                    });
-                    const data = await res.json();
-                    const list = data.items || [];
-                    if (!list.length) {
-                        menu.innerHTML = '<div class="text-slate-500 text-xs px-2 py-2">No holds</div>';
-                        return;
-                    }
-                    menu.innerHTML = '';
-                    list.forEach(h => {
-                        const d = document.createElement('div');
-                        d.className =
-                            'flex items-center justify-between border-b border-slate-100 py-2 gap-2';
-                        d.innerHTML =
-                            `<div class="text-xs"><div class="font-bold">${escapeHtml(h.hold_no || 'Hold')}</div><div class="text-slate-500">${new Date(h.created_at).toLocaleString()} · ${money(h.grand_total || 0)}</div></div><div class="flex gap-1"><button class="btn btn-outline h-8 text-xs btn-resume" data-id="${h.id}">Resume</button><button class="btn btn-danger-outline h-8 text-xs btn-delhold" data-id="${h.id}">×</button></div>`;
-                        menu.appendChild(d);
-                    });
-                } catch (e) {
-                    menu.innerHTML = '<div class="text-red-600 text-xs px-2 py-2">Failed to load holds</div>';
-                }
-            }
-
-            async function resumeHold(id) {
-                try {
-                    const res = await fetch(`${routes.resumeHoldBase}/${id}/resume`, {
-                        method: 'POST',
-                        headers: {
-                            'X-CSRF-TOKEN': CSRF,
-                            'Accept': 'application/json'
-                        }
-                    });
-                    const data = await res.json();
-                    if (!res.ok) throw data;
-                    cart = (data.cart || []).map(i => ({
-                        key: i.key || `${i.id}|${i.price}|${i.exp || i.expiry || ''}`,
-                        id: i.id,
-                        name: i.name,
-                        price: Number(i.price || i.sell_price || 0),
-                        qty: Number(i.qty || i.quantity || 1),
-                        exp: i.exp || i.expiry || null,
-                        stock: i.stock ?? null,
-                        total: Number(i.price || i.sell_price || 0) * Number(i.qty || i.quantity || 1)
-                    }));
-                    renderCart();
-                    qs('holdsMenu').classList.add('hidden');
-                    toast('Hold resumed', 'success');
-                } catch (e) {
-                    toast(e.message || 'Resume failed', 'danger');
-                }
-            }
-
-            async function deleteHold(id) {
-                try {
-                    const res = await fetch(`${routes.resumeHoldBase}/${id}`, {
-                        method: 'DELETE',
-                        headers: {
-                            'X-CSRF-TOKEN': CSRF,
-                            'Accept': 'application/json'
-                        }
-                    });
-                    const data = await res.json();
-                    if (!res.ok) throw data;
-                    toast(data.message || 'Hold deleted', 'success');
-                    refreshHoldsMenu();
-                } catch (e) {
-                    toast(e.message || 'Delete failed', 'danger');
-                }
-            }
-
-            qs('inpSearch').addEventListener('input', e => {
-                selectedSuggest = null;
-                ddIndex = -1;
-                searchSuggest(e.target.value.trim());
+            const id = Number(product.product_id || product.id);
+            const variantId = Number(product.variant_id || 0) || null;
+            const addons = (Array.isArray(selectedAddOns) ? selectedAddOns : []).map(addon => ({
+                id: Number(addon.id),
+                name: String(addon.name || ''),
+                price: Math.max(0, Number(addon.price || 0)),
+                quantity: Math.max(0.001, Number(addon.quantity || 1))
+            })).filter(addon => addon.id > 0);
+            const signature = addonSignature(addons);
+            const found = cart.find(x => Number(x.product_id) === id
+                && Number(x.variant_id || 0) === Number(variantId || 0)
+                && !x.bundle_id
+                && addonSignature(x.add_ons || []) === signature);
+            if (found) found.qty = Number(found.qty) + qty;
+            else cart.push({
+                product_id: id,
+                variant_id: variantId,
+                variant_name: product.variant_name || null,
+                name: product.name || 'Product',
+                sku: product.sku || null,
+                barcode: product.barcode || null,
+                product_code: product.product_code || null,
+                expiry_date: product.expiry_date || null,
+                price: Number(product.price || product.sell_price || 0),
+                qty: qty,
+                stock: Number(product.stock || 0),
+                unit_short: product.unit_short || product.unit_name || 'pc',
+                product_unit_id: product.product_unit_id || product.unit_id || null,
+                point: Number(product.point ?? product.coin ?? 0),
+                earned_point: Number(product.point ?? product.coin ?? 0) * qty,
+                add_ons: addons
             });
-            qs('inpSearch').addEventListener('keydown', e => {
-                const visible = !qs('searchDropdown').classList.contains('hidden'),
-                    has = ddItems().length > 0;
-                if ((e.key === 'ArrowDown' || e.key === 'Down') && visible && has) {
-                    e.preventDefault();
-                    setActive(ddIndex + 1);
+            renderCart();
+            toast('Item added to cart.');
+        }
+
+        const cartFields = ['qty', 'price'];
+
+        function sheetNumber(raw) {
+            const text = String(raw ?? '').replace(/,/g, '').trim();
+            if (text === '' || text === '.' || text === '-' || text === '-.') return null;
+            const n = Number(text);
+            return Number.isFinite(n) ? n : null;
+        }
+
+        function cartCell(index, field) {
+            return $('cartBody').querySelector(`[data-index="${index}"][data-field="${field}"]`);
+        }
+
+        function paintCartLine(index) {
+            const item = cart[index];
+            const line = $('cartBody').querySelector(`[data-line="${index}"]`);
+            if (item && line) line.textContent = money(cartLineTotal(item));
+        }
+
+        function applyCartValue(index, field, raw, format) {
+            const item = cart[index];
+            const input = cartCell(index, field);
+            if (!item) return false;
+            const n = sheetNumber(raw);
+            if (field === 'qty') {
+                if (n === null || n <= 0 || (item.bundle_id && !Number.isInteger(n))) {
+                    if (format && input) input.value = qtyFmt(item.qty);
+                    return false;
+                }
+                item.qty = n;
+                item.earned_point = Number(item.point || 0) * n;
+                if (format && input) input.value = qtyFmt(item.qty);
+            } else {
+                if (n === null || n < 0) {
+                    if (format && input) input.value = money(item.price);
+                    return false;
+                }
+                item.price = n;
+                if (format && input) input.value = money(item.price);
+            }
+            paintCartLine(index);
+            recalc();
+            return true;
+        }
+
+        function moveCartCell(from, deltaCol, deltaRow = 0) {
+            let row = Number(from.dataset.index);
+            let col = cartFields.indexOf(from.dataset.field);
+            if (deltaRow) {
+                row += deltaRow;
+            } else {
+                col += deltaCol;
+                if (col >= cartFields.length) {
+                    col = 0;
+                    row += 1;
+                } else if (col < 0) {
+                    col = cartFields.length - 1;
+                    row -= 1;
+                }
+            }
+            if (row < 0) return;
+            if (row >= cart.length) {
+                $('productSearch').focus();
+                return;
+            }
+            const next = cartCell(row, cartFields[col]);
+            if (!next) return;
+            next.focus();
+            next.select();
+        }
+
+        function renderCart(focus) {
+            const body = $('cartBody');
+            if (!cart.length) {
+                body.innerHTML = '<tr><td colspan="6" class="pos-empty">No items in cart.</td></tr>';
+                recalc();
+                return;
+            }
+            body.innerHTML = cart.map((it, i) => `
+            <tr data-row="${i}">
+                <td class="mono fw-bold">${i + 1}</td>
+                <td>
+                    <div class="cart-product-title">${it.bundle_id ? '<span class="badge bg-primary me-1">Bundle</span>' : ''}${escapeHtml(it.name)}${it.variant_name ? ` — ${escapeHtml(it.variant_name)}` : ''}</div>
+                    <div class="cart-meta">Code: ${escapeHtml(it.product_code || '-')} • SKU: ${escapeHtml(it.sku || '-')} • Barcode: ${escapeHtml(it.barcode || '-')} • Unit: ${escapeHtml(it.unit_short || 'pc')}${it.expiry_date ? ` • Expiry: ${escapeHtml(it.expiry_date)}` : ''}${it.bundle_id ? ` • ${escapeHtml((it.components || []).map(c => `${c.name} × ${qtyFmt(c.qty)}`).join(', '))}` : ''}${(it.add_ons || []).length ? ` • Add-ons: ${escapeHtml(it.add_ons.map(a => `${a.name || 'Add-on'} × ${qtyFmt(a.quantity || 1)}`).join(', '))} (+${money(addonUnitTotal(it))}/unit)` : ''}</div>
+                </td>
+                <td class="sheet-cell"><input data-index="${i}" data-field="qty" class="sheet-input mono" type="text" inputmode="decimal" autocomplete="off" value="${qtyFmt(it.qty)}"></td>
+                <td class="sheet-cell"><input data-index="${i}" data-field="price" class="sheet-input mono" type="text" inputmode="decimal" autocomplete="off" value="${money(it.price)}"></td>
+                <td class="text-end mono fw-bold" data-line="${i}">${money(cartLineTotal(it))}</td>
+                <td class="text-end"><button type="button" tabindex="-1" data-remove="${i}" class="btn btn-danger-soft">×</button></td>
+            </tr>`).join('');
+            recalc();
+            if (!focus) return;
+            const el = cartCell(focus.index, focus.field || 'qty');
+            if (!el) return;
+            el.focus();
+            el.select();
+        }
+
+        function bindCartSheet() {
+            const body = $('cartBody');
+            if (!body || body.dataset.sheetBound === '1') return;
+            body.dataset.sheetBound = '1';
+
+            body.addEventListener('focusin', event => {
+                const el = event.target;
+                if (!el.matches('[data-field]')) return;
+                el.dataset.prev = el.value;
+                body.querySelectorAll('tr.is-active').forEach(row => row.classList.remove('is-active'));
+                el.closest('tr')?.classList.add('is-active');
+                el.select();
+            });
+
+            body.addEventListener('input', event => {
+                const el = event.target;
+                if (!el.matches('[data-field]')) return;
+                applyCartValue(Number(el.dataset.index), el.dataset.field, el.value, false);
+            });
+
+            body.addEventListener('focusout', event => {
+                const el = event.target;
+                if (!el.matches('[data-field]')) return;
+                const ok = applyCartValue(Number(el.dataset.index), el.dataset.field, el.value, true);
+                if (!ok && el.dataset.prev != null) el.value = el.dataset.prev;
+            });
+
+            body.addEventListener('keydown', event => {
+                const el = event.target;
+                if (!el.matches('[data-field]')) return;
+                if (event.key === 'Enter') {
+                    event.preventDefault();
+                    applyCartValue(Number(el.dataset.index), el.dataset.field, el.value, true);
+                    moveCartCell(el, event.shiftKey ? -1 : 1);
+                } else if (event.key === 'ArrowDown') {
+                    event.preventDefault();
+                    applyCartValue(Number(el.dataset.index), el.dataset.field, el.value, true);
+                    moveCartCell(el, 0, 1);
+                } else if (event.key === 'ArrowUp') {
+                    event.preventDefault();
+                    applyCartValue(Number(el.dataset.index), el.dataset.field, el.value, true);
+                    moveCartCell(el, 0, -1);
+                }
+            });
+
+            body.addEventListener('paste', event => {
+                const el = event.target;
+                if (!el.matches('[data-field]')) return;
+                const text = event.clipboardData?.getData('text') || '';
+                if (!/[\n\t]/.test(text)) return;
+                event.preventDefault();
+                const rows = text.replace(/\r/g, '').split('\n').filter(row => row.trim() !== '');
+                const startRow = Number(el.dataset.index);
+                const startCol = cartFields.indexOf(el.dataset.field);
+                rows.forEach((row, rowOffset) => {
+                    const index = startRow + rowOffset;
+                    if (!cart[index]) return;
+                    row.split('\t').forEach((cell, colOffset) => {
+                        const field = cartFields[startCol + colOffset];
+                        if (!field) return;
+                        applyCartValue(index, field, cell, true);
+                    });
+                });
+                renderCart({
+                    index: startRow,
+                    field: el.dataset.field
+                });
+            });
+
+            body.addEventListener('click', event => {
+                const btn = event.target.closest('[data-remove]');
+                if (!btn) return;
+                const index = Number(btn.dataset.remove);
+                cart.splice(index, 1);
+                const next = Math.min(index, cart.length - 1);
+                renderCart(cart.length ? { index: next, field: 'qty' } : null);
+            });
+        }
+
+        function customerRow(c, i) {
+            return `
+            <div class="suggest-item ${i === selectedCustomerIndex ? 'active' : ''}" data-customer-index="${i}">
+                <div class="suggest-title">
+                    <span>${escapeHtml(c.name || 'Customer')}</span>
+                    <span class="suggest-price">${pointFmt(customerPointBalance(c))} pt</span>
+                </div>
+                <div class="suggest-meta">
+                    <span>${escapeHtml(c.phone || c.mobile || '-')}</span>
+                    <span>${escapeHtml(c.email || '-')}</span>
+                    <span>Value: <b>${money(customerPointValue(c))}</b></span>
+                </div>
+            </div>`;
+        }
+
+        async function searchCustomers() {
+            const q = $('customerSearch').value.trim();
+            if (!q) {
+                customerResults = [];
+                renderCustomerSuggest();
+                return;
+            }
+            try {
+                const data = await api(POS_ROUTES.customers + '?q=' + encodeURIComponent(q), {
+                    method: 'GET',
+                    headers: {
+                        'Content-Type': 'application/json'
+                    }
+                });
+                customerResults = data.items || [];
+                selectedCustomerIndex = customerResults.length ? 0 : -1;
+                renderCustomerSuggest();
+            } catch (e) {
+                toast(e.message, 'err');
+            }
+        }
+
+        function renderCustomerSuggest() {
+            const box = $('customerSuggest');
+            if (!customerResults.length) {
+                box.innerHTML = '';
+                box.style.display = 'none';
+                return;
+            }
+            box.innerHTML = customerResults.map(customerRow).join('');
+            box.style.display = 'block';
+            box.querySelectorAll('[data-customer-index]').forEach(el => el.addEventListener('click', () => selectCustomer(
+                customerResults[Number(el.dataset.customerIndex)])));
+        }
+
+        function selectCustomer(c) {
+            selectedCustomer = c;
+            $('customerSearch').value = c.name || '';
+            $('customerSuggest').style.display = 'none';
+            $('customerCard').style.display = 'block';
+            $('customerName').textContent = c.name || 'Customer';
+            $('customerPhone').textContent = c.phone || c.mobile || '-';
+            $('customerEmail').textContent = c.email || '-';
+            $('customerPoint').textContent = pointFmt(customerPointBalance(c));
+            $('customerPointValue').textContent = money(customerPointValue(c));
+            $('customerWallet').textContent = money(c.wallet_balance || 0);
+            if (isDeliveryOrder()) {
+                if ($('deliveryCustomerName')) $('deliveryCustomerName').value = c.name || c.display_name || '';
+                if ($('deliveryPhone')) $('deliveryPhone').value = c.phone || c.mobile || '';
+            }
+            togglePointInputs();
+        }
+
+        function clearCustomer() {
+            selectedCustomer = null;
+            $('customerSearch').value = '';
+            $('customerCard').style.display = 'none';
+            $('usePointWallet').checked = false;
+            $('redeemPoint').value = 0;
+            $('redeemAmount').value = 0;
+            togglePointInputs();
+            recalc();
+        }
+
+        function rawTotals() {
+            const sub = Number(cart.reduce((s, it) => s + Number((Number(it.price || 0) * Number(it.qty || 0)).toFixed(2)), 0).toFixed(2));
+            const addOnTotal = Number(cart.reduce((s, it) => s + addonLineTotal(it), 0).toFixed(2));
+            const count = cart.reduce((s, it) => s + Number(it.qty || 0), 0);
+            const discount = Math.max(0, Number($('discount').value || 0));
+            const eligibleMerchandise = Math.max(0, sub + addOnTotal);
+            const earnedFactor = eligibleMerchandise > 0
+                ? Math.max(0, (eligibleMerchandise - Math.min(discount, eligibleMerchandise)) / eligibleMerchandise)
+                : 0;
+            const earned = Number(cart.reduce((sum, it) => sum + Number((Number(it.point || 0) * Number(it.qty || 0) * earnedFactor).toFixed(3)), 0).toFixed(3));
+            if (!vatTouched && STORE_TAX_PERCENT > 0) {
+                $('vat').value = money(Math.max(0, sub + addOnTotal - discount) * STORE_TAX_PERCENT / 100);
+            }
+            const vat = Math.max(0, Number($('vat').value || 0));
+            return {
+                sub,
+                addOnTotal,
+                count,
+                earned,
+                discount,
+                vat
+            };
+        }
+
+        function availablePoint() {
+            return customerPointBalance(selectedCustomer);
+        }
+
+        function applyMaximumPointRedemption(showMessage = false) {
+            const base = rawTotals();
+            const gross = Math.max(0, base.sub + base.addOnTotal - base.discount + base.vat + activeOnlineOrderShippingCharge);
+            const maxPoint = Math.min(availablePoint(), maxPointsForAmount(gross));
+
+            if (!(POINT_CONFIG.redeem_enabled ?? POINT_CONFIG.enabled)) {
+                $('redeemPoint').value = pointFmt(0);
+                $('redeemAmount').value = money(0);
+                if (showMessage) toast('Point payment is disabled.', 'err');
+                return false;
+            }
+
+            const minimumPoint = Math.max(0, Number(POINT_CONFIG.minimum_point || 0));
+            if (maxPoint + 0.0001 < Math.max(minimumPoint, 0.001) || pointsToMoney(maxPoint) <= 0) {
+                $('redeemPoint').value = pointFmt(0);
+                $('redeemAmount').value = money(0);
+                if (showMessage) toast('Customer has no usable point value for this sale.', 'err');
+                return false;
+            }
+
+            $('redeemPoint').value = pointFmt(maxPoint);
+            $('redeemAmount').value = money(pointsToMoney(maxPoint));
+            return true;
+        }
+
+        function sanitizePointByAmount(source = 'point') {
+            const base = rawTotals();
+            const gross = Math.max(0, base.sub + base.addOnTotal - base.discount + base.vat + activeOnlineOrderShippingCharge);
+            let points = Number($('redeemPoint').value || 0);
+            let amount = Number($('redeemAmount').value || 0);
+            const maxPoint = Math.min(availablePoint(), maxPointsForAmount(gross));
+            if (!$('usePointWallet').checked || !selectedCustomer) {
+                points = 0;
+                amount = 0;
+            } else if (source === 'amount') {
+                points = Math.min(maxPoint, moneyToPoints(amount));
+                amount = pointsToMoney(points);
+            } else {
+                points = Math.min(maxPoint, Math.max(0, points));
+                amount = pointsToMoney(points);
+            }
+            amount = Math.min(amount, gross);
+            points = Math.min(points, moneyToPoints(amount));
+            const minimumPoint = Math.max(0, Number(POINT_CONFIG.minimum_point || 0));
+            if (points > 0 && points + 0.0001 < minimumPoint) {
+                points = 0;
+                amount = 0;
+            }
+            if (points > 0 && amount <= 0) points = 0;
+            $('redeemPoint').value = pointFmt(points);
+            $('redeemAmount').value = money(amount);
+            return {
+                points,
+                amount
+            };
+        }
+
+        function recalc() {
+            const t = rawTotals();
+            const point = sanitizePointByAmount();
+            const grand = Math.max(0, t.sub + t.addOnTotal - t.discount + t.vat + activeOnlineOrderShippingCharge - point.amount);
+            const prepaidPaid = Math.max(0, Number(activeOnlineOrderPrepaidAmount || 0));
+            const maxTendered = Math.max(0, grand - prepaidPaid);
+            // Keep the full tendered amount for change calculation. The server
+            // records only the amount applied to the sale and stores the excess
+            // separately as change_amount.
+            const tenderedPaid = Math.max(0, Number($('paidAmount').value || 0));
+            const appliedCash = Math.min(maxTendered, tenderedPaid);
+            const paid = Math.min(grand, appliedCash + prepaidPaid);
+            const due = Math.max(0, grand - paid);
+            const change = Math.max(0, tenderedPaid - maxTendered);
+
+            $('cartCount').textContent = cart.length;
+            $('sumItems').textContent = qtyFmt(t.count);
+            $('subTotal').textContent = money(t.sub);
+            $('addOnSummaryRow').style.display = t.addOnTotal > 0.00001 ? 'flex' : 'none';
+            $('addOnTotal').textContent = money(t.addOnTotal);
+            $('shippingCharge').textContent = money(activeOnlineOrderShippingCharge);
+            $('pointEarned').textContent = pointFmt(t.earned);
+            $('pointUsedShow').textContent = pointFmt(point.points);
+            $('pointDiscount').textContent = money(point.amount);
+            $('grandTotal').textContent = money(grand);
+            $('paidShow').textContent = money(paid);
+            $('dueShow').textContent = money(due);
+            $('dueShowRow').style.display = change > 0.0001 ? 'none' : 'flex';
+            $('changeShowRow').style.display = change > 0.0001 ? 'flex' : 'none';
+            $('changeShow').textContent = money(change);
+
+            $('paySubTotal').textContent = money(t.sub);
+            $('payDiscount').textContent = money(t.discount);
+            $('payAddOnSummaryRow').style.display = t.addOnTotal > 0.00001 ? 'flex' : 'none';
+            $('payAddOnTotal').textContent = money(t.addOnTotal);
+            $('payVat').textContent = money(t.vat);
+            $('payShipping').textContent = money(activeOnlineOrderShippingCharge);
+            $('payPointDiscount').textContent = money(point.amount);
+            $('payGrand').textContent = money(grand);
+            $('payPaid').textContent = money(paid);
+            $('payDue').textContent = money(due);
+            $('payDueRow').style.display = change > 0.0001 ? 'none' : 'flex';
+            $('payChangeRow').style.display = change > 0.0001 ? 'flex' : 'none';
+            $('payChange').textContent = money(change);
+            $('payAvailablePoint').textContent = pointFmt(availablePoint());
+            $('payAvailablePointValue').textContent = money(pointsToMoney(availablePoint()));
+
+            return {
+                subtotal: t.sub,
+                addOnTotal: t.addOnTotal,
+                discount: t.discount,
+                vat: t.vat,
+                shippingCharge: activeOnlineOrderShippingCharge,
+                pointEarned: t.earned,
+                pointRedeemPoints: point.points,
+                pointRedeemAmount: point.amount,
+                grand,
+                paid,
+                tenderedPaid,
+                prepaidPaid,
+                due,
+                change
+            };
+        }
+
+        function togglePointInputs() {
+            const wantsPointPayment = $('usePointWallet').checked;
+            const hasCustomer = !!selectedCustomer;
+            const minimumPoint = Math.max(0, Number(POINT_CONFIG.minimum_point || 0));
+            const base = rawTotals();
+            const gross = Math.max(0, base.sub + base.addOnTotal - base.discount + base.vat + activeOnlineOrderShippingCharge);
+            const maxPossible = Math.min(availablePoint(), maxPointsForAmount(gross));
+            const hasPoints = hasCustomer
+                && maxPossible + 0.0001 >= Math.max(minimumPoint, 0.001)
+                && pointsToMoney(maxPossible) > 0;
+            const redeemEnabled = !!(POINT_CONFIG.redeem_enabled ?? POINT_CONFIG.enabled);
+            const canUsePoints = redeemEnabled && hasCustomer && hasPoints;
+
+            $('usePointWallet').disabled = !canUsePoints;
+
+            if (wantsPointPayment && !hasCustomer) {
+                toast('Select a registered customer before using points.', 'err');
+            } else if (wantsPointPayment && !redeemEnabled) {
+                toast('Point redemption is disabled for this store.', 'err');
+            } else if (wantsPointPayment && !hasPoints) {
+                toast(minimumPoint > 0 && availablePoint() < minimumPoint
+                    ? `Customer must have at least ${pointFmt(minimumPoint)} points to redeem.`
+                    : 'This customer has no usable point value for this sale.', 'err');
+            }
+
+            if (!canUsePoints) {
+                $('usePointWallet').checked = false;
+            }
+
+            const enabled = $('usePointWallet').checked && canUsePoints;
+            $('redeemPoint').disabled = !enabled;
+            $('redeemAmount').disabled = !enabled;
+            $('btnUseMaxPoint').disabled = !enabled;
+
+            if (enabled) {
+                applyMaximumPointRedemption(true);
+            } else {
+                $('redeemPoint').value = 0;
+                $('redeemAmount').value = 0;
+            }
+            recalc();
+        }
+
+        function syncPaymentAccount() {
+            const typed = $('paymentAccountSearch').value.trim();
+            const match = Array.from($('paymentAccountOptions').options).find(opt => opt.value === typed);
+            $('paymentAccount').value = match ? match.dataset.id : '';
+        }
+
+        function refreshRegisterUi() {
+            const isOpen = !!openSession;
+            $('regTxt').textContent = isOpen ? ('Open #' + openSession.id) : 'Closed';
+            $('autoRegisterBadge').textContent = isOpen ? 'Open' : 'Closed';
+            $('autoRegisterBadge').className = isOpen ? 'badge bg-success' : 'badge bg-secondary';
+            $('registerOpenControls').classList.toggle('d-none', isOpen);
+            $('registerActiveControls').classList.toggle('d-none', !isOpen);
+            $('registerSelect').disabled = isOpen;
+            $('registerSessionNo').textContent = isOpen ? ('#' + openSession.id) : '-';
+            if (isOpen) $('registerSelect').value = String(openSession.pos_register_id || '');
+        }
+
+        async function checkRegister() {
+            try {
+                const data = await api(POS_ROUTES.registerStatus, {
+                    method: 'GET', headers: {'Content-Type': 'application/json'}
+                });
+                openSession = data.session || null;
+                refreshRegisterUi();
+            } catch (e) {
+                openSession = null;
+                refreshRegisterUi();
+                $('regTxt').textContent = 'Unknown';
+            }
+        }
+
+        async function openRegister() {
+            const registerId = $('registerSelect').value;
+            if (!registerId) return toast('Select register first.', 'err');
+            try {
+                const data = await api(POS_ROUTES.registerOpen, {
+                    method: 'POST',
+                    body: JSON.stringify({
+                        pos_register_id: registerId,
+                        opening_cash: Number($('openingCash').value || 0)
+                    })
+                });
+                openSession = data.session || null;
+                refreshRegisterUi();
+                toast(data.message || 'Register opened.');
+            } catch (e) {
+                toast(e.message, 'err');
+                checkRegister();
+            }
+        }
+
+        async function submitRegister() {
+            if (!openSession) return toast('No open register session.', 'err');
+            const closingCash = Number($('closingCash').value || 0);
+            const reportTab = window.open('', '_blank');
+            $('btnConfirmSubmitRegister').disabled = true;
+            try {
+                const data = await api(POS_ROUTES.registerClose, {
+                    method: 'POST',
+                    body: JSON.stringify({
+                        session_id: openSession.id,
+                        closing_cash: closingCash,
+                        closing_note: $('closingNote').value.trim() || null
+                    })
+                });
+                openSession = null;
+                refreshRegisterUi();
+                toast(data.message || 'Register submitted.');
+                if (reportTab) reportTab.location.href = data.report_url;
+                else window.open(data.report_url, '_blank');
+                window.location.assign("{{ route('store-panel.pos-register-flow.start') }}");
+            } catch (e) {
+                if (reportTab) reportTab.close();
+                toast(e.message, 'err');
+            } finally {
+                $('btnConfirmSubmitRegister').disabled = false;
+            }
+        }
+
+        async function loadRegisterClosePreview() {
+            const box = $('registerSubmitSummary');
+            box.className = 'alert border border-success-subtle bg-success-subtle mt-3 mb-0 small';
+            box.textContent = 'Loading current collection…';
+            try {
+                const data = await api(POS_ROUTES.registerPreview, {method: 'GET'});
+                const x = data.summary || {};
+                box.innerHTML = `<div class="row g-2"><div class="col-6 text-secondary">Transactions</div><div class="col-6 text-end fw-bold">${x.transaction_count || 0}</div><div class="col-6 text-secondary">Total Sales</div><div class="col-6 text-end fw-bold">${money(x.sales_total)}</div><div class="col-6 fs-6 fw-bold text-success">Total Collection</div><div class="col-6 fs-6 text-end fw-bold text-success">${money(x.collection_total)}</div><div class="col-6 text-secondary">Cash Collection</div><div class="col-6 text-end fw-bold">${money(x.cash_sales_total)}</div><div class="col-6 text-secondary">Opening Cash</div><div class="col-6 text-end fw-bold">${money(x.opening_cash)}</div><div class="col-6 text-secondary">Expected Drawer Cash</div><div class="col-6 text-end fw-bold">${money(x.expected_cash)}</div></div>`;
+                $('closingCash').value = money(x.expected_cash);
+            } catch (error) {
+                box.className = 'alert alert-danger mt-3 mb-0 small';
+                box.textContent = error.message;
+            }
+        }
+
+        function currentOrderType() {
+            return $('orderTypeSelect')?.value || 'takeaway';
+        }
+
+        function isDeliveryOrder() {
+            return ['home_delivery', 'online_delivery'].includes(currentOrderType());
+        }
+
+        function validateDeliveryInfo() {
+            if (!isDeliveryOrder()) return true;
+            if (!$('deliveryCustomerName').value.trim()) return toast('Customer name is required for delivery.', 'err'), false;
+            if (!$('deliveryPhone').value.trim()) return toast('Customer phone is required for delivery.', 'err'), false;
+            if (!$('deliveryAddress').value.trim()) return toast('Delivery address is required.', 'err'), false;
+            return true;
+        }
+
+        function syncDeliveryUI() {
+            const type = currentOrderType();
+            const delivery = ['home_delivery', 'online_delivery'].includes(type);
+            $('deliveryInfoBox')?.classList.toggle('d-none', !delivery);
+            if ($('deliveryModeBadge')) $('deliveryModeBadge').textContent = type === 'online_delivery' ? 'Online Delivery' : 'Home Delivery';
+            if ($('orderTypeHint')) $('orderTypeHint').textContent = type === 'takeaway'
+                ? 'Walk-in order collected from store.'
+                : (type === 'home_delivery' ? 'Store staff will deliver this POS order.' : 'E-commerce / online delivery order.');
+            if (!delivery) {
+                activeOnlineOrderShippingCharge = 0;
+                if ($('deliveryCharge')) $('deliveryCharge').value = '0';
+                if ($('deliveryManSelect')) $('deliveryManSelect').value = '';
+            } else {
+                activeOnlineOrderShippingCharge = Math.max(0, Number($('deliveryCharge')?.value || 0));
+                if (selectedCustomer) {
+                    if (!$('deliveryCustomerName').value.trim()) $('deliveryCustomerName').value = selectedCustomer.name || selectedCustomer.display_name || '';
+                    if (!$('deliveryPhone').value.trim()) $('deliveryPhone').value = selectedCustomer.phone || selectedCustomer.mobile || '';
+                }
+            }
+            recalc();
+        }
+
+        function resetDeliveryForm() {
+            const select = $('orderTypeSelect');
+            if (select) {
+                const preferred = DELIVERY_OPTIONS.takeaway ? 'takeaway' : (DELIVERY_OPTIONS.home_delivery ? 'home_delivery' : 'online_delivery');
+                select.value = preferred;
+                select.disabled = false;
+            }
+            ['deliveryCustomerName','deliveryPhone','deliveryAddress','deliveryArea','deliveryNote'].forEach(id => { if ($(id)) $(id).value = ''; });
+            if ($('deliveryCharge')) $('deliveryCharge').value = '0';
+            if ($('deliveryManSelect')) $('deliveryManSelect').value = '';
+            syncDeliveryUI();
+        }
+
+        async function loadOnlineOrder(orderId) {
+            orderId = Number(orderId || 0);
+            if (!orderId) return;
+            try {
+                const data = await api(POS_ROUTES.onlineOrderData.replace(':id', orderId), {
+                    method: 'GET', headers: {'Content-Type': 'application/json'}
+                });
+                const o = data.order || {};
+                cart = (o.cart || []).map(it => Object.assign({}, it, {
+                    product_id: Number(it.product_id),
+                    qty: Number(it.qty || 0),
+                    price: Number(it.price || 0),
+                    stock: Number(it.stock || 0)
+                }));
+                activeOnlineOrderId = Number(o.id);
+                activeOnlineOrderPrepaidAmount = Math.max(0, Number(o.prepaid_amount || 0));
+                activeOnlineOrderShippingCharge = Math.max(0, Number(o.shipping_charge || o.delivery_charge || 0));
+                if ($('orderTypeSelect')) { $('orderTypeSelect').value = 'online_delivery'; $('orderTypeSelect').disabled = true; }
+                if ($('deliveryCharge')) $('deliveryCharge').value = activeOnlineOrderShippingCharge.toFixed(2);
+                if ($('deliveryAddress')) $('deliveryAddress').value = o.delivery_address || '';
+                $('discount').value = Number(o.discount || 0).toFixed(2);
+                vatTouched = true;
+                $('vat').value = Number(o.vat || 0).toFixed(2);
+                $('saleNote').value = o.note || ('Online order #' + o.id);
+                $('affectsStock').checked = false;
+                $('affectsStock').disabled = true;
+                if (o.customer) selectCustomer(o.customer); else clearCustomer();
+                if ($('deliveryCustomerName') && o.customer) $('deliveryCustomerName').value = o.customer.name || o.customer.display_name || '';
+                if ($('deliveryPhone') && o.customer) $('deliveryPhone').value = o.customer.phone || o.customer.mobile || '';
+                syncDeliveryUI();
+                $('paidAmount').value = 0;
+                $('activeOnlineOrderBox').innerHTML = `<b>Order #${escapeHtml(o.id)}</b><br>${escapeHtml(o.status || '')} • ${escapeHtml(o.payment_status || '')} • Online total ${money(o.order_amount || 0)}${activeOnlineOrderPrepaidAmount > 0 ? ` • Prepaid ${money(activeOnlineOrderPrepaidAmount)}` : ''}`;
+                renderCart();
+                recalc();
+                if (onlineOrdersModal) onlineOrdersModal.hide();
+                toast('Online order #' + o.id + ' loaded into sale cart.');
+            } catch (e) {
+                toast(e.message, 'err');
+            }
+        }
+
+        async function showOnlineOrders() {
+            onlineOrdersModal.show();
+            $('onlineOrderList').innerHTML = '<div class="text-center text-muted py-4">Loading...</div>';
+            try {
+                const data = await api(POS_ROUTES.onlineOrdersRecent, {method: 'GET', headers: {'Content-Type':'application/json'}});
+                const items = data.items || [];
+                if (!items.length) {
+                    $('onlineOrderList').innerHTML = '<div class="text-center text-muted py-4">No unconverted online orders.</div>';
                     return;
                 }
-                if ((e.key === 'ArrowUp' || e.key === 'Up') && visible && has) {
-                    e.preventDefault();
-                    setActive(ddIndex - 1);
-                    return;
+                $('onlineOrderList').innerHTML = `<table class="table align-middle mb-0"><thead><tr><th>SL</th><th>Order</th><th>Customer</th><th>Status</th><th>Payment</th><th class="text-end">Amount</th><th></th></tr></thead><tbody>${items.map((o, i) => `<tr><td class="mono fw-bold">${i + 1}</td><td><b>#${o.id}</b><div class="small text-muted">${escapeHtml(o.created_at || '')}</div></td><td>${escapeHtml(o.customer || 'Guest')}<div class="small text-muted">${escapeHtml(o.phone || '')}</div></td><td>${escapeHtml(o.status || '')}</td><td>${escapeHtml(o.payment_status || '')}</td><td class="text-end fw-bold">${money(o.amount)}</td><td class="text-end"><button class="btn btn-sm btn-pos" data-load-online="${o.id}">Load to Cart</button></td></tr>`).join('')}</tbody></table>`;
+                $('onlineOrderList').querySelectorAll('[data-load-online]').forEach(btn => btn.addEventListener('click', () => loadOnlineOrder(btn.dataset.loadOnline)));
+            } catch (e) {
+                $('onlineOrderList').innerHTML = '<div class="text-center text-danger py-4">' + escapeHtml(e.message) + '</div>';
+            }
+        }
+
+        function openPaymentPopup() {
+            if (!openSession) return toast('Open POS register before payment.', 'err');
+            if (!cart.length) return toast('Cart is empty.', 'err');
+            if ($('creditToggle').checked && !selectedCustomer) return toast('Credit sale requires customer.', 'err');
+            if (!validateDeliveryInfo()) return;
+            const t = recalc();
+            if (STORE_MINIMUM_ORDER > 0 && Number(t.grand || 0) + 0.0001 < STORE_MINIMUM_ORDER) {
+                return toast('Minimum order amount is ' + money(STORE_MINIMUM_ORDER) + '.', 'err');
+            }
+            if (!$('creditToggle').checked && Number($('paidAmount').value || 0) <= 0 && Number(t.due || 0) > 0) {
+                $('paidAmount').value = money(t.due);
+            }
+            recalc();
+            paymentModal.show();
+            setTimeout(() => $('paidAmount').focus(), 150);
+        }
+
+        async function saveSale() {
+            if (!cart.length) return toast('Cart is empty.', 'err');
+            if (!openSession) await checkRegister();
+            if (!openSession) return toast('Open register first.', 'err');
+            const totals = recalc();
+            if ($('creditToggle').checked && !selectedCustomer) return toast('Credit sale requires customer.', 'err');
+            if (!validateDeliveryInfo()) return;
+            if ($('usePointWallet').checked && !selectedCustomer) return toast('Select customer to use point wallet.',
+                'err');
+
+            const payments = [];
+            if (totals.tenderedPaid > 0) {
+                const accountId = $('paymentAccount').value ? Number($('paymentAccount').value) : null;
+                if (!accountId) return toast('Select payment account.', 'err');
+                payments.push({
+                    account_id: accountId,
+                    amount: Number(totals.tenderedPaid),
+                    reference: $('paymentReference').value.trim() || null
+                });
+            }
+
+            const payload = {
+                session_id: openSession.id,
+                online_order_id: activeOnlineOrderId || null,
+                sale_type: ($('creditToggle').checked || totals.due > 0) ? 'credit' : 'cash',
+                customer_id: selectedCustomer ? selectedCustomer.id : null,
+                order_type: currentOrderType(),
+                delivery_customer_name: isDeliveryOrder() ? $('deliveryCustomerName').value.trim() : null,
+                delivery_phone: isDeliveryOrder() ? $('deliveryPhone').value.trim() : null,
+                delivery_address: isDeliveryOrder() ? $('deliveryAddress').value.trim() : null,
+                delivery_area: isDeliveryOrder() ? $('deliveryArea').value.trim() || null : null,
+                delivery_note: isDeliveryOrder() ? $('deliveryNote').value.trim() || null : null,
+                affects_stock: $('affectsStock').checked ? 1 : 0,
+                allow_out_of_stock: $('allowOOS').checked ? 1 : 0,
+                cart: cart.map(it => ({
+                    product_id: it.bundle_id ? null : it.product_id,
+                    bundle_id: it.bundle_id || null,
+                    variant_id: it.bundle_id ? null : (it.variant_id || null),
+                    qty: Number(it.qty),
+                    price: Number(it.price),
+                    product_unit_id: it.product_unit_id || null,
+                    add_ons: (it.add_ons || []).map(addon => ({
+                        id: Number(addon.id),
+                        quantity: Number(addon.quantity || 1)
+                    }))
+                })),
+                discount: Number($('discount').value || 0),
+                vat: Number($('vat').value || 0),
+                shipping_charge: isDeliveryOrder() ? Number($('deliveryCharge')?.value || activeOnlineOrderShippingCharge || 0) : 0,
+                notes: $('saleNote').value.trim() || null,
+                point_redeem_points: Number($('redeemPoint').value || 0),
+                point_redeem_amount: totals.pointRedeemAmount,
+                payments,
+                auto_print: $('autoPrint').checked ? 1 : 0,
+                delivery_man_id: $('deliveryManSelect') && $('deliveryManSelect').value ? Number($('deliveryManSelect').value) : null,
+            };
+
+            $('btnConfirmPayment').disabled = true;
+            try {
+                const data = await api(POS_ROUTES.saleStore, {
+                    method: 'POST',
+                    body: JSON.stringify(payload)
+                });
+                toast(data.message || 'Sale saved.');
+                if ($('autoPrint').checked && data.receipt_url) window.open(data.receipt_url, '_blank');
+                paymentModal.hide();
+                clearAllAfterSale();
+            } catch (e) {
+                toast(e.message, 'err');
+            } finally {
+                $('btnConfirmPayment').disabled = false;
+            }
+        }
+
+        function clearAllAfterSale() {
+            cart = [];
+            clearCustomer();
+            $('discount').value = 0;
+            vatTouched = false;
+            $('vat').value = 0;
+            $('saleNote').value = '';
+            activeOnlineOrderId = null;
+            activeOnlineOrderPrepaidAmount = 0;
+            activeOnlineOrderShippingCharge = 0;
+            $('activeOnlineOrderBox').textContent = 'No online order loaded.';
+            resetDeliveryForm();
+            $('affectsStock').disabled = false;
+            $('affectsStock').checked = true;
+            $('paymentReference').value = '';
+            $('paidAmount').value = 0;
+            $('usePointWallet').checked = false;
+            $('redeemPoint').value = 0;
+            $('redeemAmount').value = 0;
+            togglePointInputs();
+            renderCart();
+        }
+
+        function bindEvents() {
+            paymentModal = new bootstrap.Modal($('paymentModal'));
+            addonSelectionModal = new bootstrap.Modal($('addonSelectionModal'));
+            $('addonSelectionModal').addEventListener('hidden.bs.modal', () => {
+                pendingAddonProduct = null;
+                pendingAddonQty = 1;
+            });
+            registerSubmitModal = new bootstrap.Modal($('registerSubmitModal'));
+            onlineOrdersModal = new bootstrap.Modal($('onlineOrdersModal'));
+            $('orderTypeSelect')?.addEventListener('change', syncDeliveryUI);
+            $('deliveryCharge')?.addEventListener('input', () => {
+                activeOnlineOrderShippingCharge = Math.max(0, Number($('deliveryCharge').value || 0));
+                recalc();
+            });
+            syncDeliveryUI();
+            $('productSearch').addEventListener('input', debounce(searchProducts, 180));
+            const debouncedCustomerSearch = debounce(searchCustomers, 200);
+            $('customerSearch').addEventListener('input', e => {
+                const typed = e.target.value.trim();
+                const selectedName = String(selectedCustomer?.name || '').trim();
+                if (selectedCustomer && typed !== selectedName) {
+                    selectedCustomer = null;
+                    $('customerCard').style.display = 'none';
+                    $('usePointWallet').checked = false;
+                    $('redeemPoint').value = 0;
+                    $('redeemAmount').value = 0;
+                    togglePointInputs();
                 }
-                if (e.key === 'Escape' && visible) {
+                debouncedCustomerSearch();
+            });
+            $('btnFocusSearch').addEventListener('click', () => $('productSearch').focus());
+            $('btnAddFirst').addEventListener('click', () => {
+                const p = productResults[selectedProductIndex >= 0 ? selectedProductIndex : 0];
+                if (p) {
+                    addToCart(p, Number($('quickQty').value || 1));
+                    clearProductSearch();
+                } else searchProducts();
+            });
+            $('btnOpenRegister').addEventListener('click', openRegister);
+            $('btnSubmitRegister').addEventListener('click', () => {
+                $('closingCash').value = '0';
+                $('closingNote').value = '';
+                registerSubmitModal.show();
+                loadRegisterClosePreview();
+            });
+            $('btnConfirmSubmitRegister').addEventListener('click', submitRegister);
+            $('btnOnlineOrders').addEventListener('click', showOnlineOrders);
+            $('btnPay').addEventListener('click', openPaymentPopup);
+            $('btnAddonConfirm').addEventListener('click', () => finishAddonSelection(true));
+            $('btnAddonSkip').addEventListener('click', () => finishAddonSelection(false));
+            $('btnConfirmPayment').addEventListener('click', saveSale);
+            $('btnClearCart').addEventListener('click', clearAllAfterSale);
+            $('btnClearCustomer').addEventListener('click', clearCustomer);
+            $('paymentAccountSearch').addEventListener('input', syncPaymentAccount);
+            $('usePointWallet').addEventListener('change', togglePointInputs);
+            $('redeemPoint').addEventListener('input', () => {
+                sanitizePointByAmount('point');
+                recalc();
+            });
+            $('redeemAmount').addEventListener('input', () => {
+                sanitizePointByAmount('amount');
+                recalc();
+            });
+            $('btnUseMaxPoint').addEventListener('click', () => {
+                applyMaximumPointRedemption(true);
+                sanitizePointByAmount('point');
+                recalc();
+            });
+            ['discount', 'paidAmount', 'creditToggle'].forEach(id => {
+                $(id).addEventListener('input', recalc);
+                $(id).addEventListener('change', recalc);
+            });
+            $('vat').addEventListener('input', () => { vatTouched = true; recalc(); });
+            $('vat').addEventListener('change', () => { vatTouched = true; recalc(); });
+
+            $('productSearch').addEventListener('keydown', e => {
+                if (!productResults.length) return;
+                if (e.key === 'ArrowDown') {
                     e.preventDefault();
-                    qs('searchDropdown').classList.add('hidden');
-                    qs('searchDropdown').innerHTML = '';
-                    ddIndex = -1;
-                    return;
+                    selectedProductIndex = Math.min(productResults.length - 1, selectedProductIndex + 1);
+                    renderProductSuggest();
+                }
+                if (e.key === 'ArrowUp') {
+                    e.preventDefault();
+                    selectedProductIndex = Math.max(0, selectedProductIndex - 1);
+                    renderProductSuggest();
                 }
                 if (e.key === 'Enter') {
                     e.preventDefault();
-                    if (visible && has && ddIndex >= 0) ddItems()[ddIndex].click();
-                    else addLine();
+                    const p = productResults[selectedProductIndex >= 0 ? selectedProductIndex : 0];
+                    if (p) {
+                        addToCart(p, Number($('quickQty').value || 1));
+                        clearProductSearch();
+                    }
                 }
             });
-            qs('inpSearch').addEventListener('blur', () => setTimeout(() => {
-                qs('searchDropdown').classList.add('hidden');
-                qs('searchDropdown').innerHTML = '';
-                ddIndex = -1;
-            }, 140));
-            qs('btnAdd').onclick = addLine;
-
-            qs('customerSearch').addEventListener('input', e => {
-                customerDDIndex = -1;
-                searchCustomers(e.target.value.trim());
-            });
-            qs('customerSearch').addEventListener('keydown', e => {
-                const visible = !qs('customerDropdown').classList.contains('hidden'),
-                    has = customerItems().length > 0;
-                if ((e.key === 'ArrowDown' || e.key === 'Down') && visible && has) {
+            $('customerSearch').addEventListener('keydown', e => {
+                if (!customerResults.length) return;
+                if (e.key === 'ArrowDown') {
                     e.preventDefault();
-                    setCustomerActive(customerDDIndex + 1);
-                    return;
+                    selectedCustomerIndex = Math.min(customerResults.length - 1, selectedCustomerIndex + 1);
+                    renderCustomerSuggest();
                 }
-                if ((e.key === 'ArrowUp' || e.key === 'Up') && visible && has) {
+                if (e.key === 'ArrowUp') {
                     e.preventDefault();
-                    setCustomerActive(customerDDIndex - 1);
-                    return;
+                    selectedCustomerIndex = Math.max(0, selectedCustomerIndex - 1);
+                    renderCustomerSuggest();
                 }
-                if (e.key === 'Enter' && visible && has && customerDDIndex >= 0) {
+                if (e.key === 'Enter') {
                     e.preventDefault();
-                    customerItems()[customerDDIndex].click();
-                }
-                if (e.key === 'Escape') {
-                    qs('customerDropdown').classList.add('hidden');
+                    const c = customerResults[selectedCustomerIndex >= 0 ? selectedCustomerIndex : 0];
+                    if (c) selectCustomer(c);
                 }
             });
-            qs('customerSearch').addEventListener('blur', () => setTimeout(() => qs('customerDropdown').classList.add(
-                'hidden'), 150));
-            qs('btnClearCustomer').onclick = clearCustomer;
-
-            qs('usePoints').addEventListener('change', () => {
-                if (qs('usePoints').checked && !selectedCustomer) {
-                    qs('usePoints').checked = false;
-                    return toast('Select customer first', 'warning');
-                }
-                qs('redeemPoints').disabled = !qs('usePoints').checked;
-                qs('btnMaxPoint').disabled = !qs('usePoints').checked;
-                if (qs('usePoints').checked) qs('redeemPoints').value = maxRedeemablePoints();
-                else qs('redeemPoints').value = 0;
-                updatePaidAuto();
-            });
-            qs('redeemPoints').addEventListener('input', updatePaidAuto);
-            qs('btnMaxPoint').onclick = () => {
-                qs('redeemPoints').value = maxRedeemablePoints();
-                updatePaidAuto();
-            };
-
-            document.addEventListener('input', e => {
-                if (e.target.classList.contains('inp-price') || e.target.classList.contains('inp-qty')) {
-                    const i = Number(e.target.dataset.idx);
-                    if (e.target.classList.contains('inp-price')) cart[i].price = Math.max(0, parseFloat(e
-                        .target.value) || 0);
-                    if (e.target.classList.contains('inp-qty')) cart[i].qty = Math.max(1, parseInt(e.target
-                        .value) || 1);
-                    cart[i].total = cart[i].price * cart[i].qty;
-                    const row = e.target.closest('tr');
-                    const lineTotal = row?.querySelector('.cart-line-total');
-                    if (lineTotal) lineTotal.innerText = money(cart[i].total);
-                    qs('lblItemsCount').innerText = `${cart.reduce((sum, item) => sum + Number(item.qty || 0), 0)} items`;
-                    updatePaidAuto();
-                }
-            });
-
-            document.addEventListener('click', e => {
-                if (e.target.closest('.btn-del')) {
-                    cart.splice(Number(e.target.closest('.btn-del').dataset.idx), 1);
-                    renderCart();
-                    updatePaidAuto();
-                }
-                if (e.target.closest('.btn-resume')) resumeHold(e.target.closest('.btn-resume').dataset.id);
-                if (e.target.closest('.btn-delhold')) deleteHold(e.target.closest('.btn-delhold').dataset.id);
-                const close = e.target.closest('[data-close-modal]');
-                if (close) qs(close.dataset.closeModal).classList.add('hidden');
-            });
-
-            ['inpDiscount', 'selDiscType'].forEach(id => qs(id).addEventListener(id === 'selDiscType' ? 'change' :
-                'input', () => {
-                    recalcTotals();
-                    updatePaidAuto();
-                }));
-            qs('inpPaid').oninput = function() {
-                autoPaid = (this.value === '' || this.value === null);
-                recalcTotals();
-            };
-            qs('accountSearch').oninput = function() {
-                const q = this.value.trim().toLowerCase();
-                Array.from(qs('selAccount').options).forEach((opt, index) => {
-                    if (index === 0 && !opt.value) return;
-                    opt.hidden = q !== '' && !opt.textContent.toLowerCase().includes(q);
-                });
-            };
-            qs('selAccount').onchange = () => {
-                if (currentAccountType() === 'credit') {
-                    qs('inpPaid').value = '';
-                    autoPaid = true;
-                }
-                recalcTotals();
-            };
-            qs('btnReload').onclick = () => location.reload();
-            qs('btnRegisterPanel').onclick = () => qs('registerPanel').scrollIntoView({behavior: 'smooth', block: 'start'});
-            qs('btnOpenRegister').onclick = openRegister;
-            qs('btnCloseRegister').onclick = () => {
-                qs('closingCash').value = '0';
-                qs('closingNote').value = '';
-                qs('registerCloseModal').classList.remove('hidden');
-                loadRegisterClosePreview();
-            };
-            qs('btnConfirmCloseRegister').onclick = closeRegister;
-            qs('btnOnlineOrders').onclick = showOnlineOrders;
-            qs('btnKiosk').onclick = () => {
-                if (!document.fullscreenElement) document.documentElement.requestFullscreen?.();
-                else document.exitFullscreen?.();
-            };
-            qs('btnHoldsDD').onclick = () => {
-                qs('holdsMenu').classList.toggle('hidden');
-                if (!qs('holdsMenu').classList.contains('hidden')) refreshHoldsMenu();
-            };
-            qs('btnHold').onclick = holdCurrent;
-            qs('btnProcess').onclick = openPaymentModal;
-            qs('btnConfirmPayment').onclick = processSale;
-            qs('btnExactPay').onclick = () => {
-                qs('inpPaid').value = totals().payable.toFixed(2);
-                autoPaid = false;
-                recalcTotals();
-            };
-            qs('btnClearPay').onclick = () => {
-                qs('inpPaid').value = '';
-                autoPaid = false;
-                recalcTotals();
-            };
-            qs('btnClear').onclick = () => {
-                cart = [];
-                onlineOrderId = null;
-                onlineOrderTax = null;
-                qs('activeOnlineOrderBox').innerHTML = 'No online order loaded.';
-                renderCart();
-                qs('inpDiscount').value = '';
-                qs('inpPaid').value = '';
-                qs('redeemPoints').value = 0;
-                qs('usePoints').checked = false;
-                qs('redeemPoints').disabled = true;
-                qs('btnMaxPoint').disabled = true;
-                autoPaid = true;
-                recalcTotals();
-            };
-            qs('btnPrintLast').onclick = () => {
-                if (window.LAST_RECEIPT?.printUrl) window.open(window.LAST_RECEIPT.printUrl, '_blank');
-                else toast('No last receipt found', 'warning');
-            };
-            qs('btnCalcOpen').onclick = () => qs('calcModal').classList.remove('hidden');
-            qs('btnBarcode').onclick = () => {
-                qs('barcodeModal').classList.remove('hidden');
-                toast('Barcode modal ready', 'info');
-            };
-            qs('btnVoice').onclick = () => toast('Voice button ready for integration', 'info');
-            qs('btnImage').onclick = () => toast('Image button ready for integration', 'info');
-
-            qsa('.calc-key').forEach(b => b.onclick = () => {
-                let v = qs('calcDisplay').value;
-                if (v === '0') v = '';
-                qs('calcDisplay').value = v + b.innerText;
-            });
-            qsa('.calc-op').forEach(b => b.onclick = () => {
-                let v = qs('calcDisplay').value;
-                if (b.innerText === 'C') qs('calcDisplay').value = '0';
-                else if (b.innerText === '←') qs('calcDisplay').value = v.length > 1 ? v.slice(0, -1) : '0';
-                else if (b.innerText === '.' && !v.includes('.')) qs('calcDisplay').value = v + '.';
-            });
-            qs('calcGrand').onclick = () => qs('calcDisplay').value = (totals().payable || 0).toFixed(2);
-            qs('calcApply').onclick = qs('calcToPaid').onclick = () => {
-                qs('inpPaid').value = qs('calcDisplay').value;
-                autoPaid = false;
-                recalcTotals();
-            };
-            qs('calcToDisc').onclick = () => {
-                qs('inpDiscount').value = qs('calcDisplay').value;
-                qs('selDiscType').value = 'fixed';
-                recalcTotals();
-            };
-
-            async function loadOnlineOrder(id) {
-                if (!id) return;
-                try {
-                    const res = await fetch(routes.onlineDataBase + '/' + encodeURIComponent(id) + '/pos-data', {
-                        headers: {Accept:'application/json','X-Requested-With':'XMLHttpRequest'},
-                        credentials: 'same-origin'
-                    });
-                    const data = await res.json().catch(() => ({}));
-                    if (!res.ok || !data.ok || !data.order) throw new Error(data.message || 'Could not load online order');
-                    const o = data.order;
-                    onlineOrderId = Number(o.id);
-                    onlineOrderTax = Number(o.vat || 0);
-                    cart = (o.cart || []).map(item => ({
-                        key: `${item.product_id || item.id}|${Number(item.price || item.unit_price || 0)}|${item.expiry_date || ''}`,
-                        id: item.product_id || item.id,
-                        name: item.name || item.product_name,
-                        price: Number(item.price || item.unit_price || 0),
-                        qty: Math.max(1, Number(item.qty || item.quantity || 1)),
-                        exp: item.expiry_date || null,
-                        stock: item.stock ?? null,
-                        total: Number(item.price || item.unit_price || 0) * Math.max(1, Number(item.qty || item.quantity || 1))
-                    }));
-                    qs('inpDiscount').value = Number(o.discount || 0).toFixed(2);
-                    qs('selDiscType').value = 'fixed';
-                    if (o.customer) pickCustomer(o.customer); else clearCustomer();
-                    qs('inpPaid').value = Number(o.prepaid_amount || 0).toFixed(2);
-                    autoPaid = false;
-                    qs('activeOnlineOrderBox').innerHTML = `<b class="text-slate-800">Order #${escapeHtml(o.id)}</b><br>${escapeHtml(o.status || '')} · ${escapeHtml(o.payment_status || '')} · Total ${money(o.order_amount || 0)}`;
-                    renderCart();
-                    recalcTotals();
-                    qs('onlineOrdersModal').classList.add('hidden');
-                    toast('Online order #' + o.id + ' loaded into Pharmacy POS', 'success');
-                } catch (e) {
-                    toast(e.message || 'Failed to load online order', 'danger');
-                }
-            }
-
-            window.addEventListener('keydown', e => {
+            document.addEventListener('keydown', e => {
                 if (e.key === 'F2') {
                     e.preventDefault();
-                    qs('inpSearch').focus();
-                    qs('inpSearch').select();
-                }
-                if (e.key === 'F3') {
-                    e.preventDefault();
-                    qs('btnBarcode').click();
+                    $('productSearch').focus();
                 }
                 if (e.key === 'F4') {
                     e.preventDefault();
-                    qs('inpQty').focus();
-                    qs('inpQty').select();
+                    openPaymentPopup();
                 }
-                if (e.key === 'F7') {
+                if (e.ctrlKey && e.key === 'Enter') {
                     e.preventDefault();
-                    qs('inpDiscount').focus();
-                    qs('inpDiscount').select();
-                }
-                if (e.key === 'F8') {
-                    e.preventDefault();
-                    openPaymentModal();
-                }
-                if (e.key === 'F9') {
-                    e.preventDefault();
-                    openPaymentModal();
-                }
-                if (e.key === 'F10') {
-                    e.preventDefault();
-                    holdCurrent();
-                }
-                if (e.key === 'Escape') {
-                    qs('searchDropdown').classList.add('hidden');
-                    qs('customerDropdown').classList.add('hidden');
-                    qs('calcModal').classList.add('hidden');
-                    qs('paymentModal').classList.add('hidden');
-                    qs('barcodeModal').classList.add('hidden');
+                    openPaymentPopup();
                 }
             });
+            document.addEventListener('click', e => {
+                if (!e.target.closest('.pos-search-wrap')) $('productSuggest').style.display = 'none';
+                if (!e.target.closest('.customer-wrap')) $('customerSuggest').style.display = 'none';
+            });
+        }
 
+        function startClock() {
+            const tick = () => $('clockTxt').textContent = new Date().toLocaleTimeString();
+            tick();
+            setInterval(tick, 1000);
+        }
+
+        document.addEventListener('DOMContentLoaded', async () => {
+            bindCartSheet();
+            bindEvents();
+            startClock();
             renderCart();
-            refreshRegisterUi();
-            checkRegister();
-            if (INITIAL_ONLINE_ORDER_ID > 0) loadOnlineOrder(INITIAL_ONLINE_ORDER_ID);
-        })();
+            await checkRegister();
+            if (activeOnlineOrderId) await loadOnlineOrder(activeOnlineOrderId);
+            $('productSearch').focus();
+        });
     </script>
 
     @include('store-panel::layouts.partials.footer')

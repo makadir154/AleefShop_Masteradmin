@@ -303,7 +303,7 @@
                                 <div class="__nav-module-body">
                                     <div class="__nav-module-items">
                                         @foreach ($modules as $module)
-                                            <a href="{{ route('admin.store-panel.stores', $module) }}"
+                                            <a href="{{ route('admin.store-panel.stores', ['module' => $module->id, 'module_id' => $module->id]) }}"
                                                class="__nav-module-item {{Config::get('module.current_module_id') == $module->id?'active':''}}">
                                                 <div class="img w--70px ">
                                                     <img src="{{ $module?->icon_full_url }}"

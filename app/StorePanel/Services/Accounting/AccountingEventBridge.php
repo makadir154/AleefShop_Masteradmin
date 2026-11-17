@@ -8,6 +8,7 @@ use App\Models\StorePanel\CourierShipment;
 use App\Models\StorePanel\CustomerPayment;
 use App\Models\StorePanel\EcommerceOrder;
 use App\Models\StorePanel\EcommerceOrderPayment;
+use App\Models\StorePanel\EcommerceOrderRefund;
 use App\Models\StorePanel\Expense;
 use App\Models\StorePanel\Purchase;
 use App\Models\StorePanel\PurchaseItem;
@@ -59,6 +60,7 @@ class AccountingEventBridge
         self::direct(CourierPayment::class, 'syncCourierPayment', 'courier_payment');
         self::direct(EcommerceOrder::class, 'syncEcommerceOrder', 'ecommerce_order');
         self::child(EcommerceOrderPayment::class, EcommerceOrder::class, 'order_id', 'syncEcommerceOrder');
+        self::direct(EcommerceOrderRefund::class, 'syncEcommerceRefund', 'ecommerce_refund_transfer');
         self::direct(RestaurantOrder::class, 'syncRestaurantOrder', 'restaurant_order');
         self::direct(SalaryPayment::class, 'syncSalaryPayment', 'salary_payment');
         self::direct(StaffAdvance::class, 'syncStaffAdvance', 'staff_advance');

@@ -107,6 +107,7 @@
             'icon' => 'boxes',
             'items' => [
                 ['label' => 'Products', 'route' => 'products.index', 'active' => 'products.*'],
+                ['label' => 'Batch & Expiry Products', 'route' => 'batch-expiry-products.index', 'active' => 'batch-expiry-products.*'],
                 ['label' => 'Product Categories', 'route' => 'categories.index', 'active' => 'categories.*'],
                 ['label' => 'Brands', 'route' => 'brands.index', 'active' => ['brands.*', 'ecommerce.brands.*']],
                 ['label' => 'Product Units', 'route' => 'product_units.index', 'active' => 'product_units.*'],
@@ -150,7 +151,8 @@
             'icon' => 'receipt',
             'items' => [
                 ['label' => 'Purchase List', 'route' => 'purchases.index', 'active' => 'purchases.*'],
-                ['label' => 'Purchase POS', 'route' => 'purchase.pos', 'active' => 'purchase.*'],
+                ['label' => 'New Purchase', 'route' => 'purchase.pos', 'active' => 'purchase.*', 'target' => '_blank'],
+                ['label' => 'GRN', 'route' => 'grn.index', 'active' => ['grn.index', 'grn.create', 'grn.show']],
                 ['label' => 'Purchase Returns', 'route' => 'purchase_returns.index', 'active' => 'purchase_returns.*'],
             ],
         ],
@@ -164,7 +166,7 @@
                 ['label' => 'POS Register', 'route' => 'pos-register-flow.start', 'active' => 'pos-register-flow.start'],
                 ['label' => 'Register Setup', 'route' => 'pos-registers.index', 'active' => 'pos-registers.index'],
                 ['label' => 'Register Sessions', 'route' => 'pos-registers.sessions', 'active' => 'pos-registers.sessions'],
-                ['label' => 'POS Return', 'route' => 'pos_return.screen', 'active' => 'pos_return.*'],
+                ['label' => 'POS Return', 'route' => 'pos_return.screen', 'active' => 'pos_return.*', 'target' => '_blank'],
                 ['label' => 'Sale Returns', 'route' => 'sale_returns.index', 'active' => 'sale_returns.*'],
             ],
         ],
@@ -218,6 +220,16 @@
                 ['label' => 'Courier Payments', 'route' => 'courier.payments.index', 'active' => 'courier.payments.*'],
                 ['label' => 'Courier Branches', 'route' => 'courier.branches.index', 'active' => 'courier.branches.*'],
                 ['label' => 'Service Pricing', 'route' => 'courier.services.index', 'active' => 'courier.services.*'],
+            ],
+        ],
+        [
+            'label' => 'Delivery',
+            'icon' => 'bike',
+            'items' => [
+                ['label' => 'Delivery Orders', 'route' => 'delivery-orders.index', 'active' => 'delivery-orders.*'],
+                ['label' => 'Delivery Men', 'route' => 'delivery-men.index', 'active' => 'delivery-men.*'],
+                ['label' => 'Vehicles', 'route' => 'vehicles.index', 'active' => 'vehicles.*'],
+                ['label' => 'Online Delivery Assignments', 'route' => 'ecommerce.delivery_assignments.index', 'active' => 'ecommerce.delivery_assignments.*'],
             ],
         ],
         [

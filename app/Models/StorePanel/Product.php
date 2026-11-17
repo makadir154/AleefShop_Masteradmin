@@ -16,6 +16,7 @@ class Product extends StoreScopedModel
         'description',
         'image',
         'images',
+        'video',
         'slug',
 
         // Relations
@@ -84,6 +85,7 @@ class Product extends StoreScopedModel
 
         // Coin / affiliate
         'coin',
+        'point',
         'is_affiliate',
         'affiliate_commission_rate',
         'affiliate_expires_at',
@@ -118,6 +120,7 @@ class Product extends StoreScopedModel
         'order_count' => 'integer',
         'rating_count' => 'integer',
         'coin' => 'integer',
+        'point' => 'decimal:3',
         // Boolean
         'status' => 'boolean',
         'track_stock' => 'boolean',

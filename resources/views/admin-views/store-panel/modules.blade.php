@@ -16,7 +16,7 @@
     <div class="row g-3">
         @forelse($modules as $module)
             <div class="col-md-6 col-xl-4">
-                <a class="card h-100 text-decoration-none" href="{{ route('admin.store-panel.stores', $module) }}">
+                <a class="card h-100 text-decoration-none" href="{{ route('admin.store-panel.stores', ['module' => $module->id, 'module_id' => $module->id]) }}">
                     <div class="card-body">
                         <div class="d-flex align-items-center justify-content-between gap-3">
                             <div>

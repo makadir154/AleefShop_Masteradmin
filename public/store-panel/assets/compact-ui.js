@@ -52,8 +52,10 @@
   function applySerial(table){
     if(!table || table.dataset.noSl==='1' || table.closest('[data-no-auto-sl="1"]')) return;
     const headRow=table.tHead?.rows?.[0]; if(!headRow) return;
-    const first=normalize(headRow.cells?.[0]?.textContent);
-    const already=['sl','s/l','serial','serial no','serial no.'].includes(first) || headRow.cells?.[0]?.classList.contains('sp-auto-sl');
+    const serialLabels=['sl','s/l','serial','serial no','serial no.'];
+    const already=Array.from(headRow.cells||[]).some(cell =>
+      serialLabels.includes(normalize(cell.textContent)) || cell.classList.contains('sp-auto-sl')
+    );
     if(already) return;
     const th=document.createElement('th'); th.textContent='SL'; th.className='sp-auto-sl'; headRow.insertBefore(th,headRow.firstChild);
     Array.from(table.tBodies||[]).forEach(tb=>{

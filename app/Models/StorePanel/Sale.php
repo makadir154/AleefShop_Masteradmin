@@ -12,14 +12,24 @@ class Sale extends StoreScopedModel
         'sale_time',
         'sold_at',
         'is_pos',
+        'order_type',
         'customer_id',
         'delivery_man_id',
+        'delivery_customer_name',
+        'delivery_phone',
+        'delivery_address',
+        'delivery_area',
+        'delivery_note',
+        'delivery_status',
+        'delivery_assigned_at',
+        'delivered_at',
         'payment_type',
         'pos_register_id',
         'pos_register_session_id',
         'user_id',
 
         'subtotal',
+        'add_on_total',
         'discount',
         'discount_type',
         'discount_percent',
@@ -60,9 +70,12 @@ class Sale extends StoreScopedModel
         'sale_time'    => 'datetime:H:i:s',
         'sold_at'      => 'datetime',
         'is_pos'       => 'boolean',
+        'delivery_assigned_at' => 'datetime',
+        'delivered_at' => 'datetime',
         'is_hold'      => 'boolean',
         'is_printed'   => 'boolean',
         'subtotal'     => 'decimal:2',
+        'add_on_total' => 'decimal:2',
         'discount'     => 'decimal:2',
         'discount_percent' => 'decimal:2',
         'vat'          => 'decimal:2',
@@ -105,6 +118,12 @@ class Sale extends StoreScopedModel
     }
 
     // POS payment rows stored in sale_payments.
+
+    public function deliveryMan()
+    {
+        return $this->belongsTo(DeliveryMan::class, 'delivery_man_id');
+    }
+
     public function payments()
     {
         return $this->hasMany(SalePayment::class, 'sale_id');
