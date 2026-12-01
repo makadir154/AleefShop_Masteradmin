@@ -17,9 +17,32 @@
         <div class="mt-2 flex items-center justify-between gap-2"><span class="sp-muted">{{ $rangeLabel }}</span><div class="flex gap-2"><a href="{{ url()->current() }}" class="sp-action-ghost">Reset</a><button type="submit">Filter</button></div></div>
     </form>
 
-    <div class="sp-table-card"><div class="sp-table-scroll"><table class="w-full"><thead class="bg-gray-100"><tr><th class="text-left">SL</th><th class="text-left">Date</th><th class="text-left">Payment No</th><th class="text-left">{{ $partyLabel }}</th><th class="text-left">Method / Account</th><th class="text-left">Reference</th><th class="text-right">Amount</th><th class="text-right">Allocated</th><th class="text-right">Advance</th><th class="text-right">Action</th></tr></thead><tbody>
-        @forelse($payments as $p)@php($allocated=(float)$p->amount-(float)$p->advance_amount)<tr class="border-t"><td class="font-mono font-bold">{{ $payments->firstItem() + $loop->index }}</td><td>{{ optional($p->payment_date)->format('d-m-Y') }}</td><td class="font-bold">{{ $p->payment_no }}</td><td>{{ $kind==='customer'?($p->customer?->display_name??$p->customer?->name):$p->supplier?->name }}</td><td>{{ $p->paymentMethod?->name }}<div class="sp-muted">{{ $p->account?->name }}</div></td><td>{{ $p->reference ?: $p->transaction_no }}</td><td class="text-right font-semibold">{{ number_format($p->amount,2) }}</td><td class="text-right">{{ number_format($allocated,2) }}</td><td class="text-right font-semibold">{{ number_format($p->advance_amount,2) }}</td><td><div class="flex justify-end gap-1"><a target="_blank" href="{{ route('store-panel.'.$kind.'_payments.print',$p) }}" class="sp-action">Print</a><a href="{{ route('store-panel.'.$kind.'_payments.edit',$p) }}" class="sp-action">Edit</a><form method="POST" action="{{ route('store-panel.'.$kind.'_payments.destroy',$p) }}" onsubmit="return confirm('Delete this payment?')">@csrf @method('DELETE')<button type="submit">Delete</button></form></div></td></tr>
-        @empty<tr><td colspan="10" class="text-center text-gray-400">No payments found.</td></tr>@endforelse
+    <div class="sp-table-card"><div class="sp-table-scroll"><table class="w-full"><thead class="bg-gray-100"><tr><th class="text-left">SL</th><th class="text-left">Date</th><th class="text-left">Payment No</th><th class="text-left">{{ $partyLabel }}</th><th class="text-left">Method / Account</th><th class="text-left">Reference</th>@if($kind==='supplier')<th class="text-left">Attachment</th>@endif<th class="text-right">Amount</th><th class="text-right">Allocated</th><th class="text-right">Advance</th><th class="text-right">Action</th></tr></thead><tbody>
+        @forelse($payments as $p)
+            @php($allocated=(float)$p->amount-(float)$p->advance_amount)
+            <tr class="border-t hover:bg-teal-50/30">
+                <td class="font-mono font-bold">{{ $payments->firstItem() + $loop->index }}</td>
+                <td class="whitespace-nowrap">{{ optional($p->payment_date)->format('d-m-Y') }}</td>
+                <td class="font-bold whitespace-nowrap">{{ $p->payment_no }}</td>
+                <td>{{ $kind==='customer'?($p->customer?->display_name??$p->customer?->name):$p->supplier?->name }}</td>
+                <td>{{ $p->paymentMethod?->name }}<div class="sp-muted">{{ $p->account?->name }}</div></td>
+                <td>{{ $p->reference ?: $p->transaction_no }}</td>
+                @if($kind==='supplier')
+                    <td class="min-w-[180px]">
+                        @if($p->attachment_path)
+                            @php($attachmentName=$p->attachment_original_name ?: basename($p->attachment_path))
+                            <a href="{{ route('store-panel.supplier_payments.attachment',$p) }}" class="text-sm font-medium text-teal-700 underline decoration-teal-500 underline-offset-2 break-all hover:text-teal-900" title="Download {{ $attachmentName }}" download="{{ $attachmentName }}">{{ $attachmentName }}</a>
+                        @else
+                            <span class="text-xs text-gray-400">No attachment</span>
+                        @endif
+                    </td>
+                @endif
+                <td class="text-right font-semibold whitespace-nowrap">{{ number_format($p->amount,2) }}</td>
+                <td class="text-right whitespace-nowrap">{{ number_format($allocated,2) }}</td>
+                <td class="text-right font-semibold whitespace-nowrap">{{ number_format($p->advance_amount,2) }}</td>
+                <td><div class="flex justify-end gap-1"><a target="_blank" href="{{ route('store-panel.'.$kind.'_payments.print',$p) }}" class="sp-action">Print</a><a href="{{ route('store-panel.'.$kind.'_payments.edit',$p) }}" class="sp-action">Edit</a><form method="POST" action="{{ route('store-panel.'.$kind.'_payments.destroy',$p) }}" onsubmit="return confirm('Delete this payment?')">@csrf @method('DELETE')<button type="submit">Delete</button></form></div></td>
+            </tr>
+        @empty<tr><td colspan="{{ $kind==='supplier'?11:10 }}" class="text-center text-gray-400">No payments found.</td></tr>@endforelse
     </tbody></table></div><div class="border-t p-2">{{ $payments->links() }}</div></div>
 </div>
 @endsection

@@ -128,6 +128,7 @@
                 ['label' => 'Warehouse Stock', 'route' => 'inventory.stocks.index', 'active' => 'inventory.stocks.*'],
                 ['label' => 'Stock Movements', 'route' => 'inventory.movements.index', 'active' => 'inventory.movements.*'],
                 ['label' => 'Stock Transfers', 'route' => 'inventory.stock-transfers.index', 'active' => 'inventory.stock-transfers.*'],
+                ['label' => 'Stock Receive', 'route' => 'inventory.stock-receives.index', 'active' => 'inventory.stock-receives.*'],
                 ['label' => 'Inventory Alerts', 'route' => 'inventory.alerts.index', 'active' => 'inventory.alerts.*'],
             ],
         ],
@@ -229,7 +230,6 @@
                 ['label' => 'Delivery Orders', 'route' => 'delivery-orders.index', 'active' => 'delivery-orders.*'],
                 ['label' => 'Delivery Men', 'route' => 'delivery-men.index', 'active' => 'delivery-men.*'],
                 ['label' => 'Vehicles', 'route' => 'vehicles.index', 'active' => 'vehicles.*'],
-                ['label' => 'Online Delivery Assignments', 'route' => 'ecommerce.delivery_assignments.index', 'active' => 'ecommerce.delivery_assignments.*'],
             ],
         ],
         [
@@ -241,7 +241,7 @@
                 ['label' => 'Coupons', 'route' => 'ecommerce.coupons.index', 'active' => 'ecommerce.coupons.*'],
                 ['label' => 'Banners', 'route' => 'ecommerce.banners.index', 'active' => 'ecommerce.banners.*'],
                 ['label' => 'Shipments', 'route' => 'ecommerce.shipments.index', 'active' => 'ecommerce.shipments.*'],
-                ['label' => 'Delivery Assignments', 'route' => 'ecommerce.delivery_assignments.index', 'active' => 'ecommerce.delivery_assignments.*'],
+                ['label' => 'Delivery Assignments', 'route' => 'ecommerce.delivery_assignments.index', 'active' => 'ecommerce.delivery_assignments.*', 'enabled' => \App\StorePanel\Helpers\storeConfigHelper::onlineDeliveryEnabled()],
                 ['label' => 'Delivery Men', 'route' => 'delivery-men.index', 'active' => 'delivery-men.*'],
                 ['label' => 'Vehicles', 'route' => 'vehicles.index', 'active' => 'vehicles.*'],
             ],
@@ -384,17 +384,33 @@
         ));
     }
 
+    $onlineDeliveryEnabled = \App\StorePanel\Helpers\storeConfigHelper::onlineDeliveryEnabled();
+
+    if ($moduleType !== 'ecommerce' && $onlineDeliveryEnabled) {
+        foreach ($sidebarGroups as &$sidebarGroup) {
+            if (($sidebarGroup['label'] ?? '') === 'E-commerce') {
+                $sidebarGroup['items'] = [
+                    ['label' => 'Online Delivery Assignments', 'route' => 'ecommerce.delivery_assignments.index', 'active' => 'ecommerce.delivery_assignments.*'],
+                ];
+            }
+        }
+        unset($sidebarGroup);
+    }
+
     $specialGroups = [
         'Restaurant' => ['restaurant'],
         'Courier Service' => ['courier'],
-        'E-commerce' => ['ecommerce'],
     ];
     $posEnabled = \App\StorePanel\Helpers\storeConfigHelper::posEnabled();
     $itemManagementEnabled = \App\StorePanel\Helpers\storeConfigHelper::itemManagementEnabled();
 
-    $sidebarGroups = array_values(array_filter($sidebarGroups, static function (array $group) use ($specialGroups, $moduleType, $itemManagementEnabled): bool {
+    $sidebarGroups = array_values(array_filter($sidebarGroups, static function (array $group) use ($specialGroups, $moduleType, $itemManagementEnabled, $onlineDeliveryEnabled): bool {
         if (!$itemManagementEnabled && ($group['key'] ?? null) === 'product') {
             return false;
+        }
+
+        if (($group['label'] ?? '') === 'E-commerce') {
+            return $moduleType === 'ecommerce' || $onlineDeliveryEnabled;
         }
 
         return !isset($specialGroups[$group['label']])

@@ -1159,6 +1159,7 @@ class POSController extends Controller
             'cart.*.variant_id'      => ['nullable', 'exists:product_variants,id'],
             'cart.*.qty'             => ['required', 'numeric', 'min:0.001'],
             'cart.*.price'           => ['required', 'numeric', 'min:0'],
+            'cart.*.point_per_unit'  => ['sometimes', 'nullable', 'numeric', 'min:0', 'max:999999'],
             'cart.*.product_unit_id' => ['nullable'], // controller resolves/cleans unit id // ignored if invalid; resolved from selected product unit_id
             'cart.*.add_ons' => ['nullable', 'array', 'max:30'],
             'cart.*.add_ons.*.id' => ['required', 'integer', 'min:1'],
@@ -1431,7 +1432,9 @@ class POSController extends Controller
                 $stockAfter  = $affectsStock ? ($stockBefore - $qty) : $stockBefore;
                 $pointPerUnit = isset($it['bundle_earned_point']) && $qty > 0
                     ? round((float) $it['bundle_earned_point'] / $qty, 3)
-                    : $this->productPoints($product, $price);
+                    : (isset($it['point_per_unit'])
+                        ? (float) $it['point_per_unit']
+                        : $this->productPoints($product, $price));
                 $linePointBeforeDiscount = isset($it['bundle_earned_point'])
                     ? (float) $it['bundle_earned_point']
                     : round($pointPerUnit * $qty, 3);
@@ -1620,6 +1623,7 @@ class POSController extends Controller
             'cart.*.variant_id'      => ['nullable', 'exists:product_variants,id'],
             'cart.*.qty'             => ['required', 'numeric', 'min:0.001'],
             'cart.*.price'           => ['required', 'numeric', 'min:0'],
+            'cart.*.point_per_unit'  => ['sometimes', 'nullable', 'numeric', 'min:0', 'max:999999'],
             'cart.*.product_unit_id' => ['nullable'], // controller resolves/cleans unit id // ignored if invalid; resolved from selected product unit_id
             'cart.*.add_ons' => ['nullable', 'array', 'max:30'],
             'cart.*.add_ons.*.id' => ['required', 'integer', 'min:1'],
@@ -1889,7 +1893,9 @@ class POSController extends Controller
                 $stockAfter  = $affectsStock ? ($stockBefore - $qty) : $stockBefore;
                 $pointPerUnit = isset($it['bundle_earned_point']) && $qty > 0
                     ? round((float) $it['bundle_earned_point'] / $qty, 3)
-                    : $this->productPoints($product, $price);
+                    : (isset($it['point_per_unit'])
+                        ? (float) $it['point_per_unit']
+                        : $this->productPoints($product, $price));
                 $linePointBeforeDiscount = isset($it['bundle_earned_point'])
                     ? (float) $it['bundle_earned_point']
                     : round($pointPerUnit * $qty, 3);
@@ -2281,7 +2287,12 @@ class POSController extends Controller
                 }
             }
             $totalCents = (int) round((float) $row['price'] * $bundleQty * 100);
-            $totalPoints = (int) round((float) $bundle->total_coin * $bundleQty * 1000);
+            // The POS may send an edited loyalty rate for each bundle unit.
+            // Respect an explicit zero so cashiers can remove the reward.
+            $bundlePointsPerUnit = isset($row['point_per_unit'])
+                ? max(0, (float) $row['point_per_unit'])
+                : (float) $bundle->total_coin;
+            $totalPoints = (int) round($bundlePointsPerUnit * $bundleQty * 1000);
             $weights = $components->map(fn ($part) => max(0, (float) $part->line_sell_total))->all();
             $weightSum = array_sum($weights);
             if ($weightSum <= 0) {

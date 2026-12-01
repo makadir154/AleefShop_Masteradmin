@@ -37,6 +37,7 @@ class Store extends Model
         'active',
         'off_day',
         'gst',
+        'tin_trn_number',
         'self_delivery_system',
         'pos_system',
         'minimum_shipping_charge',

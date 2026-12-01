@@ -757,6 +757,11 @@ table th,table td{padding-top:4px!important;padding-bottom:4px!important}
             }
 
             const units = @json($units ?? []);
+            const purchaseReturnPrintUrlTemplate = @json(route('store-panel.purchase_returns.print', ['purchaseReturn' => '__RETURN_ID__']));
+            const purchaseReturnPrintUrl = (id, autoPrint = false) => {
+                const url = purchaseReturnPrintUrlTemplate.replace('__RETURN_ID__', encodeURIComponent(String(id)));
+                return autoPrint ? `${url}?autoprint=1` : url;
+            };
 
             // ---- state ----
             let returnId = null;
@@ -1274,7 +1279,7 @@ table th,table td{padding-top:4px!important;padding-bottom:4px!important}
                         setHeader();
 
                         // auto print after save
-                        window.open("{{ url('purchase-returns') }}/" + returnId + "/print?autoprint=1", "_blank");
+                        window.open(purchaseReturnPrintUrl(returnId, true), "_blank");
                     }
                 } catch (xhr) {
                     toast(xhr?.responseJSON?.message || "Save failed", "error");
@@ -1285,7 +1290,7 @@ table th,table td{padding-top:4px!important;padding-bottom:4px!important}
 
             $("#btnPrint").on("click", function() {
                 if (!returnId) return toast("Save first", "error");
-                window.open("{{ url('purchase-returns') }}/" + returnId + "/print", "_blank");
+                window.open(purchaseReturnPrintUrl(returnId), "_blank");
             });
 
             // shortcuts

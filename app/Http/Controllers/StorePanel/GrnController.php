@@ -371,21 +371,16 @@ class GrnController extends Controller
 
                 $batch = trim((string) ($row['batch_no'] ?? ''));
                 $lot = trim((string) ($row['lot_no'] ?? ''));
-                $mfg = $row['mfg_date'] ?? null;
-                $expiry = $row['expiry_date'] ?? null;
+                // Production and expiry dates are optional. Normalize empty form values
+                // to null so the GRN and batch records store a true NULL value.
+                $mfg = filled($row['mfg_date'] ?? null) ? $row['mfg_date'] : null;
+                $expiry = filled($row['expiry_date'] ?? null) ? $row['expiry_date'] : null;
 
-                $errors = [];
-                if (! $mfg) {
-                    $errors["items.$index.mfg_date"] = 'Production date is required.';
-                }
-                if (! $expiry) {
-                    $errors["items.$index.expiry_date"] = 'Expiry date is required.';
-                }
+                // Keep the logical date check only when both dates are supplied.
                 if ($mfg && $expiry && $expiry < $mfg) {
-                    $errors["items.$index.expiry_date"] = 'Expiry date must be on or after the production date.';
-                }
-                if ($errors) {
-                    throw ValidationException::withMessages($errors);
+                    throw ValidationException::withMessages([
+                        "items.$index.expiry_date" => 'Expiry date must be on or after the production date.',
+                    ]);
                 }
 
                 $accepted[] = [

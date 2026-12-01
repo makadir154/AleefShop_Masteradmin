@@ -294,17 +294,13 @@ class InventoryService
 
     public static function approveTransfer(StockTransfer $transfer, ?int $userId = null): StockTransfer
     {
-        if ($transfer->status !== 'pending') {
-            return $transfer;
-        }
-
-        $transfer->update([
-            'status' => 'approved',
-            'approved_by' => $userId ?? storeConfigHelper::actorId(),
-            'approved_at' => now(),
-        ]);
-
-        return $transfer->refresh();
+        return DB::transaction(function () use ($transfer, $userId) {
+            $transfer = StockTransfer::query()->lockForUpdate()->findOrFail($transfer->id);
+            if ($transfer->status === 'pending') {
+                $transfer->update(['status' => 'approved', 'approved_by' => $userId ?? storeConfigHelper::actorId(), 'approved_at' => now()]);
+            }
+            return $transfer->refresh();
+        });
     }
 
     public static function shipTransfer(StockTransfer $transfer, ?int $userId = null): StockTransfer
@@ -323,63 +319,59 @@ class InventoryService
         });
     }
 
-    public static function receiveTransfer(StockTransfer $transfer, ?int $userId = null): StockTransfer
+    public static function receiveTransfer(StockTransfer $transfer, ?int $userId, array $quantities, ?string $note = null): StockTransfer
     {
-        return DB::transaction(function () use ($transfer, $userId) {
+        return DB::transaction(function () use ($transfer, $userId, $quantities, $note) {
             $transfer = StockTransfer::query()->lockForUpdate()->findOrFail($transfer->id);
             $transfer->load('items');
-
-            if ($transfer->status === 'received') {
-                return $transfer;
-            }
-
-            if (in_array($transfer->status, ['pending', 'approved'], true)) {
-                // Ship inside the same locked transaction. Calling shipTransfer() here
-                // would recursively lock the same transfer and makes the flow harder to
-                // reason about on different database engines.
-                self::shipTransferLocked($transfer, $userId);
-                $transfer->refresh()->load('items');
-            }
-
             if ($transfer->status !== 'shipped') {
-                throw new InvalidArgumentException('Only a pending, approved or shipped transfer can be received.');
+                throw new InvalidArgumentException('Only an unreceived shipment can be confirmed.');
             }
-
+            if ($transfer->items->isEmpty() || count($quantities) !== $transfer->items->count()) {
+                throw new InvalidArgumentException('Verify every shipment line before receiving.');
+            }
             foreach ($transfer->items as $item) {
-                $alreadyMoved = StockMovement::query()
-                    ->where('source', 'stock_transfer')
-                    ->where('source_id', $transfer->id)
-                    ->where('movement_type', 'transfer_in')
-                    ->where('reference_id', $item->id)
-                    ->exists();
-
-                if ($alreadyMoved) {
-                    continue;
+                $raw = $quantities[$item->id] ?? null;
+                if (!is_numeric($raw) || !is_finite((float) $raw) || (float) $raw < 0 || (float) $raw > (float) $item->qty) {
+                    throw new InvalidArgumentException('Received quantity must be between zero and the shipped quantity for every item.');
                 }
-
-                self::move([
-                    'warehouse_id' => $transfer->to_warehouse_id,
-                    'product_id' => $item->product_id,
-                    'product_variant_id' => $item->product_variant_id,
-                    'movement_type' => 'transfer_in',
-                    'qty' => $item->qty,
-                    'cost' => $item->cost,
-                    'product_unit_id' => $item->unit_id ?? null,
-                    'source' => 'stock_transfer',
-                    'source_id' => $transfer->id,
-                    'reference_type' => get_class($item),
-                    'reference_id' => $item->id,
-                    'user_id' => $userId ?? storeConfigHelper::actorId(),
-                    'note' => 'Transfer in: ' . $transfer->transfer_no,
-                ]);
+                if (round((float) $raw, 6) < (float) $item->qty && trim((string) $note) === '') {
+                    throw new InvalidArgumentException('A receipt note is required for any shortage.');
+                }
             }
-
+            foreach ($transfer->items as $item) {
+                $qty = round((float) $quantities[$item->id], 6);
+                if (StockMovement::query()->where('source', 'stock_transfer')->where('source_id', $transfer->id)
+                    ->where('movement_type', 'transfer_in')->where('reference_id', $item->id)->exists()) {
+                    throw new InvalidArgumentException('Existing receipt movement found. Please review the stock ledger.');
+                }
+                if ($qty > 0) {
+                    self::move([
+                        'warehouse_id' => $transfer->to_warehouse_id,
+                        'product_id' => $item->product_id,
+                        'product_variant_id' => $item->product_variant_id,
+                        'movement_type' => 'transfer_in',
+                        'qty' => $qty,
+                        'cost' => $item->cost,
+                        'product_unit_id' => $item->unit_id,
+                        'source' => 'stock_transfer',
+                        'source_id' => $transfer->id,
+                        'reference_type' => get_class($item),
+                        'reference_id' => $item->id,
+                        'user_id' => $userId ?? storeConfigHelper::actorId(),
+                        'note' => 'Transfer in: ' . $transfer->transfer_no,
+                    ]);
+                }
+                $item->update(['received_qty' => $qty]);
+            }
             $transfer->update([
                 'status' => 'received',
                 'received_by' => $userId ?? storeConfigHelper::actorId(),
+                'received_by_name' => (storeConfigHelper::actor()?->name ?: trim((string) storeConfigHelper::actor()?->f_name . ' ' . (string) storeConfigHelper::actor()?->l_name)) ?: (storeConfigHelper::actorId() ? 'Actor #' . storeConfigHelper::actorId() : null),
+                'received_by_guard' => storeConfigHelper::authType(),
                 'received_at' => now(),
+                'receipt_note' => $note,
             ]);
-
             return $transfer->refresh();
         });
     }
@@ -420,6 +412,7 @@ class InventoryService
         $transfer->update([
             'status' => 'shipped',
             'shipped_by' => $userId ?? storeConfigHelper::actorId(),
+            'shipped_by_name' => (storeConfigHelper::actor()?->name ?: trim((string) storeConfigHelper::actor()?->f_name . ' ' . (string) storeConfigHelper::actor()?->l_name)) ?: (storeConfigHelper::actorId() ? 'Actor #' . storeConfigHelper::actorId() : null),
             'shipped_at' => now(),
         ]);
     }

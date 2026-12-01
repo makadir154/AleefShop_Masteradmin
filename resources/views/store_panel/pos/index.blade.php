@@ -462,7 +462,7 @@
 
         .cart-table {
             margin-bottom: 0;
-            min-width: 760px;
+            min-width: 860px;
         }
 
         .cart-table thead th {
@@ -508,6 +508,12 @@
         .cart-table .sheet-input:hover {
             border-color: #cbd5e1 !important;
             background: #fff !important;
+        }
+
+        .cart-table .point-edit-input {
+            border-color: #cbd5e1 !important;
+            background: #f8fbff !important;
+            color: #0f766e !important;
         }
 
         .cart-table .sheet-input:focus {
@@ -979,13 +985,14 @@
                                         <th>Product</th>
                                         <th class="text-end" style="width:105px">Qty</th>
                                         <th class="text-end" style="width:105px">Price</th>
+                                        <th class="text-end" style="width:130px">Earn Points</th>
                                         <th class="text-end" style="width:120px">Line Total</th>
                                         <th class="text-end" style="width:48px">Action</th>
                                     </tr>
                                 </thead>
                                 <tbody id="cartBody">
                                     <tr>
-                                        <td colspan="6" class="pos-empty">No items in cart.</td>
+                                        <td colspan="7" class="pos-empty">No items in cart.</td>
                                     </tr>
                                 </tbody>
                             </table>
@@ -1766,7 +1773,7 @@
             toast('Item added to cart.');
         }
 
-        const cartFields = ['qty', 'price'];
+        const cartFields = ['qty', 'price', 'point_line'];
 
         function sheetNumber(raw) {
             const text = String(raw ?? '').replace(/,/g, '').trim();
@@ -1798,13 +1805,25 @@
                 item.qty = n;
                 item.earned_point = Number(item.point || 0) * n;
                 if (format && input) input.value = qtyFmt(item.qty);
-            } else {
+                const earnedInput = cartCell(index, 'point_line');
+                if (earnedInput) earnedInput.value = pointFmt(item.earned_point);
+            } else if (field === 'price') {
                 if (n === null || n < 0) {
                     if (format && input) input.value = money(item.price);
                     return false;
                 }
                 item.price = n;
                 if (format && input) input.value = money(item.price);
+            } else if (field === 'point_line') {
+                // The cashier edits the total points for this product row.
+                // Store the equivalent per-unit rate for the existing backend contract.
+                if (n === null || n < 0 || n > 999999) {
+                    if (format && input) input.value = pointFmt(Number(item.point || 0) * Number(item.qty || 0));
+                    return false;
+                }
+                item.earned_point = n;
+                item.point = Number(item.qty || 0) > 0 ? n / Number(item.qty) : 0;
+                if (format && input) input.value = pointFmt(item.earned_point);
             }
             paintCartLine(index);
             recalc();
@@ -1840,7 +1859,7 @@
         function renderCart(focus) {
             const body = $('cartBody');
             if (!cart.length) {
-                body.innerHTML = '<tr><td colspan="6" class="pos-empty">No items in cart.</td></tr>';
+                body.innerHTML = '<tr><td colspan="7" class="pos-empty">No items in cart.</td></tr>';
                 recalc();
                 return;
             }
@@ -1853,6 +1872,7 @@
                 </td>
                 <td class="sheet-cell"><input data-index="${i}" data-field="qty" class="sheet-input mono" type="text" inputmode="decimal" autocomplete="off" value="${qtyFmt(it.qty)}"></td>
                 <td class="sheet-cell"><input data-index="${i}" data-field="price" class="sheet-input mono" type="text" inputmode="decimal" autocomplete="off" value="${money(it.price)}"></td>
+                <td class="sheet-cell"><input data-index="${i}" data-field="point_line" class="sheet-input mono point-edit-input" type="text" inputmode="decimal" autocomplete="off" aria-label="Total earn points for ${escapeHtml(it.name)}" title="Edit the total loyalty points earned by this product row" value="${pointFmt(Number(it.point || 0) * Number(it.qty || 0))}"></td>
                 <td class="text-end mono fw-bold" data-line="${i}">${money(cartLineTotal(it))}</td>
                 <td class="text-end"><button type="button" tabindex="-1" data-remove="${i}" class="btn btn-danger-soft">×</button></td>
             </tr>`).join('');
@@ -2477,6 +2497,7 @@
                     qty: Number(it.qty),
                     price: Number(it.price),
                     product_unit_id: it.product_unit_id || null,
+                    point_per_unit: Number(it.point || 0),
                     add_ons: (it.add_ons || []).map(addon => ({
                         id: Number(addon.id),
                         quantity: Number(addon.quantity || 1)

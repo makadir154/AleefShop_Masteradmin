@@ -462,7 +462,7 @@
 
         .cart-table {
             margin-bottom: 0;
-            min-width: 760px;
+            min-width: 860px;
         }
 
         .cart-table thead th {
@@ -508,6 +508,12 @@
         .cart-table .sheet-input:hover {
             border-color: #cbd5e1 !important;
             background: #fff !important;
+        }
+
+        .cart-table .point-edit-input {
+            border-color: #cbd5e1 !important;
+            background: #f8fbff !important;
+            color: #0f766e !important;
         }
 
         .cart-table .sheet-input:focus {
@@ -980,13 +986,14 @@
                                         <th>Product</th>
                                         <th class="text-end" style="width:105px">Qty</th>
                                         <th class="text-end" style="width:105px">Price</th>
+                                        <th class="text-end" style="width:130px">Earn Points</th>
                                         <th class="text-end" style="width:120px">Line Total</th>
                                         <th class="text-end" style="width:48px">Action</th>
                                     </tr>
                                 </thead>
                                 <tbody id="cartBody">
                                     <tr>
-                                        <td colspan="6" class="pos-empty">No items in cart.</td>
+                                        <td colspan="7" class="pos-empty">No items in cart.</td>
                                     </tr>
                                 </tbody>
                             </table>
@@ -1383,6 +1390,7 @@
         const PRIMARY_ACCOUNT_ID = <?php echo json_encode(optional($primaryAccount)->id, 15, 512) ?>;
         const POINT_CONFIG = Object.assign({
             enabled: true,
+            redeem_enabled: true,
             exchange_rate: 100,
             minimum_point: 0
         }, <?php echo json_encode($pointConfig ?? [], 15, 512) ?>);
@@ -1767,7 +1775,7 @@
             toast('Item added to cart.');
         }
 
-        const cartFields = ['qty', 'price'];
+        const cartFields = ['qty', 'price', 'point_line'];
 
         function sheetNumber(raw) {
             const text = String(raw ?? '').replace(/,/g, '').trim();
@@ -1799,13 +1807,25 @@
                 item.qty = n;
                 item.earned_point = Number(item.point || 0) * n;
                 if (format && input) input.value = qtyFmt(item.qty);
-            } else {
+                const earnedInput = cartCell(index, 'point_line');
+                if (earnedInput) earnedInput.value = pointFmt(item.earned_point);
+            } else if (field === 'price') {
                 if (n === null || n < 0) {
                     if (format && input) input.value = money(item.price);
                     return false;
                 }
                 item.price = n;
                 if (format && input) input.value = money(item.price);
+            } else if (field === 'point_line') {
+                // The cashier edits the total points for this product row.
+                // Store the equivalent per-unit rate for the existing backend contract.
+                if (n === null || n < 0 || n > 999999) {
+                    if (format && input) input.value = pointFmt(Number(item.point || 0) * Number(item.qty || 0));
+                    return false;
+                }
+                item.earned_point = n;
+                item.point = Number(item.qty || 0) > 0 ? n / Number(item.qty) : 0;
+                if (format && input) input.value = pointFmt(item.earned_point);
             }
             paintCartLine(index);
             recalc();
@@ -1841,7 +1861,7 @@
         function renderCart(focus) {
             const body = $('cartBody');
             if (!cart.length) {
-                body.innerHTML = '<tr><td colspan="6" class="pos-empty">No items in cart.</td></tr>';
+                body.innerHTML = '<tr><td colspan="7" class="pos-empty">No items in cart.</td></tr>';
                 recalc();
                 return;
             }
@@ -1854,6 +1874,7 @@
                 </td>
                 <td class="sheet-cell"><input data-index="${i}" data-field="qty" class="sheet-input mono" type="text" inputmode="decimal" autocomplete="off" value="${qtyFmt(it.qty)}"></td>
                 <td class="sheet-cell"><input data-index="${i}" data-field="price" class="sheet-input mono" type="text" inputmode="decimal" autocomplete="off" value="${money(it.price)}"></td>
+                <td class="sheet-cell"><input data-index="${i}" data-field="point_line" class="sheet-input mono point-edit-input" type="text" inputmode="decimal" autocomplete="off" aria-label="Total earn points for ${escapeHtml(it.name)}" title="Edit the total loyalty points earned by this product row" value="${pointFmt(Number(it.point || 0) * Number(it.qty || 0))}"></td>
                 <td class="text-end mono fw-bold" data-line="${i}">${money(cartLineTotal(it))}</td>
                 <td class="text-end"><button type="button" tabindex="-1" data-remove="${i}" class="btn btn-danger-soft">×</button></td>
             </tr>`).join('');
@@ -2056,14 +2077,15 @@
             const gross = Math.max(0, base.sub + base.addOnTotal - base.discount + base.vat + activeOnlineOrderShippingCharge);
             const maxPoint = Math.min(availablePoint(), maxPointsForAmount(gross));
 
-            if (!POINT_CONFIG.enabled) {
+            if (!(POINT_CONFIG.redeem_enabled ?? POINT_CONFIG.enabled)) {
                 $('redeemPoint').value = pointFmt(0);
                 $('redeemAmount').value = money(0);
                 if (showMessage) toast('Point payment is disabled.', 'err');
                 return false;
             }
 
-            if (maxPoint <= 0 || pointsToMoney(maxPoint) <= 0) {
+            const minimumPoint = Math.max(0, Number(POINT_CONFIG.minimum_point || 0));
+            if (maxPoint + 0.0001 < Math.max(minimumPoint, 0.001) || pointsToMoney(maxPoint) <= 0) {
                 $('redeemPoint').value = pointFmt(0);
                 $('redeemAmount').value = money(0);
                 if (showMessage) toast('Customer has no usable point value for this sale.', 'err');
@@ -2093,6 +2115,11 @@
             }
             amount = Math.min(amount, gross);
             points = Math.min(points, moneyToPoints(amount));
+            const minimumPoint = Math.max(0, Number(POINT_CONFIG.minimum_point || 0));
+            if (points > 0 && points + 0.0001 < minimumPoint) {
+                points = 0;
+                amount = 0;
+            }
             if (points > 0 && amount <= 0) points = 0;
             $('redeemPoint').value = pointFmt(points);
             $('redeemAmount').value = money(amount);
@@ -2170,17 +2197,26 @@
         function togglePointInputs() {
             const wantsPointPayment = $('usePointWallet').checked;
             const hasCustomer = !!selectedCustomer;
-            const hasPoints = hasCustomer && availablePoint() > 0 && pointsToMoney(availablePoint()) > 0;
-            const canUsePoints = !!POINT_CONFIG.enabled && hasCustomer && hasPoints;
+            const minimumPoint = Math.max(0, Number(POINT_CONFIG.minimum_point || 0));
+            const base = rawTotals();
+            const gross = Math.max(0, base.sub - base.discount + base.vat + activeOnlineOrderShippingCharge);
+            const maxPossible = Math.min(availablePoint(), maxPointsForAmount(gross));
+            const hasPoints = hasCustomer
+                && maxPossible + 0.0001 >= Math.max(minimumPoint, 0.001)
+                && pointsToMoney(maxPossible) > 0;
+            const redeemEnabled = !!(POINT_CONFIG.redeem_enabled ?? POINT_CONFIG.enabled);
+            const canUsePoints = redeemEnabled && hasCustomer && hasPoints;
 
             $('usePointWallet').disabled = !canUsePoints;
 
             if (wantsPointPayment && !hasCustomer) {
                 toast('Select a registered customer before using points.', 'err');
-            } else if (wantsPointPayment && !POINT_CONFIG.enabled) {
-                toast('Point payment is disabled.', 'err');
+            } else if (wantsPointPayment && !redeemEnabled) {
+                toast('Point redemption is disabled for this store.', 'err');
             } else if (wantsPointPayment && !hasPoints) {
-                toast('This customer has no usable point value.', 'err');
+                toast(minimumPoint > 0 && availablePoint() < minimumPoint
+                    ? `Customer must have at least ${pointFmt(minimumPoint)} points to redeem.`
+                    : 'This customer has no usable point value for this sale.', 'err');
             }
 
             if (!canUsePoints) {
@@ -2463,6 +2499,7 @@
                     qty: Number(it.qty),
                     price: Number(it.price),
                     product_unit_id: it.product_unit_id || null,
+                    point_per_unit: Number(it.point || 0),
                     add_ons: (it.add_ons || []).map(addon => ({
                         id: Number(addon.id),
                         quantity: Number(addon.quantity || 1)

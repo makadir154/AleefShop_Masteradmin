@@ -95,7 +95,7 @@
                         <label class="flex items-center justify-between gap-4 border rounded-lg px-4 py-3">
                             <span>
                                 <span class="block font-semibold text-sm">Allow Online / E-commerce Delivery</span>
-                                <span class="block text-xs text-gray-500 mt-1">Show E-commerce Delivery in POS and allow online order conversion.</span>
+                                <span class="block text-xs text-gray-500 mt-1">Show E-commerce Delivery in POS and enable Online Delivery Assignments for this store.</span>
                             </span>
                             <input id="allowOnlineDelivery" type="checkbox" name="allow_online_delivery" value="1" class="accent-emerald-700"
                                 <?php if(old('allow_online_delivery', $config->allow_online_delivery ?? false)): echo 'checked'; endif; ?>>
@@ -248,6 +248,26 @@ unset($__errorArgs, $__bag); ?>
                                     class="accent-emerald-700"
                                     <?php if(old('point_redeem_enabled', $config->point_redeem_enabled ?? true)): echo 'checked'; endif; ?>>
                             </label>
+
+                            <div>
+                                <label class="text-sm font-semibold">Redemption Value per Point (<?php echo e(\App\StorePanel\Helpers\storeConfigHelper::currencySymbol()); ?>)</label>
+                                <input id="pointValuePerPoint" name="point_value_per_point" type="number"
+                                    min="0.000001" step="0.000001"
+                                    value="<?php echo e(old('point_value_per_point', $config->point_value_per_point ?? $defaultPointValuePerPoint)); ?>"
+                                    class="mt-2 w-full h-11 border rounded-lg px-3"
+                                    placeholder="0.010000" required>
+                                <p class="text-xs text-gray-500 mt-1">Money value of one point. Example: 0.10 means 1 point = 0.10 and 10 points = 1.00.</p>
+                                <?php $__errorArgs = ['point_value_per_point'];
+$__bag = $errors->getBag($__errorArgs[1] ?? 'default');
+if ($__bag->has($__errorArgs[0])) :
+if (isset($message)) { $__messageOriginal = $message; }
+$message = $__bag->first($__errorArgs[0]); ?>
+                                    <p class="mt-1 text-sm text-red-600"><?php echo e($message); ?></p>
+                                <?php unset($message);
+if (isset($__messageOriginal)) { $message = $__messageOriginal; }
+endif;
+unset($__errorArgs, $__bag); ?>
+                            </div>
 
                             <div>
                                 <label class="text-sm font-semibold">Minimum Redeem Points by Customer</label>

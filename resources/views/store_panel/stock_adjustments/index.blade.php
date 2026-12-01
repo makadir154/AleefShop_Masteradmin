@@ -155,7 +155,7 @@
                         if (!res.ok) return toast("Delete failed", "error");
                         toast(res.message || "Deleted");
                         loadList(currentPage);
-                    }).fail(() => toast("Delete failed", "error"));
+                    }).fail(xhr => toast(xhr.responseJSON?.message || "Delete failed", "error"));
                 });
             });
 

@@ -8,7 +8,11 @@
             <p class="text-slate-500">{{ $stockTransfer->transfer_type === 'warehouse_to_store' ? 'Warehouse to Store' : 'Warehouse to Warehouse' }} • {{ ucfirst($stockTransfer->status) }}</p>
         </div>
         <div class="flex gap-2">
-            <a target="_blank" href="{{ route('store-panel.inventory.stock-transfers.print', $stockTransfer) }}" class="bg-slate-900 text-white font-bold rounded-xl px-4 py-2">Print</a>
+            <a target="_blank" href="{{ route('store-panel.inventory.stock-transfers.print', $stockTransfer) }}" class="bg-slate-900 text-white font-bold rounded-xl px-4 py-2">Transfer Slip</a>
+            @if(in_array($stockTransfer->status,['shipped','received'],true))
+                <a class="border rounded px-3 py-2 bg-white" target="_blank" href="{{ route('store-panel.inventory.stock-transfers.print',['stockTransfer'=>$stockTransfer,'slip'=>'shipment']) }}">Shipment Slip</a>
+                <a class="rounded px-3 py-2 text-white" style="background:#107980" href="{{ route('store-panel.inventory.stock-receives.show',$stockTransfer) }}">{{ $stockTransfer->status==='shipped' ? 'Receive' : 'Receipt Details' }}</a>
+            @endif
             @if(in_array($stockTransfer->status, ['pending','approved'], true))
                 <a target="_blank" href="{{ route('store-panel.inventory.stock-transfers.edit', $stockTransfer) }}" class="bg-white border border-slate-200 text-slate-700 font-bold rounded-xl px-4 py-2">Edit</a>
             @endif

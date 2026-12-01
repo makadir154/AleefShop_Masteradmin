@@ -143,6 +143,7 @@ class StoreSettingController extends Controller
             'delivery_time_to' => ['nullable', 'integer', 'min:0'],
             'delivery_time_unit' => ['nullable', 'string', 'in:Minutes,Hours,Days'],
 
+            'tin_trn_number' => ['nullable', 'string', 'max:100'],
             'gst_status' => ['nullable', 'boolean'],
             'gst_code' => ['nullable', 'string', 'max:191'],
 
@@ -210,6 +211,7 @@ class StoreSettingController extends Controller
                 'order_place_to_schedule_interval' => $request->input('minimum_processing_time', 0),
 
                 'delivery_time' => "{$deliveryFrom}-{$deliveryTo} {$unit}",
+                'tin_trn_number' => $request->input('tin_trn_number'),
 
                 'gst' => json_encode([
                     'status' => $request->boolean('gst_status') ? '1' : '0',

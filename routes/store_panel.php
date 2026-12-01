@@ -347,6 +347,7 @@ Route::middleware(['store-panel.auth', 'store-panel.context', 'store-panel.modul
         Route::get('/fetch', [SupplierPaymentController::class, 'fetch'])->name('fetch');
         Route::get('/accounts', [SupplierPaymentController::class, 'accounts'])->name('accounts');
         Route::post('/', [SupplierPaymentController::class, 'store'])->name('store');
+        Route::get('/{supplierPayment}/attachment', [SupplierPaymentController::class, 'downloadAttachment'])->name('attachment');
         Route::get('/{supplierPayment}/edit', [SupplierPaymentController::class, 'edit'])->name('edit');
         Route::put('/{supplierPayment}', [SupplierPaymentController::class, 'update'])->name('update');
         Route::delete('/{supplierPayment}', [SupplierPaymentController::class, 'destroy'])->name('destroy');
@@ -900,10 +901,10 @@ Route::middleware(['store-panel.auth', 'store-panel.context', 'store-panel.modul
         Route::post('orders/{order}/payment', [EcommerceOrderController::class, 'payment'])->middleware(CheckPermission::class . ':ecommerce.orders.payment,ecommerce.manage')->name('orders.payment');
         Route::post('orders/{order}/assign-delivery-man', [EcommerceOrderController::class, 'assignDeliveryMan'])->middleware(CheckPermission::class . ':ecommerce.orders.delivery,ecommerce.manage')->name('orders.assign_delivery_man');
 
-        Route::get('delivery-assignments', [EcommerceDeliveryAssignmentController::class, 'index'])->middleware(CheckPermission::class . ':ecommerce.orders.delivery,ecommerce.manage')->name('delivery_assignments.index');
-        Route::get('delivery-assignments/fetch', [EcommerceDeliveryAssignmentController::class, 'fetch'])->middleware(CheckPermission::class . ':ecommerce.orders.delivery,ecommerce.manage')->name('delivery_assignments.fetch');
-        Route::get('delivery-assignments/delivery-men-search', [EcommerceDeliveryAssignmentController::class, 'deliveryMenSearch'])->middleware(CheckPermission::class . ':ecommerce.orders.delivery,ecommerce.manage')->name('delivery_assignments.delivery_men_search');
-        Route::post('delivery-assignments/{order}/assign', [EcommerceDeliveryAssignmentController::class, 'assign'])->middleware(CheckPermission::class . ':ecommerce.orders.delivery,ecommerce.manage')->name('delivery_assignments.assign');
+        Route::get('delivery-assignments', [EcommerceDeliveryAssignmentController::class, 'index'])->middleware(CheckPermission::class . ':delivery.manage,ecommerce.orders.delivery,ecommerce.manage')->name('delivery_assignments.index');
+        Route::get('delivery-assignments/fetch', [EcommerceDeliveryAssignmentController::class, 'fetch'])->middleware(CheckPermission::class . ':delivery.manage,ecommerce.orders.delivery,ecommerce.manage')->name('delivery_assignments.fetch');
+        Route::get('delivery-assignments/delivery-men-search', [EcommerceDeliveryAssignmentController::class, 'deliveryMenSearch'])->middleware(CheckPermission::class . ':delivery.manage,ecommerce.orders.delivery,ecommerce.manage')->name('delivery_assignments.delivery_men_search');
+        Route::post('delivery-assignments/{order}/assign', [EcommerceDeliveryAssignmentController::class, 'assign'])->middleware(CheckPermission::class . ':delivery.manage,ecommerce.orders.delivery,ecommerce.manage')->name('delivery_assignments.assign');
 
         Route::get('coupons', [EcommerceAdminController::class, 'coupons'])->middleware(CheckPermission::class . ':ecommerce.coupons.manage,ecommerce.manage')->name('coupons.index');
         Route::get('coupons/fetch', [EcommerceAdminController::class, 'couponFetch'])->middleware(CheckPermission::class . ':ecommerce.coupons.manage,ecommerce.manage')->name('coupons.fetch');
@@ -976,12 +977,15 @@ Route::middleware(['store-panel.auth', 'store-panel.context', 'store-panel.modul
     */
     Route::prefix('inventory')->name('inventory.')->group(function () {
         Route::get('/stocks', [InventoryController::class, 'stocks'])->middleware(CheckPermission::class . ':warehouse_stocks.view')->name('stocks.index');
+        Route::get('/stocks/{stock}/ledger', [InventoryController::class, 'stockLedger'])->whereNumber('stock')->middleware([CheckPermission::class . ':warehouse_stocks.view', CheckPermission::class . ':stock_movements.view'])->name('stocks.ledger');
         Route::get('/stock-movements', [InventoryController::class, 'movements'])->middleware(CheckPermission::class . ':stock_movements.view')->name('movements.index');
         Route::post('/adjust', [InventoryController::class, 'adjust'])->middleware(CheckPermission::class . ':inventory.adjust')->name('adjust');
         Route::get('/alerts', [InventoryController::class, 'alerts'])->middleware(CheckPermission::class . ':inventory_alerts.view')->name('alerts.index');
         Route::post('/alerts/{alert}/resolve', [InventoryController::class, 'resolveAlert'])->middleware(CheckPermission::class . ':inventory_alerts.view')->name('alerts.resolve');
         Route::post('/alerts/scan-expiry', [InventoryController::class, 'scanExpiry'])->middleware(CheckPermission::class . ':inventory_alerts.view')->name('alerts.scan-expiry');
         Route::resource('warehouses', InventoryWarehouseController::class)->middleware(CheckPermission::class . ':warehouses.manage');
+        Route::get('/stock-receives', [InventoryStockTransferController::class, 'receivingIndex'])->middleware(CheckPermission::class . ':stock_transfers.view')->name('stock-receives.index');
+        Route::get('/stock-receives/{stockTransfer}', [InventoryStockTransferController::class, 'receivingShow'])->middleware(CheckPermission::class . ':stock_transfers.view')->name('stock-receives.show');
         Route::get('/stock-transfers', [InventoryStockTransferController::class, 'index'])->middleware(CheckPermission::class . ':stock_transfers.view')->name('stock-transfers.index');
         Route::get('/stock-transfers/fetch', [InventoryStockTransferController::class, 'fetch'])->middleware(CheckPermission::class . ':stock_transfers.view')->name('stock-transfers.fetch');
         Route::get('/stock-transfers/create', [InventoryStockTransferController::class, 'create'])->middleware(CheckPermission::class . ':stock_transfers.view')->name('stock-transfers.create');

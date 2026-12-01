@@ -24,6 +24,7 @@ class SupplierPayment extends StoreScopedModel
         'cheque_issue_date',
         'cheque_encash_date',
         'attachment_path',
+        'attachment_original_name',
         'notes',
     ];
 

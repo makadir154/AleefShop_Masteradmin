@@ -357,6 +357,29 @@ class storeConfigHelper
     }
 
     /**
+     * Online delivery assignment is available to any store module when the
+     * store explicitly enables Online / E-commerce Delivery. The dedicated
+     * E-commerce module keeps its historical always-on behaviour.
+     */
+    public static function onlineDeliveryEnabled(): bool
+    {
+        if (self::moduleType() === 'ecommerce') {
+            return true;
+        }
+
+        $storeId = self::storeId();
+        if (! $storeId
+            || ! Schema::hasTable('store_configs')
+            || ! Schema::hasColumn('store_configs', 'allow_online_delivery')) {
+            return false;
+        }
+
+        return (bool) DB::table('store_configs')
+            ->where('store_id', $storeId)
+            ->value('allow_online_delivery');
+    }
+
+    /**
      * Shared delivery infrastructure (delivery men, vehicles and POS delivery queue)
      * is available to normal store modules when either Home Delivery or Online
      * Delivery is enabled. The dedicated E-commerce module keeps delivery enabled

@@ -13,47 +13,121 @@
             z-index: 100000;
             display: none;
             background: #fff;
-            border: 1px solid #d7e1e3;
+            border: 1px solid #cbd5df;
             box-shadow: 0 10px 24px rgba(15, 23, 42, .16);
-            max-height: 280px;
-            overflow: auto;
+            max-height: 390px;
+            overflow-y: auto;
+            overflow-x: auto;
+            box-sizing: border-box;
         }
 
-        #adjSuggest .adj-suggest-row {
-            display: block;
+        #adjSuggest .adj-suggest-desktop { display: block; width: 100%; }
+        #adjSuggest .adj-suggest-mobile { display: none; }
+
+        #adjSuggest .adj-suggest-table {
             width: 100%;
+            min-width: 850px;
+            table-layout: fixed;
+            border-collapse: separate;
+            border-spacing: 0;
+            font-size: 11px;
+            background: #fff;
+        }
+
+        #adjSuggest .adj-suggest-table th {
+            position: sticky;
+            top: 0;
+            z-index: 2;
+            padding: 8px 7px;
+            background: #edf3f6;
+            color: #28465d;
+            border: 1px solid #cbd5df;
+            border-top: 0;
+            font-size: 10px;
+            font-weight: 900;
+            letter-spacing: .025em;
+            text-transform: uppercase;
+            white-space: nowrap;
             text-align: left;
-            background: #fff !important;
-            color: #111827 !important;
-            border: 0 !important;
-            border-bottom: 1px solid #e5e7eb !important;
-            border-radius: 0 !important;
-            height: auto !important;
-            min-height: 46px !important;
-            max-height: none !important;
-            padding: 8px 10px !important;
-            line-height: 1.35 !important;
-            font-weight: 600 !important;
         }
 
-        #adjSuggest .adj-suggest-row.active,
-        #adjSuggest .adj-suggest-row:hover {
-            background: #e7f4f2 !important;
-            color: #111827 !important;
+        #adjSuggest .adj-suggest-table td {
+            padding: 8px 7px;
+            border-right: 1px solid #d5dee7;
+            border-bottom: 1px solid #d5dee7;
+            color: #172033;
+            background: #fff;
+            vertical-align: middle;
+            overflow-wrap: anywhere;
         }
 
-        #adjSuggest .adj-suggest-meta {
+        #adjSuggest .adj-suggest-table td:first-child,
+        #adjSuggest .adj-suggest-table th:first-child {
+            border-left: 1px solid #d5dee7;
+            text-align: center;
+            color: #475569;
+            font-size: 10px;
+        }
+
+        #adjSuggest .adj-suggest-table th.text-end,
+        #adjSuggest .adj-suggest-table td.text-end { text-align: right; }
+        #adjSuggest .adj-suggest-table tbody tr { cursor: pointer; }
+        #adjSuggest .adj-suggest-table tbody tr:nth-child(even) td { background: #f8fafc; }
+        #adjSuggest .adj-suggest-table tbody tr:hover td,
+        #adjSuggest .adj-suggest-table tbody tr.active td { background: #e7f4f2; }
+        #adjSuggest .adj-suggest-table .adj-code,
+        #adjSuggest .adj-suggest-table .adj-barcode {
+            white-space: normal;
+            overflow-wrap: anywhere;
+        }
+        #adjSuggest .adj-suggest-table .adj-number { white-space: nowrap; }
+        #adjSuggest .adj-suggest-table .adj-number {
+            text-align: right;
+            font-weight: 500;
+            font-variant-numeric: tabular-nums;
+        }
+        #adjSuggest .adj-suggest-table .adj-name { font-weight: 600; line-height: 1.25; }
+        #adjSuggest .adj-suggest-table .adj-variant {
             display: block;
             margin-top: 2px;
-            color: #4b5563 !important;
-            font-size: 11px;
+            color: #64748b;
+            font-size: 10px;
             font-weight: 500;
         }
 
-        #adjSuggest .adj-suggest-empty {
-            padding: 10px;
-            color: #6b7280;
-            font-size: 13px;
+        #adjSuggest .adj-suggest-card {
+            padding: 9px 10px;
+            border-bottom: 1px solid #e5e7eb;
+            cursor: pointer;
+            background: #fff;
+            color: #111827;
+            font-size: 12px;
+        }
+        #adjSuggest .adj-suggest-card:nth-child(even) { background: #f8fafc; }
+        #adjSuggest .adj-suggest-card:hover,
+        #adjSuggest .adj-suggest-card.active { background: #e7f4f2; }
+        #adjSuggest .adj-suggest-card-head {
+            display: flex;
+            align-items: flex-start;
+            justify-content: space-between;
+            gap: 8px;
+            font-weight: 700;
+        }
+        #adjSuggest .adj-suggest-card-price { white-space: nowrap; color: #166534; font-weight: 800; }
+        #adjSuggest .adj-suggest-meta {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 4px 10px;
+            margin-top: 4px;
+            color: #64748b;
+            font-size: 11px;
+        }
+        #adjSuggest .adj-suggest-empty { padding: 12px; color: #6b7280; font-size: 13px; }
+
+        @media (max-width: 900px) {
+            #adjSuggest { max-height: 280px; }
+            #adjSuggest .adj-suggest-desktop { display: none; }
+            #adjSuggest .adj-suggest-mobile { display: block; }
         }
     </style>
 @endpush
@@ -201,7 +275,7 @@
             const money2 = n => (Math.round((Number(n) || 0) * 100) / 100).toFixed(2);
 
             function escapeHtml(s) {
-                return String(s || "").replace(/[&<>"']/g, m => ({
+                return String(s ?? "").replace(/[&<>"']/g, m => ({
                     "&": "&amp;",
                     "<": "&lt;",
                     ">": "&gt;",
@@ -232,7 +306,8 @@
                     const $el = $(`[data-err="${key}"]`);
                     if ($el.length) $el.removeClass("hidden").text(errors[key][0]);
                 });
-                if (errors?.items) $("#err_items").removeClass("hidden").text(errors.items[0]);
+                const itemError = Object.entries(errors || {}).find(([key]) => key === 'items' || key.startsWith('items.'));
+                if (itemError) $("#err_items").removeClass("hidden").text(itemError[1][0]);
             }
 
             function unitOptions(selectedId) {
@@ -261,12 +336,61 @@
             }
 
             function placeSuggest() {
-                const box = $search[0].getBoundingClientRect();
-                $suggest.css({
-                    left: Math.max(8, box.left) + "px",
-                    top: (box.bottom + 4) + "px",
-                    width: Math.max(box.width, 280) + "px"
-                });
+                if (!$suggest.is(':visible') || !$search.length) return;
+                const rect = $search[0].getBoundingClientRect();
+                const isMobile = window.matchMedia('(max-width: 900px)').matches;
+                const viewportWidth = document.documentElement.clientWidth;
+                const maxWidth = Math.max(0, viewportWidth - 16);
+                const desiredWidth = isMobile ? rect.width : Math.max(rect.width, 1000);
+                const width = Math.min(desiredWidth, maxWidth);
+                const left = Math.max(8, Math.min(rect.left, viewportWidth - width - 8));
+                const maxHeight = Math.min(isMobile ? 280 : 390, window.innerHeight - 16);
+                let top = rect.bottom + 4;
+                if (top + maxHeight > window.innerHeight - 8 && rect.top > maxHeight) {
+                    top = Math.max(8, rect.top - Math.min($suggest.outerHeight(), maxHeight) - 4);
+                }
+                $suggest.css({ left: left + 'px', top: top + 'px', width: width + 'px', maxHeight: maxHeight + 'px' });
+            }
+
+            function moneyText(value) {
+                return money2(value);
+            }
+
+            function qtyText(value) {
+                return (Number(value) || 0).toFixed(3);
+            }
+
+            function productTableRow(product, index) {
+                const itemCode = product.product_code || product.sku || '-';
+                return `
+                    <tr class="${index === activeIndex ? 'active' : ''}" data-index="${index}">
+                        <td>${index + 1}</td>
+                        <td class="adj-code">${escapeHtml(itemCode)}</td>
+                        <td class="adj-barcode">${escapeHtml(product.barcode || '-')}</td>
+                        <td class="adj-name">${escapeHtml(product.name || 'Product')}
+                            ${product.variant_name ? `<span class="adj-variant">${escapeHtml(product.variant_name)}</span>` : ''}
+                        </td>
+                        <td class="adj-number">${moneyText(product.buy_price)}</td>
+                        <td class="adj-number">${moneyText(product.price ?? product.sell_price ?? 0)}</td>
+                        <td class="adj-number">${qtyText(product.stock)}</td>
+                    </tr>`;
+            }
+
+            function productMobileRow(product, index) {
+                return `
+                    <div class="adj-suggest-card ${index === activeIndex ? 'active' : ''}" data-index="${index}">
+                        <div class="adj-suggest-card-head">
+                            <span>${escapeHtml(product.name || 'Product')}${product.variant_name ? ` — ${escapeHtml(product.variant_name)}` : ''}</span>
+                            <span class="adj-suggest-card-price">${moneyText(product.buy_price)}</span>
+                        </div>
+                        <div class="adj-suggest-meta">
+                            <span>Code: <b>${escapeHtml(product.product_code || '-')}</b></span>
+                            <span>SKU: <b>${escapeHtml(product.sku || '-')}</b></span>
+                            <span>Barcode: <b>${escapeHtml(product.barcode || '-')}</b></span>
+                            <span>Sale: <b>${moneyText(product.price ?? product.sell_price ?? 0)}</b></span>
+                            <span>Stock: <b>${qtyText(product.stock)}</b></span>
+                        </div>
+                    </div>`;
             }
 
             function renderSuggest() {
@@ -276,34 +400,40 @@
                     return;
                 }
 
-                $suggest.html(results.map((product, index) => `
-                    <button type="button" class="adj-suggest-row ${index === activeIndex ? "active" : ""}" data-index="${index}">
-                        <span>${escapeHtml(product.name || "Product")}</span>
-                        <span class="adj-suggest-meta">
-                            ${escapeHtml(product.sku || "-")}
-                            ${product.barcode ? " • " + escapeHtml(product.barcode) : ""}
-                            ${product.product_code ? " • " + escapeHtml(product.product_code) : ""}
-                            • Stock ${Number(product.stock || 0).toFixed(3)}
-                            ${product.unit_name ? " • " + escapeHtml(product.unit_name) : ""}
-                        </span>
-                    </button>
-                `).join("")).show();
+                $suggest.html(`
+                    <div class="adj-suggest-desktop">
+                        <table class="adj-suggest-table">
+                            <colgroup>
+                                <col style="width:40px"><col style="width:135px"><col style="width:145px">
+                                <col><col style="width:105px"><col style="width:105px"><col style="width:130px">
+                            </colgroup>
+                            <thead><tr>
+                                <th>SL</th><th>Item Code</th><th>Barcode</th><th>Name / Variant</th>
+                                <th class="text-end">Cost Price</th><th class="text-end">Sale Price</th><th class="text-end">Current Stock</th>
+                            </tr></thead>
+                            <tbody>${results.map(productTableRow).join('')}</tbody>
+                        </table>
+                    </div>
+                    <div class="adj-suggest-mobile">${results.map(productMobileRow).join('')}</div>
+                `).show();
                 placeSuggest();
             }
 
             function pickProduct(product) {
                 if (!product) return;
                 selectedProduct = product;
-                $search.val(product.name + (product.sku ? ` (${product.sku})` : ""));
-                $("#addUnit").html(unitOptions(product.unit_id || ""));
-                if (!$("#addAmount").val()) $("#addAmount").val(money2(product.buy_price || 0));
-                $("#err_search").addClass("hidden").text("");
+                results = [];
+                const label = product.name + (product.variant_name ? ` — ${product.variant_name}` : '');
+                $search.val(label + (product.sku ? ` (${product.sku})` : ''));
+                $('#addUnit').html(unitOptions(product.unit_id || ''));
+                $('#addAmount').val(money2(product.buy_price || 0));
+                $('#err_search').addClass('hidden').text('');
                 hideSuggest();
-                $("#addQty").val($("#addQty").val() || "1").trigger("focus").trigger("select");
+                $('#addQty').val($('#addQty').val() || '1').trigger('focus').trigger('select');
             }
 
             function searchProducts(query) {
-                query = String(query || "").trim();
+                query = String(query || '').trim();
                 selectedProduct = null;
                 if (searchRequest) searchRequest.abort();
                 if (!query) {
@@ -318,50 +448,54 @@
                     activeIndex = results.length ? 0 : -1;
                     renderSuggest();
                 }).fail(xhr => {
-                    if (xhr.statusText === "abort") return;
+                    if (xhr.statusText === 'abort') return;
                     results = [];
                     hideSuggest();
-                    toast(xhr.responseJSON?.message || "Product search failed", "error");
+                    toast(xhr.responseJSON?.message || 'Product search failed', 'error');
                 });
             }
 
-            $search.on("input", function() {
+            $search.on('input', function() {
                 clearTimeout(searchTimer);
+                selectedProduct = null;
+                results = [];
+                if (searchRequest) searchRequest.abort();
+                hideSuggest();
                 const value = $(this).val();
                 searchTimer = setTimeout(() => searchProducts(value), 180);
             });
 
-            $search.on("focus", function() {
+            $search.on('focus', function() {
                 if (results.length) renderSuggest();
             });
 
-            $search.on("keydown", function(e) {
-                if (e.key === "ArrowDown" && results.length) {
+            $search.on('keydown', function(e) {
+                if (e.key === 'ArrowDown' && results.length) {
                     e.preventDefault();
                     activeIndex = Math.min(results.length - 1, activeIndex + 1);
                     renderSuggest();
-                } else if (e.key === "ArrowUp" && results.length) {
+                } else if (e.key === 'ArrowUp' && results.length) {
                     e.preventDefault();
                     activeIndex = Math.max(0, activeIndex - 1);
                     renderSuggest();
-                } else if (e.key === "Enter") {
+                } else if (e.key === 'Enter') {
                     e.preventDefault();
                     if (results[activeIndex]) pickProduct(results[activeIndex]);
-                } else if (e.key === "Escape") {
+                } else if (e.key === 'Escape') {
                     hideSuggest();
                 }
             });
 
-            $(document).on("mousedown", "#adjSuggest .adj-suggest-row", function(e) {
+            $(document).on('mousedown', '#adjSuggest [data-index]', function(e) {
                 e.preventDefault();
-                pickProduct(results[Number($(this).data("index"))]);
+                pickProduct(results[Number($(this).data('index'))]);
             });
 
-            $(document).on("mousedown", function(e) {
-                if (!$(e.target).closest("#adjSuggest, #productSearch").length) hideSuggest();
+            $(document).on('mousedown', function(e) {
+                if (!$(e.target).closest('#adjSuggest, #productSearch').length) hideSuggest();
             });
 
-            $(window).on("resize scroll", placeSuggest);
+            $(window).on('resize scroll', placeSuggest);
 
             function addRow(item) {
                 const qtyVal = item.qty !== "" && item.qty !== undefined && item.qty !== null ? item.qty : 1;
@@ -370,8 +504,10 @@
                     <tr>
                         <td class="px-4 py-3">
                             <div class="font-bold text-gray-900">${escapeHtml(item.name || "Product")}</div>
+                            ${item.variant_name ? `<div class="text-xs text-gray-500">${escapeHtml(item.variant_name)}</div>` : ""}
                             <div class="text-xs text-gray-500 font-mono">${escapeHtml(item.sku || item.barcode || item.product_code || "")}</div>
                             <input type="hidden" class="item-product" value="${escapeHtml(item.product_id)}">
+                            <input type="hidden" class="item-product-variant" value="${escapeHtml(item.product_variant_id || "")}">
                         </td>
                         <td class="px-4 py-3">
                             <select data-no-search class="item-unit w-full h-9 border-2 border-gray-200 px-2">${unitOptions(item.product_unit_id || item.unit_id || "")}</select>
@@ -407,7 +543,9 @@
                 }
                 $("#err_search").addClass("hidden").text("");
                 addRow({
-                    product_id: selectedProduct.id,
+                    product_id: selectedProduct.product_id || selectedProduct.id,
+                    product_variant_id: selectedProduct.variant_id || null,
+                    variant_name: selectedProduct.variant_name || '',
                     name: selectedProduct.name,
                     sku: selectedProduct.sku,
                     barcode: selectedProduct.barcode,
@@ -463,6 +601,7 @@
                     const $tr = $(this);
                     items.push({
                         product_id: $tr.find(".item-product").val(),
+                        product_variant_id: $tr.find(".item-product-variant").val() || null,
                         product_unit_id: $tr.find(".item-unit").val(),
                         direction: $tr.find(".item-dir").val(),
                         qty: $tr.find(".item-qty").val(),

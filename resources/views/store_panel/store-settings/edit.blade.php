@@ -96,7 +96,7 @@
                         <label class="flex items-center justify-between gap-4 border rounded-lg px-4 py-3">
                             <span>
                                 <span class="block font-semibold text-sm">Allow Online / E-commerce Delivery</span>
-                                <span class="block text-xs text-gray-500 mt-1">Show E-commerce Delivery in POS and allow online order conversion.</span>
+                                <span class="block text-xs text-gray-500 mt-1">Show E-commerce Delivery in POS and enable Online Delivery Assignments for this store.</span>
                             </span>
                             <input id="allowOnlineDelivery" type="checkbox" name="allow_online_delivery" value="1" class="accent-emerald-700"
                                 @checked(old('allow_online_delivery', $config->allow_online_delivery ?? false))>
@@ -421,14 +421,40 @@
                         </div>
 
                         <div>
-                            <label class="text-sm font-semibold">GST</label>
-                            <div class="mt-2 flex gap-2">
-                                <input type="checkbox" name="gst_status" value="1" class="accent-emerald-700"
-                                    @checked($gstStatus)>
+                            <label for="tinTrnNumber" class="text-sm font-semibold">TIN/TRN Number</label>
+                            <input
+                                id="tinTrnNumber"
+                                type="text"
+                                name="tin_trn_number"
+                                value="{{ old('tin_trn_number', $store->tin_trn_number) }}"
+                                maxlength="100"
+                                autocomplete="off"
+                                class="mt-2 w-full h-11 border rounded-lg px-3"
+                                placeholder="Enter TIN / TRN number">
 
-                                <input name="gst_code" value="{{ $gstCode }}"
-                                    class="w-full h-11 border rounded-lg px-3" placeholder="GST code">
+                            @error('tin_trn_number')
+                                <p class="mt-1 text-sm text-red-600">{{ $message }}</p>
+                            @enderror
+                        </div>
+
+                        <div>
+                            <div class="flex items-center justify-between gap-3">
+                                <label for="gstCode" class="text-sm font-semibold">GST Number</label>
+                                <label class="inline-flex items-center gap-2 text-xs font-medium text-gray-600">
+                                    <input type="checkbox" name="gst_status" value="1" class="accent-emerald-700"
+                                        @checked($gstStatus)>
+                                    <span>GST Registered</span>
+                                </label>
                             </div>
+                            <input
+                                id="gstCode"
+                                type="text"
+                                name="gst_code"
+                                value="{{ old('gst_code', $gstCode) }}"
+                                maxlength="191"
+                                autocomplete="off"
+                                class="mt-2 w-full h-11 border rounded-lg px-3"
+                                placeholder="Enter GST registration number">
 
                             @error('gst_code')
                                 <p class="mt-1 text-sm text-red-600">{{ $message }}</p>

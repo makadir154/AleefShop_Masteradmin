@@ -40,7 +40,20 @@
                 <div class="cheque-extra"><label class="block font-bold">Branch Name</label><input name="cheque_branch_name" value="{{ old('cheque_branch_name',$payment?->cheque_branch_name) }}" class="w-full border"></div>
                 <div class="cheque-extra grid grid-cols-2 gap-2"><div><label class="block font-bold">Issue Date</label><input type="date" name="cheque_issue_date" value="{{ old('cheque_issue_date',$payment?->cheque_issue_date?->format('Y-m-d')) }}" class="w-full border"></div><div><label class="block font-bold">Encash Date</label><input type="date" name="cheque_encash_date" value="{{ old('cheque_encash_date',$payment?->cheque_encash_date?->format('Y-m-d')) }}" class="w-full border"></div></div>
                 <div><label class="block font-bold">Note</label><textarea name="notes" class="w-full border">{{ old('notes',$payment?->notes) }}</textarea></div>
-                <div><label class="block font-bold">Attachment</label><input type="file" name="attachment" class="w-full border text-xs"></div>
+                <div class="space-y-1">
+                    <label class="block font-bold">Attachment <span class="text-xs font-normal text-gray-500">(PDF, DOC, DOCX · Max 5 MB)</span></label>
+                    <input type="file" name="attachment" accept=".pdf,.doc,.docx,application/pdf,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document" class="w-full border text-sm p-2 bg-white">
+                    <p class="text-xs text-gray-500">Upload payment voucher, bank slip or supporting document.</p>
+                    @if($kind==='supplier' && $payment?->attachment_path)
+                        @php($currentAttachmentName=$payment->attachment_original_name ?: basename($payment->attachment_path))
+                        <div class="flex flex-wrap items-center gap-2 rounded border border-teal-200 bg-teal-50 px-3 py-2 text-sm">
+                            <span class="font-semibold text-teal-800">Current file:</span>
+                            <span class="min-w-0 truncate text-gray-700">{{ $currentAttachmentName }}</span>
+                            <a href="{{ route('store-panel.supplier_payments.attachment',$payment) }}" class="font-bold text-teal-800 underline" target="_blank">Download</a>
+                        </div>
+                        <p class="text-xs text-gray-500">Choose another file to replace the current attachment. Leave empty to keep it.</p>
+                    @endif
+                </div>
             </div>
 
             <div class="sp-payment-allocation">

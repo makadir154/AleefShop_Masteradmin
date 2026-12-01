@@ -21,6 +21,14 @@ class EnsureModuleFeature
             abort(403, 'Product and item management is disabled for this store by the administrator.');
         }
 
+        // Online delivery assignment is shared with Grocery, Food, Pharmacy,
+        // Restaurant and other store modules when the store enables the
+        // Allow Online / E-commerce Delivery setting. It is not an E-commerce
+        // catalog feature, even though its legacy URL lives under /ecommerce.
+        if ($this->isOnlineDeliveryAssignmentRoute($name) && ! storeConfigHelper::onlineDeliveryEnabled()) {
+            abort(403, 'Online / E-commerce Delivery is disabled for this store. Enable it in Store Settings.');
+        }
+
         // Delivery men, vehicles and the POS delivery queue are shared delivery
         // infrastructure. They must not be treated as E-commerce-only pages.
         // Grocery/Food/B2B stores can use them whenever delivery is enabled in
@@ -52,6 +60,9 @@ class EnsureModuleFeature
         if ($this->startsWithAny($route, ['courier.'])) {
             return 'courier';
         }
+        if ($this->isOnlineDeliveryAssignmentRoute($route)) {
+            return null;
+        }
         if ($this->startsWithAny($route, ['ecommerce.'])) {
             return 'ecommerce';
         }
@@ -66,6 +77,11 @@ class EnsureModuleFeature
         }
 
         return null;
+    }
+
+    private function isOnlineDeliveryAssignmentRoute(string $route): bool
+    {
+        return $this->startsWithAny($route, ['ecommerce.delivery_assignments.']);
     }
 
     private function isSharedDeliveryRoute(string $route): bool

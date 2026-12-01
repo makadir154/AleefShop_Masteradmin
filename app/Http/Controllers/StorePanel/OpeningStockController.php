@@ -4,6 +4,7 @@ namespace App\Http\Controllers\StorePanel;
 
 use App\StorePanel\Imports\OpeningStockImport;
 use App\Models\StorePanel\Product;
+use App\Models\StorePanel\ProductVariant;
 use App\StorePanel\Services\InventoryService;
 use App\StorePanel\Services\Accounting\AccountingJournalService;
 use App\StorePanel\Services\Accounting\ChartOfAccountsService;
@@ -25,32 +26,9 @@ class OpeningStockController extends Controller
 
     public function searchProducts(Request $r)
     {
-        $q = trim((string)$r->q);
-        if ($q === '') return response()->json(['ok' => true, 'items' => []]);
-
-        $items = Product::query()
-            ->select('id','name','sku','barcode','product_code','stock','buy_price','price')
-            ->where(function($qr) use ($q){
-                $qr->where('name','like',"%{$q}%")
-                   ->orWhere('sku','like',"%{$q}%")
-                   ->orWhere('product_code','like',"%{$q}%")
-                   ->orWhere('barcode',$q);
-            })
-            ->orderBy('name')
-            ->limit(30)
-            ->get()
-            ->map(fn($p) => [
-                'id' => (int)$p->id,
-                'name' => $p->name,
-                'sku' => $p->sku,
-                'barcode' => $p->barcode,
-                'product_code' => $p->product_code,
-                'stock' => (float)$p->stock,
-                'buy_price' => (float)$p->buy_price,
-                'sell_price' => (float)$p->price,
-            ]);
-
-        return response()->json(['ok' => true, 'items' => $items]);
+        // Reuse the Purchase POS search so Opening Stock gets identical product,
+        // barcode, SKU, item-code and variant suggestions with warehouse stock.
+        return app(PurchasePosController::class)->searchProducts($r);
     }
 
     /**
@@ -61,33 +39,58 @@ class OpeningStockController extends Controller
     public function store(Request $r)
     {
         $data = $r->validate([
-            'date' => ['required','date'],
-            'note' => ['nullable','string','max:2000'],
-
-            'items' => ['required','array','min:1'],
-            'items.*.product_id' => ['required','integer', Rule::exists('items','id')->where(fn ($q) => $q->where('store_id', storeConfigHelper::storeId()))],
-            'items.*.qty' => ['required','numeric','gt:0'],
+            'date' => ['required', 'date'],
+            'note' => ['nullable', 'string', 'max:2000'],
+            'items' => ['required', 'array', 'min:1'],
+            'items.*.product_id' => [
+                'required', 'integer',
+                Rule::exists('items', 'id')->where(fn ($query) => $query->where('store_id', storeConfigHelper::storeId())),
+            ],
+            'items.*.product_variant_id' => ['nullable', 'integer', Rule::exists('product_variants', 'id')],
+            'items.*.qty' => ['required', 'numeric', 'gt:0'],
         ]);
 
-        // Aggregate duplicates
+        // Aggregate duplicates by product + variant, never merge two variants together.
         $map = [];
-        foreach ($data['items'] as $row) {
-            $pid = (int)$row['product_id'];
-            $qty = (float)$row['qty'];
-            $map[$pid] = ($map[$pid] ?? 0) + $qty;
+        foreach ($data['items'] as $index => $row) {
+            $productId = (int) $row['product_id'];
+            $variantId = ! empty($row['product_variant_id']) ? (int) $row['product_variant_id'] : null;
+            $qty = round((float) $row['qty'], 6);
+
+            if ($variantId && ! ProductVariant::query()
+                ->whereKey($variantId)
+                ->where('product_id', $productId)
+                ->exists()) {
+                throw ValidationException::withMessages([
+                    "items.$index.product_variant_id" => 'The selected variant does not belong to this product.',
+                ]);
+            }
+
+            $key = $productId . ':' . ($variantId ?? 0);
+            if (! isset($map[$key])) {
+                $map[$key] = [
+                    'product_id' => $productId,
+                    'product_variant_id' => $variantId,
+                    'qty' => 0,
+                ];
+            }
+            $map[$key]['qty'] += $qty;
         }
 
         DB::transaction(function () use ($map, $data) {
             $warehouseId = InventoryService::defaultWarehouseId();
             $movementIds = [];
 
-            foreach ($map as $pid => $qty) {
-                $qty = round((float) $qty, 6);
-                if ($qty <= 0) continue;
+            foreach ($map as $item) {
+                $qty = round((float) $item['qty'], 6);
+                if ($qty <= 0) {
+                    continue;
+                }
 
                 $movement = InventoryService::move([
                     'warehouse_id' => $warehouseId,
-                    'product_id' => (int) $pid,
+                    'product_id' => (int) $item['product_id'],
+                    'product_variant_id' => $item['product_variant_id'],
                     'movement_type' => 'opening',
                     'qty' => $qty,
                     'date' => $data['date'],
@@ -98,6 +101,7 @@ class OpeningStockController extends Controller
                 ]);
                 $movementIds[] = (int) $movement->id;
             }
+
             $this->postOpeningStockJournal($map, $data['date'], $data['note'] ?? null, $movementIds ? max($movementIds) : null);
         });
 
@@ -176,13 +180,18 @@ class OpeningStockController extends Controller
             ]);
         }
 
-        // Aggregate again (safety)
+        // Aggregate again (safety). Current Excel format imports base products;
+        // variant support remains available in the manual POS-style entry.
         $map = [];
         foreach ($items as $row) {
-            $pid = (int)($row['product_id'] ?? 0);
-            $qty = round((float)($row['qty'] ?? 0), 6);
-            if ($pid > 0 && $qty > 0) {
-                $map[$pid] = ($map[$pid] ?? 0) + $qty;
+            $productId = (int) ($row['product_id'] ?? 0);
+            $qty = round((float) ($row['qty'] ?? 0), 6);
+            if ($productId > 0 && $qty > 0) {
+                $key = $productId . ':0';
+                if (! isset($map[$key])) {
+                    $map[$key] = ['product_id' => $productId, 'product_variant_id' => null, 'qty' => 0];
+                }
+                $map[$key]['qty'] += $qty;
             }
         }
 
@@ -196,12 +205,13 @@ class OpeningStockController extends Controller
             $warehouseId = InventoryService::defaultWarehouseId();
             $movementIds = [];
 
-            foreach ($map as $pid => $qty) {
+            foreach ($map as $item) {
                 $movement = InventoryService::move([
                     'warehouse_id' => $warehouseId,
-                    'product_id' => (int) $pid,
+                    'product_id' => (int) $item['product_id'],
+                    'product_variant_id' => $item['product_variant_id'],
                     'movement_type' => 'opening',
-                    'qty' => (float) $qty,
+                    'qty' => (float) $item['qty'],
                     'date' => $data['date'],
                     'source' => 'opening',
                     'source_id' => null,
@@ -221,26 +231,49 @@ class OpeningStockController extends Controller
     }
     private function postOpeningStockJournal(array $map, string $date, ?string $note = null, ?int $sourceId = null): void
     {
-        $products = Product::query()->whereIn('id', array_keys($map))->get(['id','buy_price','cost_price'])->keyBy('id');
+        $productIds = collect($map)->pluck('product_id')->map(fn ($id) => (int) $id)->unique()->values();
+        $variantIds = collect($map)->pluck('product_variant_id')->filter()->map(fn ($id) => (int) $id)->unique()->values();
+
+        $products = Product::query()
+            ->whereIn('id', $productIds)
+            ->get(['id', 'buy_price', 'cost_price'])
+            ->keyBy('id');
+        $variants = $variantIds->isEmpty()
+            ? collect()
+            : ProductVariant::query()->whereIn('id', $variantIds)->get(['id', 'product_id', 'buy_price'])->keyBy('id');
+
         $value = 0.0;
-        foreach ($map as $productId => $qty) {
-            $product = $products->get((int)$productId);
-            $cost = (float)($product?->buy_price ?: $product?->cost_price ?: 0);
-            $value += (float)$qty * $cost;
+        foreach ($map as $item) {
+            $product = $products->get((int) $item['product_id']);
+            $variant = ! empty($item['product_variant_id'])
+                ? $variants->get((int) $item['product_variant_id'])
+                : null;
+            $cost = (float) ($variant?->buy_price ?: $product?->buy_price ?: $product?->cost_price ?: 0);
+            $value += (float) $item['qty'] * $cost;
         }
-        $value = round($value, 2); if ($value <= 0) return;
-        $coa = app(ChartOfAccountsService::class); $inventory = $coa->byCode('INVENTORY-RESALE'); $equity = $coa->byCode('OPENING-STOCK');
-        if (!$inventory || !$equity) return;
+
+        $value = round($value, 2);
+        if ($value <= 0) {
+            return;
+        }
+
+        $coa = app(ChartOfAccountsService::class);
+        $inventory = $coa->byCode('INVENTORY-RESALE');
+        $equity = $coa->byCode('OPENING-STOCK');
+        if (! $inventory || ! $equity) {
+            return;
+        }
+
         app(AccountingJournalService::class)->post([
             'journal_date' => $date,
             'journal_type' => 'system',
             'source_type' => 'opening_stock_live',
-            'source_id' => $sourceId ?: abs(crc32($date.'|'.microtime(true))),
+            'source_id' => $sourceId ?: abs(crc32($date . '|' . microtime(true))),
             'source_event' => 'opening_stock',
-            'description' => 'Opening stock'.($note ? ' - '.$note : ''),
+            'description' => 'Opening stock' . ($note ? ' - ' . $note : ''),
         ], [
-            ['account_id'=>$inventory->id,'debit'=>$value,'narration'=>'Opening inventory'],
-            ['account_id'=>$equity->id,'credit'=>$value,'narration'=>'Opening stock equity'],
+            ['account_id' => $inventory->id, 'debit' => $value, 'narration' => 'Opening inventory'],
+            ['account_id' => $equity->id, 'credit' => $value, 'narration' => 'Opening stock equity'],
         ]);
     }
 

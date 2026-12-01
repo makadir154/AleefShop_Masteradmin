@@ -30,6 +30,11 @@ class StockTransfer extends StoreScopedModel
         'shipped_at',
         'received_at',
         'note',
+        'requested_by_name',
+        'shipped_by_name',
+        'received_by_name',
+        'received_by_guard',
+        'receipt_note',
     ];
 
     protected $casts = [

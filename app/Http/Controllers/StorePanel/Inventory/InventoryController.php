@@ -12,6 +12,7 @@ use App\Models\StorePanel\Warehouse;
 use App\Models\StorePanel\WarehouseStock;
 use App\StorePanel\Services\InventoryService;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 
@@ -21,21 +22,110 @@ class InventoryController extends Controller
     {
         $warehouseIds = $this->warehouseIds();
 
+        $search = trim((string) $request->get('q', ''));
+
         $stocks = WarehouseStock::query()
-            ->with(['warehouse:id,name,type', 'product:id,name,sku,barcode,min_stock', 'variant:id,name,sku,barcode'])
+            ->with(['warehouse:id,name,type', 'product:id,name,product_code,sku,barcode,min_stock', 'variant:id,name,sku,barcode'])
             ->whereIn('warehouse_id', $warehouseIds)
             ->when($request->warehouse_id, fn ($q) => $q->where('warehouse_id', $request->warehouse_id))
             ->when($request->product_id, fn ($q) => $q->where('product_id', $request->product_id))
+            ->when($search !== '', function ($query) use ($search) {
+                $like = '%' . $search . '%';
+                $query->where(function ($where) use ($like) {
+                    $where->whereHas('product', function ($product) use ($like) {
+                        $product->where(function ($fields) use ($like) {
+                            $fields->where('name', 'like', $like)->orWhere('product_code', 'like', $like)
+                                ->orWhere('sku', 'like', $like)->orWhere('barcode', 'like', $like);
+                        });
+                    })->orWhereHas('variant', function ($variant) use ($like) {
+                        $variant->where(function ($fields) use ($like) {
+                            $fields->where('name', 'like', $like)->orWhere('sku', 'like', $like)
+                                ->orWhere('barcode', 'like', $like);
+                        });
+                    });
+                });
+            })
             ->when($request->low_stock, fn ($q) => $q->whereColumn('qty', '<=', 'reorder_point'))
             ->latest('id')
-            ->paginate((int) $request->get('per_page', 20));
+            ->paginate(max(1, min(100, (int) $request->get('per_page', 20))))->withQueryString();
 
         if (!$request->expectsJson()) {
             $warehouses = Warehouse::query()->whereIn('id', $warehouseIds)->orderBy('name')->get(['id', 'name']);
-            return view('store-panel::inventory.stocks.index', compact('stocks', 'warehouses'));
+            $canViewLedger = app(\App\Http\Middleware\StorePanel\CheckPermission::class)->canViewCurrentActor(['stock_movements.view']);
+            return view('store-panel::inventory.stocks.index', compact('stocks', 'warehouses', 'canViewLedger'));
         }
 
         return response()->json(['ok' => true, 'data' => $stocks]);
+    }
+
+    public function stockLedger(Request $request, int $stock)
+    {
+        $dates = $request->validate([
+            'from_date' => ['nullable', 'date_format:Y-m-d'],
+            'to_date' => array_merge(['nullable', 'date_format:Y-m-d'], $request->filled('from_date') ? ['after_or_equal:from_date'] : []),
+        ]);
+        $from = $dates['from_date'] ?? null;
+        $to = $dates['to_date'] ?? null;
+
+        $data = DB::transaction(function () use ($stock, $from, $to) {
+            $row = WarehouseStock::query()
+                ->with(['warehouse:id,name', 'product:id,name,product_code,sku,barcode', 'variant:id,name,sku,barcode'])
+                ->whereIn('warehouse_id', $this->warehouseIds())
+                ->findOrFail($stock);
+
+            // Match the exact warehouse and variant (including the base product).
+            $history = StockMovement::query()
+                ->where('warehouse_id', $row->warehouse_id)
+                ->where('product_id', $row->product_id)
+                ->when($row->product_variant_id !== null,
+                    fn ($q) => $q->whereRaw('COALESCE(product_variant_id, variant_id) = ?', [$row->product_variant_id]),
+                    fn ($q) => $q->whereNull('product_variant_id')->whereNull('variant_id'));
+
+            // Older movement rows can have a zero/default signed_qty. Use direction
+            // and quantity as a fallback. All arithmetic retains six decimals.
+            $signed = "CASE WHEN signed_qty IS NULL OR signed_qty = 0 THEN CASE WHEN type = 'out' THEN -ABS(quantity) ELSE ABS(quantity) END ELSE signed_qty END";
+            $net = static fn ($query) => (float) (clone $query)->selectRaw("COALESCE(SUM($signed), 0) AS net_qty")->first()->net_qty;
+
+            // InventoryService can bootstrap legacy stock without creating a movement.
+            // Infer the unrecorded baseline so the ledger reconciles to warehouse qty.
+            $baseline = round((float) $row->qty - $net($history), 6);
+            $opening = round($baseline + ($from ? $net((clone $history)->where('date', '<', $from)) : 0), 6);
+            $period = (clone $history)
+                ->when($from, fn ($q) => $q->where('date', '>=', $from))
+                ->when($to, fn ($q) => $q->where('date', '<=', $to));
+
+            $totals = (clone $period)->selectRaw("COALESCE(SUM(CASE WHEN ($signed) > 0 THEN ($signed) ELSE 0 END), 0) AS total_in, COALESCE(SUM(CASE WHEN ($signed) < 0 THEN -($signed) ELSE 0 END), 0) AS total_out")->first();
+            $totalIn = (float) $totals->total_in;
+            $totalOut = (float) $totals->total_out;
+            $closing = round($opening + $totalIn - $totalOut, 6);
+
+            $movements = (clone $period)->orderBy('date')->orderBy('id')->paginate(50)->withQueryString();
+            $pageOpening = $opening;
+            if ($movements->currentPage() > 1 && ($first = $movements->first())) {
+                $firstDate = $first->date->toDateString();
+                $pageOpening = round($opening + $net((clone $period)->where(function ($q) use ($firstDate, $first) {
+                    $q->where('date', '<', $firstDate)->orWhere(function ($sameDay) use ($firstDate, $first) {
+                        $sameDay->where('date', $firstDate)->where('id', '<', $first->id);
+                    });
+                })), 6);
+            }
+
+            $balance = $pageOpening;
+            foreach ($movements as $movement) {
+                $delta = (float) $movement->signed_qty;
+                if ($delta == 0.0) {
+                    $delta = abs((float) $movement->quantity) * ($movement->type === 'out' ? -1 : 1);
+                }
+                $movement->ledger_in = max(0, $delta);
+                $movement->ledger_out = max(0, -$delta);
+                $balance = round($balance + $delta, 6);
+                $movement->ledger_balance = $balance;
+            }
+
+            return compact('row', 'baseline', 'opening', 'totalIn', 'totalOut', 'closing', 'movements', 'pageOpening', 'balance');
+        });
+
+        return view('store-panel::inventory.stocks.ledger', $data + compact('from', 'to'));
     }
 
     public function movements(Request $request)

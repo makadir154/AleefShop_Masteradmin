@@ -188,13 +188,19 @@
             let currentPerPage = 10;
 
             function loadList(page = 1) {
-                currentPage = page;
+                currentPage = Math.max(1, parseInt(page, 10) || 1);
                 if (req) req.abort();
 
                 $("#purchaseTbody").html(
                     `<tr><td colspan="9" class="px-4 py-8 text-center text-gray-500">Loading...</td></tr>`);
+                $("#paginationWrap").empty();
 
-                req = $.get("<?php echo e(route('store-panel.purchases.fetch')); ?>", {
+                const activeRequest = $.ajax({
+                    url: "<?php echo e(route('store-panel.purchases.fetch')); ?>",
+                    method: "GET",
+                    dataType: "json",
+                    cache: false,
+                    data: {
                         page: currentPage,
                         q: currentQ,
                         status: currentStatus,
@@ -202,15 +208,40 @@
                         from_date: currentFrom,
                         to_date: currentTo,
                         per_page: currentPerPage
-                    })
+                    }
+                });
+                req = activeRequest;
+
+                activeRequest
                     .done(res => {
-                        if (!res.ok) return toast("Failed to load purchases", "error");
+                        if (!res || res.ok !== true || typeof res.rows_html !== "string") {
+                            $("#purchaseTbody").html(
+                                `<tr><td colspan="9" class="px-4 py-8 text-center text-red-600">The server returned an invalid purchase-list response. Please refresh and try again.</td></tr>`);
+                            return toast("Invalid response while loading purchases", "error");
+                        }
+
                         $("#purchaseTbody").html(res.rows_html);
-                        $("#paginationWrap").html(res.pagination_html);
-                        $("#totalText").text(`${res.total} total`);
-                        $("#pageInfo").text(`Page ${res.current_page} of ${res.last_page} • ${res.per_page}/page`);
+                        $("#paginationWrap").html(res.pagination_html || "");
+                        $("#totalText").text(`${Number(res.total || 0)} total`);
+                        $("#pageInfo").text(`Page ${res.current_page || 1} of ${res.last_page || 1} • ${res.per_page || currentPerPage}/page`);
                     })
-                    .fail(() => toast("Failed to load purchases", "error"));
+                    .fail((xhr, textStatus) => {
+                        if (textStatus === "abort") return;
+
+                        const statusCode = xhr && xhr.status ? xhr.status : 0;
+                        const message = statusCode
+                            ? `Unable to load purchases (HTTP ${statusCode}). Please check the server error log.`
+                            : "Unable to connect while loading purchases. Check your connection and try again.";
+
+                        $("#purchaseTbody").html(
+                            `<tr><td colspan="9" class="px-4 py-8 text-center text-red-600">${message}</td></tr>`);
+                        $("#totalText").text("Unable to load purchases");
+                        $("#pageInfo").empty();
+                        toast(message, "error");
+                    })
+                    .always(() => {
+                        if (req === activeRequest) req = null;
+                    });
             }
 
             loadList(1);

@@ -59,8 +59,8 @@
                                     <th class="px-3 py-3 w-[11%]">Receive qty</th>
                                     <th class="px-3 py-3 w-[13%]">Batch no</th>
                                     <th class="px-3 py-3 w-[13%]">Lot no</th>
-                                    <th class="px-3 py-3 w-[13.5%]">Production date</th>
-                                    <th class="px-3 py-3 w-[13.5%]">Expiry date</th>
+                                    <th class="px-3 py-3 w-[13.5%]">Production date <span class="text-xs font-normal text-gray-500">(Optional)</span></th>
+                                    <th class="px-3 py-3 w-[13.5%]">Expiry date <span class="text-xs font-normal text-gray-500">(Optional)</span></th>
                                 </tr>
                             </thead>
                             <tbody>

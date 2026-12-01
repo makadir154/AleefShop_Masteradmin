@@ -17,7 +17,12 @@
 
                     </p>
                 </div>
-                <div class="flex gap-2">
+                <div class="flex flex-wrap gap-2">
+                    <a href="<?php echo e(route('store-panel.grn.print', $grn)); ?>" target="_blank" rel="noopener"
+                        class="h-10 px-4 inline-flex items-center gap-2 rounded-lg bg-[#107980] text-white font-bold hover:bg-[#0d696f]">
+                        <i data-lucide="printer" class="h-4 w-4"></i>
+                        Print GRN
+                    </a>
                     <a href="<?php echo e(route('store-panel.grn.expiry-products')); ?>" class="h-10 px-4 inline-flex items-center border border-rose-300 text-rose-700 font-semibold">Expiry Products</a>
                     <a href="<?php echo e(route('store-panel.grn.index')); ?>" class="h-10 px-4 inline-flex items-center border font-semibold">Back</a>
                 </div>

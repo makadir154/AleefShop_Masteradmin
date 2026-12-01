@@ -13,6 +13,7 @@ class StockTransferItem extends Model
         'product_variant_id',
         'unit_id',
         'qty',
+        'received_qty',
         'cost',
         'line_total',
         'note',
@@ -20,6 +21,7 @@ class StockTransferItem extends Model
 
     protected $casts = [
         'qty' => 'decimal:6',
+        'received_qty' => 'decimal:6',
         'cost' => 'decimal:6',
         'line_total' => 'decimal:6',
     ];

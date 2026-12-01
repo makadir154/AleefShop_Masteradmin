@@ -94,8 +94,6 @@ table th,table td{padding-top:4px!important;padding-bottom:4px!important}
                 <select id="statusSelect" class="title-select">
                     <option value="pending">Pending</option>
                     <option value="approved">Approved</option>
-                    <option value="shipped">Shipped</option>
-                    <option value="received">Received</option>
                 </select>
                 <span id="statusPill" class="title-pill">PENDING</span>
                 <a href="{{ route('store-panel.inventory.stock-transfers.index') }}" class="title-btn">List</a>
@@ -246,7 +244,7 @@ table th,table td{padding-top:4px!important;padding-bottom:4px!important}
     const updateUrl = initial.id ? "{{ $isEdit ? route('store-panel.inventory.stock-transfers.update', $stockTransfer) : '' }}" : "";
     const searchUrl = "{{ route('store-panel.inventory.stock-transfers.products.search') }}";
     const listUrl = "{{ route('store-panel.inventory.stock-transfers.index') }}";
-    const printBase = "{{ url('inventory/stock-transfers') }}";
+    const printBase = @json(route('store-panel.inventory.stock-transfers.print', ['stockTransfer' => 'TRANSFER_ID']));
 
     const money = n => Number(n || 0).toFixed(2);
     const qtyFmt = n => Number(n || 0).toFixed(3);
@@ -511,7 +509,7 @@ table th,table td{padding-top:4px!important;padding-bottom:4px!important}
         } catch(xhr){ toast(xhr?.responseJSON?.message || "Save failed", "error"); }
     }
     $("#btnSave").on("click", saveTransfer);
-    $("#btnPrint").on("click", function(){ if(!transferId) return toast("Save first", "error"); window.open(printBase + "/" + transferId + "/print", "_blank"); });
+    $("#btnPrint").on("click", function(){ if(!transferId) return toast("Save first", "error"); window.open(printBase.replace("TRANSFER_ID", String(transferId)), "_blank"); });
     $(document).on("keydown", function(e){ if(e.key === "F2"){e.preventDefault(); $("#quickProduct").focus().select();} if(e.key === "F4"){e.preventDefault(); saveTransfer();} });
 
     // init

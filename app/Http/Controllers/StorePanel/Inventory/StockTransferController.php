@@ -147,7 +147,11 @@ class StockTransferController extends Controller
 
         try {
             $transfer = DB::transaction(function () use ($stockTransfer, $data, $storeId) {
-                $transfer = $this->saveTransfer($stockTransfer, $data, $storeId, false);
+                $locked = StockTransfer::query()->lockForUpdate()->findOrFail($stockTransfer->id);
+                if (!$this->isEditable($locked)) {
+                    throw new InvalidArgumentException('Shipped/received transfer cannot be edited.');
+                }
+                $transfer = $this->saveTransfer($locked, $data, $storeId, false);
                 $this->applyRequestedStatus($transfer, (string) ($data['status'] ?? $transfer->status));
 
                 return $transfer->refresh()->load(['items.product.unit', 'fromWarehouse', 'toWarehouse', 'toStore']);
@@ -193,38 +197,70 @@ class StockTransferController extends Controller
         return $this->ok($request, 'Transfer shipped and stock reduced from source warehouse.', $stockTransfer);
     }
 
+    public function receivingIndex(Request $request)
+    {
+        $q = trim((string) $request->query('q', ''));
+        $status = $request->query('status', 'shipped');
+        $base = StockTransfer::query()->where('store_id', $this->currentStoreId())->whereIn('status', ['shipped', 'received']);
+        $counts = ['shipped' => (clone $base)->where('status', 'shipped')->count(), 'received' => (clone $base)->where('status', 'received')->count()];
+        $items = $base->with(['fromWarehouse', 'toWarehouse', 'toStore'])->withCount('items')
+            ->withSum('items as received_qty_sum', 'received_qty')
+            ->when(in_array($status, ['shipped', 'received'], true), fn ($query) => $query->where('status', $status))
+            ->when($q !== '', fn ($query) => $query->where('transfer_no', 'like', '%'.$q.'%'))
+            ->orderByDesc('id')->paginate(20)->withQueryString();
+        return view('store-panel::inventory.stock_transfers.receiving_index', compact('items', 'counts', 'status', 'q'));
+    }
+
+    public function receivingShow(StockTransfer $stockTransfer)
+    {
+        $this->ensureOwnTransfer($stockTransfer);
+        abort_unless(in_array($stockTransfer->status, ['shipped', 'received'], true), 422, 'Only shipped transfers can be reviewed for receipt.');
+        $stockTransfer->load(['fromWarehouse', 'toWarehouse', 'toStore', 'items.product.unit', 'items.unit', 'items.variant']);
+        return view('store-panel::inventory.stock_transfers.receiving_show', compact('stockTransfer'));
+    }
+
     public function receive(Request $request, StockTransfer $stockTransfer)
     {
         $this->ensureOwnTransfer($stockTransfer);
-
+        $data = $request->validate([
+            'quantities' => ['required', 'array', 'min:1'],
+            'quantities.*' => ['required', 'numeric', 'min:0', 'regex:/^\d+(?:\.\d{1,6})?$/'],
+            'receipt_note' => ['nullable', 'string', 'max:2000'],
+            'verified' => ['accepted'],
+        ]);
         try {
-            $stockTransfer = InventoryService::receiveTransfer($stockTransfer, storeConfigHelper::actorId());
+            InventoryService::receiveTransfer($stockTransfer, storeConfigHelper::actorId(), $data['quantities'], $data['receipt_note'] ?? null);
         } catch (InvalidArgumentException $e) {
             return $this->fail($request, $e->getMessage());
         }
-
-        return $this->ok($request, 'Transfer received and stock added to destination.', $stockTransfer);
+        if ($request->expectsJson()) {
+            return response()->json(['ok' => true, 'message' => 'Verified receipt saved.']);
+        }
+        return redirect()->route('store-panel.inventory.stock-receives.show', $stockTransfer)->with('success', 'Verified receipt saved. Destination stock updated.');
     }
 
     public function destroy(Request $request, StockTransfer $stockTransfer)
     {
         $this->ensureOwnTransfer($stockTransfer);
-
-        if (!$this->isEditable($stockTransfer)) {
-            return $this->fail($request, 'Shipped/received transfer cannot be deleted.');
-        }
-
-        $stockTransfer->delete();
-
-        return $this->ok($request, 'Transfer deleted.');
+        $deleted = DB::transaction(function () use ($stockTransfer) {
+            $locked = StockTransfer::query()->lockForUpdate()->findOrFail($stockTransfer->id);
+            if (!$this->isEditable($locked)) return false;
+            $locked->items()->delete();
+            $locked->delete();
+            return true;
+        });
+        return $deleted ? $this->ok($request, 'Transfer deleted.') : $this->fail($request, 'Shipped/received transfer cannot be deleted.');
     }
 
-    public function print(StockTransfer $stockTransfer)
+    public function print(Request $request, StockTransfer $stockTransfer)
     {
         $this->ensureOwnTransfer($stockTransfer);
+        $slip = $request->query('slip', 'transfer');
+        abort_unless(in_array($slip, ['transfer', 'shipment', 'receipt'], true), 404);
+        abort_if($slip === 'shipment' && !in_array($stockTransfer->status, ['shipped', 'received'], true), 422, 'Transfer has not shipped.');
+        abort_if($slip === 'receipt' && $stockTransfer->status !== 'received', 422, 'Transfer has not been received.');
         $stockTransfer->load(['fromWarehouse', 'toWarehouse', 'toStore', 'items.product.unit', 'items.unit', 'items.variant:id,name,sku,barcode']);
-
-        return view('store-panel::inventory.stock_transfers.print', compact('stockTransfer'));
+        return view('store-panel::inventory.stock_transfers.print', compact('stockTransfer', 'slip'));
     }
 
     public function searchProducts(Request $request)
@@ -432,7 +468,7 @@ class StockTransferController extends Controller
                 $query->where('vendor_id', storeConfigHelper::vendorId())->where('id', $storeId);
             })],
             'transfer_date' => ['required', 'date'],
-            'status' => ['nullable', Rule::in(['pending', 'approved', 'shipped', 'received'])],
+            'status' => ['nullable', Rule::in(['pending', 'approved'])],
             'note' => ['nullable', 'string'],
             'items' => ['required', 'array', 'min:1'],
             'items.*.product_id' => ['required', 'integer', Rule::exists('items', 'id')->where(fn ($query) => $query->where('store_id', $storeId))],
@@ -508,6 +544,7 @@ class StockTransferController extends Controller
         if ($isNew) {
             $payload['transfer_no'] = $this->nextNo($storeId);
             $payload['requested_by'] = storeConfigHelper::actorId();
+            $payload['requested_by_name'] = (storeConfigHelper::actor()?->name ?: trim((string) storeConfigHelper::actor()?->f_name . ' ' . (string) storeConfigHelper::actor()?->l_name)) ?: (storeConfigHelper::actorId() ? 'Actor #' . storeConfigHelper::actorId() : null);
             $payload['requested_at'] = now();
             $transfer = StockTransfer::create($payload);
         } else {
@@ -527,14 +564,7 @@ class StockTransferController extends Controller
             return;
         }
 
-        if ($status === 'shipped') {
-            InventoryService::shipTransfer($transfer, storeConfigHelper::actorId());
-            return;
-        }
 
-        if ($status === 'received') {
-            InventoryService::receiveTransfer($transfer, storeConfigHelper::actorId());
-        }
     }
 
     private function nextNo(int $storeId): string

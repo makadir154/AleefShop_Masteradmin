@@ -41,7 +41,10 @@
                                 <tr>
                                     <td class="px-4 py-3">
                                         <div class="font-bold">{{ $it->product->name ?? '-' }}</div>
-                                        <div class="text-xs text-gray-500 font-mono">{{ $it->product->sku ?? '' }}</div>
+                                        @if ($it->variant?->name)
+                                            <div class="text-xs text-gray-500">{{ $it->variant->name }}</div>
+                                        @endif
+                                        <div class="text-xs text-gray-500 font-mono">{{ $it->variant?->sku ?: ($it->product->sku ?? '') }}</div>
                                     </td>
                                     <td class="px-4 py-3">{{ $it->unit->short_name ?? ($it->unit->name ?? 'Default') }}</td>
                                     <td

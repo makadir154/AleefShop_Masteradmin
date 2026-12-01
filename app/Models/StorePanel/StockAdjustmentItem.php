@@ -7,7 +7,7 @@ use Illuminate\Database\Eloquent\Model;
 class StockAdjustmentItem extends Model
 {
     protected $fillable = [
-        'stock_adjustment_id','product_id','product_unit_id',
+        'stock_adjustment_id','product_id','product_variant_id','product_unit_id',
         'direction','qty','qty_base','amount','line_total',
     ];
 
@@ -26,6 +26,11 @@ class StockAdjustmentItem extends Model
     public function product()
     {
         return $this->belongsTo(Product::class);
+    }
+
+    public function variant()
+    {
+        return $this->belongsTo(ProductVariant::class, 'product_variant_id');
     }
 
     public function unit()
