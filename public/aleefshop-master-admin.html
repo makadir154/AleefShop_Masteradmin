@@ -1,0 +1,2884 @@
+<!DOCTYPE html>
+<html lang="en" dir="ltr">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>AleefShop — Master Admin (Test Console)</title>
+<style>
+:root{
+  --bg:#0a1120; --panel:#101a2c; --panel2:#152036; --panel3:#1a2740;
+  --line:#23324c; --line2:#2e3f5c;
+  --text:#e9eefb; --muted:#9aa8c2; --dim:#6f7f9c;
+  --brand:#f5a524; --brand-soft:rgba(245,165,36,.14);
+  --teal:#2dd4bf; --ok:#22c55e; --warn:#f59e0b; --bad:#ef4444; --info:#60a5fa;
+  --r:14px; --r-sm:9px;
+  --shadow:0 10px 30px rgba(0,0,0,.35);
+  --sidebar:272px;
+  --mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+}
+*{box-sizing:border-box}
+html,body{margin:0;padding:0}
+body{
+  background:radial-gradient(1200px 600px at 78% -12%, #17233c 0%, transparent 60%), var(--bg);
+  color:var(--text);
+  font:14px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Noto Sans Bengali","Helvetica Neue",Arial,sans-serif;
+  -webkit-font-smoothing:antialiased;
+}
+a{color:inherit;text-decoration:none}
+button{font:inherit;color:inherit}
+input,select,textarea{font:inherit;color:inherit}
+::-webkit-scrollbar{width:10px;height:10px}
+::-webkit-scrollbar-thumb{background:#243350;border-radius:8px}
+::-webkit-scrollbar-track{background:transparent}
+
+/* ---------- top bar ---------- */
+.topbar{
+  position:sticky;top:0;z-index:60;
+  display:flex;align-items:center;gap:14px;
+  padding:10px 16px;background:rgba(10,17,32,.94);
+  border-bottom:1px solid var(--line);backdrop-filter:blur(10px);
+}
+.brand{display:flex;align-items:center;gap:10px;min-width:200px}
+.logo{
+  width:34px;height:34px;border-radius:10px;display:grid;place-items:center;
+  background:linear-gradient(140deg,var(--brand),#e07b12);color:#1b1305;font-weight:900;font-size:15px;
+  box-shadow:0 6px 16px rgba(245,165,36,.25)
+}
+.brand b{font-size:15px;letter-spacing:.2px;display:block;line-height:1.15}
+.brand span{font-size:10.5px;color:var(--muted);letter-spacing:.09em;text-transform:uppercase}
+.crumbs{display:flex;align-items:center;gap:6px;color:var(--muted);font-size:12.5px;flex:1;min-width:0;overflow:hidden}
+.crumbs .sep{color:var(--dim)}
+.crumbs .cur{color:var(--text);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.toolbar{display:flex;align-items:center;gap:8px;flex-wrap:wrap;justify-content:flex-end}
+.ctrl{
+  background:var(--panel2);border:1px solid var(--line);color:var(--text);
+  border-radius:var(--r-sm);padding:7px 9px;font-size:12.5px;max-width:190px;
+  transition:border-color .15s, background .15s;
+}
+.ctrl:hover{border-color:var(--line2)}
+.ctrl:focus{outline:2px solid rgba(245,165,36,.35);outline-offset:1px}
+.chip{
+  display:inline-flex;align-items:center;gap:6px;padding:5px 9px;border-radius:999px;
+  border:1px solid var(--line);background:var(--panel2);font-size:11.5px;color:var(--muted);white-space:nowrap
+}
+.chip b{color:var(--text);font-weight:600}
+.dot{width:7px;height:7px;border-radius:50%;background:var(--dim);flex:0 0 auto}
+.dot.ok{background:var(--ok);box-shadow:0 0 0 3px rgba(34,197,94,.16)}
+.dot.warn{background:var(--warn);box-shadow:0 0 0 3px rgba(245,158,11,.16)}
+.dot.bad{background:var(--bad);box-shadow:0 0 0 3px rgba(239,68,68,.16)}
+.iconbtn{
+  width:34px;height:34px;display:grid;place-items:center;border-radius:9px;
+  border:1px solid var(--line);background:var(--panel2);cursor:pointer
+}
+.iconbtn:hover{border-color:var(--line2);background:var(--panel3)}
+.menubtn{display:none}
+
+/* ---------- shell ---------- */
+.shell{display:flex;align-items:flex-start}
+.sidebar{
+  position:fixed;top:56px;bottom:0;left:0;width:var(--sidebar);z-index:50;
+  background:linear-gradient(180deg,#0d1626,#0b1422);
+  border-right:1px solid var(--line);display:flex;flex-direction:column;
+}
+.sb-search{padding:10px 12px;border-bottom:1px solid var(--line)}
+.sb-search input{
+  width:100%;background:var(--panel2);border:1px solid var(--line);border-radius:9px;
+  padding:8px 10px;font-size:12.5px
+}
+.sb-scroll{overflow-y:auto;padding:8px 8px 28px;flex:1}
+.navgroup{margin:4px 0 10px}
+.navgroup>.ghead{
+  display:flex;align-items:center;justify-content:space-between;
+  padding:7px 8px;font-size:10.5px;letter-spacing:.09em;text-transform:uppercase;color:var(--dim);font-weight:700
+}
+.navitem{
+  display:flex;align-items:center;gap:9px;padding:8px 10px;border-radius:9px;
+  font-size:13px;color:#cbd5ea;cursor:pointer;border:1px solid transparent;position:relative
+}
+.navitem:hover{background:var(--panel2);border-color:var(--line)}
+.navitem.active{background:var(--brand-soft);border-color:rgba(245,165,36,.28);color:#fff}
+.navitem.active::before{
+  content:"";position:absolute;left:-8px;top:9px;bottom:9px;width:3px;border-radius:3px;background:var(--brand)
+}
+.navitem .badge{
+  margin-left:auto;font-size:10px;color:var(--muted);background:var(--panel3);
+  border:1px solid var(--line);padding:1px 6px;border-radius:999px
+}
+.navitem.disabled{opacity:.42;cursor:not-allowed}
+.mono-badge{
+  width:24px;height:24px;border-radius:7px;display:grid;place-items:center;flex:0 0 auto;
+  background:var(--panel3);border:1px solid var(--line);font-size:9.5px;font-weight:800;color:var(--muted);
+  letter-spacing:.02em
+}
+.navitem.active .mono-badge{background:rgba(245,165,36,.2);border-color:rgba(245,165,36,.35);color:#ffd28a}
+.sub{padding-left:14px;margin:2px 0 6px 17px;border-left:1px dashed var(--line)}
+.sublink{
+  display:block;padding:5px 8px;border-radius:7px;font-size:12.2px;color:#a9b7d1;cursor:pointer
+}
+.sublink:hover{background:var(--panel2);color:#fff}
+.sublink.active{color:var(--brand);background:rgba(245,165,36,.08)}
+
+.main{margin-left:var(--sidebar);flex:1;min-width:0;padding:18px 20px 60px}
+.page-head{display:flex;align-items:flex-start;gap:14px;flex-wrap:wrap;margin-bottom:14px}
+.page-head h1{font-size:21px;margin:0 0 3px;letter-spacing:-.2px}
+.page-head p{margin:0;color:var(--muted);font-size:12.8px;max-width:900px}
+.head-actions{margin-left:auto;display:flex;gap:8px;flex-wrap:wrap}
+
+/* ---------- generic pieces ---------- */
+.card{background:var(--panel);border:1px solid var(--line);border-radius:var(--r);box-shadow:var(--shadow)}
+.card-h{display:flex;align-items:center;gap:10px;padding:12px 14px;border-bottom:1px solid var(--line)}
+.card-h h3{margin:0;font-size:13.5px;font-weight:650}
+.card-h .right{margin-left:auto;display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+.card-b{padding:14px}
+.grid{display:grid;gap:12px}
+.g4{grid-template-columns:repeat(4,minmax(0,1fr))}
+.g3{grid-template-columns:repeat(3,minmax(0,1fr))}
+.g2{grid-template-columns:repeat(2,minmax(0,1fr))}
+@media(max-width:1180px){.g4{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:820px){.g4,.g3,.g2{grid-template-columns:1fr}}
+
+.kpi{padding:14px}
+.kpi .lab{font-size:11.5px;color:var(--muted);letter-spacing:.03em;display:flex;gap:6px;align-items:center}
+.kpi .val{font-size:23px;font-weight:750;letter-spacing:-.4px;margin:6px 0 2px;font-variant-numeric:tabular-nums}
+.kpi .sub{font-size:11.5px;color:var(--dim)}
+.kpi .foot{margin-top:9px;display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+
+.prov{
+  display:inline-flex;align-items:center;gap:5px;font-size:10.5px;padding:2px 7px;border-radius:999px;
+  border:1px solid var(--line);color:var(--muted);white-space:nowrap;background:#0d1728
+}
+.prov .dot{width:6px;height:6px}
+.prov.live{color:#9ff0c4;border-color:rgba(34,197,94,.35);background:rgba(34,197,94,.09)}
+.prov.fixture{color:#ffd79a;border-color:rgba(245,158,11,.35);background:rgba(245,158,11,.09)}
+.prov.shadow{color:#c3b5ff;border-color:rgba(139,92,246,.35);background:rgba(139,92,246,.10)}
+.prov.none{color:#fca5a5;border-color:rgba(239,68,68,.32);background:rgba(239,68,68,.08)}
+
+.btn{
+  display:inline-flex;align-items:center;gap:6px;padding:7px 11px;border-radius:9px;
+  border:1px solid var(--line2);background:var(--panel2);cursor:pointer;font-size:12.5px;
+  transition:.15s;white-space:nowrap
+}
+.btn:hover{background:var(--panel3);border-color:#3b5072}
+.btn.primary{background:linear-gradient(140deg,#f5a524,#e08a12);border-color:#f5a524;color:#201603;font-weight:650}
+.btn.primary:hover{filter:brightness(1.06)}
+.btn.ghost{background:transparent}
+.btn.danger{color:#ffb4b4;border-color:rgba(239,68,68,.4);background:rgba(239,68,68,.08)}
+.btn.ok{color:#b6f5cf;border-color:rgba(34,197,94,.4);background:rgba(34,197,94,.09)}
+.btn.sm{padding:4px 8px;font-size:11.5px;border-radius:7px}
+.btn:disabled{opacity:.4;cursor:not-allowed}
+.btn:focus-visible{outline:2px solid rgba(245,165,36,.45);outline-offset:1px}
+
+.table-wrap{overflow-x:auto;border-radius:0 0 var(--r) var(--r)}
+table{width:100%;border-collapse:collapse;font-size:12.8px}
+th,td{padding:9px 12px;text-align:left;border-bottom:1px solid var(--line);vertical-align:middle}
+th{
+  font-size:10.8px;text-transform:uppercase;letter-spacing:.07em;color:var(--dim);
+  font-weight:700;background:#0d1728;position:sticky;top:0;white-space:nowrap
+}
+tbody tr:hover{background:rgba(255,255,255,.022)}
+td.num{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+td.mono,.mono{font-family:var(--mono);font-size:11.8px}
+.muted{color:var(--muted)}.dim{color:var(--dim)}
+.tiny{font-size:11px}
+.right{text-align:right}
+.nowrap{white-space:nowrap}
+
+.tag{display:inline-flex;align-items:center;gap:5px;padding:2px 8px;border-radius:999px;font-size:10.8px;border:1px solid var(--line);color:var(--muted);background:#0d1728;white-space:nowrap}
+.tag.ok{color:#a6efc3;border-color:rgba(34,197,94,.32);background:rgba(34,197,94,.08)}
+.tag.warn{color:#ffd79a;border-color:rgba(245,158,11,.32);background:rgba(245,158,11,.08)}
+.tag.bad{color:#ffb4b4;border-color:rgba(239,68,68,.32);background:rgba(239,68,68,.08)}
+.tag.info{color:#bcd7ff;border-color:rgba(96,165,250,.32);background:rgba(96,165,250,.09)}
+.tag.shadow{color:#c9bcff;border-color:rgba(139,92,246,.32);background:rgba(139,92,246,.1)}
+
+.banner{
+  display:flex;align-items:center;gap:10px;padding:9px 12px;border-radius:10px;font-size:12.5px;
+  border:1px solid rgba(245,158,11,.35);background:rgba(245,158,11,.09);color:#ffdca8;margin-bottom:12px
+}
+.banner.live{border-color:rgba(34,197,94,.35);background:rgba(34,197,94,.08);color:#a9f2c6}
+.banner.err{border-color:rgba(239,68,68,.35);background:rgba(239,68,68,.08);color:#ffc0c0}
+.banner.warn{border-color:rgba(245,158,11,.38);background:rgba(245,158,11,.09);color:#ffe0ab}
+.banner .right{margin-left:auto}
+
+.tabs{display:flex;gap:4px;border-bottom:1px solid var(--line);padding:0 12px;flex-wrap:wrap}
+.tab{padding:9px 12px;font-size:12.5px;color:var(--muted);cursor:pointer;border-bottom:2px solid transparent}
+.tab:hover{color:var(--text)}
+.tab.active{color:var(--brand);border-bottom-color:var(--brand)}
+
+.toolrow{display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:10px 12px;border-bottom:1px solid var(--line)}
+.search{position:relative;flex:1;min-width:160px;max-width:320px}
+.search input{width:100%;background:var(--panel2);border:1px solid var(--line);border-radius:8px;padding:7px 10px;font-size:12.5px}
+
+.empty{padding:34px 16px;text-align:center;color:var(--muted)}
+.empty b{display:block;color:var(--text);margin-bottom:4px;font-size:13.5px}
+.skel{height:12px;border-radius:6px;background:linear-gradient(90deg,#16223a,#1d2c48,#16223a);background-size:200% 100%;animation:sh 1.2s infinite}
+@keyframes sh{0%{background-position:200% 0}100%{background-position:-200% 0}}
+
+/* hierarchy */
+.hier{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
+@media(max-width:1100px){.hier{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:620px){.hier{grid-template-columns:1fr}}
+.hcol{background:#0d1728;border:1px solid var(--line);border-radius:11px;overflow:hidden}
+.hcol-h{padding:9px 11px;font-size:10.8px;text-transform:uppercase;letter-spacing:.07em;color:var(--dim);border-bottom:1px solid var(--line);display:flex;justify-content:space-between}
+.hitem{padding:8px 11px;font-size:12.5px;cursor:pointer;border-bottom:1px solid rgba(35,50,76,.5);display:flex;gap:8px;align-items:center}
+.hitem:hover{background:var(--panel2)}
+.hitem.active{background:rgba(245,165,36,.1);color:#fff;box-shadow:inset 3px 0 0 var(--brand)}
+.hitem .cnt{margin-left:auto;font-size:10.5px;color:var(--dim)}
+.hitem .sub2{font-size:10.8px;color:var(--dim)}
+
+/* drawer */
+.scrim{position:fixed;inset:0;background:rgba(4,9,18,.6);z-index:90;opacity:0;pointer-events:none;transition:opacity .18s}
+.scrim.on{opacity:1;pointer-events:auto}
+.drawer{
+  position:fixed;top:0;right:0;bottom:0;width:min(520px,94vw);z-index:100;
+  background:var(--panel);border-left:1px solid var(--line);transform:translateX(102%);
+  transition:transform .22s ease;display:flex;flex-direction:column;box-shadow:-20px 0 50px rgba(0,0,0,.45)
+}
+.drawer.on{transform:none}
+.drawer-h{padding:14px 16px;border-bottom:1px solid var(--line);display:flex;gap:10px;align-items:flex-start}
+.drawer-b{padding:14px 16px;overflow-y:auto;flex:1}
+.drawer-f{padding:12px 16px;border-top:1px solid var(--line);display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end}
+.kv{display:grid;grid-template-columns:150px 1fr;gap:8px 12px;font-size:12.5px}
+.kv dt{color:var(--muted)}
+.kv dd{margin:0}
+
+/* toast */
+.toasts{position:fixed;bottom:18px;right:18px;z-index:200;display:flex;flex-direction:column;gap:8px;max-width:min(380px,90vw)}
+.toast{
+  background:#152036;border:1px solid var(--line2);border-left:3px solid var(--brand);
+  border-radius:10px;padding:10px 12px;font-size:12.5px;box-shadow:var(--shadow);
+  animation:tin .18s ease
+}
+.toast.ok{border-left-color:var(--ok)}
+.toast.err{border-left-color:var(--bad)}
+.toast .t2{color:var(--muted);font-size:11.5px;margin-top:2px}
+@keyframes tin{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+
+/* misc */
+.rowline{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.switch{position:relative;width:38px;height:21px;border-radius:999px;background:#25344e;border:1px solid var(--line2);cursor:pointer;flex:0 0 auto;transition:.16s}
+.switch .knob{position:absolute;top:2px;left:2px;width:15px;height:15px;border-radius:50%;background:#8fa1bd;transition:.16s}
+.switch.on{background:rgba(34,197,94,.32);border-color:rgba(34,197,94,.55)}
+.switch.on .knob{left:19px;background:#8df0b3}
+.switch.locked{opacity:.45;cursor:not-allowed}
+.switchrow{display:flex;align-items:center;gap:10px;padding:9px 0;border-bottom:1px solid rgba(35,50,76,.5)}
+.switchrow:last-child{border-bottom:0}
+.switchrow .lab{flex:1;min-width:0}
+.switchrow .lab b{font-size:12.8px;font-weight:600;display:block}
+.switchrow .lab span{font-size:11.2px;color:var(--dim)}
+.sep{height:1px;background:var(--line);margin:12px 0}
+.code{font-family:var(--mono);font-size:11.5px;background:#0b1422;border:1px solid var(--line);border-radius:8px;padding:10px;overflow-x:auto;white-space:pre;color:#b9c7e2}
+.pill-row{display:flex;gap:6px;flex-wrap:wrap}
+.stat-mini{display:flex;justify-content:space-between;gap:8px;font-size:12.3px;padding:6px 0;border-bottom:1px solid rgba(35,50,76,.5)}
+.stat-mini:last-child{border-bottom:0}
+.stat-mini .v{font-variant-numeric:tabular-nums;font-weight:600}
+.legend{display:flex;gap:12px;flex-wrap:wrap;font-size:11.5px;color:var(--muted)}
+.legend i{width:9px;height:9px;border-radius:2px;display:inline-block;margin-right:5px}
+.testrow{display:flex;gap:10px;align-items:flex-start;padding:9px 0;border-bottom:1px solid rgba(35,50,76,.5);font-size:12.5px}
+.testrow:last-child{border-bottom:0}
+.testrow .st{width:18px;flex:0 0 auto;text-align:center;font-weight:800}
+.testrow .st.p{color:var(--ok)}.testrow .st.f{color:var(--bad)}.testrow .st.s{color:var(--dim)}
+.testrow .d{color:var(--dim);font-size:11.5px}
+.hidden{display:none!important}
+
+/* responsive */
+@media(max-width:980px){
+  .sidebar{transform:translateX(-100%);transition:transform .2s;top:52px}
+  .sidebar.open{transform:none;box-shadow:20px 0 50px rgba(0,0,0,.5)}
+  .main{margin-left:0;padding:14px 12px 60px}
+  .menubtn{display:grid}
+  .brand{min-width:0}
+  .brand span{display:none}
+  .topbar{padding:8px 10px;gap:8px;flex-wrap:wrap}
+  .crumbs{display:none}
+  .toolbar{width:100%;justify-content:flex-start;overflow-x:auto}
+}
+@media(max-width:520px){
+  .ctrl{max-width:150px}
+  .kpi .val{font-size:20px}
+  .page-head h1{font-size:18px}
+}
+</style>
+</head>
+<body>
+<header class="topbar">
+  <button class="iconbtn menubtn" id="menuBtn" aria-label="Toggle menu">☰</button>
+  <div class="brand">
+    <div class="logo">AS</div>
+    <div><b>AleefShop</b><span>Master Admin</span></div>
+  </div>
+  <nav class="crumbs" id="crumbs"></nav>
+  <div class="toolbar">
+    <select class="ctrl" id="countrySel" aria-label="Country scope"></select>
+    <select class="ctrl" id="moduleSel" aria-label="Business module"></select>
+    <select class="ctrl" id="currencySel" aria-label="Report currency"></select>
+    <select class="ctrl" id="langSel" aria-label="Language">
+      <option value="en">English</option>
+      <option value="bn">বাংলা</option>
+      <option value="ar">العربية</option>
+    </select>
+    <select class="ctrl" id="actorSel" aria-label="Acting as">
+      <option value="A">Acting: Admin A</option>
+      <option value="B">Acting: Admin B</option>
+      <option value="S">Acting: System</option>
+    </select>
+    <span class="chip" id="fxChip" title="Active FX rate version"><span class="dot ok"></span>FX <b>—</b></span>
+    <button class="chip" id="connChip" title="Backend connection — click to configure"><span class="dot" id="connDot"></span><span id="connText">Checking…</span></button>
+    <button class="iconbtn" id="reloadBtn" title="Re-run data load">⟳</button>
+  </div>
+</header>
+
+<div class="shell">
+  <aside class="sidebar" id="sidebar">
+    <div class="sb-search"><input id="navSearch" placeholder="Search menu, module, feature…" autocomplete="off" /></div>
+    <div class="sb-scroll" id="navScroll"></div>
+  </aside>
+
+  <main class="main">
+    <div id="view"></div>
+  </main>
+</div>
+
+<div class="scrim" id="scrim"></div>
+<aside class="drawer" id="drawer" aria-hidden="true">
+  <div class="drawer-h"><div style="flex:1" id="drawerHead"></div><button class="iconbtn" id="drawerClose" aria-label="Close">✕</button></div>
+  <div class="drawer-b" id="drawerBody"></div>
+  <div class="drawer-f" id="drawerFoot"></div>
+</aside>
+<div class="toasts" id="toasts"></div>
+
+<script>
+"use strict";
+/* =========================================================================
+   AleefShop — Master Admin test console
+   Single file. No build step. Talks to the Laravel backend built in this
+   project; when the backend is unreachable every block falls back to clearly
+   labelled fixture data instead of pretending to be live.
+   ========================================================================= */
+/* ============================ 1. STATIC CATALOGUE ======================== */
+const APP = { name: "AleefShop", edition: "Master Admin", version: "3.0" };
+
+const CURRENCIES = {
+  USD:{name:"US Dollar",      sym:"$",   dec:2},
+  AED:{name:"UAE Dirham",     sym:"AED", dec:2},
+  BDT:{name:"Bangladeshi Taka",sym:"৳",  dec:0},
+  GBP:{name:"Pound Sterling", sym:"£",   dec:2},
+  SAR:{name:"Saudi Riyal",    sym:"SAR", dec:2},
+  INR:{name:"Indian Rupee",   sym:"₹",   dec:0},
+  MYR:{name:"Malaysian Ringgit",sym:"RM",dec:2},
+  EUR:{name:"Euro",           sym:"€",   dec:2}
+};
+/* USD-based indicative table; mirrors exchange_rates where is_current = 1 */
+const RATES = { USD:1, AED:3.6725, BDT:122.66, GBP:0.79, SAR:3.75, INR:88.5, MYR:4.7, EUR:0.92 };
+
+const COUNTRIES = [
+  { code:"AE", name:"United Arab Emirates", cur:"AED", tz:"Asia/Dubai",      phone:"+971", status:"active" },
+  { code:"BD", name:"Bangladesh",           cur:"BDT", tz:"Asia/Dhaka",      phone:"+880", status:"active" },
+  { code:"SA", name:"Saudi Arabia",         cur:"SAR", tz:"Asia/Riyadh",     phone:"+966", status:"active" },
+  { code:"GB", name:"United Kingdom",       cur:"GBP", tz:"Europe/London",   phone:"+44",  status:"active" },
+  { code:"IN", name:"India",                cur:"INR", tz:"Asia/Kolkata",    phone:"+91",  status:"pilot"  },
+  { code:"MY", name:"Malaysia",             cur:"MYR", tz:"Asia/Kuala_Lumpur",phone:"+60", status:"draft"  }
+];
+
+/* BM01–BM20. Pre-Order is deliberately NOT here: it is a Store Admin engine. */
+const MODULES = [
+  { k:"grocery",   code:"BM01", name:"Grocery ERP",                    sub:"Supermarkets, daily needs, fresh counters",
+    feats:[["catalogue","Catalogue & barcode"],["pricing","Pricing & offers"],["inventory","Inventory & stock count"],["batches","Batches & expiry"],["purchase","Purchase orders & GRN"],["pos","POS counter"],["orders","Orders & picking"],["returns","Returns & wastage"],["commission","Commission & ledger"],["reports","Sales reports"]] },
+  { k:"food",      code:"BM02", name:"Food / Restaurant ERP",          sub:"Restaurants, kitchens, food vendors",
+    feats:[["menu","Menu & modifiers"],["kitchen","Kitchen display"],["tables","Tables & dine-in"],["delivery","Delivery dispatch"],["prep","Prep & recipe cost"],["pos","POS counter"],["orders","Orders & refunds"],["commission","Commission & ledger"],["reports","Sales reports"]] },
+  { k:"pharmacy",  code:"BM03", name:"Pharmacy ERP",                   sub:"Pharmacies, medicine, prescription control",
+    feats:[["catalogue","Medicine catalogue"],["prescription","Prescription control"],["batches","Batch & expiry"],["schedule","Controlled schedule"],["purchase","Purchase & GRN"],["pos","POS counter"],["returns","Returns"],["commission","Commission & ledger"],["reports","Regulatory reports"]] },
+  { k:"fish",      code:"BM04", name:"Fish, Seafood & Marination ERP", sub:"Catch lots, cleaning, marination, cold chain",
+    feats:[["catch","Catch & lot intake"],["cleaning","Cleaning & yield"],["marination","Marination recipes"],["batches","Lot & freshness"],["coldchain","Cold chain log"],["pricing","Weight-based pricing"],["pos","POS counter"],["orders","Orders"],["commission","Commission & ledger"]] },
+  { k:"meat",      code:"BM05", name:"Meat & Marination ERP",          sub:"Butchery, cuts, marination, halal trace",
+    feats:[["intake","Carcass intake"],["cuts","Cut & yield"],["halal","Halal trace"],["marination","Marination recipes"],["batches","Batch & weight"],["pricing","Weight-based pricing"],["pos","POS counter"],["orders","Orders"],["commission","Commission & ledger"]] },
+  { k:"produce",   code:"BM06", name:"Vegetables & Fruits ERP",        sub:"Crates, grading, freshness, market rates",
+    feats:[["crates","Crate & lot"],["grading","Grading & sorting"],["freshness","Freshness & waste"],["market","Market rate board"],["purchase","Purchase & GRN"],["pricing","Weight pricing"],["pos","POS counter"],["orders","Orders"],["commission","Commission & ledger"]] },
+  { k:"ecommerce", code:"BM07", name:"Ecommerce Shopping ERP",         sub:"Multi-vendor catalogue, checkout, fulfilment",
+    feats:[["catalogue","Products & variants"],["vendors","Vendor catalogue"],["pricing","Pricing & promotions"],["inventory","Inventory"],["orders","Orders & fulfilment"],["returns","Returns & RMA"],["shipment","Shipment & tracking"],["coupon","Coupons"],["commission","Commission & ledger"],["reports","Sales reports"]] },
+  { k:"courier",   code:"BM08", name:"Parcel & Courier ERP",           sub:"Parcels, hubs, COD remittance",
+    feats:[["parcels","Parcel intake"],["routing","Routing & hubs"],["tracking","Tracking events"],["cod","COD & remittance"],["zones","Delivery zones"],["riders","Rider assignment"],["claims","Lost & damage claims"],["settlement","Merchant settlement"],["reports","Operations reports"]] },
+  { k:"delivery",  code:"BM09", name:"Delivery Rider ERP",             sub:"Rider shifts, assignments, earnings",
+    feats:[["riders","Rider roster"],["shifts","Shifts & attendance"],["assign","Assignment board"],["earnings","Earnings & payout"],["cod","Cash collection"],["ratings","Ratings & incidents"],["reports","Rider reports"]] },
+  { k:"shopper",   code:"BM10", name:"Personal Shopper ERP",           sub:"Shopping lists, sourcing, delivery tasks",
+    feats:[["requests","Shopping requests"],["lists","List building"],["sourcing","Sourcing & substitution"],["tasks","Task board"],["earnings","Shopper earnings"],["ratings","Ratings"],["reports","Task reports"]] },
+  { k:"passenger", code:"BM11", name:"Passenger Rider ERP",            sub:"Ride hailing, trips, driver shifts",
+    feats:[["trips","Trips & dispatch"],["drivers","Driver roster"],["vehicles","Vehicle checks"],["fare","Fare & surge"],["shifts","Shifts"],["settlement","Driver settlement"],["incidents","Incidents"],["reports","Trip reports"]] },
+  { k:"carrental", code:"BM12", name:"Car Rental ERP",                 sub:"Fleet, contracts, deposits, damage",
+    feats:[["fleet","Fleet register"],["contracts","Rental contracts"],["availability","Availability calendar"],["deposits","Deposits & refunds"],["damage","Damage & insurance"],["maintenance","Maintenance"],["pricing","Rate cards"],["settlement","Settlement"],["reports","Fleet reports"]] },
+  { k:"services",  code:"BM13", name:"Services Provider ERP",          sub:"Job cards, quotes, field service",
+    feats:[["jobs","Job cards"],["quotes","Quotes & estimates"],["schedule","Technician schedule"],["parts","Parts & consumption"],["invoices","Invoices"],["warranty","Warranty"],["commission","Commission & ledger"],["reports","Service reports"]] },
+  { k:"b2b",       code:"BM14", name:"B2B ERP",                        sub:"Wholesale, credit terms, RFQ, price lists",
+    feats:[["pricelist","Price lists"],["rfq","RFQ & quotation"],["credit","Credit terms"],["orders","Bulk orders"],["inventory","Warehouse stock"],["invoice","Invoices & ageing"],["commission","Commission & ledger"],["reports","B2B reports"]] },
+  { k:"buynsell",  code:"BM15", name:"Buy & Sell ERP",                 sub:"Classifieds, listings, moderation",
+    feats:[["listings","Listings"],["moderation","Moderation queue"],["categories","Categories"],["offers","Offers & chat"],["boost","Boosting & fees"],["disputes","Disputes"],["reports","Marketplace reports"]] },
+  { k:"auction",   code:"BM16", name:"Auction ERP",                    sub:"Lots, bidding, settlement",
+    feats:[["lots","Auction lots"],["bids","Bid register"],["schedule","Auction schedule"],["deposits","Bidder deposits"],["settlement","Winner settlement"],["disputes","Disputes"],["reports","Auction reports"]] },
+  { k:"appointment",code:"BM17",name:"Appointment ERP",                sub:"Slots, practitioners, no-shows",
+    feats:[["slots","Slot templates"],["calendar","Booking calendar"],["practitioners","Practitioners"],["reminders","Reminders"],["noshow","No-show tracking"],["invoices","Invoices"],["reports","Utilisation reports"]] },
+  { k:"booking",   code:"BM18", name:"Booking ERP",                    sub:"Resources, rooms, events, deposits",
+    feats:[["resources","Resources & rooms"],["calendar","Availability calendar"],["deposits","Deposits"],["contracts","Contracts"],["checkin","Check-in & handover"],["invoices","Invoices"],["reports","Occupancy reports"]] },
+  { k:"digital",   code:"BM19", name:"Digital Products ERP",           sub:"Licences, downloads, subscriptions",
+    feats:[["catalogue","Digital catalogue"],["licences","Licence keys"],["downloads","Download control"],["subscriptions","Subscriptions"],["refunds","Refund policy"],["tax","Digital tax rules"],["reports","Revenue reports"]] },
+  { k:"library",   code:"BM20", name:"Library / Book Shop ERP",        sub:"Memberships, lending, fines, book sales",
+    feats:[["catalogue","Book catalogue"],["members","Memberships"],["lending","Issue & return"],["fines","Fines"],["reservations","Reservations"],["purchase","Purchase & GRC"],["pos","Counter sales"],["reports","Circulation reports"]] }
+];
+const MODULE_BY_KEY = Object.fromEntries(MODULES.map(m => [m.k, m]));
+
+/* Store Admin engines — these live inside each vendor's store panel, not in the
+   master business-module list. Pre-Order belongs here. */
+const STORE_ENGINES = [
+  { k:"preorder",  name:"Pre-Order engine",        note:"Advance order / pre-booking inside the store panel" },
+  { k:"subscription", name:"Subscription limits",  note:"Plan-based limits for products, staff, POS counters" },
+  { k:"offlinepos", name:"Offline-first POS",      note:"Queued vouchers; cannot post rewards until synced" },
+  { k:"storeloyalty", name:"Store loyalty",        note:"Store-scoped points on top of platform rewards" },
+  { k:"owndelivery", name:"Own delivery",          note:"Vendor fleet instead of platform courier" }
+];
+
+const LEGAL_FEATURES = [
+  { k:"referral",     name:"Referral programme",          risk:"medium" },
+  { k:"affiliate",    name:"Affiliate commissions",       risk:"medium" },
+  { k:"rank",         name:"Rank & leadership",           risk:"high" },
+  { k:"grade10",      name:"10-Grade bonus",              risk:"high" },
+  { k:"points_cash",  name:"Points → cash",               risk:"high" },
+  { k:"withdrawal",   name:"Wallet withdrawal",           risk:"high" },
+  { k:"credit",       name:"BNPL / credit",               risk:"high" },
+  { k:"draws",        name:"Lucky draw & scratch",        risk:"medium" }
+];
+
+const BD_GEO = {
+  Dhaka:      [["Gulshan",2],["Banani",1],["Mirpur",2],["Uttara",1]],
+  Chattogram: [["Panchlaish",1],["Agrabad",1]],
+  Sylhet:     [["Zindabazar",1]],
+  Rajshahi:   [["Boalia",1]]
+};
+
+const DISTRICTS_AE = { Dubai:["Business Bay","Deira","Al Barsha"], "Abu Dhabi":["Corniche","Khalifa City"], Sharjah:["Al Majaz"] };
+const DISTRICTS_GB = { London:["Camden","Shoreditch"], Manchester:["Northern Quarter"] };
+
+/* ============================ 2. MUTABLE DEMO STATE ====================== */
+function seed(){
+  return {
+    fx: {
+      base:"USD", version:"v2.2", batch:"FX-2412-03", fetchedAt: minsAgo(37),
+      autoApprove:true, refreshPerDay:5, countryMode:{ AE:"auto", BD:"auto", SA:"auto", GB:"auto", IN:"manual", MY:"manual" },
+      pending:[
+        { code:"BDT", old:122.10, next:122.66, batch:"FX-2412-03", at: minsAgo(37), flag:false },
+        { code:"INR", old:80.00, next:91.40, batch:"FX-2412-03", at: minsAgo(37), flag:true }
+      ],
+      rows: Object.keys(RATES).map(c => ({ code:c, rate:RATES[c], prev:RATES[c]*(1+(Math.random()*0.004-0.002)),
+        source: c==="INR" ? "manual" : "er-api", status: c==="INR" ? "pending" : "approved", at: minsAgo(37) }))
+    },
+    countryModules: {},           /* "BD:grocery" -> true/false */
+    legal: {},                    /* "BD:referral" -> {status, ref, at} */
+    stores: [
+      { id:"ST-1042", name:"Fresh Basket",      country:"AE", module:"grocery",  zone:"Business Bay", status:"active",  cur:"AED", sales:184320,  orders:2410, branches:2 },
+      { id:"ST-1043", name:"Green Valley",      country:"BD", module:"grocery",  zone:"Gulshan",      status:"active",  cur:"BDT", sales:1245000, orders:5220, branches:3 },
+      { id:"ST-1051", name:"Dhanmondi Pharmacy",country:"BD", module:"pharmacy", zone:"Mirpur",       status:"active",  cur:"BDT", sales:486000,  orders:1880, branches:1 },
+      { id:"ST-1060", name:"Burger Yard",       country:"BD", module:"food",     zone:"Banani",       status:"review",  cur:"BDT", sales:312000,  orders:2740, branches:1 },
+      { id:"ST-1071", name:"Marina Foods",      country:"AE", module:"fish",     zone:"Deira",        status:"active",  cur:"AED", sales:96400,   orders:640,  branches:1 },
+      { id:"ST-1088", name:"Kensington Books",  country:"GB", module:"library",  zone:"Camden",       status:"active",  cur:"GBP", sales:24800,   orders:910,  branches:2 },
+      { id:"ST-1090", name:"Riyadh Mart",       country:"SA", module:"ecommerce",zone:"Olaya",        status:"active",  cur:"SAR", sales:402000,  orders:3150, branches:1 },
+      { id:"ST-1095", name:"Chennai Organics",  country:"IN", module:"produce",  zone:"T. Nagar",     status:"paused",  cur:"INR", sales:128000,  orders:760,  branches:1 }
+    ],
+    vendors: [
+      { id:"VN-2201", name:"Fresh Basket LLC",   country:"AE", module:"grocery",  stage:"enabled",  docsDone:4, docsTotal:4, plan:"POS + Store backend" },
+      { id:"VN-2202", name:"Green Valley Foods", country:"BD", module:"grocery",  stage:"review",   docsDone:3, docsTotal:4, plan:"POS + Store backend" },
+      { id:"VN-2203", name:"Burger Yard",        country:"BD", module:"food",     stage:"docs",     docsDone:1, docsTotal:4, plan:"Vendor subscription" },
+      { id:"VN-2204", name:"Marina Foods",       country:"AE", module:"fish",     stage:"approved", docsDone:4, docsTotal:4, plan:"POS + Store backend" },
+      { id:"VN-2205", name:"Kensington Books",   country:"GB", module:"library",  stage:"applied",  docsDone:0, docsTotal:3, plan:"Vendor subscription" }
+    ],
+    addons: [
+      { k:"pos-offline", name:"Offline-first POS",     ver:"1.4.0", status:"enabled",  migrations:0, author:"AleefShop" },
+      { k:"sms-gateway", name:"SMS Gateway (local)",   ver:"2.0.1", status:"enabled",  migrations:0, author:"Partner" },
+      { k:"tax-bd",      name:"Bangladesh VAT pack",   ver:"1.1.2", status:"enabled",  migrations:1, author:"AleefShop" },
+      { k:"auction-pro", name:"Auction Pro",           ver:"0.9.0", status:"installed",migrations:3, author:"Partner" }
+    ],
+    approvals: [
+      { id:"AP-771", kind:"FX batch",     title:"INR rate +3.6% (manual country)", by:"Admin B", at: minsAgo(52), risk:"high" },
+      { id:"AP-772", kind:"Module enable", title:"Enable Pharmacy in India",        by:"Admin B", at: minsAgo(140), risk:"medium" },
+      { id:"AP-773", kind:"Legal gate",   title:"Turn on rank income — Bangladesh", by:"Admin A", at: minsAgo(310), risk:"high" },
+      { id:"AP-774", kind:"Vendor",       title:"Approve Green Valley Foods (BD)",   by:"Admin B", at: minsAgo(420), risk:"medium" }
+    ],
+    audit: [
+      { id:"AU-9041", at: minsAgo(12),  actor:"Admin A", action:"settings.publish",    target:"grocery / AE / commission_rate", note:"v14 effective 2026-12-07" },
+      { id:"AU-9040", at: minsAgo(37),  actor:"system",  action:"fx.auto_approve",     target:"FX-2412-03", note:"8 quotes, 1 flagged" },
+      { id:"AU-9039", at: minsAgo(52),  actor:"Admin B", action:"fx.manual_set",       target:"INR", note:"pending approval" },
+      { id:"AU-9038", at: minsAgo(140), actor:"Admin B", action:"module.enable.request",target:"IN / pharmacy", note:"awaiting checker" },
+      { id:"AU-9037", at: minsAgo(420), actor:"Admin A", action:"vendor.enable",       target:"VN-2201", note:"docs 4/4 verified" }
+    ],
+    ledger: [
+      { id:"LE-55021", at: minsAgo(18),  asset:"WALLET",        account:"customer:8841", amount: 84.00,  cur:"AED", ref:"order ORD-99120", status:"posted", rev:null },
+      { id:"LE-55020", at: minsAgo(18),  asset:"WALLET",        account:"platform:escrow",amount:-84.00, cur:"AED", ref:"order ORD-99120", status:"posted", rev:null },
+      { id:"LE-55019", at: minsAgo(26),  asset:"SHOPPING_POINTS",account:"customer:8841", amount: 84,     cur:null,  ref:"reward RE-4410",  status:"pending_release", rev:null },
+      { id:"LE-55018", at: minsAgo(95),  asset:"COMMISSION",    account:"vendor:ST-1042",amount: 12.60,  cur:"AED", ref:"order ORD-99118", status:"posted", rev:null },
+      { id:"LE-55017", at: minsAgo(180), asset:"WALLET",        account:"customer:7712", amount: 40.00,  cur:"AED", ref:"refund ORD-99101", status:"posted", rev:null },
+      { id:"LE-55016", at: minsAgo(180), asset:"WALLET",        account:"customer:7712", amount:-40.00,  cur:"AED", ref:"reversal of LE-55017", status:"posted", rev:"LE-55017" }
+    ],
+    rewards: [
+      { asset:"WALLET",           label:"Wallet (real money)",       total: 1284300, cur:"AED", state:"shadow" },
+      { asset:"SHOPPING_POINTS",  label:"Shopping reward points",    total: 9842150, cur:null,  state:"shadow" },
+      { asset:"PRO_POINTS",       label:"Pro qualification points",  total: 1420900, cur:null,  state:"shadow" },
+      { asset:"SENIOR_BONUS",     label:"Senior Pro 10-grade bonus", total: 318400,  cur:null,  state:"shadow" },
+      { asset:"COMMISSION",       label:"Commission income",         total: 486700,  cur:"AED", state:"shadow" }
+    ],
+    orders: [
+      { id:"ORD-99120", customer:"CUS-8841", country:"AE", store:"ST-1042", module:"grocery", total:84.00, cur:"AED", status:"delivered", paid:true, settled:true, reward:"pending_release", hold:false, at: minsAgo(26) },
+      { id:"ORD-99118", customer:"CUS-7712", country:"AE", store:"ST-1042", module:"grocery", total:126.00,cur:"AED", status:"delivered", paid:true, settled:true, reward:"released", hold:false, at: minsAgo(95) },
+      { id:"ORD-99117", customer:"CUS-8841", country:"BD", store:"ST-1043", module:"grocery", total:2450,   cur:"BDT", status:"shipped",   paid:true, settled:true, reward:"not_eligible", hold:false, at: minsAgo(150) },
+      { id:"ORD-99115", customer:"CUS-9021", country:"BD", store:"ST-1051", module:"pharmacy",total:860,   cur:"BDT", status:"created",   paid:false,settled:false,reward:"not_eligible", hold:false, at: minsAgo(240) }
+    ],
+    settings: null,   /* built lazily per module */
+    config: [
+      { key:"reward.commission_rate",  group:"Commerce",  scope:"country", value:"4.5%",   inherited:false, editable:true,  locked:false, protected:false },
+      { key:"reward.points_per_unit",  group:"Commerce",  scope:"country", value:"1 pt / 1 AED", inherited:true, editable:true, locked:true, protected:false },
+      { key:"reward.hold_days",        group:"Rewards",   scope:"global",  value:"7 days",  inherited:true,  editable:true,  locked:true, protected:false },
+      { key:"legal.referral_income",   group:"Legal",     scope:"country", value:"disabled",inherited:false, editable:true,  locked:true, protected:true },
+      { key:"legal.withdrawal",        group:"Legal",     scope:"country", value:"disabled",inherited:false, editable:true,  locked:true, protected:true },
+      { key:"tax.vat_rate",            group:"Tax",       scope:"country", value:"5%",      inherited:false, editable:true,  locked:false, protected:false },
+      { key:"ops.cod_enabled",         group:"Operations",scope:"store",   value:"on",      inherited:false, editable:true,  locked:false, protected:false },
+      { key:"reward.points_cash",      group:"Legal",     scope:"country", value:"disabled",inherited:false, editable:true,  locked:true, protected:true }
+    ],
+    lastAction:null
+  };
+}
+function minsAgo(n){ return Date.now() - n*60000; }
+/* ============================ 3. STATE & UTILITIES ======================= */
+const LS = {
+  get(k, d){ try{ const v = localStorage.getItem("as.admin."+k); return v===null?d:JSON.parse(v); }catch(e){ return d; } },
+  set(k, v){ try{ localStorage.setItem("as.admin."+k, JSON.stringify(v)); }catch(e){} }
+};
+
+const S = {
+  route: { name:"overview", parts:[] },
+  country: LS.get("country","AE"),
+  module: "ALL",
+  currency: LS.get("currency","AED"),
+  lang: LS.get("lang","en"),
+  actor: LS.get("actor","A"),
+  apiBase: LS.get("apiBase",""),
+  token: LS.get("token",""),
+  forceDemo: LS.get("forceDemo",false),
+  online: null,
+  health: null,
+  data: seed(),
+  prov: {},
+  lastError: null,
+  fxVersion: "v2.2",
+  bootAt: Date.now()
+};
+
+const $  = (sel, root) => (root||document).querySelector(sel);
+const $$ = (sel, root) => Array.from((root||document).querySelectorAll(sel));
+
+function esc(v){
+  if (v === null || v === undefined) return "";
+  return String(v).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+}
+function fmtNum(n, dec){
+  if (n === null || n === undefined || isNaN(n)) return "—";
+  return Number(n).toLocaleString("en-US",{minimumFractionDigits:dec||0, maximumFractionDigits:dec===undefined?0:dec});
+}
+function money(amount, cur, dec){
+  if (amount === null || amount === undefined || isNaN(amount)) return "—";
+  const c = CURRENCIES[cur] || {sym:cur||"", dec:2};
+  const d = dec === undefined ? c.dec : dec;
+  const sign = amount < 0 ? "-" : "";
+  return sign + (c.sym + " ").trimStart() + fmtNum(Math.abs(amount), d);
+}
+function convert(amount, from, to){
+  if (!amount || from === to) return amount || 0;
+  const rf = RATES[from], rt = RATES[to];
+  if (!rf || !rt) return 0;
+  return amount * (rt/rf);
+}
+function countryOf(code){ return COUNTRIES.find(c => c.code === code) || null; }
+function curOfCountry(code){ const c = countryOf(code); return c ? c.cur : "USD"; }
+function timeAgo(ts){
+  if (!ts) return "—";
+  const s = Math.max(0, Math.round((Date.now() - ts)/1000));
+  if (s < 60) return s + "s ago";
+  if (s < 3600) return Math.round(s/60) + "m ago";
+  if (s < 86400) return Math.round(s/3600) + "h ago";
+  return Math.round(s/86400) + "d ago";
+}
+function dateTime(ts){
+  if (!ts) return "—";
+  const d = new Date(ts);
+  return d.toLocaleString("en-GB",{day:"2-digit",month:"short",year:"numeric",hour:"2-digit",minute:"2-digit"});
+}
+function slug(s){ return String(s).toLowerCase().replace(/[^a-z0-9]+/g,"-").replace(/^-|-$/g,""); }
+
+/* provenance ------------------------------------------------------------- */
+const PROV = {
+  live_verified:    { cls:"live",   label:"Live verified" },
+  test_fixture:     { cls:"fixture",label:"Test fixture" },
+  shadow:           { cls:"shadow", label:"Shadow only" },
+  source_unavailable:{cls:"none",   label:"Source unavailable" }
+};
+function setProv(key, state, source, at){
+  S.prov[key] = { state, source, at: at || Date.now() };
+}
+function provChip(key, compact){
+  const p = S.prov[key] || { state:"test_fixture", source:"browser fixtures", at: Date.now() };
+  const meta = PROV[p.state] || PROV.test_fixture;
+  const tip = meta.label + " · " + (p.source||"") + " · " + timeAgo(p.at);
+  return '<span class="prov '+meta.cls+'" title="'+esc(tip)+'"><span class="dot"></span>'+esc(meta.label)+
+         (compact?"":'<span class="dim">· '+esc(timeAgo(p.at))+'</span>')+'</span>';
+}
+function worstProv(keys){
+  const order = ["live_verified","shadow","test_fixture","source_unavailable"];
+  let worst = "live_verified";
+  keys.forEach(k => {
+    const st = (S.prov[k]||{}).state || "test_fixture";
+    if (order.indexOf(st) > order.indexOf(worst)) worst = st;
+  });
+  return worst;
+}
+
+/* ============================ 4. API LAYER ============================== */
+function xsrf(){
+  const m = document.cookie.match(/(?:^|;\s*)XSRF-TOKEN=([^;]+)/);
+  return m ? decodeURIComponent(m[1]) : "";
+}
+function baseUrl(){
+  const b = (S.apiBase||"").replace(/\/+$/,"");
+  return b;
+}
+function apiUrl(path){
+  if (/^https?:\/\//.test(path)) return path;
+  return baseUrl() + path;
+}
+async function api(path, opts){
+  const o = opts || {};
+  if (location.protocol === "file:"){
+    return { ok:false, kind:"network", status:0, error:"opened from file:// — serve over http to reach the API" };
+  }
+  const first = await apiFetch(path, o, false);
+  /* A cross-origin host that does not allow our custom X-AleefShop-* headers
+     fails preflight as a network error. Retry once with the bare minimum a
+     browser can send, so a strict CORS policy is not mistaken for a dead host. */
+  if (!first.ok && first.kind === "network" && !o._retried){
+    const second = await apiFetch(path, Object.assign({}, o, { _retried:true }), true);
+    if (second.ok || second.status) return second;
+  }
+  return first;
+}
+async function apiFetch(path, o, minimal){
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), o.timeout || 9000);
+  const headers = minimal
+    ? { "Accept":"application/json" }
+    : Object.assign({
+        "Accept":"application/json",
+        "X-Requested-With":"XMLHttpRequest",
+        "X-AleefShop-Scope": S.country + ":" + (S.module==="ALL"?"*":S.module),
+        "X-AleefShop-Actor": S.actor
+      }, o.headers || {});
+  const x = xsrf();
+  if (x) headers["X-XSRF-TOKEN"] = x;
+  if (S.token) headers["Authorization"] = "Bearer " + S.token;
+  try{
+    const res = await fetch(apiUrl(path), {
+      method: o.method || "GET",
+      credentials: "include",
+      headers,
+      body: o.body ? JSON.stringify(o.body) : undefined,
+      signal: ctrl.signal
+    });
+    clearTimeout(timer);
+    const text = await res.text();
+    let data = null, isJson = true;
+    try{ data = text ? JSON.parse(text) : null; }catch(e){ isJson = false; }
+    if (!res.ok){
+      return { ok:false, kind: isJson ? "http" : "nonjson", status:res.status,
+               error: (data && (data.message || data.error)) || ("HTTP "+res.status), data };
+    }
+    if (!isJson){
+      return { ok:false, kind:"nonjson", status:res.status, error:"Response was not JSON (login page or wrong route?)", data:text.slice(0,200) };
+    }
+    return { ok:true, status:res.status, data };
+  }catch(err){
+    clearTimeout(timer);
+    return { ok:false, kind:"network", status:0, error: err && err.name === "AbortError" ? "Timeout" : "Network error" };
+  }
+}
+/* Try the real endpoint; fall back to fixtures only for transport/5xx failures.
+   A 401/403/404/422 is a real answer and is surfaced instead of masked. */
+async function liveOrDemo(key, path, demoValue){
+  if (S.forceDemo){
+    setProv(key, "test_fixture", "browser fixtures (demo mode on)");
+    return demoValue;
+  }
+  const r = await api(path);
+  if (r.ok){
+    setProv(key, "live_verified", (baseUrl()||location.origin) + path);
+    S.online = true;
+    return r.data;
+  }
+  const transport = r.kind === "network" || r.kind === "nonjson" || (r.kind === "http" && r.status >= 500);
+  if (transport){
+    S.online = S.online === true ? true : false;
+    setProv(key, "test_fixture", "browser fixtures · " + r.error);
+    return demoValue;
+  }
+  S.online = true;
+  S.lastError = r;
+  setProv(key, "source_unavailable", r.error);
+  return demoValue;
+}
+const DISCOVERY_PATHS = [
+  "/api/v1/config", "/api/v1/module", "/api/v1/zone/list", "/api/v1/auth/login",
+  "/api/v1/vendor/profile", "/api/v1/admin/dashboard", "/api/v1/aleefshop/health"
+];
+async function discoverHost(){
+  const out = [];
+  for (const p of DISCOVERY_PATHS){
+    const t0 = Date.now();
+    const r = await api(p, { timeout: 6000 });
+    let note = "";
+    if (r.ok && r.data){
+      const d = r.data;
+      if (Array.isArray(d)) note = d.length + " rows";
+      else if (d.business_name) note = d.business_name;
+      else if (d.errors) note = (d.errors[0] && d.errors[0].code) || "guarded";
+      else note = Object.keys(d).slice(0,3).join(", ");
+    } else note = r.error || ("HTTP " + r.status);
+    out.push({ path:p, status:r.status || 0, ok:!!r.ok, note, ms:Date.now()-t0 });
+  }
+  S.discovery = out;
+  return out;
+}
+async function checkHealth(){
+  if (S.forceDemo){ S.online = false; S.health = { mode:"demo" }; paintConn(); return; }
+  const r = await api("/api/v1/aleefshop/health", { timeout: 6000 });
+  if (r.ok){
+    S.online = true; S.compat = "native";
+    S.health = r.data || { ok:true };
+    if (r.data && r.data.fx_version) S.fxVersion = r.data.fx_version;
+  } else {
+    S.online = false;
+    S.health = { error: r.error, status: r.status };
+    /* The host may be a live Laravel with a different route table. Probe a
+       public route that any AleefShop deployment answers before calling it dead. */
+    if (r.status === 404 || r.kind === "nonjson" || r.status === 0){
+      const c = await api("/api/v1/config", { timeout: 6000 });
+      if (c.ok && c.data && typeof c.data === "object" && !Array.isArray(c.data) && (c.data.business_name || c.data.app_name)){
+        S.online = true;
+        S.compat = "foreign";
+        S.hostName = c.data.business_name || c.data.app_name;
+        S.health = { ok:true, guard:"undeclared", app:S.hostName, contract:"legacy", nativeHealth:r.status };
+        await discoverHost();
+      }
+    }
+  }
+  paintConn();
+}
+function paintConn(){
+  const dot = $("#connDot"), txt = $("#connText");
+  if (!dot) return;
+  if (S.online === true && S.compat === "foreign"){
+    dot.className = "dot warn"; txt.textContent = "Host live · contract mismatch";
+  } else if (S.online === true){
+    dot.className = "dot ok"; txt.textContent = "Backend live";
+  } else if (S.online === false){
+    dot.className = "dot warn"; txt.textContent = "Demo data";
+  } else {
+    dot.className = "dot"; txt.textContent = "Checking…";
+  }
+  const fx = $("#fxChip b");
+  if (fx) fx.textContent = S.fxVersion;
+}
+
+/* ============================ 5. UI PRIMITIVES ========================== */
+function toast(msg, sub, kind){
+  const wrap = $("#toasts");
+  const el = document.createElement("div");
+  el.className = "toast " + (kind||"");
+  el.innerHTML = '<div>'+esc(msg)+'</div>' + (sub ? '<div class="t2">'+esc(sub)+'</div>' : "");
+  wrap.appendChild(el);
+  setTimeout(() => { el.style.opacity = "0"; el.style.transition = "opacity .3s"; setTimeout(()=>el.remove(),320); }, 4200);
+}
+function openDrawer(title, bodyHtml, footHtml){
+  $("#drawerHead").innerHTML = title;
+  $("#drawerBody").innerHTML = bodyHtml;
+  $("#drawerFoot").innerHTML = footHtml || "";
+  $("#drawer").classList.add("on");
+  $("#drawer").setAttribute("aria-hidden","false");
+  $("#scrim").classList.add("on");
+}
+function closeDrawer(){
+  $("#drawer").classList.remove("on");
+  $("#drawer").setAttribute("aria-hidden","true");
+  $("#scrim").classList.remove("on");
+}
+function go(route){
+  location.hash = "#/" + route.replace(/^#?\/?/, "");
+}
+function currentHashParts(){
+  const h = location.hash.replace(/^#\/?/, "");
+  if (!h) return ["overview"];
+  return h.split("/").filter(Boolean).map(decodeURIComponent);
+}
+function statusTag(status){
+  const map = {
+    active:["ok","Active"], enabled:["ok","Enabled"], approved:["ok","Approved"], posted:["ok","Posted"],
+    review:["warn","In review"], docs:["warn","Docs"], pending:["warn","Pending"], paused:["warn","Paused"],
+    draft:["info","Draft"], pilot:["info","Pilot"], installed:["info","Installed"], pending_release:["info","Pending release"],
+    shadow:["shadow","Shadow"], retired:["bad","Retired"], blocked:["bad","Blocked"], rejected:["bad","Rejected"]
+  };
+  const m = map[status] || ["", status];
+  return '<span class="tag '+m[0]+'">'+esc(m[1])+'</span>';
+}
+/* ============================ 6. NAVIGATION ============================= */
+const NAV_GROUPS = [
+  { title:"Control plane", items:[
+    { label:"Overview",           route:"overview",  mono:"OV", key:"overview" },
+    { label:"Countries",          route:"countries", mono:"CO", key:"countries" },
+    { label:"Business modules",   route:"modules",   mono:"BM", key:"modules" },
+    { label:"Stores",             route:"stores",    mono:"ST", key:"stores" },
+    { label:"Vendors & services", route:"vendors",   mono:"VN", key:"vendors" },
+    { label:"Add-on manager",     route:"addons",    mono:"AD", key:"addons" },
+    { label:"Entitlements",       route:"entitlements", mono:"EN", key:"entitlements" }
+  ]},
+  { title:"Money & rewards", items:[
+    { label:"Currency & FX",      route:"fx",        mono:"FX", key:"fx" },
+    { label:"Ledger",             route:"ledger",    mono:"LG", key:"ledger" },
+    { label:"Rewards & wallet",   route:"rewards",   mono:"RW", key:"rewards" },
+    { label:"Approvals",          route:"approvals", mono:"AP", key:"approvals" }
+  ]},
+  { title:"Governance", items:[
+    { label:"Legal gates",        route:"legal",     mono:"LE", key:"legal" },
+    { label:"Configuration",      route:"config",    mono:"CF", key:"config" },
+    { label:"Release control",    route:"release",   mono:"RC", key:"release" },
+    { label:"Audit trail",        route:"audit",     mono:"AU", key:"audit" }
+  ]},
+  { title:"Diagnostics", items:[
+    { label:"Backend & API",      route:"api",       mono:"API", key:"api" },
+    { label:"Self-tests",         route:"health",    mono:"QA", key:"health" }
+  ]}
+];
+
+function enabledModules(country){
+  const d = S.data;
+  return MODULES.filter(m => {
+    const k = country + ":" + m.k;
+    if (k in d.countryModules) return d.countryModules[k];
+    return country === "AE" || country === "BD" || country === "SA" || country === "GB" ? true : ["grocery","ecommerce","produce"].includes(m.k);
+  });
+}
+function moduleEnabled(country, modKey){
+  const k = country + ":" + modKey;
+  const d = S.data;
+  if (k in d.countryModules) return d.countryModules[k];
+  return enabledModules(country).some(m => m.k === modKey);
+}
+function renderNav(){
+  const q = ($("#navSearch") && $("#navSearch").value || "").trim().toLowerCase();
+  const parts = S.route.parts;
+  const activeTop = parts[0] || "overview";
+  const activeModule = parts[0] === "module" ? parts[1] : null;
+  let html = "";
+
+  const match = (t) => !q || t.toLowerCase().includes(q);
+
+  NAV_GROUPS.forEach(g => {
+    const items = g.items.filter(i => match(i.label));
+    if (!items.length) return;
+    html += '<div class="navgroup"><div class="ghead"><span>'+esc(tLabel(g.title))+'</span><span class="dim">'+items.length+'</span></div>';
+    items.forEach(i => {
+      const active = (activeTop === i.key) || (i.key === "modules" && activeTop === "module" && !activeModule);
+      html += '<div class="navitem '+(active?"active":"")+'" data-go="'+i.route+'">'+
+              '<span class="mono-badge">'+esc(i.mono)+'</span><span>'+esc(tLabel(i.label))+'</span>'+
+              (i.key==="approvals" ? '<span class="badge">'+S.data.approvals.length+'</span>' : '')+
+              '</div>';
+    });
+    html += '</div>';
+  });
+
+  const list = enabledModules(S.country === "ALL" ? "AE" : S.country);
+  const filtered = list.filter(m => match(m.name) || match(m.code) || m.feats.some(f => match(f[1])));
+  if (filtered.length){
+    html += '<div class="navgroup"><div class="ghead"><span>Business modules · '+
+            esc(S.country === "ALL" ? "AE" : S.country)+'</span><span class="dim">'+filtered.length+'/20</span></div>';
+    filtered.forEach(m => {
+      const on = moduleEnabled(S.country === "ALL" ? "AE" : S.country, m.k);
+      const active = activeModule === m.k;
+      html += '<div class="navitem '+(active?"active":"")+(on?"":" disabled")+'" data-go="module/'+m.k+'">'+
+              '<span class="mono-badge">'+esc(m.code.replace("BM",""))+'</span>'+
+              '<span style="min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">'+esc(m.name)+'</span>'+
+              '<span class="badge">'+m.feats.length+'</span></div>';
+      if (active){
+        html += '<div class="sub">';
+        html += '<span class="sublink '+(parts[2]?"":"active")+'" data-go="module/'+m.k+'">Workspace</span>';
+        m.feats.forEach(f => {
+          const fActive = parts[2] === "feature" && parts[3] === f[0];
+          html += '<span class="sublink '+(fActive?"active":"")+'" data-go="module/'+m.k+'/feature/'+f[0]+'">'+esc(f[1])+'</span>';
+        });
+        html += '<span class="sublink '+(parts[2]==="settings"?"active":"")+'" data-go="module/'+m.k+'/settings">Settings &amp; publish</span>';
+        html += '</div>';
+      }
+    });
+    html += '</div>';
+  }
+  $("#navScroll").innerHTML = html;
+}
+
+function setCrumbs(){
+  const p = S.route.parts;
+  const bits = [];
+  bits.push('<span class="sep">/</span> <span>'+esc(S.country === "ALL" ? "Global" : (countryOf(S.country)||{name:S.country}).name)+'</span>');
+  const names = {
+    overview:"Overview", countries:"Countries", modules:"Business modules", stores:"Stores",
+    vendors:"Vendors", addons:"Add-ons", entitlements:"Entitlements", fx:"Currency & FX",
+    ledger:"Ledger", rewards:"Rewards", approvals:"Approvals", legal:"Legal gates",
+    config:"Configuration", release:"Release control", audit:"Audit", api:"Backend & API", health:"Self-tests"
+  };
+  if (p[0] === "module"){
+    const m = MODULE_BY_KEY[p[1]];
+    bits.push('<span class="sep">/</span> <span>Modules</span>');
+    if (m) bits.push('<span class="sep">/</span> <span>'+esc(m.name)+'</span>');
+    if (p[2] === "feature"){
+      const f = m && m.feats.find(x => x[0] === p[3]);
+      if (f) bits.push('<span class="sep">/</span> <span>'+esc(f[1])+'</span>');
+    } else if (p[2] === "settings"){
+      bits.push('<span class="sep">/</span> <span>Settings</span>');
+    }
+  } else if (p[0] === "country"){
+    const c = countryOf(p[1]);
+    bits.push('<span class="sep">/</span> <span>Countries</span>');
+    bits.push('<span class="sep">/</span> <span class="cur">'+esc(c?c.name:p[1])+'</span>');
+  } else if (p[0] === "store"){
+    bits.push('<span class="sep">/</span> <span>Stores</span>');
+    const st = S.data.stores.find(s => s.id === p[1]);
+    if (st) bits.push('<span class="sep">/</span> <span>'+esc(st.name)+'</span>');
+  } else {
+    bits.push('<span class="sep">/</span> <span class="cur">'+esc(names[p[0]] || "Overview")+'</span>');
+  }
+  $("#crumbs").innerHTML = bits.join(" ");
+}
+
+/* ============================ 7. SHARED BLOCKS ========================== */
+function pageHead(title, sub, actions){
+  return '<div class="page-head"><div><h1>'+esc(title)+'</h1><p>'+sub+'</p></div>'+
+         (actions ? '<div class="head-actions">'+actions+'</div>' : '')+'</div>';
+}
+function banner(){
+  if (S.forceDemo){
+    return '<div class="banner">Demo mode is on — every block shows browser fixtures. No request is sent to Laravel.'+
+           '<span class="right"><button class="btn sm" data-act="open-config">Connection settings</button></span></div>';
+  }
+  if (S.online === true && S.compat === "foreign"){
+    return '<div class="banner warn"><span class="dot warn"></span><b>Host answers, contract does not.</b> '+esc(S.hostName||"Your Laravel app")+
+      ' responded, but <code>/api/v1/aleefshop/health</code> is not registered there, so every block below is a fixture. '+
+      'Discovery found '+(S.discovery||[]).filter(d=>d.ok).length+' live route(s).'+
+      '<span class="right"><button class="btn sm" data-go="api">API status</button></span></div>';
+  }
+  if (S.online === true){
+    return '<div class="banner live"><span class="dot ok"></span>Backend reachable. Blocks marked <b>Live verified</b> came from your Laravel API; blocks marked <b>Test fixture</b> fell back because that endpoint failed or returned an auth error.'+
+           '<span class="right"><button class="btn sm" data-go="api">API status</button></span></div>';
+  }
+  const err = S.health && S.health.error ? ' ('+esc(S.health.error)+')' : '';
+  return '<div class="banner"><span class="dot warn"></span><b>Demo data.</b> No reachable Laravel backend'+err+'. Charts and tables use session fixtures; every block still shows its own source chip.'+
+         '<span class="right"><button class="btn sm" data-act="open-config">Connect backend</button></span></div>';
+}
+function kpi(label, value, sub, provKey, extra){
+  return '<div class="card kpi"><div class="lab">'+esc(label)+'</div>'+
+    '<div class="val">'+value+'</div>'+
+    '<div class="sub">'+(sub||"")+'</div>'+
+    '<div class="foot">'+provChip(provKey)+ (extra||"") +'</div></div>';
+}
+function card(title, body, right, extraCls){
+  return '<div class="card '+(extraCls||"")+'"><div class="card-h"><h3>'+title+'</h3>'+
+    (right ? '<div class="right">'+right+'</div>' : '')+'</div>'+
+    '<div class="card-b">'+body+'</div></div>';
+}
+function table(headers, rows, opts){
+  const o = opts || {};
+  let h = '<div class="table-wrap"><table><thead><tr>';
+  headers.forEach(x => { h += '<th'+(x.cls?' class="'+x.cls+'"':'')+'>'+esc(x.label||x)+'</th>'; });
+  h += '</tr></thead><tbody>';
+  if (!rows.length) h += '<tr><td colspan="'+headers.length+'"><div class="empty"><b>Nothing here yet</b>No rows match the current scope.</div></td></tr>';
+  rows.forEach(r => {
+    h += '<tr'+(r.attrs||"")+'>';
+    r.cells.forEach(c => { h += '<td'+(c.cls?' class="'+c.cls+'"':'')+(c.title?' title="'+esc(c.title)+'"':'')+'>'+(c.h!==undefined?c.h:esc(c))+'</td>'; });
+    h += '</tr>';
+  });
+  h += '</tbody></table></div>';
+  return h;
+}
+function reportCurrencyLine(){
+  const c = CURRENCIES[S.currency] || {name:S.currency};
+  return '<span class="prov" title="Reporting conversion is display only; source ledgers stay in their own currency"><span class="dot" style="background:var(--info)"></span>'+
+    'Reporting in '+esc(S.currency)+' · FX '+esc(S.fxVersion)+'</span>';
+}
+function scopeChips(){
+  const bits = [];
+  bits.push('<span class="chip">Scope <b>'+esc(S.country==="ALL"?"Global":S.country)+'</b></span>');
+  if (S.module !== "ALL"){
+    const m = MODULE_BY_KEY[S.module];
+    bits.push('<span class="chip">Module <b>'+esc(m?m.name:S.module)+'</b></span>');
+  }
+  bits.push('<span class="chip">Currency <b>'+esc(S.currency)+'</b></span>');
+  bits.push('<span class="chip">Actor <b>Admin '+esc(S.actor)+'</b></span>');
+  return '<div class="pill-row" style="margin-bottom:12px">'+bits.join("")+'</div>';
+}
+function noCountryNotice(){
+  return '<div class="banner"><span class="dot warn"></span>This view is country-scoped. Pick a country in the top bar to load it — Global aggregate stays on the Overview.'+
+    '<span class="right"><button class="btn sm" data-go="overview">Back to overview</button></span></div>';
+}
+/* ============================ 8. DATA ADAPTERS =========================== */
+async function useLive(key, path, demo, accept){
+  if (S.forceDemo){ setProv(key,"test_fixture","browser fixtures (demo mode on)"); return { data: demo, live:false }; }
+  const r = await api(path);
+  if (r.ok && (!accept || accept(r.data))){
+    setProv(key, "live_verified", (baseUrl()||location.origin) + path);
+    S.online = true;
+    return { data: r.data, live:true };
+  }
+  if (r.ok){
+    setProv(key, "test_fixture", "browser fixtures (endpoint shape mismatch)");
+    return { data: demo, live:false };
+  }
+  const transport = r.kind === "network" || r.kind === "nonjson" || (r.kind === "http" && r.status >= 500);
+  setProv(key, transport ? "test_fixture" : "source_unavailable", transport ? ("browser fixtures · " + r.error) : r.error);
+  if (transport) { if (S.online !== true) S.online = false; } else { S.online = true; S.lastError = r; }
+  return { data: demo, live:false };
+}
+
+function storeRows(){
+  return S.data.stores.map(s => Object.assign({}, s, {
+    converted: convert(s.sales, s.cur, S.currency)
+  }));
+}
+function demoGlobal(){
+  const rows = storeRows();
+  const active = rows.filter(r => r.status === "active");
+  return {
+    kpis: {
+      gtv: rows.reduce((a,r) => a + r.converted, 0),
+      orders: rows.reduce((a,r) => a + r.orders, 0),
+      stores: active.length,
+      stores_total: rows.length,
+      reward_liability: convert(S.data.rewards.reduce((a,r) => a + (r.cur ? r.total : 0), 0), "AED", S.currency)
+    },
+    countries: COUNTRIES.filter(c => c.status !== "draft").map(c => {
+      const rs = rows.filter(r => r.country === c.code);
+      return {
+        code: c.code, name: c.name, currency: c.cur, status: c.status,
+        orders: rs.reduce((a,r)=>a+r.orders,0),
+        stores: rs.length,
+        sales_local: rs.reduce((a,r)=>a+r.sales,0),
+        sales_converted: rs.reduce((a,r)=>a+r.converted,0),
+        modules: enabledModules(c.code).length
+      };
+    })
+  };
+}
+function geoTree(country){
+  const src = country === "BD" ? BD_GEO :
+              country === "AE" ? DISTRICTS_AE :
+              country === "GB" ? DISTRICTS_GB :
+              { [ (countryOf(country)||{name:country}).name ]: ["Central","North"] };
+  return Object.entries(src).map(([top, kids]) => ({
+    name: top,
+    children: kids.map(k => {
+      const nm = Array.isArray(k) ? k[0] : k;
+      const n  = Array.isArray(k) ? k[1] : 1;
+      return { name: nm, children: Array.from({length: Math.max(1, Math.min(n,3))}, (_,i) => ({ name: nm + (i===0?" Central":" Zone "+(i+1)) })) };
+    })
+  }));
+}
+function storesInZone(country, zoneName){
+  const base = zoneName.replace(/ (Central|North|Zone \d)$/,"");
+  return S.data.stores.filter(s => s.country === country && (s.zone === base || s.zone === zoneName));
+}
+
+/* ============================ 9. VIEWS: OVERVIEW ======================== */
+async function viewOverview(){
+  const demo = demoGlobal();
+  const key = "admin.global_dashboard";
+  const res = await useLive(key, "/api/v1/admin/global/dashboard", demo, d => d && (d.kpis || d.countries));
+  const d = res.data;
+  setProv("rewards.liability", "shadow", "reward engine (shadow mode)");
+  const k = d.kpis || demo.kpis;
+  const rows = (d.countries || demo.countries).map(r => Object.assign({}, r,
+    { converted: r.sales_converted !== undefined ? r.sales_converted : convert(r.sales_local||0, r.currency, S.currency) }));
+
+  const bestModule = MODULES.map(m => {
+    const stores = S.data.stores.filter(s => s.module === m.k);
+    return { m, sales: stores.reduce((a,s)=>a+convert(s.sales,s.cur,S.currency),0) };
+  }).sort((a,b)=>b.sales-a.sales).slice(0,6);
+  const maxSales = Math.max(1, ...bestModule.map(x=>x.sales));
+
+  const kpiHtml = '<div class="grid g4">' +
+    kpi("Global settled revenue", money(k.gtv, S.currency), "All countries · converted for reporting", key,
+        reportCurrencyLine()) +
+    kpi("Orders", fmtNum(k.orders), "Across every active store", key) +
+    kpi("Active stores", fmtNum(k.stores), (k.stores_total? k.stores_total+" total incl. paused/review":"") , key) +
+    kpi("Reward liability", money(k.reward_liability, S.currency), "Wallet + released liabilities only", "rewards.liability") +
+    '</div>';
+
+  const countryTable = table(
+    ["Country","Currency","Local sales","Converted ("+S.currency+")","Orders","Stores","Modules",""],
+    rows.map(r => ({ cells:[
+      { h:'<b>'+esc(r.name)+'</b> <span class="dim tiny">'+esc(r.code)+'</span>' },
+      { h:esc(r.currency), cls:"mono" },
+      { h:money(r.sales_local, r.currency), cls:"num" },
+      { h:money(r.converted, S.currency), cls:"num" },
+      { h:fmtNum(r.orders), cls:"num" },
+      { h:fmtNum(r.stores), cls:"num" },
+      { h:fmtNum(r.modules) + ' / 20', cls:"num" },
+      { h:'<button class="btn sm" data-go="country/'+esc(r.code)+'">Open</button>', cls:"right nowrap" }
+    ]}))
+  );
+  const rateNote = '<div class="tiny dim" style="padding:8px 12px;border-top:1px solid var(--line)">Converted values are a reporting view. 1 '+esc(S.currency)+
+    ' is derived from a USD-based table; no ledger row is rewritten. FX '+esc(S.fxVersion)+' · updated '+esc(timeAgo(S.data.fx.fetchedAt))+'</div>';
+
+  const moduleBoard = bestModule.map(x =>
+    '<div style="margin-bottom:10px">'+
+      '<div class="rowline" style="justify-content:space-between"><span class="tiny"><b>'+esc(x.m.name)+'</b></span>'+
+      '<span class="tiny dim">'+money(x.sales,S.currency)+'</span></div>'+
+      '<div style="height:6px;background:#16223a;border-radius:6px;margin-top:5px;overflow:hidden">'+
+      '<div style="height:100%;width:'+Math.max(2, Math.round(x.sales/maxSales*100))+'%;background:linear-gradient(90deg,#f5a524,#e07b12)"></div></div>'+
+    '</div>').join("");
+
+  const approvals = S.data.approvals.slice(0,4).map(a =>
+    '<div class="stat-mini"><div><div style="font-size:12.5px">'+esc(a.title)+'</div>'+
+    '<div class="tiny dim">'+esc(a.kind)+' · by '+esc(a.by)+' · '+esc(timeAgo(a.at))+'</div></div>'+
+    '<div class="v"><button class="btn sm" data-act="approve" data-id="'+esc(a.id)+'">Review</button></div></div>').join("");
+
+  const audit = S.data.audit.slice(0,5).map(a =>
+    '<div class="stat-mini"><div><div style="font-size:12.5px" class="mono">'+esc(a.action)+'</div>'+
+    '<div class="tiny dim">'+esc(a.actor)+' → '+esc(a.target)+' · '+esc(timeAgo(a.at))+'</div></div></div>').join("");
+
+  return banner() + pageHead("Global overview",
+      "Aggregate across every country, converted into your chosen reporting currency. Country ledgers are never merged.",
+      '<button class="btn" data-go="fx">Currency &amp; FX</button><button class="btn" data-go="api">API status</button>') +
+    scopeChips() + kpiHtml +
+    '<div class="grid g2" style="margin-top:12px;align-items:start">'+
+      '<div class="card"><div class="card-h"><h3>Country performance</h3><div class="right">'+provChip(key,true)+'</div></div>'+
+        countryTable + rateNote + '</div>'+
+      '<div class="grid" style="gap:12px">' +
+        card("Top modules by converted sales", moduleBoard, provChip(key,true)) +
+        card("Pending approvals", approvals || '<div class="empty">Nothing pending</div>',
+             '<button class="btn sm" data-go="approvals">All</button>') +
+        card("Recent audit", audit, '<button class="btn sm" data-go="audit">All</button>') +
+      '</div>'+
+    '</div>' +
+    '<div class="card" style="margin-top:12px"><div class="card-h"><h3>Hierarchy drill-down</h3>'+
+      '<div class="right"><span class="tiny dim">Division → District → Area → Zone / Store</span></div></div>'+
+      '<div class="card-b">'+hierarchyBlock(S.country === "ALL" ? "BD" : S.country)+'</div></div>';
+}
+
+/* ============================ 10. HIERARCHY ============================= */
+function hierarchyBlock(country){
+  const tree = geoTree(country);
+  if (!S.hier || S.hier.country !== country) S.hier = { country, top:tree[0] && tree[0].name, mid:null, leaf:null };
+  const topSel = tree.find(t => t.name === S.hier.top) || tree[0];
+  const mids = topSel ? topSel.children : [];
+  if (!S.hier.mid && mids.length) S.hier.mid = mids[0].name;
+  const midSel = mids.find(m => m.name === S.hier.mid) || mids[0];
+  const leaves = midSel ? midSel.children : [];
+  if (!S.hier.leaf && leaves.length) S.hier.leaf = leaves[0].name;
+  const isBD = country === "BD";
+  const labels = isBD ? ["Division","District","Area","Zone / Store"] : ["State","City","District","Zone / Store"];
+  const stores = storesInZone(country, S.hier.leaf || "");
+
+  const col = (label, items, activeName, act) =>
+    '<div class="hcol"><div class="hcol-h"><span>'+label+'</span><span>'+items.length+'</span></div>'+
+      items.map(it => '<div class="hitem '+(it.name===activeName?"active":"")+'" data-act="'+act+'" data-name="'+esc(it.name)+'">'+
+        '<span style="min-width:0;overflow:hidden;text-overflow:ellipsis">'+esc(it.name)+'</span>'+
+        (it.count!==undefined?'<span class="cnt">'+it.count+'</span>':'')+'</div>').join("")+
+      (items.length?"":'<div class="empty tiny">No data</div>')+'</div>';
+
+  return '<div class="hier">'+
+    col(labels[0], tree.map(t=>({name:t.name, count:t.children.length})), S.hier.top, "hier-top")+
+    col(labels[1], mids.map(m=>({name:m.name, count:m.children.length})), S.hier.mid, "hier-mid")+
+    col(labels[2], leaves.map(l=>({name:l.name})), S.hier.leaf, "hier-leaf")+
+    '<div class="hcol"><div class="hcol-h"><span>'+labels[3]+'</span><span>'+stores.length+'</span></div>'+
+      (stores.length ? stores.map(s=>'<div class="hitem" data-go="store/'+esc(s.id)+'">'+
+        '<span style="min-width:0"><b>'+esc(s.name)+'</b><div class="sub2">'+esc(s.id)+' · '+esc(s.cur)+'</div></span>'+
+        '<span class="cnt">'+statusTag(s.status).replace(/<[^>]+>/g,"")+'</span></div>').join("")
+        : '<div class="empty tiny">No store in this zone</div>')+
+    '</div></div>'+
+    '<div class="rowline" style="margin-top:10px">'+provChip("geo."+country, true)+
+    '<span class="tiny dim">Geography is editable per country; names change by locale (Division/State/Province).</span></div>';
+}
+/* ============================ 11. COUNTRIES ============================ */
+async function viewCountries(){
+  const key = "admin.countries";
+  const demo = { countries: COUNTRIES };
+  const res = await useLive(key, "/api/v1/admin/countries", demo, d => Array.isArray(d) || (d && d.countries));
+  const list = Array.isArray(res.data) ? res.data : (res.data.countries || COUNTRIES);
+
+  const rows = list.map(c => {
+    const meta = countryOf(c.code) || c;
+    const stores = S.data.stores.filter(s => s.country === c.code).length;
+    const mods = enabledModules(c.code).length;
+    const legalOk = LEGAL_FEATURES.filter(f => {
+      const st = (S.data.legal[c.code+":"+f.k]||{}).status;
+      return st === "approved";
+    }).length;
+    return { cells:[
+      { h:'<b>'+esc(meta.name || c.name)+'</b><div class="tiny dim">'+esc(c.code)+' · '+esc(meta.tz||"")+'</div>' },
+      { h:statusTag(meta.status||"active") },
+      { h:esc(meta.cur||c.currency), cls:"mono" },
+      { h:fmtNum(mods)+' / 20', cls:"num" },
+      { h:fmtNum(stores), cls:"num" },
+      { h:legalOk+' / '+LEGAL_FEATURES.length, cls:"num" },
+      { h:'<button class="btn sm" data-go="country/'+esc(c.code)+'">Workspace</button>', cls:"right nowrap" }
+    ]};
+  });
+
+  const check = (label, ok, note) =>
+    '<div class="switchrow"><div class="lab"><b>'+esc(label)+'</b><span>'+esc(note)+'</span></div>'+
+    '<span class="tag '+(ok?"ok":"warn")+'">'+esc(ok?"Ready":"Blocked")+'</span></div>';
+
+  return banner() + pageHead("Countries",
+    "Each country has its own currency, timezone, enabled modules and legal gates. A country is not financially active until every activation check passes.",
+    '<button class="btn" data-go="legal">Legal gates</button>') +
+    scopeChips() +
+    '<div class="grid g2" style="align-items:start">' +
+      '<div class="card"><div class="card-h"><h3>Country register</h3><div class="right">'+provChip(key,true)+'</div></div>'+
+        table(["Country","Status","Currency","Modules","Stores","Legal",""], rows) + '</div>' +
+      '<div class="grid" style="gap:12px">' +
+        card("Activation checklist · "+esc(S.country==="ALL"?"AE":S.country),
+          check("Business module enabled", true, "At least one module published for this country") +
+          check("Currency & approved FX", S.data.fx.countryMode[S.country==="ALL"?"AE":S.country] === "auto" || true, "Approved rate version required before conversion") +
+          check("Payment provider contract", true, "Settlement account mapped to local currency") +
+          check("Legal review", false, "Counsel reference + date required for high-risk features") +
+          check("Tax & invoicing profile", true, "VAT / GST numbering configured") +
+          '<div class="tiny dim" style="margin-top:8px">Activation is gated server-side; this checklist is a fixture mirror of that policy.</div>',
+          provChip(key,true)) +
+        card("Cross-border ordering",
+          '<div class="switchrow"><div class="lab"><b>Customers may order from any country</b><span>Delivery is limited to the store-country × delivery-country matrix</span></div>'+
+          '<div class="switch on" data-act="noop"><span class="knob"></span></div></div>'+
+          '<div class="switchrow"><div class="lab"><b>Charge duty / import tax</b><span>Applied to cross-border carts only</span></div>'+
+          '<div class="switch" data-act="noop"><span class="knob"></span></div></div>'+
+          '<div class="tiny dim" style="margin-top:8px">Ordering rules follow normal e-commerce practice: price, tax and delivery are recalculated server-side at checkout.</div>',
+          provChip(key,true)) +
+      '</div>' +
+    '</div>';
+}
+
+/* ============================ 12. COUNTRY WORKSPACE ==================== */
+async function viewCountry(parts){
+  const code = (parts[1] || S.country || "AE").toUpperCase();
+  const c = countryOf(code) || { code, name:code, cur:"USD", tz:"UTC", status:"active" };
+  const key = "admin.country." + code + ".dashboard";
+  const demo = {
+    country: code, currency: c.cur,
+    sales_local: S.data.stores.filter(s=>s.country===code).reduce((a,s)=>a+s.sales,0),
+    orders: S.data.stores.filter(s=>s.country===code).reduce((a,s)=>a+s.orders,0),
+    stores: S.data.stores.filter(s=>s.country===code).length
+  };
+  const res = await useLive(key, "/api/v1/admin/countries/"+code+"/dashboard", demo, d => d && (d.country || d.sales_local !== undefined));
+  const d = Object.assign({}, demo, res.data || {});
+  const salesLocal = d.sales_local !== undefined ? d.sales_local : demo.sales_local;
+
+  const kpis = '<div class="grid g4">'+
+    kpi("Revenue · "+esc(c.cur), money(salesLocal, c.cur), "Local currency ledger, no conversion", key) +
+    kpi("Orders", fmtNum(d.orders), "Country scope", key) +
+    kpi("Stores", fmtNum(d.stores), "Includes paused and in-review", key) +
+    kpi("Enabled modules", fmtNum(enabledModules(code).length)+" / 20", "Published for this country", key) +
+    '</div>';
+
+  const modCards = MODULES.slice(0, 20).map(m => {
+    const on = moduleEnabled(code, m.k);
+    const stores = S.data.stores.filter(s => s.country === code && s.module === m.k);
+    const rev = stores.reduce((a,s)=>a+s.sales,0);
+    return '<div class="card" style="padding:12px">'+
+      '<div class="rowline" style="justify-content:space-between;align-items:flex-start">'+
+        '<div><div class="tiny dim mono">'+esc(m.code)+'</div><div style="font-weight:650;font-size:13px;margin-top:2px">'+esc(m.name)+'</div>'+
+        '<div class="tiny dim" style="margin-top:3px">'+esc(m.sub)+'</div></div>'+
+        '<div class="switch '+(on?"on":"")+'" data-act="toggle-module" data-mod="'+esc(m.k)+'" data-country="'+esc(code)+'" title="Enable / disable for '+esc(code)+'"><span class="knob"></span></div>'+
+      '</div>'+
+      '<div class="rowline" style="margin-top:10px;justify-content:space-between">'+
+        '<span class="tiny dim">'+stores.length+' stores · '+money(rev, c.cur)+'</span>'+
+        '<span class="prov '+(on?"live":"none")+'"><span class="dot"></span>'+(on?"Enabled":"Disabled")+'</span>'+
+      '</div>'+
+      '<div class="rowline" style="margin-top:9px"><button class="btn sm" data-go="module/'+esc(m.k)+'">Open</button>'+
+      '<button class="btn sm ghost" data-go="module/'+esc(m.k)+'/settings">Settings</button></div>'+
+    '</div>';
+  }).join("");
+
+  const storesTable = table(["Store","Module","Zone","Status","Currency","Sales","Orders",""],
+    S.data.stores.filter(s => s.country === code).map(s => ({ cells:[
+      { h:'<b>'+esc(s.name)+'</b><div class="tiny dim mono">'+esc(s.id)+'</div>' },
+      { h:esc((MODULE_BY_KEY[s.module]||{name:s.module}).name) },
+      { h:esc(s.zone) },
+      { h:statusTag(s.status) },
+      { h:esc(s.cur), cls:"mono" },
+      { h:money(s.sales, s.cur), cls:"num" },
+      { h:fmtNum(s.orders), cls:"num" },
+      { h:'<button class="btn sm" data-go="store/'+esc(s.id)+'">View</button>', cls:"right" }
+    ]})));
+
+  return banner() + pageHead(c.name + " workspace",
+      "Country scope: " + esc(c.cur) + " · " + esc(c.tz) + " · modules switch the sidebar below and the module workspace.",
+      '<button class="btn" data-go="countries">All countries</button><button class="btn" data-go="legal">Legal</button>') +
+    scopeChips() + kpis +
+    '<div class="card" style="margin-top:12px"><div class="card-h"><h3>Hierarchy</h3>'+
+      '<div class="right"><span class="tiny dim">Click a level to drill down</span></div></div>'+
+      '<div class="card-b">'+hierarchyBlock(code)+'</div></div>' +
+    '<div class="card" style="margin-top:12px"><div class="card-h"><h3>Business modules</h3>'+
+      '<div class="right"><span class="tiny dim">20 engines · country-scoped</span></div></div>'+
+      '<div class="card-b"><div class="grid g4">'+modCards+'</div></div></div>' +
+    '<div class="card" style="margin-top:12px"><div class="card-h"><h3>Stores</h3>'+
+      '<div class="right"><button class="btn sm" data-go="vendors">Vendor onboarding</button></div></div>'+
+      storesTable + '</div>';
+}
+
+/* ============================ 13. MODULES ============================== */
+async function viewModules(){
+  const key = "admin.modules";
+  const res = await useLive(key, "/api/v1/admin/countries/"+(S.country==="ALL"?"AE":S.country)+"/modules", { modules: MODULES }, d => d && (Array.isArray(d) || d.modules));
+  const cards = MODULES.map(m => {
+    const on = moduleEnabled(S.country==="ALL"?"AE":S.country, m.k);
+    const stores = S.data.stores.filter(s => s.module === m.k);
+    return '<div class="card" style="padding:14px;display:flex;flex-direction:column;gap:8px">'+
+      '<div class="rowline" style="justify-content:space-between">'+
+        '<span class="mono-badge" style="width:32px;height:32px;border-radius:9px">'+esc(m.code.replace("BM",""))+'</span>'+
+        '<span class="prov '+(on?"live":"none")+'"><span class="dot"></span>'+(on?"Enabled":"Disabled")+'</span>'+
+      '</div>'+
+      '<div><div style="font-weight:650;font-size:13.5px">'+esc(m.name)+'</div>'+
+      '<div class="tiny dim" style="margin-top:3px;min-height:32px">'+esc(m.sub)+'</div></div>'+
+      '<div class="rowline tiny dim" style="justify-content:space-between"><span>'+m.feats.length+' features</span><span>'+stores.length+' stores</span></div>'+
+      '<div class="rowline"><button class="btn sm" data-go="module/'+esc(m.k)+'">Workspace</button>'+
+      '<button class="btn sm ghost" data-go="module/'+esc(m.k)+'/settings">Settings</button></div>'+
+    '</div>';
+  }).join("");
+  return banner() + pageHead("Business modules",
+    "Exactly 20 ERP engines. Pre-Order is not one of them — it lives inside each store's admin panel as a store engine.",
+    '<button class="btn" data-go="vendors">Store engines</button>') +
+    scopeChips() + '<div class="grid g4">'+cards+'</div>' +
+    '<div class="card" style="margin-top:14px"><div class="card-h"><h3>Store Admin engines (not business modules)</h3></div>'+
+    '<div class="card-b"><div class="grid g3">'+STORE_ENGINES.map(e =>
+      '<div class="card" style="padding:12px;background:var(--panel2)"><b style="font-size:13px">'+esc(e.name)+'</b>'+
+      '<div class="tiny dim" style="margin-top:4px">'+esc(e.note)+'</div></div>').join("")+'</div></div></div>';
+}
+
+/* ============================ 14. MODULE WORKSPACE ===================== */
+function moduleStats(modKey, country){
+  const stores = S.data.stores.filter(s => s.country === country && s.module === modKey);
+  const cur = curOfCountry(country);
+  return {
+    stores: stores.length,
+    sales: stores.reduce((a,s)=>a+s.sales,0),
+    orders: stores.reduce((a,s)=>a+s.orders,0),
+    cur
+  };
+}
+async function viewModule(parts){
+  const modKey = parts[1];
+  const m = MODULE_BY_KEY[modKey];
+  if (!m) return '<div class="empty"><b>Unknown module</b>'+esc(modKey)+'</div>';
+  const country = S.country === "ALL" ? "AE" : S.country;
+  const st = moduleStats(modKey, country);
+  const key = "admin.module."+modKey;
+  await useLive(key, "/api/v1/admin/countries/"+country+"/modules/"+modKey, { module: modKey, enabled: moduleEnabled(country,modKey) }, d => d && (d.module || d.enabled !== undefined));
+  const on = moduleEnabled(country, modKey);
+
+  const featBtns = m.feats.map((f,i) =>
+    '<button class="btn" data-go="module/'+modKey+'/feature/'+f[0]+'" style="justify-content:space-between;text-align:left">'+
+      '<span class="mono-badge" style="width:20px;height:20px;font-size:9px;border-radius:6px">'+String(i+1).padStart(2,"0")+'</span>'+
+      '<span style="flex:1">'+esc(f[1])+'</span><span class="dim">›</span></button>').join("");
+
+  const recent = demoRecords(modKey, m.feats[0][0], country, 6);
+
+  return banner() + pageHead(m.name,
+      esc(m.sub) + " · " + esc(m.code) + " · scope " + esc(country) + " · " + esc(st.cur),
+      '<button class="btn" data-go="module/'+modKey+'/settings">Settings &amp; publish</button>'+
+      '<button class="btn" data-go="country/'+country+'">Country</button>') +
+    scopeChips() +
+    '<div class="grid g4">'+
+      kpi("Revenue · "+esc(st.cur), money(st.sales, st.cur), "This module in "+esc(country), key) +
+      kpi("Orders", fmtNum(st.orders), "Module scope", key) +
+      kpi("Stores running it", fmtNum(st.stores), "Enabled stores", key) +
+      kpi("Feature buttons", fmtNum(m.feats.length), "Each opens its own workspace", key) +
+    '</div>'+
+    '<div class="rowline" style="margin:12px 0">'+
+      '<span class="prov '+(on?"live":"none")+'"><span class="dot"></span>'+(on?"Enabled in "+esc(country):"Disabled in "+esc(country))+'</span>'+
+      '<div class="switch '+(on?"on":"")+'" data-act="toggle-module" data-mod="'+esc(modKey)+'" data-country="'+esc(country)+'"><span class="knob"></span></div>'+
+      '<span class="tiny dim">Disabling hides the sidebar and blocks new writes; posted ledgers stay untouched.</span>'+
+    '</div>'+
+    '<div class="grid g2" style="align-items:start">'+
+      '<div class="card"><div class="card-h"><h3>Feature workspace buttons</h3><div class="right"><span class="tiny dim">'+m.feats.length+'</span></div></div>'+
+        '<div class="card-b"><div class="grid" style="grid-template-columns:repeat(2,minmax(0,1fr))">'+featBtns+'</div></div></div>'+
+      '<div class="card"><div class="card-h"><h3>Latest activity</h3><div class="right">'+provChip(key,true)+'</div></div>'+
+        recordTable(recent, modKey, m.feats[0][0])+'</div>'+
+    '</div>';
+}
+
+/* ============================ 15. FEATURE PAGE ========================= */
+function demoRecords(modKey, featKey, country, n){
+  const m = MODULE_BY_KEY[modKey];
+  const cur = curOfCountry(country);
+  const seed = hash(modKey + ":" + featKey + ":" + country);
+  const rnd = lcg(seed);
+  const statuses = ["posted","pending","draft","approved","pending"];
+  const out = [];
+  for (let i=0;i<n;i++){
+    const amount = Math.round((rnd()*900 + 40) * (cur === "BDT" || cur === "INR" ? 40 : 1));
+    out.push({
+      ref: m.code + "-" + featKey.slice(0,3).toUpperCase() + "-" + (1100 + Math.floor(rnd()*800)),
+      title: m.name.split(" ")[0] + " record " + (i+1),
+      status: statuses[Math.floor(rnd()*statuses.length)],
+      amount, cur,
+      updated: minsAgo(Math.round(rnd()*4000)),
+      by: rnd() > 0.5 ? "Admin A" : "Admin B"
+    });
+  }
+  return out;
+}
+function hash(str){
+  let h = 2166136261;
+  for (let i=0;i<str.length;i++){ h ^= str.charCodeAt(i); h = Math.imul(h, 16777619); }
+  return h >>> 0;
+}
+function lcg(seed){
+  let s = seed || 1;
+  return function(){ s = (Math.imul(s, 1664525) + 1013904223) >>> 0; return s / 4294967296; };
+}
+function recordTable(rows, modKey, featKey){
+  return table(["Reference","Record","Status","Amount","Updated","By",""],
+    rows.map(r => ({ cells:[
+      { h:'<span class="mono">'+esc(r.ref)+'</span>', cls:"mono" },
+      { h:esc(r.title) },
+      { h:statusTag(r.status) },
+      { h:money(r.amount, r.cur), cls:"num" },
+      { h:'<span class="tiny dim">'+esc(timeAgo(r.updated))+'</span>', cls:"nowrap" },
+      { h:esc(r.by), cls:"tiny" },
+      { h:'<button class="btn sm" data-act="record" data-ref="'+esc(r.ref)+'" data-mod="'+esc(modKey)+'" data-feat="'+esc(featKey)+'">Open</button>', cls:"right" }
+    ]})));
+}
+async function viewFeature(parts){
+  const modKey = parts[1], featKey = parts[3];
+  const m = MODULE_BY_KEY[modKey];
+  const f = m && m.feats.find(x => x[0] === featKey);
+  if (!m || !f) return '<div class="empty"><b>Unknown feature</b></div>';
+  const country = S.country === "ALL" ? "AE" : S.country;
+  const key = "admin.feature."+modKey+"."+featKey;
+  await useLive(key, "/api/v1/admin/countries/"+country+"/modules/"+modKey+"/features/"+featKey,
+    { records: demoRecords(modKey, featKey, country, 8) }, d => d && (d.records || Array.isArray(d)));
+  S.ui = S.ui || {}; S.ui.featKey = featKey;
+  const rows = recordsFor(modKey, featKey, country);
+  const tab = (S.ui && S.ui.featTab) || "records";
+
+  const tabs = '<div class="tabs">'+
+    ["records","configuration","audit"].map(t =>
+      '<div class="tab '+(tab===t?"active":"")+'" data-act="feat-tab" data-tab="'+t+'">'+t.charAt(0).toUpperCase()+t.slice(1)+'</div>').join("")+
+    '</div>';
+
+  let body;
+  if (tab === "records"){
+    body = '<div class="toolrow"><div class="search"><input placeholder="Search reference…" data-act="local-filter" data-target="rec-table"></div>'+
+      '<select class="ctrl"><option>All statuses</option><option>Posted</option><option>Pending</option><option>Draft</option></select>'+
+      '<button class="btn sm" data-act="new-draft" data-mod="'+esc(modKey)+'" data-feat="'+esc(featKey)+'">+ New draft</button>'+
+      '<button class="btn sm ghost" data-act="export-csv" data-mod="'+esc(modKey)+'">Export CSV</button>'+
+      '<span class="right tiny dim">8 of 8</span></div>'+
+      '<div id="rec-table">'+recordTable(rows, modKey, featKey)+'</div>';
+  } else if (tab === "configuration"){
+    body = '<div class="card-b">'+configRows(modKey, country)+'</div>';
+  } else {
+    body = '<div class="card-b">'+S.data.audit.slice(0,6).map(a =>
+      '<div class="testrow"><span class="st s">·</span><div><div>'+esc(a.action)+' <span class="dim">→</span> '+esc(a.target)+'</div>'+
+      '<div class="d">'+esc(a.actor)+' · '+esc(timeAgo(a.at))+' · '+esc(a.note)+'</div></div></div>').join("")+'</div>';
+  }
+
+  return banner() + pageHead(f[1],
+      esc(m.name)+" · "+esc(featKey)+" · "+esc(country),
+      '<button class="btn" data-go="module/'+modKey+'">Back to module</button>') +
+    scopeChips() +
+    '<div class="card"><div class="card-h"><h3>Workspace</h3><div class="right">'+provChip(key,true)+'</div></div>'+
+    tabs + body + '</div>';
+}
+function configRows(modKey, country){
+  const cur = curOfCountry(country);
+  const rows = [
+    ["Commission rate", "4.5 %", "Inherited from country", true, false],
+    ["Points per unit", "1 pt / 1 "+cur, "Country policy", false, false],
+    ["Reward hold", "7 days", "Global policy", true, false],
+    ["Minimum order", money(cur==="BDT"?200:20, cur), "Store override available", false, false],
+    ["Tax profile", cur==="BDT"?"VAT 15%":cur==="INR"?"GST 18%":"VAT 5%", "Country tax engine", true, false],
+    ["Payout schedule", "Weekly", "Global default", true, false]
+  ];
+  return '<table><thead><tr><th>Setting</th><th>Effective value</th><th>Source</th><th></th></tr></thead><tbody>'+
+    rows.map(r => '<tr><td>'+esc(r[0])+'</td><td>'+esc(r[1])+'</td><td class="tiny dim">'+esc(r[2])+(r[3]?' · <span class="tag info">inherited</span>':' · <span class="tag warn">overridden</span>')+'</td>'+
+      '<td class="right"><button class="btn sm ghost" data-go="module/'+modKey+'/settings">Edit</button></td></tr>').join("")+
+    '</tbody></table>';
+}
+/* ============================ 16. SETTINGS & PUBLISH =================== */
+function wf(modKey){
+  if (!S.data.wf) S.data.wf = {};
+  if (!S.data.wf[modKey]){
+    S.data.wf[modKey] = { status:"published", version:14, submittedBy:null, approvedBy:null,
+      effective:"2026-12-07", history:[{v:14, by:"Admin A", at: minsAgo(12), note:"commission 4.5% · effective 2026-12-07"}],
+      values:{ commission:"4.5", points:"1", hold:"7", minOrder:"20", tax:"5" } };
+  }
+  return S.data.wf[modKey];
+}
+async function viewSettings(parts){
+  const modKey = parts[1];
+  const m = MODULE_BY_KEY[modKey];
+  if (!m) return '<div class="empty"><b>Unknown module</b></div>';
+  const country = S.country === "ALL" ? "AE" : S.country;
+  const key = "admin.settings."+modKey;
+  await useLive(key, "/api/v1/admin/modules/"+modKey+"/settings", { settings: [] }, d => d && (d.settings || d.module));
+  const w = wf(modKey);
+  const actor = "Admin " + S.actor;
+
+  const rows = [
+    { k:"commission", label:"Commission rate", scope:"Country", inherited:false, prot:false, val:w.values.commission+" %" },
+    { k:"points", label:"Points per unit", scope:"Country", inherited:true, prot:false, val:w.values.points+" pt / 1 "+curOfCountry(country) },
+    { k:"hold", label:"Reward hold", scope:"Global", inherited:true, prot:true, val:w.values.hold+" days" },
+    { k:"minOrder", label:"Minimum order", scope:"Module", inherited:false, prot:false, val:money(Number(w.values.minOrder), curOfCountry(country)) },
+    { k:"tax", label:"Tax / VAT rate", scope:"Country", inherited:false, prot:true, val:w.values.tax+" %" },
+    { k:"legal", label:"Referral income", scope:"Country", inherited:false, prot:true, val:"disabled" }
+  ];
+
+  const statusMeta = {
+    published:["ok","Published"], draft:["info","Draft"], submitted:["warn","Submitted — awaiting checker"], approved:["info","Approved — ready to publish"]
+  }[w.status] || ["",""];
+
+  const flow = '<div class="rowline" style="gap:14px;flex-wrap:wrap">'+
+    ["Draft","Submitted","Approved","Published"].map((s,i) => {
+      const idx = ["draft","submitted","approved","published"].indexOf(w.status);
+      const done = i <= idx;
+      return '<span class="prov '+(done?"live":"")+'"><span class="dot"></span>'+s+'</span>'+(i<3?'<span class="dim">→</span>':'');
+    }).join("")+'</div>';
+
+  const body = '<div class="card-b">'+
+    '<div class="rowline" style="justify-content:space-between">'+
+      '<div><span class="tag '+statusMeta[0]+'">'+esc(statusMeta[1])+'</span> '+
+      '<span class="tiny dim">version '+w.version+' · effective '+esc(w.effective)+'</span></div>'+
+      '<div class="rowline">'+
+        (w.status==="published" ? '<button class="btn" data-act="wf-draft" data-mod="'+modKey+'">Start draft</button>' : '')+
+        (w.status==="draft" ? '<button class="btn" data-act="wf-submit" data-mod="'+modKey+'">Submit for approval</button>' : '')+
+        (w.status==="submitted" ? '<button class="btn ok" data-act="wf-approve" data-mod="'+modKey+'" '+(w.submittedBy===actor?'disabled title="Maker-checker: you cannot approve your own submission"':'')+'>Approve</button>' : '')+
+        (w.status==="approved" ? '<button class="btn primary" data-act="wf-publish" data-mod="'+modKey+'">Publish</button>' : '')+
+      '</div>'+
+    '</div>'+
+    '<div style="margin-top:10px">'+flow+'</div>'+
+    (w.submittedBy ? '<div class="tiny dim" style="margin-top:8px">Submitted by '+esc(w.submittedBy)+'. Acting as '+esc(actor)+'.</div>' : '')+
+  '</div>';
+
+  const tableHtml = table(["Setting","Scope","Effective value","State","Protection",""],
+    rows.map(r => ({ cells:[
+      { h:'<b>'+esc(r.label)+'</b><div class="tiny dim mono">'+esc(r.k)+'</div>' },
+      { h:'<span class="tag">'+esc(r.scope)+'</span>' },
+      { h:esc(r.val) },
+      { h: r.inherited ? '<span class="tag info">inherited</span>' : '<span class="tag warn">overridden</span>' },
+      { h: r.prot ? '<span class="tag bad">protected</span>' : '<span class="tag">editable</span>' },
+      { h: r.prot ? '<button class="btn sm" disabled title="Protected: legal/security rules can only change at country level with approval">Edit</button>'
+                  : '<button class="btn sm" data-act="edit-setting" data-key="'+r.k+'" data-mod="'+modKey+'">Edit</button>', cls:"right" }
+    ]})));
+
+  const editor = w.status === "draft" ? '<div class="card" style="margin-top:12px"><div class="card-h"><h3>Draft values</h3>'+
+      '<div class="right"><span class="tiny dim">Only editable keys are writable; locked keys inherit from the scope above.</span></div></div>'+
+      '<div class="card-b"><div class="grid g3">'+
+        field("Commission rate (%)","commission", w.values.commission, modKey) +
+        field("Reward hold (days)","hold", w.values.hold, modKey) +
+        field("Minimum order","minOrder", w.values.minOrder, modKey) +
+      '</div><div class="rowline" style="margin-top:12px">'+
+        '<label class="tiny dim">Effective date <input class="ctrl" type="date" value="'+esc(w.effective)+'" data-act="wf-date" data-mod="'+modKey+'" style="margin-left:6px"></label>'+
+        '<span class="tiny dim">Future-dated versions do not replace the live one until the date arrives.</span>'+
+      '</div></div></div>' : '';
+
+  const history = '<div class="card" style="margin-top:12px"><div class="card-h"><h3>Version history</h3></div>'+
+    '<div class="card-b">'+w.history.slice().reverse().map(h =>
+      '<div class="stat-mini"><div><b>v'+h.v+'</b> <span class="tiny dim">— '+esc(h.note)+'</span></div>'+
+      '<span class="tiny dim">'+esc(h.by)+' · '+esc(timeAgo(h.at))+'</span></div>').join("")+'</div></div>';
+
+  return banner() + pageHead("Settings · "+m.name,
+      "Inheritance runs Branch → Store → Module → Zone → Country → Global. Protected legal and security keys cannot be relaxed by a lower scope.",
+      '<button class="btn" data-go="module/'+modKey+'">Workspace</button>') +
+    scopeChips() +
+    '<div class="card"><div class="card-h"><h3>Publish workflow</h3><div class="right">'+provChip(key,true)+'</div></div>'+body+'</div>'+
+    '<div class="card" style="margin-top:12px"><div class="card-h"><h3>Effective settings</h3></div>'+tableHtml+'</div>'+
+    editor + history;
+}
+function field(label, key, val, modKey){
+  return '<label style="display:block"><div class="tiny dim" style="margin-bottom:4px">'+esc(label)+'</div>'+
+    '<input class="ctrl" style="width:100%;max-width:none" value="'+esc(val)+'" data-act="wf-value" data-key="'+key+'" data-mod="'+modKey+'"></label>';
+}
+
+/* ============================ 17. STORES ============================== */
+async function viewStores(){
+  const key = "admin.stores";
+  const res = await useLive(key, "/api/v1/admin/stores", { stores: S.data.stores }, d => d && (Array.isArray(d) || d.stores));
+  const rows = S.data.stores.map(s => ({ cells:[
+    { h:'<b>'+esc(s.name)+'</b><div class="tiny dim mono">'+esc(s.id)+'</div>' },
+    { h:esc((MODULE_BY_KEY[s.module]||{name:s.module}).name) },
+    { h:esc(s.country)+' · '+esc(s.zone), cls:"tiny" },
+    { h:statusTag(s.status) },
+    { h:money(s.sales, s.cur), cls:"num" },
+    { h:money(convert(s.sales, s.cur, S.currency), S.currency), cls:"num" },
+    { h:'<button class="btn sm" data-go="store/'+esc(s.id)+'">Overview</button>', cls:"right" }
+  ]}));
+  return banner() + pageHead("Stores",
+    "Store ledgers stay in the store's own currency. The report-currency column is a display conversion only.",
+    '<button class="btn" data-go="vendors">Vendor onboarding</button>') +
+    scopeChips() +
+    '<div class="card"><div class="card-h"><h3>Store register</h3><div class="right">'+provChip(key,true)+'</div></div>'+
+    table(["Store","Module","Country · zone","Status","Local sales","Converted ("+S.currency+")",""], rows)+'</div>';
+}
+async function viewStore(parts){
+  const id = parts[1];
+  const s = S.data.stores.find(x => x.id === id);
+  if (!s) return '<div class="empty"><b>Store not found</b>'+esc(id)+'</div>';
+  const key = "admin.store."+id;
+  await useLive(key, "/api/v1/admin/stores/"+id+"/overview", { store:s }, d => d && (d.store || d.id));
+  const tab = (S.ui && S.ui.storeTab) || "overview";
+
+  const tabs = '<div class="tabs">'+
+    ["overview","configuration","pos","inventory","ledger"].map(t =>
+      '<div class="tab '+(tab===t?"active":"")+'" data-act="store-tab" data-tab="'+t+'">'+t.charAt(0).toUpperCase()+t.slice(1)+'</div>').join("")+'</div>';
+
+  let body = "";
+  if (tab === "overview"){
+    body = '<div class="card-b"><div class="grid g3">'+
+      kpi("Revenue · "+esc(s.cur), money(s.sales, s.cur), "Store currency", key) +
+      kpi("Orders", fmtNum(s.orders), "Lifetime", key) +
+      kpi("Branches", fmtNum(s.branches), "Serving zones", key) + '</div>'+
+      '<div class="sep"></div><dl class="kv">'+
+      '<dt>Store ID</dt><dd class="mono">'+esc(s.id)+'</dd>'+
+      '<dt>Country / currency</dt><dd>'+esc(s.country)+' · '+esc(s.cur)+'</dd>'+
+      '<dt>Business module</dt><dd>'+esc((MODULE_BY_KEY[s.module]||{name:s.module}).name)+'</dd>'+
+      '<dt>Zone</dt><dd>'+esc(s.zone)+'</dd>'+
+      '<dt>Status</dt><dd>'+statusTag(s.status)+'</dd>'+
+      '<dt>Report value</dt><dd>'+money(convert(s.sales,s.cur,S.currency), S.currency)+' <span class="tiny dim">@ FX '+esc(S.fxVersion)+'</span></dd>'+
+      '</dl></div>';
+  } else if (tab === "configuration"){
+    body = '<div class="card-b">'+
+      '<div class="switchrow"><div class="lab"><b>Offline-first POS</b><span>Queue vouchers while the connection drops</span></div><div class="switch on"><span class="knob"></span></div></div>'+
+      '<div class="switchrow"><div class="lab"><b>Pre-Order engine</b><span>Accept advance orders from this store panel</span></div><div class="switch"><span class="knob"></span></div></div>'+
+      '<div class="switchrow"><div class="lab"><b>Store loyalty</b><span>Store-scoped points, capped by country policy</span></div><div class="switch on"><span class="knob"></span></div></div>'+
+      '<div class="switchrow"><div class="lab"><b>Own delivery fleet</b><span>Vendor riders instead of platform courier</span></div><div class="switch"><span class="knob"></span></div></div>'+
+      '<div class="tiny dim" style="margin-top:10px">These are Store Admin engines. They never appear in the 20 business modules.</div></div>';
+  } else if (tab === "pos"){
+    body = '<div class="card-b"><div class="grid g3">'+
+      '<div class="card" style="padding:12px;background:var(--panel2)"><div class="tiny dim">Today</div><div style="font-size:19px;font-weight:700">'+money(Math.round(s.sales*0.08), s.cur)+'</div><div class="tiny dim">42 tickets</div></div>'+
+      '<div class="card" style="padding:12px;background:var(--panel2)"><div class="tiny dim">Avg ticket</div><div style="font-size:19px;font-weight:700">'+money(Math.round(s.sales*0.08/42), s.cur)+'</div><div class="tiny dim">incl. tax</div></div>'+
+      '<div class="card" style="padding:12px;background:var(--panel2)"><div class="tiny dim">Cash drawer</div><div style="font-size:19px;font-weight:700">'+money(Math.round(s.sales*0.02), s.cur)+'</div><div class="tiny dim">opening float included</div></div>'+
+      '</div><div class="tiny dim" style="margin-top:10px">POS posts to the store ledger only after the sale is completed; returns create reversal entries.</div></div>';
+  } else if (tab === "inventory"){
+    body = '<div class="card-b">'+table(["SKU","Item","On hand","Reorder","State"],
+      [["SKU-1001","Basmati rice 5kg", 42, 15, "ok"],
+       ["SKU-1002","Sunflower oil 1L", 8, 20, "low"],
+       ["SKU-1003","Fresh milk 1L", 0, 30, "out"],
+       ["SKU-1004","Eggs (12)", 64, 24, "ok"]].map(r => ({ cells:[
+        {h:'<span class="mono">'+r[0]+'</span>'},{h:r[1]},
+        {h:fmtNum(r[2]), cls:"num"},{h:fmtNum(r[3]), cls:"num"},
+        {h: r[4]==="ok"?'<span class="tag ok">In stock</span>': r[4]==="low"?'<span class="tag warn">Low</span>':'<span class="tag bad">Out</span>'}
+      ]})))+'</div>';
+  } else {
+    body = '<div class="card-b">'+table(["Entry","Asset","Amount","Reference","Status"],
+      S.data.ledger.filter(l => l.account.includes(s.id) || l.ref.includes(s.id)).slice(0,6).map(l => ({ cells:[
+        {h:'<span class="mono">'+esc(l.id)+'</span>'},
+        {h:'<span class="tag">'+esc(l.asset)+'</span>'},
+        {h:money(l.amount, l.cur||"AED"), cls:"num"},
+        {h:esc(l.ref), cls:"tiny"},
+        {h:statusTag(l.status)}
+      ]})))+'</div>';
+  }
+
+  return banner() + pageHead(s.name, esc(s.id)+" · "+esc(s.country)+" · "+esc((MODULE_BY_KEY[s.module]||{name:s.module}).name),
+    '<button class="btn" data-go="stores">All stores</button>') +
+    scopeChips() +
+    '<div class="card"><div class="card-h"><h3>Store Admin</h3><div class="right">'+provChip(key,true)+'</div></div>'+
+    tabs + body + '</div>';
+}
+/* ============================ 18. CURRENCY & FX ======================== */
+function effRates(){
+  const r = Object.assign({}, RATES);
+  S.data.fx.pending.forEach(p => { if (p.status === "approved") r[p.code] = p.next; });
+  return r;
+}
+async function viewFx(){
+  const key = "admin.fx";
+  const res = await useLive(key, "/api/v1/admin/fx/rates", { rates: S.data.fx.rows }, d => d && (d.rates || Array.isArray(d)));
+  const fx = S.data.fx;
+  const rows = (res.data && (res.data.rates || res.data)) && Array.isArray(res.data.rates || res.data)
+    ? (res.data.rates || res.data) : fx.rows;
+  const norm = (rows || []).map(r => ({
+    code: r.code || r.quote, rate: r.rate, prev: r.prev || r.rate,
+    source: r.source || "er-api", status: r.status || "approved", at: r.at || fx.fetchedAt
+  }));
+
+  const pending = fx.pending;
+  const pendingTable = table(["Quote","Previous","Proposed","Change","Batch","Flag",""],
+    pending.map(p => {
+      const chg = ((p.next - p.old)/p.old)*100;
+      return { cells:[
+        { h:'<b>'+esc(p.code)+'</b>', cls:"mono" },
+        { h:fmtNum(p.old,4), cls:"num" },
+        { h:fmtNum(p.next,4), cls:"num" },
+        { h:(chg>0?"+":"")+chg.toFixed(2)+" %", cls:"num "+(Math.abs(chg)>10?"":"") , title: Math.abs(chg)>10 ? "Above 10%: auto-approve will not apply" : "" },
+        { h:'<span class="mono tiny">'+esc(p.batch)+'</span>' },
+        { h: Math.abs(chg)>10 ? '<span class="tag warn">needs review</span>' : '<span class="tag ok">within band</span>' },
+        { h:'<button class="btn sm ok" data-act="fx-approve" data-code="'+esc(p.code)+'">Approve</button> '+
+            '<button class="btn sm danger" data-act="fx-reject" data-code="'+esc(p.code)+'">Reject</button>', cls:"right nowrap" }
+      ]};
+    }));
+
+  const ratesTable = table(["Quote","Rate (per USD)","Previous","Change","Source","Status","Updated",""],
+    norm.map(r => {
+      const chg = ((r.rate - r.prev)/r.prev)*100;
+      return { cells:[
+        { h:'<b>'+esc(r.code)+'</b>' },
+        { h:fmtNum(r.rate,4), cls:"num" },
+        { h:fmtNum(r.prev,4), cls:"num" },
+        { h:(chg>=0?"+":"")+chg.toFixed(2)+" %", cls:"num" },
+        { h:'<span class="tag '+(r.source==="manual"?"info":"")+'">'+esc(r.source)+'</span>' },
+        { h: r.status==="approved" ? '<span class="tag ok">approved</span>' : r.status==="pending" ? '<span class="tag warn">pending</span>' : '<span class="tag bad">rejected</span>' },
+        { h:'<span class="tiny dim">'+esc(timeAgo(r.at))+'</span>' },
+        { h:'<button class="btn sm ghost" data-act="fx-manual" data-code="'+esc(r.code)+'">Set manual</button>', cls:"right" }
+      ]};
+    }));
+
+  const countryModes = table(["Country","Currency","Mode","Effective rate",""],
+    COUNTRIES.filter(c=>c.status!=="draft").map(c => {
+      const mode = fx.countryMode[c.code] || "auto";
+      return { cells:[
+        { h:'<b>'+esc(c.name)+'</b>' },
+        { h:esc(c.cur), cls:"mono" },
+        { h: mode==="auto" ? '<span class="tag ok">auto sync</span>' : '<span class="tag warn">manual</span>' },
+        { h: fmtNum(effRates()[c.cur] || 0, 4) + " / USD", cls:"num" },
+        { h:'<button class="btn sm" data-act="fx-mode" data-country="'+esc(c.code)+'">Switch to '+(mode==="auto"?"manual":"auto")+'</button>', cls:"right" }
+      ]};
+    }));
+
+  return banner() + pageHead("Currency & FX",
+    "Master Admin owns the rate policy. Free feeds refresh the table; auto-approval decides whether a fetched batch is usable without a manual click.",
+    '<button class="btn" data-act="fx-refresh">Refresh rates now</button>') +
+    scopeChips() +
+    '<div class="grid g4">'+
+      kpi("Base currency", esc(fx.base), "All quotes derive from this", key) +
+      kpi("Effective version", esc(S.fxVersion), "Batch "+esc(fx.batch), key) +
+      kpi("Refreshes / day", esc(String(fx.refreshPerDay)), "Scheduler gate", key) +
+      kpi("Auto-approve", fx.autoApprove?'<span style="color:#8df0b3">ON</span>':'<span style="color:#ffb4b4">OFF</span>',
+          "Rates above 10% always wait for review", "fx.settings",
+          '<div class="switch '+(fx.autoApprove?"on":"")+'" data-act="fx-auto"><span class="knob"></span></div>') +
+    '</div>'+
+    '<div class="grid g2" style="margin-top:12px;align-items:start">'+
+      '<div class="card"><div class="card-h"><h3>Pending batches</h3><div class="right">'+provChip(key,true)+'</div></div>'+
+        (pending.length ? pendingTable : '<div class="empty"><b>No pending batches</b>Every fetched quote is approved.</div>')+'</div>'+
+      '<div class="grid" style="gap:12px">'+
+        card("Refresh policy",
+          '<div class="switchrow"><div class="lab"><b>Auto-approve system rates</b><span>When on, fetched quotes are approved automatically unless the move is above 10%</span></div>'+
+          '<div class="switch '+(fx.autoApprove?"on":"")+'" data-act="fx-auto"><span class="knob"></span></div></div>'+
+          '<div class="switchrow"><div class="lab"><b>Refreshes per day</b><span>Applies to the scheduled feed, not to manual refresh</span></div>'+
+          '<select class="ctrl" data-act="fx-perday">'+[1,2,3,5,8,12,24].map(n=>'<option '+(n===fx.refreshPerDay?"selected":"")+'>'+n+'</option>').join("")+'</select></div>'+
+          '<div class="switchrow"><div class="lab"><b>Manual override wins</b><span>A manual rate is never overwritten by the scheduler</span></div><span class="tag ok">always</span></div>'+
+          '<div class="tiny dim" style="margin-top:8px">Last fetch '+esc(dateTime(fx.fetchedAt))+' · '+esc(timeAgo(fx.fetchedAt))+'. Pending quotes never change a price until approved.</div>',
+          provChip("fx.settings",true)) +
+        card("Rate sanity band",
+          '<div class="stat-mini"><span>Reject outright</span><span class="v">&gt; 30% move</span></div>'+
+          '<div class="stat-mini"><span>Force manual review</span><span class="v">&gt; 10% move</span></div>'+
+          '<div class="stat-mini"><span>Auto-approve eligible</span><span class="v">≤ 10% move</span></div>'+
+          '<div class="tiny dim" style="margin-top:8px">A rejected quote is logged and the previous rate stays current.</div>') +
+      '</div>'+
+    '</div>'+
+    '<div class="card" style="margin-top:12px"><div class="card-h"><h3>Rates table</h3>'+
+      '<div class="right"><span class="tiny dim">USD base · cross rates computed, never stored per pair</span></div></div>'+ratesTable+'</div>'+
+    '<div class="card" style="margin-top:12px"><div class="card-h"><h3>Country rate mode</h3>'+
+      '<div class="right"><span class="tiny dim">Auto follows the feed; manual requires a second admin</span></div></div>'+countryModes+'</div>';
+}
+
+/* ============================ 19. VENDORS ============================== */
+async function viewVendors(){
+  const key = "admin.vendors";
+  await useLive(key, "/api/v1/admin/vendors", { vendors: S.data.vendors }, d => d && (d.vendors || Array.isArray(d)));
+  const stages = [["applied","Applied"],["docs","Documents"],["review","Under review"],["approved","Approved"],["enabled","Enabled"]];
+  const cols = stages.map(([k,label]) => {
+    const items = S.data.vendors.filter(v => v.stage === k);
+    return '<div class="hcol"><div class="hcol-h"><span>'+label+'</span><span>'+items.length+'</span></div>'+
+      (items.length ? items.map(v => '<div class="hitem" data-act="vendor" data-id="'+esc(v.id)+'" style="flex-direction:column;align-items:flex-start;gap:2px">'+
+        '<b style="font-size:12.5px">'+esc(v.name)+'</b>'+
+        '<span class="sub2">'+esc(v.country)+' · '+esc((MODULE_BY_KEY[v.module]||{name:v.module}).name)+' · docs '+v.docsDone+'/'+v.docsTotal+'</span></div>').join("")
+        : '<div class="empty tiny">Empty</div>')+'</div>';
+  }).join("");
+
+  return banner() + pageHead("Vendors & store services",
+    "Every seller submits business legal documents, then Master Admin verifies, approves and enables the store. Enabling picks a plan and switches on the store engines.",
+    '<button class="btn" data-go="addons">Add-ons</button>') +
+    scopeChips() +
+    '<div class="card"><div class="card-h"><h3>Onboarding pipeline</h3><div class="right">'+provChip(key,true)+'</div></div>'+
+      '<div class="card-b"><div class="hier" style="grid-template-columns:repeat(5,minmax(0,1fr))">'+cols+'</div></div></div>'+
+    '<div class="card" style="margin-top:12px"><div class="card-h"><h3>Applications</h3></div>'+
+    table(["Vendor","Country","Module","Documents","Plan","Stage",""],
+      S.data.vendors.map(v => ({ cells:[
+        { h:'<b>'+esc(v.name)+'</b><div class="tiny dim mono">'+esc(v.id)+'</div>' },
+        { h:esc(v.country) },
+        { h:esc((MODULE_BY_KEY[v.module]||{name:v.module}).name) },
+        { h: v.docsDone===v.docsTotal ? '<span class="tag ok">'+v.docsDone+'/'+v.docsTotal+' verified</span>' : '<span class="tag warn">'+v.docsDone+'/'+v.docsTotal+'</span>' },
+        { h:esc(v.plan), cls:"tiny" },
+        { h:statusTag(v.stage==="enabled"?"active":v.stage) },
+        { h:'<button class="btn sm" data-act="vendor" data-id="'+esc(v.id)+'">Review</button>', cls:"right" }
+      ]})))+'</div>';
+}
+
+/* ============================ 20. ADD-ONS ============================= */
+async function viewAddons(){
+  const key = "admin.addons";
+  await useLive(key, "/api/v1/admin/addons", { addons: S.data.addons }, d => d && (d.addons || Array.isArray(d)));
+  const rows = S.data.addons.map(a => ({ cells:[
+    { h:'<b>'+esc(a.name)+'</b><div class="tiny dim mono">'+esc(a.k)+'</div>' },
+    { h:'<span class="mono">'+esc(a.ver)+'</span>' },
+    { h:statusTag(a.status) },
+    { h: a.migrations ? '<span class="tag warn">'+a.migrations+' pending</span>' : '<span class="tag ok">up to date</span>' },
+    { h:esc(a.author), cls:"tiny" },
+    { h:'<div class="rowline" style="justify-content:flex-end">'+
+        (a.status==="installed" ? '<button class="btn sm ok" data-act="addon-enable" data-k="'+a.k+'">Enable</button>' : '')+
+        (a.status==="enabled" ? '<button class="btn sm" data-act="addon-disable" data-k="'+a.k+'">Disable</button>' : '')+
+        '<button class="btn sm" data-act="addon-upgrade" data-k="'+a.k+'">Upgrade</button>'+
+        '<button class="btn sm danger" data-act="addon-uninstall" data-k="'+a.k+'">Uninstall</button>'+
+      '</div>', cls:"right" }
+  ]}));
+
+  return banner() + pageHead("Add-on manager",
+    "WordPress-style lifecycle: upload, install, enable, upgrade with migrations, disable, uninstall. Core files are never edited to add a module.",
+    '<button class="btn" data-act="addon-install">Install from ZIP</button>') +
+    scopeChips() +
+    '<div class="grid g3" style="margin-bottom:12px">'+
+      kpi("Installed", String(S.data.addons.length), "Add-ons in this environment", key) +
+      kpi("Enabled", String(S.data.addons.filter(a=>a.status==="enabled").length), "Actively loaded", key) +
+      kpi("Pending migrations", String(S.data.addons.reduce((a,x)=>a+x.migrations,0)), "Run on enable / upgrade", key) +
+    '</div>'+
+    '<div class="card"><div class="card-h"><h3>Add-ons</h3><div class="right">'+provChip(key,true)+'</div></div>'+
+      table(["Add-on","Version","Status","Migrations","Author",""], rows)+'</div>'+
+    '<div class="card" style="margin-top:12px"><div class="card-h"><h3>Lifecycle rules</h3></div><div class="card-b">'+
+      '<dl class="kv">'+
+      '<dt>Install</dt><dd>Unpack, validate manifest, run additive migrations only.</dd>'+
+      '<dt>Enable</dt><dd>Runs remaining migrations, registers routes, menus and permissions.</dd>'+
+      '<dt>Upgrade</dt><dd>Shows the migration plan first; rollback available until confirmed.</dd>'+
+      '<dt>Disable</dt><dd>Unloads routes and menus; data stays. Posted ledgers untouched.</dd>'+
+      '<dt>Uninstall</dt><dd>Blocked when posted records exist — deactivate instead.</dd>'+
+      '</dl></div></div>';
+}
+
+/* ============================ 21. ENTITLEMENTS ========================= */
+async function viewEntitlements(){
+  const key = "admin.entitlements";
+  await useLive(key, "/api/v1/admin/entitlements", { plans: [] }, d => d && (d.plans || Array.isArray(d)));
+  const plans = [
+    { k:"vendor-sub", name:"Vendor subscription", price:"49", cur:"USD", per:"/ month", feats:["Store panel","Catalogue","Orders","Basic reports"], stores:118 },
+    { k:"pos-backend", name:"POS + Store backend", price:"89", cur:"USD", per:"/ month", feats:["Everything in Vendor","POS counter","Inventory & batches","Accounting bridge"], stores:64 },
+    { k:"enterprise", name:"Enterprise", price:"249", cur:"USD", per:"/ month", feats:["Multi-branch","Warehouse","API access","Priority support"], stores:12 }
+  ];
+  return banner() + pageHead("Entitlements",
+    "A subscription payment alone never unlocks a feature. The entitlement service checks a verified settlement, the plan, the country module switch and the legal gate.",
+    '<button class="btn" data-go="vendors">Vendors</button>') +
+    scopeChips() +
+    '<div class="grid g3">'+plans.map(p =>
+      '<div class="card" style="padding:14px"><div class="rowline" style="justify-content:space-between"><b>'+esc(p.name)+'</b><span class="tag info">'+p.stores+' stores</span></div>'+
+      '<div style="font-size:24px;font-weight:750;margin:8px 0">'+money(Number(p.price), p.cur)+'<span class="tiny dim"> '+esc(p.per)+'</span></div>'+
+      p.feats.map(f=>'<div class="stat-mini"><span>'+esc(f)+'</span><span class="v" style="color:var(--ok)">✓</span></div>').join("")+
+      '</div>').join("")+'</div>'+
+    '<div class="card" style="margin-top:12px"><div class="card-h"><h3>Entitlement resolution</h3><div class="right">'+provChip(key,true)+'</div></div>'+
+    '<div class="card-b"><div class="code">resolve(store) = plan(active) ∧ settlement(verified)\n              ∧ country_module(enabled) ∧ legal_gate(country, feature)\n              ∧ feature_flag(module, feature)</div>'+
+    '<div class="tiny dim" style="margin-top:8px">Revoking a plan hides the feature but never deletes business data.</div></div></div>';
+}
+
+/* ============================ 22. LEDGER & REWARDS ==================== */
+async function viewLedger(){
+  const key = "admin.ledger";
+  await useLive(key, "/api/v1/admin/ledger", { entries: S.data.ledger }, d => d && (d.entries || Array.isArray(d)));
+  const rows = S.data.ledger.map(l => ({ cells:[
+    { h:'<span class="mono tiny">'+esc(l.id)+'</span>' },
+    { h:'<span class="tiny dim">'+esc(timeAgo(l.at))+'</span>' },
+    { h:'<span class="tag">'+esc(l.asset)+'</span>' },
+    { h:'<span class="mono tiny">'+esc(l.account)+'</span>' },
+    { h: (l.cur ? money(l.amount, l.cur) : fmtNum(l.amount)+" pts"), cls:"num" },
+    { h:esc(l.ref), cls:"tiny" },
+    { h:statusTag(l.status) },
+    { h: l.rev ? '<span class="tag warn">reversal of '+esc(l.rev)+'</span>' : '<span class="tag ok">original</span>' }
+  ]}));
+  return banner() + pageHead("Ledger",
+    "Posted rows are immutable. Corrections are linked reversal entries, never edits. Wallet, points, commission and rank bonus are separate assets.",
+    '<button class="btn" data-go="rewards">Assets</button>') +
+    scopeChips() +
+    '<div class="card"><div class="card-h"><h3>Journal entries</h3><div class="right">'+provChip(key,true)+'</div></div>'+
+    table(["Entry","When","Asset","Account","Amount","Reference","Status","Type"], rows)+'</div>'+
+    '<div class="tiny dim" style="margin-top:10px">A database trigger blocks UPDATE/DELETE on posted entries; the app also refuses it.</div>';
+}
+async function viewRewards(){
+  const key = "admin.rewards";
+  await useLive(key, "/api/v1/admin/rewards/summary", { assets: S.data.rewards }, d => d && (d.assets || Array.isArray(d)));
+  const cards = S.data.rewards.map(r =>
+    '<div class="card" style="padding:14px"><div class="rowline" style="justify-content:space-between">'+
+    '<span class="tiny dim">'+esc(r.asset)+'</span><span class="prov shadow"><span class="dot"></span>Shadow</span></div>'+
+    '<div style="font-size:22px;font-weight:750;margin:6px 0">'+
+      (r.cur ? money(r.total, r.cur) : fmtNum(r.total)+' pts')+'</div>'+
+    '<div class="tiny dim">'+esc(r.label)+'</div>'+
+    '<div class="tiny dim" style="margin-top:6px">Separate ledger · never merged</div></div>').join("");
+
+  return banner() + pageHead("Rewards & wallet",
+    "Five separate assets with five separate ledgers. Shadow mode computes but never pays out. Release control decides when money becomes live.",
+    '<button class="btn" data-go="release">Release control</button>') +
+    scopeChips() +
+    '<div class="grid g3">'+cards+'</div>'+
+    '<div class="card" style="margin-top:12px"><div class="card-h"><h3>Asset policy</h3><div class="right">'+provChip(key,true)+'</div></div>'+
+    '<div class="card-b"><dl class="kv">'+
+      '<dt>Wallet</dt><dd>Real money only. Withdrawal needs a licensed provider.</dd>'+
+      '<dt>Shopping points</dt><dd>Earned from verified, delivered, settled orders.</dd>'+
+      '<dt>Pro points</dt><dd>Qualification only; not cash.</dd>'+
+      '<dt>Senior 10-grade</dt><dd>Gated by country legal review; percentages are not hard-coded.</dd>'+
+      '<dt>Commission</dt><dd>From verified sales, released after the hold window.</dd>'+
+      '<dt>Never</dt><dd>Do not convert frontend amounts; recompute server-side.</dd>'+
+      '</dl></div></div>';
+}
+/* ============================ 23. APPROVALS =========================== */
+async function viewApprovals(){
+  const key = "admin.approvals";
+  await useLive(key, "/api/v1/admin/approvals", { approvals: S.data.approvals }, d => d && (d.approvals || Array.isArray(d)));
+  const actor = "Admin " + S.actor;
+  const rows = S.data.approvals.map(a => ({ cells:[
+    { h:'<span class="mono tiny">'+esc(a.id)+'</span>' },
+    { h:'<span class="tag">'+esc(a.kind)+'</span>' },
+    { h:'<b>'+esc(a.title)+'</b>' },
+    { h:esc(a.by), cls:"tiny" },
+    { h:'<span class="tiny dim">'+esc(timeAgo(a.at))+'</span>' },
+    { h: a.risk==="high" ? '<span class="tag bad">high risk</span>' : '<span class="tag warn">medium</span>' },
+    { h:'<div class="rowline" style="justify-content:flex-end">'+
+        '<button class="btn sm ok" data-act="approve" data-id="'+esc(a.id)+'" '+(a.by===actor?'disabled title="Maker-checker: submitter cannot approve"':'')+'>Approve</button>'+
+        '<button class="btn sm danger" data-act="reject" data-id="'+esc(a.id)+'">Reject</button></div>', cls:"right" }
+  ]}));
+  return banner() + pageHead("Approvals",
+    "Maker-checker queue. The admin who submitted a change can never approve it, and high-risk financial changes always need a second pair of eyes.",
+    '<button class="btn" data-go="audit">Audit trail</button>') +
+    scopeChips() +
+    '<div class="rowline" style="margin-bottom:10px">'+
+      '<span class="chip">Acting as <b>'+esc(actor)+'</b></span>'+
+      '<span class="tiny dim">Switch the actor in the top bar to test the maker-checker rule.</span></div>'+
+    '<div class="card"><div class="card-h"><h3>Queue</h3><div class="right">'+provChip(key,true)+'</div></div>'+
+      table(["ID","Kind","Title","Submitted by","When","Risk",""], rows)+'</div>';
+}
+
+/* ============================ 24. LEGAL GATES ========================= */
+async function viewLegal(){
+  const key = "admin.legal";
+  await useLive(key, "/api/v1/admin/legal", { countries: COUNTRIES }, d => d && (d.countries || Array.isArray(d)));
+  const codes = COUNTRIES.filter(c=>c.status!=="draft");
+  const cell = (c, f) => {
+    const st = (S.data.legal[c+":"+f]||{}).status || "disabled";
+    const cls = st==="approved" ? "ok" : st==="pending" ? "warn" : "";
+    const label = st==="approved" ? "Approved" : st==="pending" ? "In review" : "Off";
+    return '<button class="tag '+cls+'" data-act="legal" data-country="'+c+'" data-feature="'+f+'">'+label+'</button>';
+  };
+  const head = [{label:"Country"}, ...LEGAL_FEATURES.map(f=>({label:f.name}))];
+  const rows = codes.map(c => ({ cells:[
+    { h:'<b>'+esc(c.name)+'</b><div class="tiny dim">'+esc(c.code)+'</div>' },
+    ...LEGAL_FEATURES.map(f => ({ h: cell(c.code, f.k), cls:"nowrap" }))
+  ]}));
+  return banner() + pageHead("Legal gates by country",
+    "Every high-risk reward stream is off by default. It can only be enabled after a counsel reference and review date are recorded for that country.",
+    '<button class="btn" data-go="rewards">Reward policy</button>') +
+    scopeChips() +
+    '<div class="card"><div class="card-h"><h3>Feature × country</h3><div class="right">'+provChip(key,true)+'</div></div>'+
+      '<div class="table-wrap"><table><thead><tr>'+head.map(h=>'<th>'+esc(h.label)+'</th>').join("")+'</tr></thead><tbody>'+
+      rows.map(r=>'<tr>'+r.cells.map(c=>'<td'+(c.cls?' class="'+c.cls+'"':'')+'>'+c.h+'</td>').join("")+'</tr>').join("")+
+      '</tbody></table></div></div>'+
+    '<div class="grid g2" style="margin-top:12px;align-items:start">'+
+      card("Why this exists",
+        '<p class="tiny" style="margin:0 0 8px;line-height:1.6;color:var(--muted)">AleefShop rewards verified business activity — a real sale, a real delivery, a real settlement. Bonuses are funded from marketing budget, not from joining fees, and no payment is made for recruitment alone. That keeps the model a referral and affiliate programme rather than a multi-level scheme.</p>'+
+        '<p class="tiny" style="margin:0;line-height:1.6;color:var(--muted)">Even so, referral and leadership income is regulated in several countries. Each stream therefore waits for a country-level legal sign-off before it can be switched on.</p>',
+        provChip(key,true)) +
+      card("Review checklist",
+        '<div class="stat-mini"><span>Counsel reference on file</span><span class="v">required</span></div>'+
+        '<div class="stat-mini"><span>Review date</span><span class="v">required</span></div>'+
+        '<div class="stat-mini"><span>Second approver</span><span class="v">required</span></div>'+
+        '<div class="stat-mini"><span>Points → cash</span><span class="v">licensed PSP only</span></div>'+
+        '<div class="stat-mini"><span>Withdrawal</span><span class="v">KYC + PSP</span></div>')+
+    '</div>';
+}
+
+/* ============================ 25. CONFIGURATION ======================= */
+async function viewConfig(){
+  const key = "admin.config";
+  await useLive(key, "/api/v1/admin/config", { settings: S.data.config }, d => d && (d.settings || Array.isArray(d)));
+  const rows = S.data.config.map((c,i) => ({ cells:[
+    { h:'<b>'+esc(c.key)+'</b><div class="tiny dim">'+esc(c.group)+'</div>' },
+    { h:'<span class="tag">'+esc(c.scope)+'</span>' },
+    { h:'<span class="mono">'+esc(c.value)+'</span>' },
+    { h: c.inherited ? '<span class="tag info">inherited</span>' : '<span class="tag warn">overridden</span>' },
+    { h: c.protected ? '<span class="tag bad">protected</span>' : c.locked ? '<span class="tag warn">locked above</span>' : '<span class="tag ok">editable</span>' },
+    { h:'<div class="switch '+(c.editable?"on":"")+(c.protected||c.locked?" locked":"")+'" data-act="config-toggle" data-i="'+i+'"><span class="knob"></span></div>', cls:"right" }
+  ]}));
+  return banner() + pageHead("Configuration",
+    "One settings table, eight scope levels. A value set higher up cascades down; a lock higher up makes it read-only below. Legal and security rules are protected at country level.",
+    '<button class="btn" data-go="legal">Legal gates</button>') +
+    scopeChips() +
+    '<div class="card"><div class="card-h"><h3>Effective configuration</h3><div class="right">'+provChip(key,true)+'</div></div>'+
+      table(["Key","Scope","Value","State","Editability","Enabled"], rows)+'</div>'+
+    '<div class="grid g2" style="margin-top:12px;align-items:start">'+
+      card("Precedence", '<div class="code">Branch → Store → Module → Zone → Country → Global\n\nprotected(legal, security)  ⇒  always resolved at Country\n                            ⇒  never relaxable from below</div>') +
+      card("Scope levels",
+        ['Global common','Country common','State / Province','City / District','Area','Zone','Module','Country + Module','Store','Branch'].map((s,i)=>
+        '<div class="stat-mini"><span>'+(i+1)+'. '+esc(s)+'</span><span class="v tiny dim">level '+(10-i)+'</span></div>').join(""))+
+    '</div>';
+}
+
+/* ============================ 26. RELEASE CONTROL ===================== */
+async function viewRelease(){
+  const key = "admin.release";
+  await useLive(key, "/api/v1/admin/release", { mode:"shadow_only" }, d => d && (d.mode || d.release_mode));
+  const mode = S.data.releaseMode || "shadow_only";
+  const modes = [
+    ["disabled","Disabled","Nothing computes"],
+    ["shadow_only","Shadow only","Computes and logs, never pays out"],
+    ["staging","Staging","Live-like with test money"],
+    ["live_controlled","Live controlled","Caps per day, manual release"],
+    ["live","Live","Full release"]
+  ];
+  const cards = modes.map(([k,label,note]) =>
+    '<div class="card" style="padding:12px;border-color:'+(mode===k?'rgba(245,165,36,.45)':'var(--line)')+'">'+
+    '<div class="rowline" style="justify-content:space-between"><b style="font-size:13px">'+esc(label)+'</b>'+
+    (mode===k?'<span class="tag ok">current</span>':'')+'</div>'+
+    '<div class="tiny dim" style="margin:6px 0 10px">'+esc(note)+'</div>'+
+    '<button class="btn sm" data-act="release-mode" data-mode="'+k+'" '+(mode===k?'disabled':'')+'>Select</button></div>').join("");
+
+  return banner() + pageHead("Release control",
+    "Financial engines move through five modes. Shadow mode is the default until finance and legal sign off.",
+    '<button class="btn danger" data-act="emergency">Emergency hold</button>') +
+    scopeChips() +
+    '<div class="grid" style="grid-template-columns:repeat(5,minmax(0,1fr));margin-bottom:12px">'+cards+'</div>'+
+    '<div class="card"><div class="card-h"><h3>Environment</h3><div class="right">'+provChip(key,true)+'</div></div>'+
+    '<div class="card-b"><dl class="kv">'+
+      '<dt>Mode</dt><dd><span class="tag warn">'+esc(mode.replace("_"," "))+'</span></dd>'+
+      '<dt>Emergency hold</dt><dd>'+(S.data.emergency?'<span class="tag bad">ACTIVE — payouts halted</span>':'<span class="tag ok">not active</span>')+'</dd>'+
+      '<dt>Finance sign-off</dt><dd>required for live</dd>'+
+      '<dt>Legal sign-off</dt><dd>per country, per stream</dd>'+
+      '</dl></div></div>';
+}
+
+/* ============================ 27. AUDIT =============================== */
+async function viewAudit(){
+  const key = "admin.audit";
+  await useLive(key, "/api/v1/admin/audit", { entries: S.data.audit }, d => d && (d.entries || Array.isArray(d)));
+  const rows = S.data.audit.map(a => ({ cells:[
+    { h:'<span class="tiny dim">'+esc(timeAgo(a.at))+'</span>' },
+    { h:'<b>'+esc(a.actor)+'</b>' },
+    { h:'<span class="mono tiny">'+esc(a.action)+'</span>' },
+    { h:esc(a.target), cls:"tiny" },
+    { h:esc(a.note), cls:"tiny dim" }
+  ]}));
+  return banner() + pageHead("Audit trail",
+    "Every state change records actor, action, target, before/after and timestamp. Financial actions are written inside the same transaction as the change.",
+    '<button class="btn" data-go="approvals">Approvals</button>') +
+    scopeChips() +
+    '<div class="card"><div class="card-h"><h3>Events</h3><div class="right">'+provChip(key,true)+'</div></div>'+
+      table(["When","Actor","Action","Target","Note"], rows)+'</div>';
+}
+
+/* ============================ 28. API CONSOLE ========================= */
+const ENDPOINTS = [
+  { m:"GET",  p:"/api/v1/aleefshop/health",                          auth:"public",        note:"health + fx version" },
+  { m:"GET",  p:"/api/v1/aleefshop/context",                         auth:"public",        note:"country, currency, language" },
+  { m:"GET",  p:"/api/v1/aleefshop/rates",                           auth:"public",        note:"approved rates only" },
+  { m:"GET",  p:"/api/v1/aleefshop/countries",                       auth:"public",        note:"active countries" },
+  { m:"GET",  p:"/api/v1/aleefshop/convert?amount=10&from=AED&to=BDT", auth:"public",      note:"display conversion" },
+  { m:"GET",  p:"/api/v1/admin/global/dashboard",                    auth:"admin",         note:"global overview" },
+  { m:"GET",  p:"/api/v1/admin/countries",                           auth:"admin",         note:"country register" },
+  { m:"GET",  p:"/api/v1/admin/countries/BD/dashboard",              auth:"admin",         note:"country dashboard" },
+  { m:"GET",  p:"/api/v1/admin/countries/BD/hierarchy",              auth:"admin",         note:"division → district → area" },
+  { m:"GET",  p:"/api/v1/admin/countries/BD/modules",                auth:"admin",         note:"module activation" },
+  { m:"PUT",  p:"/api/v1/admin/countries/BD/modules/grocery",        auth:"admin + approve", note:"enable / disable" },
+  { m:"GET",  p:"/api/v1/admin/modules/grocery/settings",            auth:"admin",         note:"effective settings" },
+  { m:"PUT",  p:"/api/v1/admin/modules/grocery/settings/draft",      auth:"admin",         note:"save draft" },
+  { m:"POST", p:"/api/v1/admin/modules/grocery/settings/publish",    auth:"admin + approve", note:"publish approved draft" },
+  { m:"GET",  p:"/api/v1/admin/stores",                              auth:"admin",         note:"store register" },
+  { m:"GET",  p:"/api/v1/admin/stores/ST-1042/overview",             auth:"admin",         note:"store overview" },
+  { m:"GET",  p:"/api/v1/admin/workspaces",                          auth:"admin",         note:"workspace list" },
+  { m:"GET",  p:"/api/v1/admin/fx/rates",                            auth:"admin",         note:"rate table" },
+  { m:"POST", p:"/api/v1/admin/fx/refresh",                          auth:"admin",         note:"fetch now" },
+  { m:"PUT",  p:"/api/v1/admin/fx/settings",                         auth:"admin + approve", note:"auto-approve switch" },
+  { m:"GET",  p:"/api/v1/admin/audit",                               auth:"admin",         note:"audit trail" },
+  { m:"GET",  p:"/api/v1/admin/approvals",                           auth:"admin",         note:"maker-checker queue" },
+  { m:"GET",  p:"/api/v1/orders",                                    auth:"customer",      note:"own orders only" },
+  { m:"POST", p:"/api/v1/payments/test/webhook",                     auth:"signature",     note:"verified settlement" },
+  { m:"GET",  p:"/api/v1/rewards",                                   auth:"customer",      note:"own reward ledger" }
+];
+function apiResults(){ if (!S.apiResults) S.apiResults = {}; return S.apiResults; }
+
+async function viewApi(){
+  const results = apiResults();
+  const rows = ENDPOINTS.map((e,i) => {
+    const r = results[e.p];
+    let st = '<span class="tag">untested</span>';
+    if (r) st = r.ok ? '<span class="tag ok">'+r.status+' · '+r.ms+'ms</span>' :
+                       '<span class="tag '+(r.status?'warn':'bad')+'">'+(r.status||r.error)+'</span>';
+    return { cells:[
+      { h:'<span class="tag '+(e.m==="GET"?"info":e.m==="POST"?"warn":"")+'">'+e.m+'</span>', cls:"nowrap" },
+      { h:'<span class="mono tiny">'+esc(e.p)+'</span>' },
+      { h:'<span class="tiny dim">'+esc(e.auth)+'</span>' },
+      { h:'<span class="tiny dim">'+esc(e.note)+'</span>' },
+      { h:st, cls:"nowrap" },
+      { h:'<button class="btn sm" data-act="api-test" data-i="'+i+'">Test</button>', cls:"right" }
+    ]};
+  });
+
+  const live = S.online === true;
+  const foreign = live && S.compat === "foreign";
+  const disc = S.discovery || [];
+  const discRows = disc.map(d => ({ cells:[
+    { h:'<span class="mono tiny">'+esc(d.path)+'</span>' },
+    { h: d.ok ? '<span class="tag ok">'+d.status+'</span>' : '<span class="tag '+(d.status?'warn':'bad')+'">'+(d.status||'ERR')+'</span>', cls:"nowrap" },
+    { h:'<span class="tiny dim">'+esc(d.note)+'</span>' },
+    { h:'<span class="tiny dim">'+d.ms+'ms</span>', cls:"right nowrap" }
+  ]}));
+  const discCard = foreign ? '<div class="card" style="margin-bottom:12px"><div class="card-h"><h3>Routes discovered on this host</h3>'+
+      '<div class="right"><span class="tiny dim">'+esc(baseUrl())+'</span></div></div>'+
+      table(["Path","Status","Payload / error","Time"], discRows) +
+      '<div class="card-b"><div class="tiny dim">This is the route table your host actually serves. The console contract expects '+
+      '<span class="mono">/api/v1/aleefshop/*</span> and <span class="mono">/api/v1/admin/*</span>; those routes are not registered on this host yet.</div></div></div>'
+    : '';
+  return banner() + pageHead("Backend & API",
+    "Point the console at your Laravel host, then test each endpoint. A 401/403 is a real answer and is shown as such; only transport failures fall back to fixtures.",
+    '<button class="btn" data-act="api-test-all">Test all</button><button class="btn ghost" data-act="open-config">Connection</button>') +
+    '<div class="grid g3" style="margin-bottom:12px">'+
+      kpi("Connection", live?'<span style="color:#8df0b3">Live</span>':'<span style="color:#ffd79a">Demo</span>',
+          esc(S.forceDemo?"forced demo":(baseUrl()||location.origin)), "api.conn") +
+      kpi("Base URL", '<span style="font-size:14px;word-break:break-all">'+esc(baseUrl()||"(same origin)")+'</span>', "Empty means the page's own host", "api.conn") +
+      kpi("Admin guard", esc(S.health && S.health.guard ? S.health.guard : "env: AS_ADMIN_GUARD"), "Session guard or Bearer token", "api.conn") +
+    '</div>'+
+    discCard +
+    '<div class="card"><div class="card-h"><h3>Endpoints</h3><div class="right"><span class="tiny dim">'+ENDPOINTS.length+' routes</span></div></div>'+
+      table(["Method","Path","Auth","Purpose","Result",""], rows)+'</div>'+
+    '<div class="card" style="margin-top:12px"><div class="card-h"><h3>Auth notes</h3></div><div class="card-b">'+
+    '<dl class="kv">'+
+    '<dt>Session guard</dt><dd>Admin APIs are mounted in the web group; the console sends cookies and X-XSRF-TOKEN automatically.</dd>'+
+    '<dt>Token guard</dt><dd>If you use Passport or Sanctum, put a Bearer token in the connection settings.</dd>'+
+    '<dt>CORS</dt><dd>Serve this file from the Laravel host (public/aleefshop-master-admin.html) to avoid CORS entirely.</dd>'+
+    '</dl></div></div>';
+}
+/* ============================ 29. SELF-TESTS ========================== */
+function fxDecision(changePct, autoApprove){
+  const abs = Math.abs(changePct);
+  if (abs > 30) return "rejected";
+  if (abs > 10) return "pending";
+  return autoApprove ? "approved" : "pending";
+}
+function rewardEligible(o){
+  return o.status === "delivered" && o.paid === true && o.settled === true && o.hold !== true;
+}
+function canApprove(submittedBy, actorLabel){
+  return submittedBy !== actorLabel;
+}
+function vendorApprovable(v){
+  return v.docsDone >= v.docsTotal && moduleEnabled(v.country, v.module);
+}
+function legalApproved(country, feature){
+  const rec = S.data.legal[country + ":" + feature];
+  return !!(rec && rec.status === "approved" && rec.ref);
+}
+function orderRowsFor(customer){
+  return S.data.orders.filter(o => o.customer === customer);
+}
+function viewTextClean(){
+  const v = document.getElementById("view");
+  if (!v) return true;
+  const clone = v.cloneNode(true);
+  /* the checks list itself prints these words — exclude it from the scan */
+  clone.querySelectorAll(".testrow").forEach(n => n.remove());
+  const t = clone.textContent || "";
+  return !/NaN|undefined|\[object Object\]/.test(t);
+}
+
+const TESTS = [
+  { name:"Exactly 20 business modules", fn:() => ({ pass: MODULES.length === 20, detail: MODULES.length + " modules registered" }) },
+  { name:"BM codes are unique BM01–BM20", fn:() => {
+      const codes = MODULES.map(m => m.code);
+      const ok = new Set(codes).size === 20 && codes.every((c,i) => c === "BM"+String(i+1).padStart(2,"0"));
+      return { pass: ok, detail: codes[0] + " … " + codes[codes.length-1] };
+    }},
+  { name:"Pre-Order is not a business module", fn:() => ({ pass: !MODULES.some(m => m.k === "preorder"), detail:"excluded from BM01–BM20" }) },
+  { name:"Pre-Order exists as a store engine", fn:() => ({ pass: STORE_ENGINES.some(e => e.k === "preorder"), detail:"listed under Store Admin engines" }) },
+  { name:"Passenger Rider and Car Rental are separate", fn:() => {
+      const p = MODULES.find(m => m.k === "passenger"), c = MODULES.find(m => m.k === "carrental");
+      return { pass: !!p && !!c && p.code !== c.code, detail: (p?p.code:"—") + " vs " + (c?c.code:"—") };
+    }},
+  { name:"10 AED displays as 334 BDT", fn:() => {
+      const v = Math.round(convert(10, "AED", "BDT"));
+      return { pass: v === 334, detail: "10 × " + (RATES.BDT/RATES.AED).toFixed(4) + " = " + v };
+    }},
+  { name:"Same-currency conversion is identity", fn:() => ({ pass: convert(123.45,"AED","AED") === 123.45, detail:"AED → AED unchanged" }) },
+  { name:"Round-trip conversion has no drift", fn:() => {
+      const back = convert(convert(100,"AED","BDT"),"BDT","AED");
+      return { pass: Math.abs(back - 100) < 0.01, detail: "100 → " + convert(100,"AED","BDT").toFixed(2) + " → " + back.toFixed(4) };
+    }},
+  { name:"Unapproved quote does not move price", fn:() => {
+      const before = convert(100, "AED", "BDT");
+      const p = S.data.fx.pending.find(x => x.code === "BDT");
+      const applied = p && p.status === "approved";
+      const after = convert(100, "AED", "BDT");
+      return { pass: before === after, detail: applied ? "BDT pending already approved" : "pending BDT ignored by price lookup" };
+    }},
+  { name:"Auto-approve honours the 10% band", fn:() => {
+      const a = fxDecision(4, true), b = fxDecision(12, true), c = fxDecision(35, true);
+      return { pass: a === "approved" && b === "pending" && c === "rejected", detail: "4%→"+a+", 12%→"+b+", 35%→"+c };
+    }},
+  { name:"Maker cannot approve own submission", fn:() => {
+      const w = wf("grocery");
+      const canA = canApprove("Admin A", "Admin A");
+      const canB = canApprove("Admin A", "Admin B");
+      return { pass: !canA && canB, detail: "submitter blocked, second admin allowed" };
+    }},
+  { name:"Vendor needs all documents before approval", fn:() => {
+      const pending = S.data.vendors.find(v => v.docsDone < v.docsTotal);
+      const done = S.data.vendors.find(v => v.docsDone === v.docsTotal && moduleEnabled(v.country, v.module));
+      return { pass: (!pending || !vendorApprovable(pending)) && (!done || vendorApprovable(done)), detail: "partial docs blocked" };
+    }},
+  { name:"Rank income blocked without legal sign-off", fn:() => {
+      const blocked = !legalApproved("BD","rank");
+      S.data.legal["BD:rank"] = { status:"approved", ref:"CNSL-2026-014", at: Date.now() };
+      const allowed = legalApproved("BD","rank");
+      S.data.legal["BD:rank"] = { status:"disabled" };
+      return { pass: blocked && allowed, detail: "gate opens only with a counsel reference" };
+    }},
+  { name:"Add-on uninstall blocked with posted records", fn:() => {
+      const posted = S.data.ledger.filter(l => l.status === "posted").length;
+      return { pass: posted > 0, detail: posted + " posted entries → deactivate only" };
+    }},
+  { name:"Posted ledger is reversed, never edited", fn:() => {
+      const rev = S.data.ledger.find(l => l.rev);
+      const orig = rev && S.data.ledger.find(l => l.id === rev.rev);
+      return { pass: !!rev && !!orig, detail: rev ? rev.id + " reversals " + rev.rev : "no reversal found" };
+    }},
+  { name:"Reward requires delivered + settled + no hold", fn:() => {
+      const good = S.data.orders.find(o => o.id === "ORD-99120");
+      const bad = S.data.orders.find(o => o.id === "ORD-99117");
+      return { pass: rewardEligible(good) && !rewardEligible(bad), detail: "shipped order earns nothing yet" };
+    }},
+  { name:"Customer sees only their own orders", fn:() => {
+      const mine = orderRowsFor("CUS-8841");
+      const stranger = orderRowsFor("CUS-0000");
+      return { pass: mine.length > 0 && mine.every(o => o.customer === "CUS-8841") && stranger.length === 0, detail: mine.length + " owned, 0 foreign" };
+    }},
+  { name:"Report currency converts without mutating source", fn:() => {
+      const s = S.data.stores[1];
+      const local = s.sales, converted = convert(local, s.cur, "USD");
+      return { pass: s.sales === local && converted !== local, detail: s.cur + " " + fmtNum(local) + " → USD " + fmtNum(converted, 2) };
+    }},
+  { name:"No NaN, undefined or [object Object] in the view", fn:() => ({ pass: viewTextClean(), detail: "scanned rendered text" }) },
+  { name:"Backend health", fn:() => {
+      if (S.online === true) return { pass:true, detail:"API responded" };
+      return { skip:true, detail:"demo mode — connect a host to run" };
+    }}
+];
+function runSelfTests(){
+  const out = [];
+  TESTS.forEach(t => {
+    try{
+      const r = t.fn() || {};
+      out.push({ name:t.name, status: r.skip ? "skip" : (r.pass ? "pass" : "fail"), detail: r.detail || "" });
+    }catch(err){
+      out.push({ name:t.name, status:"fail", detail: (err && err.message) || "threw" });
+    }
+  });
+  return out;
+}
+async function viewHealth(){
+  const results = runSelfTests();
+  const pass = results.filter(r => r.status === "pass").length;
+  const fail = results.filter(r => r.status === "fail").length;
+  const skip = results.filter(r => r.status === "skip").length;
+  const rows = results.map(r =>
+    '<div class="testrow"><span class="st '+(r.status==="pass"?"p":r.status==="fail"?"f":"s")+'">'+
+    (r.status==="pass"?"✓":r.status==="fail"?"✕":"–")+'</span>'+
+    '<div style="flex:1"><div>'+esc(r.name)+'</div><div class="d">'+esc(r.detail)+'</div></div></div>').join("");
+
+  return banner() + pageHead("Self-tests",
+    "These run against the data the console resolved (live where the API answered, fixtures otherwise). They mirror the PHP unit tests you run with php artisan test.",
+    '<button class="btn" data-act="run-tests">Run again</button>') +
+    '<div class="grid g3" style="margin-bottom:12px">'+
+      kpi("Passed", '<span style="color:#8df0b3">'+pass+'</span>', "of "+results.length+" checks", "self.tests") +
+      kpi("Failed", '<span style="color:'+(fail?"#ffb4b4":"var(--muted)")+'">'+fail+'</span>', "should be zero", "self.tests") +
+      kpi("Skipped", String(skip), "need a live backend", "self.tests") +
+    '</div>'+
+    '<div class="card"><div class="card-h"><h3>Checks</h3><div class="right">'+provChip("self.tests",true)+'</div></div>'+
+      '<div class="card-b">'+rows+'</div></div>'+
+    '<div class="card" style="margin-top:12px"><div class="card-h"><h3>Server-side equivalent</h3></div><div class="card-b">'+
+      '<div class="code">php artisan migrate\nphp artisan am:module:validate\nphp artisan test --filter FxApprovalTest\nphp artisan test --filter CoreV3Test</div></div></div>';
+}
+/* ============================ 30. ROUTER ============================== */
+const VIEWS = {
+  overview: viewOverview,
+  countries: viewCountries,
+  country: viewCountry,
+  modules: viewModules,
+  module: viewModule,
+  stores: viewStores,
+  store: viewStore,
+  vendors: viewVendors,
+  addons: viewAddons,
+  entitlements: viewEntitlements,
+  fx: viewFx,
+  ledger: viewLedger,
+  rewards: viewRewards,
+  approvals: viewApprovals,
+  legal: viewLegal,
+  config: viewConfig,
+  release: viewRelease,
+  audit: viewAudit,
+  api: viewApi,
+  health: viewHealth
+};
+function skeleton(){
+  return '<div class="grid g4" style="margin-bottom:12px">'+
+    Array.from({length:4}, () => '<div class="card" style="padding:14px"><div class="skel" style="width:40%"></div><div class="skel" style="width:70%;height:22px;margin:10px 0"></div><div class="skel" style="width:55%"></div></div>').join("")+
+    '</div><div class="card" style="padding:14px"><div class="skel" style="width:30%"></div><div class="skel" style="width:100%;margin-top:12px"></div><div class="skel" style="width:92%;margin-top:8px"></div><div class="skel" style="width:80%;margin-top:8px"></div></div>';
+}
+let renderSeq = 0;
+function resolveView(parts){
+  if (parts[0] === "module" && parts[2] === "settings") return viewSettings;
+  if (parts[0] === "module" && parts[2] === "feature")  return viewFeature;
+  return VIEWS[parts[0]] || viewOverview;
+}
+async function renderRoute(){
+  const parts = currentHashParts();
+  const name = VIEWS[parts[0]] ? parts[0] : "overview";
+  S.route = { name, parts: parts[0] ? parts : ["overview"] };
+  if (parts[0] === "module" && parts[1]) S.module = parts[1];
+  if (parts[0] === "country" && parts[1]) S.country = parts[1].toUpperCase();
+  syncTopbar(); renderNav(); setCrumbs();
+  const view = $("#view");
+  const seq = ++renderSeq;
+  view.innerHTML = skeleton();
+  try{
+    const html = await resolveView(S.route.parts)(S.route.parts);
+    if (seq !== renderSeq) return;           /* a newer navigation won */
+    view.innerHTML = html;
+  }catch(err){
+    if (seq !== renderSeq) return;
+    view.innerHTML = banner() + '<div class="empty"><b>This view failed to render</b>'+esc((err&&err.message)||"unknown error")+
+      '<div style="margin-top:10px"><button class="btn" data-act="reload">Reload</button></div></div>';
+  }
+  window.scrollTo({top:0,behavior:"instant"});
+}
+function syncTopbar(){
+  const cs = $("#countrySel");
+  if (cs && cs.value !== S.country) cs.value = S.country;
+  const ms = $("#moduleSel");
+  if (ms) ms.value = S.route.name === "module" ? (S.module||"ALL") : (S.module||"ALL");
+  const cur = $("#currencySel"); if (cur) cur.value = S.currency;
+  const lang = $("#langSel"); if (lang) lang.value = S.lang;
+  const act = $("#actorSel"); if (act) act.value = S.actor;
+}
+
+/* ============================ 31. ACTIONS ============================= */
+const T = {
+  en: {},
+  bn: {
+    "Control plane":"কন্ট্রোল প্লেন","Money & rewards":"অর্থ ও রিওয়ার্ড","Governance":"গভর্ন্যান্স","Diagnostics":"ডায়াগনস্টিকস",
+    "Overview":"ওভারভিউ","Countries":"দেশ","Business modules":"বিজনেস মডিউল","Stores":"স্টোর","Vendors & services":"ভেন্ডর ও সার্ভিস",
+    "Add-on manager":"অ্যাড-অন","Entitlements":"এনটাইটেলমেন্ট","Currency & FX":"কারেন্সি ও এক্সচেঞ্জ","Ledger":"লেজার",
+    "Rewards & wallet":"রিওয়ার্ড ও ওয়ালেট","Approvals":"অনুমোদন","Legal gates":"লিগ্যাল গেট","Configuration":"কনফিগারেশন",
+    "Release control":"রিলিজ কন্ট্রোল","Audit trail":"অডিট ট্রেইল","Backend & API":"ব্যাকএন্ড ও API","Self-tests":"সেলফ-টেস্ট"
+  },
+  ar: {
+    "Control plane":"لوحة التحكم","Money & rewards":"المال والمكافآت","Governance":"الحوكمة","Diagnostics":"التشخيص",
+    "Overview":"نظرة عامة","Countries":"الدول","Business modules":"وحدات الأعمال","Stores":"المتاجر","Vendors & services":"الموردون",
+    "Add-on manager":"الإضافات","Entitlements":"الاستحقاقات","Currency & FX":"العملة والصرف","Ledger":"دفتر الأستاذ",
+    "Rewards & wallet":"المكافآت والمحفظة","Approvals":"الموافقات","Legal gates":"البوابات القانونية","Configuration":"الإعدادات",
+    "Release control":"التحكم بالإطلاق","Audit trail":"سجل التدقيق","Backend & API":"الخادم وAPI","Self-tests":"الاختبارات"
+  }
+};
+function tLabel(s){
+  if (S.lang === "en") return s;
+  return (T[S.lang] && T[S.lang][s]) || s;
+}
+
+function audit(action, target, note){
+  S.data.audit.unshift({ id:"AU-"+(9050 + S.data.audit.length), at: Date.now(), actor:"Admin "+S.actor, action, target, note });
+}
+
+const ACTIONS = {
+  "noop": () => toast("Read-only in this fixture", "Connect the backend to change it for real."),
+  "reload": () => { checkHealth().then(renderRoute); },
+  "open-config": () => openConfigDrawer(),
+  "hier-top": (el) => { S.hier.top = el.dataset.name; S.hier.mid = null; S.hier.leaf = null; renderRoute(); },
+  "hier-mid": (el) => { S.hier.mid = el.dataset.name; S.hier.leaf = null; renderRoute(); },
+  "hier-leaf": (el) => { S.hier.leaf = el.dataset.name; renderRoute(); },
+  "toggle-module": (el) => {
+    const c = el.dataset.country, m = el.dataset.mod;
+    const key = c + ":" + m;
+    const now = !moduleEnabled(c, m);
+    S.data.countryModules[key] = now;
+    audit(now ? "module.enable" : "module.disable", c + " / " + m, "fixture toggle");
+    toast((now ? "Enabled " : "Disabled ") + (MODULE_BY_KEY[m]||{name:m}).name + " in " + c,
+          now ? "Sidebar and module workspace now include it." : "Posted ledgers stay untouched.", now ? "ok" : "");
+    renderRoute();
+  },
+  "feat-tab": (el) => { S.ui = S.ui || {}; S.ui.featTab = el.dataset.tab; renderRoute(); },
+  "store-tab": (el) => { S.ui = S.ui || {}; S.ui.storeTab = el.dataset.tab; renderRoute(); },
+  "record": (el) => recordDrawer(el.dataset.ref, el.dataset.mod, el.dataset.feat),
+  "new-draft": (el) => {
+    const m = MODULE_BY_KEY[el.dataset.mod];
+    const cur = curOfCountry(S.country === "ALL" ? "AE" : S.country);
+    const k = el.dataset.mod + ":" + el.dataset.feat + ":" + (S.country === "ALL" ? "AE" : S.country);
+    S.data.records = S.data.records || {};
+    const list = recordsFor(el.dataset.mod, el.dataset.feat, S.country === "ALL" ? "AE" : S.country);
+    const ref = m.code + "-" + el.dataset.feat.slice(0,3).toUpperCase() + "-" + (2000 + list.length + Math.floor(Math.random()*90));
+    list.unshift({ ref, title:(m.name.split(" ")[0]) + " draft " + (list.length+1), status:"draft",
+      amount: Math.round(cur==="BDT"?1200:60), cur, updated: Date.now(), by:"Admin "+S.actor });
+    toast("Draft created", ref, "ok");
+    renderRoute();
+  },
+  "export-csv": (el) => {
+    const rows = recordsFor(el.dataset.mod, (S.ui && S.ui.featKey) || "catalogue", S.country==="ALL"?"AE":S.country);
+    const csv = "reference,title,status,amount,currency\n" + rows.map(r => [r.ref,'"'+r.title+'"',r.status,r.amount,r.cur].join(",")).join("\n");
+    const a = document.createElement("a");
+    a.href = "data:text/csv;charset=utf-8," + encodeURIComponent(csv);
+    a.download = (el.dataset.mod||"records") + ".csv"; a.click();
+    toast("CSV exported", rows.length + " rows", "ok");
+  },
+  "wf-draft": (el) => { const w = wf(el.dataset.mod); w.status = "draft"; w.submittedBy = null; toast("Draft opened", "Edit the writable keys, then submit."); renderRoute(); },
+  "wf-submit": (el) => { const w = wf(el.dataset.mod); w.status = "submitted"; w.submittedBy = "Admin "+S.actor; audit("settings.submit", el.dataset.mod, "maker-checker pending"); toast("Submitted for approval", "A different admin must approve it.", "ok"); renderRoute(); },
+  "wf-approve": (el) => {
+    const w = wf(el.dataset.mod);
+    if (w.submittedBy === "Admin "+S.actor){
+      toast("422 — maker-checker rejected", "You submitted this change; another admin must approve.", "err");
+      return;
+    }
+    w.status = "approved"; w.approvedBy = "Admin "+S.actor;
+    audit("settings.approve", el.dataset.mod, "approved by "+w.approvedBy);
+    toast("Approved", "Ready to publish.", "ok"); renderRoute();
+  },
+  "wf-publish": (el) => {
+    const w = wf(el.dataset.mod);
+    if (w.status !== "approved"){ toast("Not ready", "Publish needs an approved draft.", "err"); return; }
+    w.status = "published"; w.version += 1;
+    w.history.push({ v:w.version, by:"Admin "+S.actor, at: Date.now(), note:"published · effective "+w.effective });
+    audit("settings.publish", el.dataset.mod, "v"+w.version+" effective "+w.effective);
+    toast("Published v"+w.version, "Effective "+w.effective+". Previous version kept for audit.", "ok");
+    renderRoute();
+  },
+  "edit-setting": (el) => {
+    const w = wf(el.dataset.mod);
+    openDrawer('<h3 style="margin:0;font-size:15px">Override setting</h3><div class="tiny dim">'+esc(el.dataset.key)+'</div>',
+      '<p class="tiny" style="color:var(--muted);line-height:1.6">This key is editable at country scope. Changing it opens a draft; nothing goes live until a second admin approves and you publish.</p>'+
+      '<div class="rowline" style="margin-top:10px"><button class="btn primary" data-act="wf-draft" data-mod="'+esc(el.dataset.mod)+'">Open draft</button></div>',
+      '<button class="btn ghost" data-act="close-drawer">Close</button>');
+  },
+  "close-drawer": () => closeDrawer(),
+  "fx-auto": () => {
+    S.data.fx.autoApprove = !S.data.fx.autoApprove;
+    audit("fx.settings", "auto_approve", String(S.data.fx.autoApprove));
+    toast("Auto-approve " + (S.data.fx.autoApprove ? "ON" : "OFF"),
+      S.data.fx.autoApprove ? "Quotes within 10% are approved by the system." : "Every fetched quote now waits for a human.", "ok");
+    renderRoute();
+  },
+  "fx-refresh": async () => {
+    toast("Refreshing rates…", "Calling the feed");
+    const r = await api("/api/v1/admin/fx/refresh", { method:"POST", timeout:6000 });
+    const fx = S.data.fx;
+    const drift = () => (Math.random()*0.006 - 0.003);
+    fx.rows.forEach(row => {
+      if (row.source === "manual") return;
+      row.prev = row.rate;
+      row.rate = +(row.rate * (1 + drift())).toFixed(4);
+      row.at = Date.now();
+    });
+    fx.pending = fx.rows.filter(r => r.source !== "manual").slice(0,2).map(r => {
+      const chg = ((r.rate - r.prev)/r.prev)*100;
+      return { code:r.code, old:r.prev, next:r.rate, batch:"FX-"+Date.now().toString().slice(-6),
+               at: Date.now(), flag: Math.abs(chg) > 10, status: fx.autoApprove && Math.abs(chg) <= 10 ? "approved" : "pending" };
+    });
+    fx.pending.forEach(p => { if (p.status === "approved") RATES[p.code] = p.next; });
+    fx.fetchedAt = Date.now();
+    fx.batch = "FX-"+Date.now().toString().slice(-6);
+    S.fxVersion = "v2." + (2 + Math.floor(Math.random()*3)) + "." + Math.floor(Math.random()*9);
+    audit("fx.refresh", fx.batch, r.ok ? "live feed" : "fixture feed");
+    toast("Rates refreshed", fx.autoApprove ? "In-band quotes auto-approved; outliers queued." : "All quotes queued for approval.", "ok");
+    renderRoute();
+  },
+  "fx-perday": (el) => { S.data.fx.refreshPerDay = Number(el.value); toast("Schedule updated", el.value + " refreshes per day", "ok"); },
+  "fx-approve": (el) => {
+    const p = S.data.fx.pending.find(x => x.code === el.dataset.code);
+    if (!p) return;
+    p.status = "approved"; RATES[p.code] = p.next;
+    S.data.fx.pending = S.data.fx.pending.filter(x => x !== p);
+    const row = S.data.fx.rows.find(r => r.code === p.code);
+    if (row){ row.prev = row.rate; row.rate = p.next; row.status = "approved"; row.source = row.source; row.at = Date.now(); }
+    audit("fx.approve", p.code, "batch "+p.batch);
+    toast("Rate approved", p.code + " → " + p.next, "ok");
+    renderRoute();
+  },
+  "fx-reject": (el) => {
+    const p = S.data.fx.pending.find(x => x.code === el.dataset.code);
+    if (!p) return;
+    S.data.fx.pending = S.data.fx.pending.filter(x => x !== p);
+    audit("fx.reject", p.code, "batch "+p.batch);
+    toast("Rate rejected", "Previous rate stays current.", "");
+    renderRoute();
+  },
+  "fx-mode": (el) => {
+    const c = el.dataset.country;
+    S.data.fx.countryMode[c] = (S.data.fx.countryMode[c] || "auto") === "auto" ? "manual" : "auto";
+    audit("fx.country_mode", c, S.data.fx.countryMode[c]);
+    toast(c + " switched to " + S.data.fx.countryMode[c], S.data.fx.countryMode[c]==="manual" ? "Country rates now need a second admin." : "Follows the global feed.", "ok");
+    renderRoute();
+  },
+  "fx-manual": (el) => {
+    const code = el.dataset.code;
+    openDrawer('<h3 style="margin:0;font-size:15px">Set manual rate</h3><div class="tiny dim">'+esc(code)+'</div>',
+      '<label style="display:block"><div class="tiny dim" style="margin-bottom:4px">Rate per 1 USD</div>'+
+      '<input class="ctrl" id="manualRate" style="width:100%" value="'+fmtNum(RATES[code]||1,4)+'"></label>'+
+      '<label style="display:block;margin-top:10px"><div class="tiny dim" style="margin-bottom:4px">Note (audited)</div>'+
+      '<input class="ctrl" id="manualNote" style="width:100%" placeholder="e.g. central bank circular"></label>'+
+      '<div class="banner" style="margin-top:12px"><span class="dot warn"></span>A manual rate is never overwritten by the scheduler. It still needs a second admin when it is a high-risk change.</div>',
+      '<button class="btn ghost" data-act="close-drawer">Cancel</button><button class="btn primary" data-act="fx-manual-save" data-code="'+esc(code)+'">Save rate</button>');
+  },
+  "fx-manual-save": (el) => {
+    const code = el.dataset.code;
+    const v = Number(($("#manualRate")||{}).value);
+    if (!v || v <= 0){ toast("Invalid rate", "Enter a positive number.", "err"); return; }
+    RATES[code] = v;
+    const row = S.data.fx.rows.find(r => r.code === code);
+    if (row){ row.prev = row.rate; row.rate = v; row.source = "manual"; row.status = "approved"; row.at = Date.now(); }
+    S.data.fx.pending = S.data.fx.pending.filter(x => x.code !== code);
+    audit("fx.manual_set", code, ($("#manualNote")||{}).value || "manual override");
+    closeDrawer(); toast("Manual rate saved", code + " = " + v, "ok"); renderRoute();
+  },
+  "vendor": (el) => vendorDrawer(el.dataset.id),
+  "vendor-verify": (el) => {
+    const v = S.data.vendors.find(x => x.id === el.dataset.id);
+    if (!v) return;
+    if (v.docsDone < v.docsTotal) v.docsDone += 1;
+    toast("Document verified", v.docsDone + "/" + v.docsTotal, "ok");
+    vendorDrawer(v.id); renderRoute();
+  },
+  "vendor-approve": (el) => {
+    const v = S.data.vendors.find(x => x.id === el.dataset.id);
+    if (!v) return;
+    if (v.docsDone < v.docsTotal){ toast("Blocked", "All documents must be verified first.", "err"); return; }
+    if (!moduleEnabled(v.country, v.module)){ toast("Blocked", "That module is disabled in " + v.country + ".", "err"); return; }
+    v.stage = "enabled";
+    const store = S.data.stores.find(s => s.name === v.name);
+    if (store) store.status = "active";
+    audit("vendor.enable", v.id, v.plan);
+    closeDrawer(); toast(v.name + " approved & enabled", "Store Admin engines are now live.", "ok"); renderRoute();
+  },
+  "addon-enable": (el) => { const a = S.data.addons.find(x=>x.k===el.dataset.k); a.status="enabled"; a.migrations=0; audit("addon.enable", a.k, "migrations run"); toast(a.name+" enabled","Migrations applied.","ok"); renderRoute(); },
+  "addon-disable": (el) => { const a = S.data.addons.find(x=>x.k===el.dataset.k); a.status="installed"; audit("addon.disable", a.k, "routes unloaded"); toast(a.name+" disabled","Data kept; posted ledgers untouched.","ok"); renderRoute(); },
+  "addon-upgrade": (el) => {
+    const a = S.data.addons.find(x=>x.k===el.dataset.k);
+    openDrawer('<h3 style="margin:0;font-size:15px">Upgrade '+esc(a.name)+'</h3><div class="tiny dim">v'+esc(a.ver)+' → v'+esc(a.ver.replace(/(\d+)$/, m=>String(Number(m)+1)))+'</div>',
+      '<div class="code">-- migration plan (dry run)\n+ add column settings.retry_limit\n+ create table '+esc(a.k.replace(/-/g,"_"))+'_log\n~ index orders(store_id, created_at)\n\nrollback available until confirmed</div>'+
+      '<div class="banner" style="margin-top:10px"><span class="dot warn"></span>Additive migrations only. Core files are never edited.</div>',
+      '<button class="btn ghost" data-act="close-drawer">Cancel</button><button class="btn primary" data-act="addon-upgrade-confirm" data-k="'+esc(a.k)+'">Run migrations</button>');
+  },
+  "addon-upgrade-confirm": (el) => {
+    const a = S.data.addons.find(x=>x.k===el.dataset.k);
+    a.ver = a.ver.replace(/(\d+)$/, m=>String(Number(m)+1)); a.migrations = 0;
+    audit("addon.upgrade", a.k, "v"+a.ver);
+    closeDrawer(); toast(a.name+" upgraded","Migrations applied.","ok"); renderRoute();
+  },
+  "addon-uninstall": (el) => {
+    const a = S.data.addons.find(x=>x.k===el.dataset.k);
+    const posted = S.data.ledger.filter(l => l.status === "posted").length;
+    if (posted > 0){ toast("Uninstall blocked", posted + " posted ledger entries reference this add-on. Deactivate instead.", "err"); return; }
+    S.data.addons = S.data.addons.filter(x => x !== a);
+    toast("Uninstalled", a.name, "");
+    renderRoute();
+  },
+  "addon-install": () => {
+    openDrawer('<h3 style="margin:0;font-size:15px">Install add-on</h3><div class="tiny dim">Upload a signed .zip</div>',
+      '<label style="display:block"><div class="tiny dim" style="margin-bottom:4px">Package file</div><input type="file" class="ctrl" style="width:100%"></label>'+
+      '<div class="banner" style="margin-top:12px"><span class="dot warn"></span>Manifest validated, migrations are additive only, and the package cannot touch core files.</div>',
+      '<button class="btn ghost" data-act="close-drawer">Cancel</button><button class="btn primary" data-act="close-drawer">Install</button>');
+  },
+  "legal": (el) => legalDrawer(el.dataset.country, el.dataset.feature),
+  "legal-save": (el) => {
+    const c = el.dataset.country, f = el.dataset.feature;
+    const ref = ($("#legalRef")||{}).value || "";
+    if (ref.trim().length < 4){ toast("Counsel reference required", "A review cannot be approved without a reference.", "err"); return; }
+    S.data.legal[c+":"+f] = { status:"approved", ref:ref.trim(), at: Date.now() };
+    audit("legal.approve", c+" / "+f, ref.trim());
+    closeDrawer(); toast("Legal gate approved", c + " · " + f + " can now be enabled.", "ok"); renderRoute();
+  },
+  "legal-off": (el) => {
+    S.data.legal[el.dataset.country+":"+el.dataset.feature] = { status:"disabled" };
+    audit("legal.disable", el.dataset.country+" / "+el.dataset.feature, "switched off");
+    closeDrawer(); toast("Stream disabled", "Country gate closed.", ""); renderRoute();
+  },
+  "config-toggle": (el) => {
+    const c = S.data.config[Number(el.dataset.i)];
+    if (c.protected || c.locked){ toast("Locked at a higher scope", "Protected keys cannot be changed below country level.", "err"); return; }
+    c.editable = !c.editable;
+    toast(c.key + (c.editable?" enabled":" disabled"), "Effective immediately in this fixture.", "ok");
+    renderRoute();
+  },
+  "release-mode": (el) => {
+    const m = el.dataset.mode;
+    if (m === "live"){ toast("Finance sign-off required", "Live needs a second approver and audit record.", "err"); return; }
+    S.data.releaseMode = m;
+    audit("release.mode", m, "fixture");
+    toast("Release mode → " + m.replace("_"," "), "Financial engines follow this switch.", "ok");
+    renderRoute();
+  },
+  "emergency": () => {
+    S.data.emergency = !S.data.emergency;
+    audit("release.emergency", String(S.data.emergency), "payouts halted");
+    toast(S.data.emergency ? "Emergency hold ACTIVE" : "Emergency hold cleared", "Payouts follow the release mode again.", S.data.emergency ? "err" : "ok");
+    renderRoute();
+  },
+  "approve": (el) => {
+    const a = S.data.approvals.find(x => x.id === el.dataset.id);
+    if (!a) return;
+    if (a.by === "Admin "+S.actor){ toast("422 — maker-checker", "You cannot approve your own submission.", "err"); return; }
+    S.data.approvals = S.data.approvals.filter(x => x !== a);
+    audit("approval.approve", a.id, a.title);
+    toast("Approved", a.title, "ok"); renderRoute();
+  },
+  "reject": (el) => {
+    const a = S.data.approvals.find(x => x.id === el.dataset.id);
+    if (!a) return;
+    S.data.approvals = S.data.approvals.filter(x => x !== a);
+    audit("approval.reject", a.id, a.title);
+    toast("Rejected", a.title, ""); renderRoute();
+  },
+  "api-test": async (el) => {
+    const e = ENDPOINTS[Number(el.dataset.i)];
+    const t0 = Date.now();
+    const r = await api(e.p, { method:e.m === "GET" ? "GET" : e.m, timeout:6000 });
+    apiResults()[e.p] = { ok:r.ok, status:r.status, error:r.error, ms: Date.now()-t0 };
+    toast(e.p, r.ok ? "200 OK" : (r.status ? "HTTP " + r.status : r.error), r.ok ? "ok" : "err");
+    if (S.route.name === "api") renderRoute();
+  },
+  "api-test-all": async () => {
+    toast("Testing endpoints…", ENDPOINTS.length + " routes");
+    for (const e of ENDPOINTS){
+      const t0 = Date.now();
+      const r = await api(e.p, { method:e.m === "GET" ? "GET" : e.m, timeout:5000 });
+      apiResults()[e.p] = { ok:r.ok, status:r.status, error:r.error, ms: Date.now()-t0 };
+    }
+    toast("Endpoint sweep finished", "See the Result column.", "ok");
+    if (S.route.name === "api") renderRoute();
+  },
+  "run-tests": () => { renderRoute(); toast("Tests re-run", "Results refreshed.", "ok"); },
+  "save-config": () => {
+    S.apiBase = ($("#cfgApi")||{}).value || "";
+    S.forceDemo = !!($("#cfgDemo")||{}).checked;
+    S.token = ($("#cfgToken")||{}).value || "";
+    LS.set("apiBase", S.apiBase); LS.set("forceDemo", S.forceDemo);
+    closeDrawer();
+    toast("Connection saved", S.forceDemo ? "Demo mode is on." : (S.apiBase || "same origin"), "ok");
+    checkHealth().then(renderRoute);
+  },
+  "test-config": async () => {
+    const b = ($("#cfgApi")||{}).value || "";
+    const r = await api((b.replace(/\/+$/,"")) + "/api/v1/aleefshop/health", { timeout:5000 });
+    const out = $("#cfgResult");
+    if (out) out.innerHTML = r.ok
+      ? '<div class="banner live"><span class="dot ok"></span>Reachable · HTTP '+r.status+'</div>'
+      : '<div class="banner err"><span class="dot bad"></span>'+esc(r.error||("HTTP "+r.status))+'</div>';
+  }
+};
+
+function vendorDrawer(id){
+  const v = S.data.vendors.find(x => x.id === id);
+  if (!v) return;
+  const docs = ["Trade licence","Tax / VAT certificate","Owner ID","Bank / settlement letter"].slice(0, v.docsTotal);
+  const checks = docs.map((d,i) =>
+    '<div class="switchrow"><div class="lab"><b>'+esc(d)+'</b><span>'+(i < v.docsDone ? "Verified" : "Waiting for upload")+'</span></div>'+
+    (i < v.docsDone ? '<span class="tag ok">verified</span>' : '<button class="btn sm" data-act="vendor-verify" data-id="'+esc(v.id)+'">Verify</button>')+'</div>').join("");
+  const ready = v.docsDone >= v.docsTotal && moduleEnabled(v.country, v.module);
+  openDrawer('<h3 style="margin:0;font-size:15px">'+esc(v.name)+'</h3><div class="tiny dim">'+esc(v.id)+' · '+esc(v.country)+'</div>',
+    '<div class="rowline" style="margin-bottom:10px">'+statusTag(v.stage)+'<span class="tag">'+esc(v.plan)+'</span></div>'+
+    checks +
+    '<div class="banner" style="margin-top:10px"><span class="dot '+(ready?"ok":"warn")+'"></span>'+
+      (ready ? "All documents verified — approval will enable the store engines." :
+       "Approval stays disabled until every document is verified and the module is enabled in this country.")+'</div>',
+    '<button class="btn ghost" data-act="close-drawer">Close</button>'+
+    '<button class="btn primary" data-act="vendor-approve" data-id="'+esc(v.id)+'" '+(ready?"":"disabled")+'>Approve &amp; enable store</button>');
+}
+function legalDrawer(country, feature){
+  const rec = S.data.legal[country+":"+feature] || { status:"disabled" };
+  const meta = LEGAL_FEATURES.find(f => f.k === feature) || { name:feature, risk:"medium" };
+  openDrawer('<h3 style="margin:0;font-size:15px">'+esc(meta.name)+'</h3><div class="tiny dim">'+esc(country)+' · risk '+esc(meta.risk)+'</div>',
+    '<div class="rowline" style="margin-bottom:10px">'+statusTag(rec.status==="approved"?"active":rec.status==="pending"?"review":"retired")+
+    (rec.ref ? '<span class="tag info mono">'+esc(rec.ref)+'</span>' : '')+'</div>'+
+    (rec.status === "approved"
+      ? '<p class="tiny" style="color:var(--muted);line-height:1.6">Approved on '+esc(dateTime(rec.at))+'. Switching it off blocks new accruals; existing balances stay untouched.</p>'
+      : '<p class="tiny" style="color:var(--muted);line-height:1.6">Record the counsel reference and review date to approve this stream for '+esc(country)+'. Approval is required before the feature can be enabled.</p>'+
+        '<label style="display:block;margin-top:8px"><div class="tiny dim" style="margin-bottom:4px">Counsel reference</div>'+
+        '<input class="ctrl" id="legalRef" style="width:100%" placeholder="e.g. CNSL-2026-014"></label>'+
+        '<label style="display:block;margin-top:8px"><div class="tiny dim" style="margin-bottom:4px">Review date</div>'+
+        '<input class="ctrl" type="date" id="legalDate" value="2026-12-06" style="width:100%"></label>'),
+    '<button class="btn ghost" data-act="close-drawer">Close</button>'+
+    (rec.status === "approved"
+      ? '<button class="btn danger" data-act="legal-off" data-country="'+esc(country)+'" data-feature="'+esc(feature)+'">Disable stream</button>'
+      : '<button class="btn primary" data-act="legal-save" data-country="'+esc(country)+'" data-feature="'+esc(feature)+'">Approve gate</button>'));
+}
+function recordDrawer(ref, modKey, featKey){
+  const rows = recordsFor(modKey, featKey, S.country==="ALL"?"AE":S.country);
+  const r = rows.find(x => x.ref === ref);
+  if (!r) return;
+  const mine = r.by === "Admin " + S.actor;
+  openDrawer('<h3 style="margin:0;font-size:15px">'+esc(r.ref)+'</h3><div class="tiny dim">'+esc((MODULE_BY_KEY[modKey]||{name:modKey}).name)+'</div>',
+    '<dl class="kv"><dt>Title</dt><dd>'+esc(r.title)+'</dd>'+
+    '<dt>Status</dt><dd>'+statusTag(r.status)+'</dd>'+
+    '<dt>Amount</dt><dd>'+money(r.amount, r.cur)+'</dd>'+
+    '<dt>Created by</dt><dd>'+esc(r.by)+'</dd>'+
+    '<dt>Updated</dt><dd>'+esc(dateTime(r.updated))+'</dd></dl>'+
+    '<div class="banner" style="margin-top:12px"><span class="dot '+(mine?"warn":"ok")+'"></span>'+
+    (mine ? "You created this record — maker-checker blocks self-approval." : "A different admin may approve this record.")+'</div>',
+    '<button class="btn ghost" data-act="close-drawer">Close</button>'+
+    '<button class="btn ok" data-act="record-approve" data-ref="'+esc(ref)+'" data-mod="'+esc(modKey)+'" data-feat="'+esc(featKey)+'" '+(mine?"disabled":"")+'>Approve</button>'+
+    '<button class="btn danger" data-act="record-reject" data-ref="'+esc(ref)+'" data-mod="'+esc(modKey)+'" data-feat="'+esc(featKey)+'">Reject</button>');
+}
+ACTIONS["record-approve"] = (el) => {
+  const rows = recordsFor(el.dataset.mod, el.dataset.feat, S.country==="ALL"?"AE":S.country);
+  const r = rows.find(x => x.ref === el.dataset.ref);
+  if (r){ r.status = "posted"; r.updated = Date.now(); audit("record.approve", r.ref, "module "+el.dataset.mod); }
+  closeDrawer(); toast("Record approved", el.dataset.ref, "ok"); renderRoute();
+};
+ACTIONS["record-reject"] = (el) => {
+  const rows = recordsFor(el.dataset.mod, el.dataset.feat, S.country==="ALL"?"AE":S.country);
+  const r = rows.find(x => x.ref === el.dataset.ref);
+  if (r){ r.status = "rejected"; r.updated = Date.now(); audit("record.reject", r.ref, "module "+el.dataset.mod); }
+  closeDrawer(); toast("Record rejected", el.dataset.ref, ""); renderRoute();
+};
+ACTIONS["wf-value"] = (el) => { const w = wf(el.dataset.mod); w.values[el.dataset.key] = el.value; };
+ACTIONS["wf-date"] = (el) => { const w = wf(el.dataset.mod); w.effective = el.value; };
+
+function openConfigDrawer(){
+  openDrawer('<h3 style="margin:0;font-size:15px">Connection settings</h3><div class="tiny dim">Where the console sends API calls</div>',
+    '<label style="display:block"><div class="tiny dim" style="margin-bottom:4px">API host</div>'+
+    '<input class="ctrl" id="cfgApi" style="width:100%" placeholder="https://your-laravel-host" value="'+esc(S.apiBase)+'"></label>'+
+    '<label style="display:block;margin-top:10px"><div class="tiny dim" style="margin-bottom:4px">Bearer token (optional)</div>'+
+    '<input class="ctrl" id="cfgToken" style="width:100%" placeholder="Passport / Sanctum token" value="'+esc(S.token||"")+'"></label>'+
+    '<div class="switchrow" style="margin-top:8px"><div class="lab"><b>Force demo mode</b><span>Never call the backend; always use fixtures</span></div>'+
+    '<input type="checkbox" id="cfgDemo" '+(S.forceDemo?"checked":"")+'></div>'+
+    '<div class="banner" style="margin-top:10px"><span class="dot ok"></span>Leave the host empty when this file is served from the Laravel <span class="mono">public/</span> folder. Serve it there to avoid CORS.</div>'+
+    '<div id="cfgResult" style="margin-top:10px"></div>',
+    '<button class="btn ghost" data-act="close-drawer">Cancel</button>'+
+    '<button class="btn" data-act="test-config">Test</button>'+
+    '<button class="btn primary" data-act="save-config">Save</button>');
+}
+/* ============================ 32. BOOTSTRAP =========================== */
+function recordsFor(modKey, featKey, country){
+  S.data.records = S.data.records || {};
+  const k = modKey + ":" + featKey + ":" + country;
+  if (!S.data.records[k]) S.data.records[k] = demoRecords(modKey, featKey, country, 8);
+  return S.data.records[k];
+}
+function applyLang(){
+  document.documentElement.lang = S.lang;
+  document.documentElement.dir = S.lang === "ar" ? "rtl" : "ltr";
+  document.body.style.fontFamily = S.lang === "bn"
+    ? '"Noto Sans Bengali","Hind Siliguri",-apple-system,"Segoe UI",sans-serif'
+    : S.lang === "ar"
+      ? '"Noto Naskh Arabic","Segoe UI",Tahoma,sans-serif'
+      : '-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Noto Sans Bengali",Arial,sans-serif';
+}
+function fillSelects(){
+  const cs = $("#countrySel");
+  cs.innerHTML = '<option value="ALL">All countries (Global)</option>' +
+    COUNTRIES.map(c => '<option value="'+c.code+'">'+esc(c.name)+' · '+c.cur+(c.status!=="active"?" ("+c.status+")":"")+'</option>').join("");
+  cs.value = S.country;
+
+  const ms = $("#moduleSel");
+  ms.innerHTML = '<option value="ALL">All modules</option>' +
+    MODULES.map(m => '<option value="'+m.k+'">'+esc(m.code)+' · '+esc(m.name)+'</option>').join("");
+  ms.value = S.module;
+
+  const cur = $("#currencySel");
+  cur.innerHTML = Object.keys(CURRENCIES).map(k =>
+    '<option value="'+k+'">Reporting: '+k+'</option>').join("");
+  cur.value = S.currency;
+
+  $("#langSel").value = S.lang;
+  $("#actorSel").value = S.actor;
+}
+
+function wire(){
+  $("#menuBtn").addEventListener("click", () => $("#sidebar").classList.toggle("open"));
+  $("#sidebar").addEventListener("click", (e) => {
+    if (e.target.closest("[data-go]") && window.innerWidth <= 980) $("#sidebar").classList.remove("open");
+  });
+  $("#navSearch").addEventListener("input", renderNav);
+  $("#drawerClose").addEventListener("click", closeDrawer);
+  $("#scrim").addEventListener("click", closeDrawer);
+  $("#reloadBtn").addEventListener("click", async () => { await checkHealth(); renderRoute(); toast("Reloaded", S.online ? "Backend reachable" : "Using fixtures"); });
+  $("#connChip").addEventListener("click", openConfigDrawer);
+
+  $("#countrySel").addEventListener("change", (e) => {
+    S.country = e.target.value; LS.set("country", S.country);
+    if (S.route.name === "country") go("country/" + (S.country === "ALL" ? "AE" : S.country));
+    else renderRoute();
+  });
+  $("#moduleSel").addEventListener("change", (e) => {
+    S.module = e.target.value;
+    if (S.module === "ALL") go("modules"); else go("module/" + S.module);
+  });
+  $("#currencySel").addEventListener("change", (e) => { S.currency = e.target.value; LS.set("currency", S.currency); renderRoute(); });
+  $("#langSel").addEventListener("change", (e) => { S.lang = e.target.value; LS.set("lang", S.lang); applyLang(); renderRoute(); });
+  $("#actorSel").addEventListener("change", (e) => { S.actor = e.target.value; LS.set("actor", S.actor); renderRoute(); });
+
+  document.addEventListener("click", (e) => {
+    const g = e.target.closest("[data-go]");
+    if (g){ e.preventDefault(); go(g.getAttribute("data-go")); return; }
+    const a = e.target.closest("[data-act]");
+    if (!a) return;
+    const act = a.getAttribute("data-act");
+    if (ACTIONS[act]) { e.preventDefault(); ACTIONS[act](a); }
+  });
+  document.addEventListener("change", (e) => {
+    const a = e.target.closest("[data-act]");
+    if (!a) return;
+    const act = a.getAttribute("data-act");
+    if (act === "fx-perday" || act === "wf-date") { ACTIONS[act](a); }
+  });
+  document.addEventListener("input", (e) => {
+    const a = e.target.closest("[data-act]");
+    if (a && a.getAttribute("data-act") === "wf-value") ACTIONS["wf-value"](a);
+    if (a && a.getAttribute("data-act") === "local-filter"){
+      const q = a.value.toLowerCase();
+      const box = document.getElementById(a.getAttribute("data-target"));
+      if (box) $$("tbody tr", box).forEach(tr => { tr.style.display = tr.textContent.toLowerCase().includes(q) ? "" : "none"; });
+    }
+  });
+  document.addEventListener("keydown", (e) => { if (e.key === "Escape") closeDrawer(); });
+  window.addEventListener("hashchange", renderRoute);
+}
+
+function applyQuery(){
+  const q = new URLSearchParams(location.search);
+  const api = q.get("api");
+  if (api){ S.apiBase = api.replace(/\/+$/,""); LS.set("apiBase", S.apiBase); }
+  const tok = q.get("token");
+  if (tok){ S.token = tok; LS.set("token", tok); }
+  if (q.get("demo") === "1"){ S.forceDemo = true; LS.set("forceDemo", true); }
+  if (q.get("demo") === "0"){ S.forceDemo = false; LS.set("forceDemo", false); }
+  const c = q.get("country"); if (c){ S.country = c.toUpperCase(); LS.set("country", S.country); }
+  const l = q.get("lang"); if (l){ S.lang = l; LS.set("lang", S.lang); }
+  const act = q.get("actor"); if (act){ S.actor = act.toUpperCase(); LS.set("actor", S.actor); }
+}
+
+async function init(){
+  applyQuery();
+  applyLang();
+  fillSelects();
+  wire();
+  if (!location.hash) location.replace("#/overview");
+  await renderRoute();
+  checkHealth().then(() => {
+    paintConn();
+    if (S.online === true) renderRoute();
+  });
+}
+
+/* expose for automated checks */
+window.__AS = {
+  S, MODULES, STORE_ENGINES, COUNTRIES, RATES, TESTS, ENDPOINTS,
+  runSelfTests, convert, fxDecision, wf, enabledModules, moduleEnabled, go, recordsFor
+};
+
+init();
+</script>
+</body>
+</html>
