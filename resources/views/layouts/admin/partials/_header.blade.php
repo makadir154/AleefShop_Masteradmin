@@ -23,6 +23,16 @@
                 <!-- Navbar -->
                 <ul class="navbar-nav align-items-center flex-row flex-grow-1 __navbar-nav">
 
+                    @if (auth('admin')->check() && (int) auth('admin')->user()->role_id === 1)
+                        <li class="nav-item __nav-item">
+                            <a href="{{ route('admin.business-settings.platform-workspaces.index') }}" id="tourb-global-control"
+                               class="__nav-link {{ Request::is('admin/business-settings/platform-workspaces*') ? 'active' : '' }}">
+                                <i class="tio-globe" aria-hidden="true"></i>
+                                <span>{{ translate('Global Workspace') }}</span>
+                            </a>
+                        </li>
+                    @endif
+
                     <li class="nav-item __nav-item">
                         <a href="{{ route('admin.users.dashboard')}}" id="tourb-6"
                            class="__nav-link {{ Request::is('admin/users*') ? 'active' : '' }}">

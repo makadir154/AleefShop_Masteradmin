@@ -41,6 +41,11 @@ Route::group(['namespace' => 'Admin', 'as' => 'admin.'], function () {
         Route::post('remove_image', 'BusinessSettingsController@remove_image')->name('remove_image');
         Route::get('system-currency', 'SystemController@system_currency')->name('system_currency');
         
+        // AleefShop Global Multi-Country Control Plane (Super Admin only).
+        Route::get('business-settings/platform-workspaces', 'PlatformWorkspaceController@index')
+            ->middleware('module:settings')
+            ->name('business-settings.platform-workspaces.index');
+
         // Country management routes
         Route::group(['prefix' => 'country', 'as' => 'country.'], function () {
             Route::get('/', 'CountryController@getCountries')->name('list');
