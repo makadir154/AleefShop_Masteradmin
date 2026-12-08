@@ -107,6 +107,28 @@ class InventoryService
                 throw new InvalidArgumentException('Selected warehouse is invalid or outside the current store.');
             }
 
+            // A POS line uses its SaleItem id as the reference. Locking the warehouse
+            // serializes competing retries; this check prevents a duplicate request
+            // from decrementing the same sale line twice.
+            if (! empty($data['source']) && ! empty($data['source_id'])
+                && ! empty($data['reference_type']) && ! empty($data['reference_id'])) {
+                $existingMovement = StockMovement::query()
+                    ->where('store_id', (int) ($data['store_id'] ?? $warehouse->store_id))
+                    ->where('warehouse_id', $warehouseId)
+                    ->where('product_id', $productId)
+                    ->where('source', (string) $data['source'])
+                    ->where('source_id', (int) $data['source_id'])
+                    ->where('reference_type', (string) $data['reference_type'])
+                    ->where('reference_id', (int) $data['reference_id'])
+                    ->where('movement_type', $movementType)
+                    ->lockForUpdate()
+                    ->first();
+
+                if ($existingMovement) {
+                    return $existingMovement;
+                }
+            }
+
             $stock = self::stockRow(
                 $warehouseId,
                 $productId,

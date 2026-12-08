@@ -42,11 +42,16 @@
                 <div class="stat"><span>Opened</span><b>{{ optional($session->opened_at)->format('d M Y h:i A') ?: '-' }}</b></div>
                 <div class="stat"><span>Closed</span><b>{{ optional($session->closed_at)->format('d M Y h:i A') ?: 'Still Open' }}</b></div>
                 <div class="stat"><span>Total Sales / Orders</span><b>{{ $sales->count() + $restaurantOrders->count() }}</b></div>
-                <div class="stat border-teal-200 bg-teal-50"><span>Total Collection</span><b class="text-teal-800">{{ $fmt($collectionTotal) }}</b></div>
+                @if($canViewFinance)
+                    <div class="stat border-teal-200 bg-teal-50"><span>Total Collection</span><b class="text-teal-800">{{ $fmt($collectionTotal) }}</b></div>
+                @else
+                    <div class="stat"><span>Finance Reconciliation</span><b class="text-amber-700">Awaiting review</b></div>
+                @endif
                 <div class="stat"><span>Session Status</span><b class="{{ $session->status === 'open' ? 'text-emerald-700' : 'text-slate-700' }}">{{ strtoupper($session->status) }}</b></div>
             </div>
         </div>
 
+        @if($canViewFinance)
         <div class="card overflow-hidden">
             <div class="border-b border-slate-200 p-4"><h2 class="font-black">1. Payment Account Collection & Account Balance</h2><p class="mt-1 text-xs text-slate-500">Money received during this register session, grouped by account.</p></div>
             <div class="overflow-x-auto">
@@ -64,7 +69,9 @@
             </div>
         </div>
 
-        @if($accountTransactions->isNotEmpty())
+        @endif
+
+        @if($canViewFinance && $accountTransactions->isNotEmpty())
         <div class="card overflow-hidden">
             <div class="border-b border-slate-200 p-4"><h2 class="font-black">Account Transactions</h2></div>
             <div class="overflow-x-auto"><table>
@@ -79,6 +86,8 @@
                 </tr>@endforeach</tbody>
             </table></div>
         </div>
+        @endif
+
         @endif
 
         <div class="card overflow-hidden">
@@ -102,12 +111,22 @@
             <h2 class="font-black">3. Closing Balance & Cash Reconciliation</h2>
             <div class="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
                 <div class="stat"><span>Opening Cash</span><b>{{ $fmt($session->opening_cash) }}</b></div>
+                @if($canViewFinance)
                 <div class="stat"><span>Cash Sales</span><b>{{ $fmt($session->cash_sales_total) }}</b></div>
                 <div class="stat"><span>Cash In / Out</span><b>{{ $fmt($session->cash_in) }} / {{ $fmt($session->cash_out) }}</b></div>
                 <div class="stat"><span>Refund</span><b>{{ $fmt($session->refund_total) }}</b></div>
-                <div class="stat border-teal-200 bg-teal-50"><span>Expected Closing Balance</span><b class="text-teal-800">{{ $fmt($session->expected_cash) }}</b></div>
-                <div class="stat"><span>Counted Closing Balance</span><b>{{ $fmt($session->closing_cash) }}</b></div>
-                <div class="stat {{ (float)$session->cash_difference == 0 ? 'border-emerald-200 bg-emerald-50' : 'border-red-200 bg-red-50' }}"><span>Difference</span><b>{{ $fmt($session->cash_difference) }}</b></div>
+                @if($canViewFinance)
+                    <div class="stat border-teal-200 bg-teal-50"><span>Expected Closing Balance</span><b class="text-teal-800">{{ $fmt($session->expected_cash) }}</b></div>
+                    <div class="stat"><span>Counted Closing Balance</span><b>{{ $fmt($session->closing_cash) }}</b></div>
+                    <div class="stat {{ (float)$session->cash_difference == 0 ? 'border-emerald-200 bg-emerald-50' : 'border-red-200 bg-red-50' }}"><span>Difference</span><b>{{ $fmt($session->cash_difference) }}</b></div>
+                @else
+                    <div class="stat"><span>Cash Count</span><b>{{ $fmt($session->cashier_declared_cash ?? $session->closing_cash) }}</b></div>
+                    <div class="stat col-span-2"><span>Finance Reconciliation</span><b class="text-amber-700">Awaiting independent review</b></div>
+                @endif
+                @else
+                    <div class="stat"><span>Finance Reconciliation</span><b class="text-amber-700">Awaiting independent review</b></div>
+                    <div class="stat"><span>Cash Count</span><b>{{ $fmt($session->cashier_declared_cash ?? $session->closing_cash) }}</b></div>
+                @endif
                 <div class="stat"><span>Closed By</span><b>{{ $session->closed_by ? ($actorMaps[$closeKey] ?? ('User #'.$session->closed_by)) : '-' }}</b></div>
             </div>
             @if($session->closing_note)<div class="mt-4 rounded-xl border border-slate-200 bg-slate-50 p-4 text-sm"><b>Closing Note:</b> {{ $session->closing_note }}</div>@endif

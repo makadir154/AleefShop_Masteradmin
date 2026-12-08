@@ -611,9 +611,15 @@
                     </div>
 
                     <div>
-                        <label class="text-xs text-gray-500 font-semibold">Closing Cash</label>
+                        <label class="text-xs text-gray-500 font-semibold">Counted Closing Cash</label>
                         <input id="closingCash" type="number" step="0.01" min="0" value="0"
                             class="in w-full mt-2 text-right mono font-black">
+                    </div>
+                    <div>
+                        <label class="text-xs text-gray-500 font-semibold">Optional Tender Totals (JSON)</label>
+                        <input id="declaredTenders" type="text" placeholder='{"cash":0,"card":0}'
+                            class="in w-full mt-2 mono">
+                        <p class="mt-1 text-xs text-gray-500">System expected totals remain hidden from the cashier.</p>
                     </div>
 
                     <div class="flex justify-end gap-2 pt-1">
@@ -2050,7 +2056,10 @@
                             type: "POST",
                             data: {
                                 session_id: session.id,
-                                closing_cash: $("#closingCash").val()
+                                closing_cash: $("#closingCash").val(),
+                                declared_tenders: $("#declaredTenders").val().trim()
+                                    ? JSON.parse($("#declaredTenders").val().trim())
+                                    : {}
                             }
                         });
 

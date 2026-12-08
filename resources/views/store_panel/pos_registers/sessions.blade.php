@@ -6,8 +6,11 @@
         <div class="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
             <div>
                 <h1 class="text-2xl font-black text-gray-900">POS Register Sessions</h1>
-                <p class="mt-1 text-sm text-gray-500">Cashier opening, sales, cash movement, submission and cash-difference history.</p>
+                <p class="mt-1 text-sm text-gray-500">Cashier opening, sales, cash movement, submission and finance reconciliation history.</p>
             </div>
+            @if($canReviewReconciliations)
+                <a href="{{ route('store-panel.pos-reconciliations.index') }}" class="inline-flex h-10 items-center bg-teal-800 px-4 text-sm font-black text-white">Finance Review Queue</a>
+            @endif
             <div class="flex gap-2">
                 <a href="{{ route('store-panel.pos-register-flow.start') }}" class="inline-flex h-10 items-center border border-gray-200 bg-white px-4 text-sm font-black hover:bg-gray-50">Open POS</a>
                 <a href="{{ route('store-panel.pos-registers.index') }}" class="inline-flex h-10 items-center bg-green-900 px-4 text-sm font-black text-white hover:bg-gray-800">Manage Registers</a>
@@ -69,13 +72,13 @@
                                 <td class="px-3 py-3 whitespace-nowrap">{{ optional($session->opened_at)->format('d M Y h:i A') ?? '-' }}</td>
                                 <td class="px-3 py-3 text-right">{{ \App\StorePanel\Helpers\storeConfigHelper::formatAmount($session->opening_cash) }}</td>
                                 <td class="px-3 py-3 text-right">{{ \App\StorePanel\Helpers\storeConfigHelper::formatAmount($session->sales_total) }}</td>
-                                <td class="px-3 py-3 text-right">{{ \App\StorePanel\Helpers\storeConfigHelper::formatAmount($session->cash_sales_total) }}</td>
-                                <td class="px-3 py-3 text-right text-green-700">{{ \App\StorePanel\Helpers\storeConfigHelper::formatAmount($session->cash_in) }}</td>
-                                <td class="px-3 py-3 text-right text-red-700">{{ \App\StorePanel\Helpers\storeConfigHelper::formatAmount($session->cash_out) }}</td>
-                                <td class="px-3 py-3 text-right">{{ \App\StorePanel\Helpers\storeConfigHelper::formatAmount($session->refund_total) }}</td>
-                                <td class="px-3 py-3 text-right font-bold">{{ \App\StorePanel\Helpers\storeConfigHelper::formatAmount($session->expected_cash) }}</td>
+                                <td class="px-3 py-3 text-right">@if($session->can_view_finance){{ \App\StorePanel\Helpers\storeConfigHelper::formatAmount($session->cash_sales_total) }}@else<span class="text-amber-700">Pending review</span>@endif</td>
+                                <td class="px-3 py-3 text-right">@if($session->can_view_finance){{ \App\StorePanel\Helpers\storeConfigHelper::formatAmount($session->cash_in) }}@else<span class="text-amber-700">Pending review</span>@endif</td>
+                                <td class="px-3 py-3 text-right">@if($session->can_view_finance){{ \App\StorePanel\Helpers\storeConfigHelper::formatAmount($session->cash_out) }}@else<span class="text-amber-700">Pending review</span>@endif</td>
+                                <td class="px-3 py-3 text-right">@if($session->can_view_finance){{ \App\StorePanel\Helpers\storeConfigHelper::formatAmount($session->refund_total) }}@else<span class="text-amber-700">Pending review</span>@endif</td>
+                                <td class="px-3 py-3 text-right font-bold">@if($session->can_view_finance){{ \App\StorePanel\Helpers\storeConfigHelper::formatAmount($session->expected_cash) }}@else<span class="text-amber-700">Pending review</span>@endif</td>
                                 <td class="px-3 py-3 text-right font-bold">{{ \App\StorePanel\Helpers\storeConfigHelper::formatAmount($session->closing_cash) }}</td>
-                                <td class="px-3 py-3 text-right font-black {{ $difference < 0 ? 'text-red-700' : ($difference > 0 ? 'text-amber-700' : 'text-green-700') }}">{{ \App\StorePanel\Helpers\storeConfigHelper::formatAmount($difference) }}</td>
+                                <td class="px-3 py-3 text-right font-black">@if($session->can_view_finance)<span class="{{ $difference < 0 ? 'text-red-700' : ($difference > 0 ? 'text-amber-700' : 'text-green-700') }}">{{ \App\StorePanel\Helpers\storeConfigHelper::formatAmount($difference) }}</span>@else<span class="text-amber-700">Pending review</span>@endif</td>
                                 <td class="px-3 py-3">
                                     <span class="inline-flex px-2 py-1 text-xs font-black {{ $session->status === 'open' ? 'bg-green-100 text-green-700' : 'bg-gray-100 text-gray-700' }}">{{ strtoupper($session->status) }}</span>
                                     @if($session->closed_at)

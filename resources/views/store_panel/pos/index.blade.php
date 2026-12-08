@@ -1320,8 +1320,11 @@
                     </button>
                 </div>
                 <div class="modal-body">
-                    <label class="mini-label">Closing Cash</label>
-                    <input id="closingCash" class="form-control mono text-end mb-3" type="number" min="0" step="0.01" value="0">
+                    <label class="mini-label">Counted Closing Cash</label>
+                    <input id="closingCash" class="form-control mono text-end mb-3" type="number" min="0" step="0.01" value="0" required>
+                    <label class="mini-label">Optional Tender Totals (JSON)</label>
+                    <input id="declaredTenders" class="form-control mono mb-3" type="text" placeholder='{"cash":0,"card":0}'>
+                    <div class="form-text mb-3">Enter only the amounts counted by the cashier. System expected totals and variance are hidden until independent Finance review.</div>
                     <label class="mini-label">Closing Note</label>
                     <textarea id="closingNote" class="form-control" rows="3" placeholder="Optional shift note"></textarea>
                     <div id="registerSubmitSummary" class="alert border border-success-subtle bg-success-subtle mt-3 mb-0 small">Loading current collection…</div>
@@ -2290,6 +2293,18 @@
         async function submitRegister() {
             if (!openSession) return toast('No open register session.', 'err');
             const closingCash = Number($('closingCash').value || 0);
+            let declaredTenders = {};
+            const tenderText = $('declaredTenders')?.value.trim() || '';
+            if (tenderText) {
+                try {
+                    declaredTenders = JSON.parse(tenderText);
+                    if (!declaredTenders || Array.isArray(declaredTenders) || typeof declaredTenders !== 'object') {
+                        throw new Error('Tender totals must be a JSON object with tender codes and amounts.');
+                    }
+                } catch (error) {
+                    return toast(error.message || 'Tender totals JSON is invalid.', 'err');
+                }
+            }
             const reportTab = window.open('', '_blank');
             $('btnConfirmSubmitRegister').disabled = true;
             try {
@@ -2298,12 +2313,13 @@
                     body: JSON.stringify({
                         session_id: openSession.id,
                         closing_cash: closingCash,
+                        declared_tenders: declaredTenders,
                         closing_note: $('closingNote').value.trim() || null
                     })
                 });
                 openSession = null;
                 refreshRegisterUi();
-                toast(data.message || 'Register submitted.');
+                toast(data.message || 'Cash count submitted for Finance review.');
                 if (reportTab) reportTab.location.href = data.report_url;
                 else window.open(data.report_url, '_blank');
                 window.location.assign("{{ route('store-panel.pos-register-flow.start') }}");
@@ -2318,12 +2334,12 @@
         async function loadRegisterClosePreview() {
             const box = $('registerSubmitSummary');
             box.className = 'alert border border-success-subtle bg-success-subtle mt-3 mb-0 small';
-            box.textContent = 'Loading current collection…';
+            box.textContent = 'Loading safe session summary…';
             try {
                 const data = await api(POS_ROUTES.registerPreview, {method: 'GET'});
                 const x = data.summary || {};
-                box.innerHTML = `<div class="row g-2"><div class="col-6 text-secondary">Transactions</div><div class="col-6 text-end fw-bold">${x.transaction_count || 0}</div><div class="col-6 text-secondary">Total Sales</div><div class="col-6 text-end fw-bold">${money(x.sales_total)}</div><div class="col-6 fs-6 fw-bold text-success">Total Collection</div><div class="col-6 fs-6 text-end fw-bold text-success">${money(x.collection_total)}</div><div class="col-6 text-secondary">Cash Collection</div><div class="col-6 text-end fw-bold">${money(x.cash_sales_total)}</div><div class="col-6 text-secondary">Opening Cash</div><div class="col-6 text-end fw-bold">${money(x.opening_cash)}</div><div class="col-6 text-secondary">Expected Drawer Cash</div><div class="col-6 text-end fw-bold">${money(x.expected_cash)}</div></div>`;
-                $('closingCash').value = money(x.expected_cash);
+                box.innerHTML = `<div class="row g-2"><div class="col-6 text-secondary">Transactions</div><div class="col-6 text-end fw-bold">${x.transaction_count || 0}</div><div class="col-6 text-secondary">Total Sales</div><div class="col-6 text-end fw-bold">${money(x.sales_total)}</div><div class="col-12 mt-2 text-warning-emphasis">Count the drawer independently. Expected cash, tender totals and variance are not shown to the cashier.</div></div>`;
+                $('closingCash').value = '';
             } catch (error) {
                 box.className = 'alert alert-danger mt-3 mb-0 small';
                 box.textContent = error.message;

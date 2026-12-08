@@ -9,6 +9,7 @@ use App\Models\StorePanel\Account;
 use App\Models\StorePanel\PaymentMethod;
 use App\Models\StorePanel\Warehouse;
 use Illuminate\Support\Facades\Schema;
+use Illuminate\Support\Facades\DB;
 
 class StoreDefaultSetupService
 {
@@ -28,6 +29,12 @@ class StoreDefaultSetupService
             }
         }
 
+        foreach (['branches', 'cash_counters', 'pos_registers'] as $table) {
+            if (! Schema::hasTable($table)) {
+                $missing[] = $table;
+            }
+        }
+
         if ($missing !== []) {
             throw new \RuntimeException(
                 'Store ERP setup tables are missing (' . implode(', ', array_unique($missing)) . '). Run the database migrations first.'
@@ -43,9 +50,138 @@ class StoreDefaultSetupService
     ): array {
         $this->assertAvailable($createWarehouse, $createCashAccount);
 
+        return DB::transaction(function () use ($store, $vendor, $createWarehouse, $createCashAccount): array {
+            // Serialize first-time Store provisioning so retries cannot create a
+            // second Main Branch, Main Cash Counter or default register.
+            DB::table('stores')->where('id', $store->id)->lockForUpdate()->first();
+
+            $warehouse = $createWarehouse ? $this->createDefaultWarehouse($store, $vendor) : null;
+            $cashAccount = $createCashAccount ? $this->createDefaultCashAccount($store) : null;
+            $locations = $this->provisionDefaultLocations($store, $vendor, $warehouse);
+
+            return [
+                'warehouse' => $warehouse,
+                'cash_account' => $cashAccount,
+            ] + $locations;
+        });
+    }
+
+    private function provisionDefaultLocations(Store $store, Vendor $vendor, ?Warehouse $warehouse): array
+    {
+        $storeId = (int) $store->id;
+        $now = now();
+
+        $branch = DB::table('branches')->where('store_id', $storeId)->where('is_default', 1)->orderBy('id')->first();
+        if (! $branch) {
+            $branch = DB::table('branches')->where('store_id', $storeId)->where('branch_type', 'main')->whereNull('deleted_at')->orderBy('id')->first();
+        }
+        if (! $branch) {
+            $code = 'MAIN-S' . $storeId;
+            $deleted = DB::table('branches')->where('store_id', $storeId)->where('code', $code)->first();
+            if ($deleted) {
+                DB::table('branches')->where('id', $deleted->id)->update([
+                    'deleted_at' => null, 'is_default' => 1, 'is_active' => 1, 'updated_at' => $now,
+                ]);
+                $branch = DB::table('branches')->where('id', $deleted->id)->first();
+            } else {
+                $id = DB::table('branches')->insertGetId([
+                    'store_id' => $storeId,
+                    'code' => $code,
+                    'name' => 'Main Branch',
+                    'branch_type' => 'main',
+                    'country_code' => $store->country_code ?: null,
+                    'address' => $store->address ?: null,
+                    'is_default' => 1,
+                    'is_active' => 1,
+                    'created_at' => $now,
+                    'updated_at' => $now,
+                ]);
+                $branch = DB::table('branches')->where('id', $id)->first();
+            }
+        }
+
+        DB::table('branches')->where('store_id', $storeId)->where('id', '!=', $branch->id)->where('is_default', 1)
+            ->update(['is_default' => 0, 'updated_at' => $now]);
+        DB::table('branches')->where('id', $branch->id)->update([
+            'is_default' => 1, 'is_active' => 1, 'deleted_at' => null, 'updated_at' => $now,
+        ]);
+
+        $warehouseId = (int) ($warehouse?->id ?: DB::table('warehouses')
+            ->where('store_id', $storeId)->where('is_active', 1)->orderByDesc('is_default')->value('id'));
+        if ($warehouseId > 0) {
+            $existingBranchId = DB::table('warehouses')->where('id', $warehouseId)->where('store_id', $storeId)->value('branch_id');
+            if (! $existingBranchId) {
+                DB::table('warehouses')->where('id', $warehouseId)->where('store_id', $storeId)->update([
+                    'branch_id' => (int) $branch->id, 'updated_at' => $now,
+                ]);
+            }
+        }
+
+        $counter = DB::table('cash_counters')->where('store_id', $storeId)
+            ->where('branch_id', $branch->id)->where('is_default', 1)->whereNull('deleted_at')->orderBy('id')->first();
+        if (! $counter) {
+            $code = 'MAIN-POS-' . $storeId;
+            $deleted = DB::table('cash_counters')->where('branch_id', $branch->id)->where('code', $code)->first();
+            if ($deleted) {
+                DB::table('cash_counters')->where('id', $deleted->id)->update([
+                    'deleted_at' => null, 'is_default' => 1, 'is_active' => 1, 'updated_at' => $now,
+                ]);
+                $counter = DB::table('cash_counters')->where('id', $deleted->id)->first();
+            } else {
+                $id = DB::table('cash_counters')->insertGetId([
+                    'store_id' => $storeId,
+                    'branch_id' => (int) $branch->id,
+                    'code' => $code,
+                    'name' => 'Main Cash Counter',
+                    'counter_type' => 'pos',
+                    'is_default' => 1,
+                    'is_active' => 1,
+                    'created_at' => $now,
+                    'updated_at' => $now,
+                ]);
+                $counter = DB::table('cash_counters')->where('id', $id)->first();
+            }
+        }
+
+        DB::table('cash_counters')->where('branch_id', $branch->id)->where('id', '!=', $counter->id)->where('is_default', 1)
+            ->update(['is_default' => 0, 'updated_at' => $now]);
+        DB::table('cash_counters')->where('id', $counter->id)->update([
+            'is_default' => 1, 'is_active' => 1, 'deleted_at' => null, 'updated_at' => $now,
+        ]);
+
+        $register = DB::table('pos_registers')
+            ->where('store_id', $storeId)
+            ->where('cash_counter_id', $counter->id)
+            ->orderBy('id')
+            ->first();
+
+        if (! $register) {
+            $registerId = DB::table('pos_registers')->insertGetId([
+                'store_id' => $storeId,
+                'name' => 'Main POS Register',
+                'location' => 'Main Cash Counter',
+                'status' => 'active',
+                'branch_id' => (int) $branch->id,
+                'cash_counter_id' => (int) $counter->id,
+                'warehouse_id' => $warehouseId ?: null,
+                'created_at' => $now,
+                'updated_at' => $now,
+            ]);
+            $register = DB::table('pos_registers')->where('id', $registerId)->first();
+        } else {
+            DB::table('pos_registers')->where('id', $register->id)->update([
+                'branch_id' => (int) $branch->id,
+                'cash_counter_id' => (int) $counter->id,
+                'warehouse_id' => $warehouseId ?: ($register->warehouse_id ?? null),
+                'status' => 'active',
+                'updated_at' => $now,
+            ]);
+        }
+
         return [
-            'warehouse' => $createWarehouse ? $this->createDefaultWarehouse($store, $vendor) : null,
-            'cash_account' => $createCashAccount ? $this->createDefaultCashAccount($store) : null,
+            'branch' => $branch,
+            'cash_counter' => $counter,
+            'pos_register' => $register,
         ];
     }
 

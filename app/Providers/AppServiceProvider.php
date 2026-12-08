@@ -39,6 +39,7 @@ class AppServiceProvider extends ServiceProvider
      */
     public function boot()
     {
+        $this->registerDefaultStoreProvisioningListener();
         $this->registerStorePanelModuleConfiguration();
         $this->loadViewsFrom(resource_path('views/store_panel'), 'store-panel');
 
@@ -83,6 +84,50 @@ class AppServiceProvider extends ServiceProvider
 
     }
     
+    /**
+     * Create AleefShop's default Main Branch, Main Warehouse, Main Cash Counter
+     * and Main POS Register for each new Store after the required migrations exist.
+     * Existing Stores are deliberately not bulk-remapped here.
+     */
+    protected function registerDefaultStoreProvisioningListener(): void
+    {
+        \App\Models\Store::created(function ($store): void {
+            foreach (['branches', 'cash_counters', 'pos_registers', 'warehouses'] as $table) {
+                if (! \Illuminate\Support\Facades\Schema::hasTable($table)) {
+                    \Illuminate\Support\Facades\Log::error('AleefShop Store creation is blocked because required location migrations are incomplete.', [
+                        'store_id' => $store->id,
+                        'missing_table' => $table,
+                    ]);
+                    throw new \RuntimeException("AleefShop Store provisioning is missing the {$table} table. Complete the required migrations first.");
+                }
+            }
+
+            $vendor = \App\Models\Vendor::query()->find($store->vendor_id);
+            if (! $vendor) {
+                \Illuminate\Support\Facades\Log::error('AleefShop Store creation is blocked because its owning Vendor is missing.', [
+                    'store_id' => $store->id,
+                ]);
+                throw new \RuntimeException('AleefShop Store provisioning requires a valid owning Vendor.');
+            }
+
+            try {
+                app(\App\Services\StoreDefaultSetupService::class)->provision(
+                    $store,
+                    $vendor,
+                    true,
+                    \Illuminate\Support\Facades\Schema::hasTable('accounts')
+                        && \Illuminate\Support\Facades\Schema::hasTable('payment_methods')
+                );
+            } catch (\Throwable $exception) {
+                \Illuminate\Support\Facades\Log::error('AleefShop default Store location provisioning failed.', [
+                    'store_id' => $store->id,
+                    'message' => $exception->getMessage(),
+                ]);
+                throw $exception;
+            }
+        });
+    }
+
     /**
      * Extend AleefMart's module configuration for the integrated StorePanel.
      * Existing deployments may already have food/parcel settings, so those

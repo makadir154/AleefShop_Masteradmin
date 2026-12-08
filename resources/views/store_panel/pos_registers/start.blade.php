@@ -91,13 +91,16 @@
                 </div>
 
                 <form id="closeRegisterForm" class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-                    <h2 class="text-lg font-black">Submit / Close Register</h2>
-                    <p class="mt-1 text-sm text-slate-500">Review the live collection, count the drawer cash, then close. The report opens in a new tab.</p>
+                    <h2 class="text-lg font-black">Blind Cash Count / Submit</h2>
+                    <p class="mt-1 text-sm text-slate-500">Count cash independently. The expected system amount and variance remain hidden from the cashier.</p>
                     <div id="closePreview" class="mt-4 rounded-xl border border-teal-200 bg-teal-50 p-3 text-sm text-slate-700">
-                        <div class="text-xs font-black uppercase tracking-wider text-teal-700">Loading collection summary…</div>
+                        <div class="text-xs font-black uppercase tracking-wider text-teal-700">Loading safe session summary…</div>
                     </div>
                     <label class="mt-5 block text-sm font-black text-slate-700">Counted Closing Cash</label>
-                    <input id="closingCash" type="number" min="0" step="0.01" required value="0" class="mt-2 h-11 w-full rounded-lg border border-slate-300 px-3 text-right text-lg font-black">
+                    <input id="closingCash" type="number" min="0" step="0.01" required value="" class="mt-2 h-11 w-full rounded-lg border border-slate-300 px-3 text-right text-lg font-black">
+                    <label class="mt-4 block text-sm font-black text-slate-700">Optional Tender Totals (JSON)</label>
+                    <input id="declaredTenders" type="text" placeholder='{"cash":0,"card":0}' class="mt-2 h-11 w-full rounded-lg border border-slate-300 px-3 font-mono text-sm">
+                    <p class="mt-1 text-xs text-slate-500">Use payment method codes as keys, for example cash/card/mobile. This is the cashier's declared count only.</p>
                     <label class="mt-4 block text-sm font-black text-slate-700">Closing Note</label>
                     <textarea id="closingNote" rows="3" class="mt-2 w-full rounded-lg border border-slate-300 p-3" placeholder="Optional handover note"></textarea>
                     <button id="closeRegisterButton" type="submit" class="mt-4 h-11 w-full rounded-lg bg-slate-900 px-5 font-black text-white">Close and View Report</button>
@@ -195,9 +198,18 @@
         const reportTab = window.open('', '_blank');
         button.disabled = true;
         try {
+            let declaredTenders = {};
+            const tenderText = document.getElementById('declaredTenders')?.value.trim() || '';
+            if (tenderText) {
+                declaredTenders = JSON.parse(tenderText);
+                if (!declaredTenders || Array.isArray(declaredTenders) || typeof declaredTenders !== 'object') {
+                    throw new Error('Tender totals must be a JSON object.');
+                }
+            }
             const data = await request(@json(route('store-panel.pos-register-flow.close')), {
                 session_id: Number(@json($openSession?->id)),
                 closing_cash: Math.max(0, Number(document.getElementById('closingCash').value || 0)),
+                declared_tenders: declaredTenders,
                 closing_note: document.getElementById('closingNote').value.trim() || null
             });
             if (reportTab) reportTab.location.href = data.report_url;
@@ -218,8 +230,8 @@
             if (!data.ok) throw new Error(data.message || 'Unable to load collection.');
             const s = data.summary;
             const money = value => Number(value || 0).toFixed(2);
-            preview.innerHTML = `<div class="grid grid-cols-2 gap-x-4 gap-y-2"><span>Total transactions</span><b class="text-right">${s.transaction_count || 0}</b><span>Total sales</span><b class="text-right">${money(s.sales_total)}</b><span class="text-base font-black text-teal-800">Total collection</span><b class="text-right text-base text-teal-800">${money(s.collection_total)}</b><span>Cash collection</span><b class="text-right">${money(s.cash_sales_total)}</b><span>Expected drawer cash</span><b class="text-right">${money(s.expected_cash)}</b></div>`;
-            document.getElementById('closingCash').value = money(s.expected_cash);
+            preview.innerHTML = `<div class="grid grid-cols-2 gap-x-4 gap-y-2"><span>Total transactions</span><b class="text-right">${s.transaction_count || 0}</b><span>Total sales</span><b class="text-right">${money(s.sales_total)}</b><div class="col-span-2 mt-2 text-amber-800">Expected cash, tender totals and variance are hidden until independent Finance review.</div></div>`;
+            document.getElementById('closingCash').value = '';
         }).catch(error => {
             preview.className = 'mt-4 rounded-xl border border-red-200 bg-red-50 p-3 text-sm font-bold text-red-700';
             preview.textContent = error.message;

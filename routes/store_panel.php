@@ -83,6 +83,7 @@ use App\Http\Controllers\StorePanel\VehicleController;
 use App\Http\Controllers\StorePanel\VatSettingController;
 use App\Http\Controllers\StorePanel\EcommerceDeliveryAssignmentController;
 use App\Http\Controllers\StorePanel\PosRegisterController;
+use App\Http\Controllers\StorePanel\PosReconciliationController;
 use App\Http\Controllers\StorePanel\CourierCargoController;
 use App\Http\Controllers\StorePanel\CourierDeliveryController;
 use App\Http\Controllers\StorePanel\Inventory\WarehouseController as InventoryWarehouseController;
@@ -509,6 +510,15 @@ Route::middleware(['store-panel.auth', 'store-panel.context', 'store-panel.modul
             Route::post('/close', [POSController::class, 'closeRegister'])->name('close');
             Route::get('/sessions/{session}', [PosRegisterController::class, 'sessionReport'])->name('report');
             Route::get('/sessions/{session}/print', [PosRegisterController::class, 'sessionReport'])->name('report.print');
+        });
+
+    Route::prefix('pos-reconciliations')->name('pos-reconciliations.')
+        ->middleware(CheckPermission::class . ':pos_reconciliation.review,accounting.manage,accounts.manage')
+        ->group(function () {
+            Route::get('/', [PosReconciliationController::class, 'index'])->name('index');
+            Route::get('/{reconciliationId}', [PosReconciliationController::class, 'show'])->whereNumber('reconciliationId')->name('show');
+            Route::post('/{reconciliationId}/review', [PosReconciliationController::class, 'review'])->whereNumber('reconciliationId')->name('review');
+            Route::post('/{reconciliationId}/post', [PosReconciliationController::class, 'post'])->whereNumber('reconciliationId')->name('post');
         });
 
     Route::prefix('pos')->middleware(CheckPermission::class . ':sales.view')->group(function () {

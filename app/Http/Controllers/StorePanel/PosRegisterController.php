@@ -60,6 +60,8 @@ class PosRegisterController extends Controller
         $storeId = $this->currentStoreId();
         abort_unless((int) $session->store_id === $storeId, 404);
         $session->load('register:id,name,location');
+        $canViewFinance = $this->canViewFinanceData($session);
+        $session->setAttribute('can_view_finance', $canViewFinance);
 
         $sales = Sale::query()
             ->with([
@@ -130,13 +132,13 @@ class PosRegisterController extends Controller
         if ($printMode) {
             return view('store-panel::pos_registers.session_report_print', compact(
                 'session', 'sales', 'restaurantOrders', 'accountTotals',
-                'accountTransactions', 'actorMaps'
+                'accountTransactions', 'actorMaps', 'canViewFinance'
             ));
         }
 
         return view('store-panel::pos_registers.session_report', compact(
             'session', 'sales', 'restaurantOrders', 'accountTotals',
-            'accountTransactions', 'actorMaps', 'printMode'
+            'accountTransactions', 'actorMaps', 'printMode', 'canViewFinance'
         ));
     }
 
@@ -175,7 +177,16 @@ class PosRegisterController extends Controller
             ->paginate(30)
             ->withQueryString();
 
+        $sessions->getCollection()->each(function ($session) {
+            $session->setAttribute('can_view_finance', $this->canViewFinanceData($session));
+        });
+
+        $sessions->getCollection()->each(function ($session) {
+            $session->setAttribute('can_view_finance', $this->canViewFinanceData($session));
+        });
+
         $actorMaps = $this->actorMaps($sessions->getCollection());
+        $canReviewReconciliations = $this->canReviewReconciliations();
         $registers = PosRegister::query()
             ->with(['openSession'])
             ->withCount(['sessions', 'sales as sales_count' => fn ($q) => $q->where('status','confirmed')])
@@ -184,7 +195,7 @@ class PosRegisterController extends Controller
             ->orderBy('name')
             ->get(['id', 'name']);
 
-        return view('store-panel::pos_registers.sessions', compact('sessions', 'registers', 'actorMaps'));
+        return view('store-panel::pos_registers.sessions', compact('sessions', 'registers', 'actorMaps', 'canReviewReconciliations'));
     }
 
     private function actorMaps($sessions): array
@@ -273,6 +284,9 @@ class PosRegisterController extends Controller
 
         $sessions = PosRegisterSession::query()->where('store_id',$storeId)->where('pos_register_id',$posRegister->id)
             ->whereDate('opened_at','>=',$from)->whereDate('opened_at','<=',$to)->latest('id')->paginate(20)->withQueryString();
+        $sessions->getCollection()->each(function ($session) {
+            $session->setAttribute('can_view_finance', $this->canViewFinanceData($session));
+        });
         $salesQuery = \App\Models\StorePanel\Sale::query()->where('store_id',$storeId)->where('pos_register_id',$posRegister->id)
             ->whereDate('sale_date','>=',$from)->whereDate('sale_date','<=',$to)->where('status','confirmed');
         $summary = [
@@ -391,6 +405,54 @@ class PosRegisterController extends Controller
             'location' => ['nullable', 'string', 'max:120'],
             'status' => ['required', Rule::in(['active', 'inactive'])],
         ]);
+    }
+
+    private function canReviewReconciliations(): bool
+    {
+        $actorType = (string) storeConfigHelper::authType();
+        if (in_array($actorType, ['admin', 'vendor'], true)) {
+            return true;
+        }
+        if ($actorType !== 'vendor_employee') {
+            return false;
+        }
+
+        $modules = json_decode((string) (storeConfigHelper::employee()?->role?->modules ?? '[]'), true);
+        $modules = is_array($modules) ? $modules : [];
+
+        return (bool) array_intersect(
+            ['pos_reconciliation.review', 'accounts.manage', 'accounting.manage'],
+            $modules
+        );
+    }
+
+    private function canViewFinanceData(PosRegisterSession $session): bool
+    {
+        $actorId = (int) storeConfigHelper::actorId();
+        $actorType = (string) storeConfigHelper::authType();
+
+        // A cashier is never shown the expected total or variance for the shift
+        // they submitted, even when they also hold a Finance permission.
+        if ((int) ($session->closed_by ?? 0) === $actorId
+            && (string) ($session->closed_by_type ?? '') === $actorType) {
+            return false;
+        }
+
+        if (in_array($actorType, ['admin', 'vendor'], true)) {
+            return true;
+        }
+
+        if ($actorType !== 'vendor_employee') {
+            return false;
+        }
+
+        $modules = json_decode((string) (storeConfigHelper::employee()?->role?->modules ?? '[]'), true);
+        $modules = is_array($modules) ? $modules : [];
+
+        return (bool) array_intersect(
+            ['pos_reconciliation.review', 'accounts.manage', 'accounting.manage'],
+            $modules
+        );
     }
 
     private function currentStoreId(): int

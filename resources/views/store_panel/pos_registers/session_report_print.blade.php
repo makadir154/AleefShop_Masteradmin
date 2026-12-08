@@ -92,10 +92,15 @@
         <section class="summary">
             <div class="stat"><span>Sales / Orders</span><b>{{ $sales->count() + $restaurantOrders->count() }}</b></div>
             <div class="stat"><span>Total Sales</span><b>{{ $fmt($saleTotal) }}</b></div>
-            <div class="stat highlight"><span>Total Collection</span><b>{{ $fmt($collectionTotal) }}</b></div>
+            @if($canViewFinance)
+                <div class="stat highlight"><span>Total Collection</span><b>{{ $fmt($collectionTotal) }}</b></div>
+            @else
+                <div class="stat"><span>Finance Reconciliation</span><b>Awaiting review</b></div>
+            @endif
             <div class="stat"><span>Total Due</span><b>{{ $fmt($dueTotal) }}</b></div>
         </section>
 
+        @if($canViewFinance)
         <section class="section">
             <div class="section-title">
                 <h2>1. Payment Account Collection</h2>
@@ -119,7 +124,9 @@
             </table>
         </section>
 
-        @if($accountTransactions->isNotEmpty())
+        @endif
+
+        @if($canViewFinance && $accountTransactions->isNotEmpty())
         <section class="section">
             <div class="section-title"><h2>2. Account Transactions</h2></div>
             <table>
@@ -138,6 +145,8 @@
                 </tbody>
             </table>
         </section>
+        @endif
+
         @endif
 
         <section class="section">
@@ -183,13 +192,23 @@
             <div class="section-title"><h2>{{ $accountTransactions->isNotEmpty() ? '4' : '3' }}. Closing Cash Reconciliation</h2></div>
             <div class="reconcile">
                 <div class="stat"><span>Opening Cash</span><b>{{ $fmt($session->opening_cash) }}</b></div>
+                @if($canViewFinance)
                 <div class="stat"><span>Cash Sales</span><b>{{ $fmt($session->cash_sales_total) }}</b></div>
                 <div class="stat"><span>Cash In</span><b>{{ $fmt($session->cash_in) }}</b></div>
                 <div class="stat"><span>Cash Out</span><b>{{ $fmt($session->cash_out) }}</b></div>
                 <div class="stat"><span>Refund</span><b>{{ $fmt($session->refund_total) }}</b></div>
-                <div class="stat highlight"><span>Expected Closing</span><b>{{ $fmt($session->expected_cash) }}</b></div>
-                <div class="stat"><span>Counted Closing</span><b>{{ $fmt($session->closing_cash) }}</b></div>
-                <div class="stat"><span>Cash Difference</span><b>{{ $fmt($session->cash_difference) }}</b></div>
+                @if($canViewFinance)
+                    <div class="stat highlight"><span>Expected Closing</span><b>{{ $fmt($session->expected_cash) }}</b></div>
+                    <div class="stat"><span>Counted Closing</span><b>{{ $fmt($session->closing_cash) }}</b></div>
+                    <div class="stat"><span>Cash Difference</span><b>{{ $fmt($session->cash_difference) }}</b></div>
+                @else
+                    <div class="stat"><span>Cash Count</span><b>{{ $fmt($session->cashier_declared_cash ?? $session->closing_cash) }}</b></div>
+                    <div class="stat"><span>Finance Status</span><b>Awaiting independent review</b></div>
+                @endif
+                @else
+                    <div class="stat"><span>Finance Status</span><b>Awaiting independent review</b></div>
+                    <div class="stat"><span>Cash Count</span><b>{{ $fmt($session->cashier_declared_cash ?? $session->closing_cash) }}</b></div>
+                @endif
             </div>
             @if($session->closing_note)
                 <div class="note"><b>Closing Note:</b> {{ $session->closing_note }}</div>
