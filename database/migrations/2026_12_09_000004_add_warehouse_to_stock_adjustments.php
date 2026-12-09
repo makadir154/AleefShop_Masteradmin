@@ -18,11 +18,8 @@ return new class extends Migration
 
     public function down(): void
     {
-        if (Schema::hasTable('stock_adjustments') && Schema::hasColumn('stock_adjustments', 'warehouse_id')) {
-            Schema::table('stock_adjustments', function (Blueprint $table) {
-                $table->dropIndex('stock_adjustments_warehouse_id_idx');
-                $table->dropColumn('warehouse_id');
-            });
-        }
+        // Preserve AleefShop operational and audit data on rollback. These
+        // migrations are additive; schema rollback must not delete branches,
+        // cash counters, location bindings, ledger history or policy records.
     }
 };
