@@ -200,6 +200,107 @@ class PlatformCapabilityHierarchyTest extends TestCase
         $this->assertSame(2, (int) $decision['matched_scope']['version']);
     }
 
+
+    public function test_country_policy_can_be_reenabled_without_removing_module_level_deny(): void
+    {
+        $countryId = $this->createCountryFixture(true);
+        $moduleId = (int) DB::table('modules')->insertGetId([
+            'module_name' => 'Child Policy Module '.Str::random(8),
+            'module_type' => 'grocery',
+            'status' => 1,
+            'stores_count' => 0,
+            'theme_id' => 1,
+            'all_zone_service' => 0,
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+        $key = 'workflow.grn';
+
+        DB::table('platform_scope_policies')->insert([
+            'scope_type' => 'module',
+            'scope_id' => $moduleId,
+            'capability_key' => $key,
+            'is_enabled' => false,
+            'version' => 1,
+            'effective_at' => now()->subMinute(),
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+
+        app(ScopePolicyResolver::class)->set(
+            'country',
+            $countryId,
+            $key,
+            true,
+            1,
+            'Restore Country availability while preserving the Module restriction.'
+        );
+
+        $countryDecision = app(ScopePolicyResolver::class)->resolve($key, [
+            ['type' => 'global', 'id' => 0],
+            ['type' => 'country', 'id' => $countryId],
+        ]);
+        $moduleDecision = app(ScopePolicyResolver::class)->resolve($key, [
+            ['type' => 'global', 'id' => 0],
+            ['type' => 'country', 'id' => $countryId],
+            ['type' => 'module', 'id' => $moduleId],
+        ]);
+
+        $this->assertTrue($countryDecision['allowed']);
+        $this->assertFalse($moduleDecision['allowed']);
+        $this->assertSame('denied_by_module', $moduleDecision['reason']);
+    }
+
+    public function test_country_can_enable_module_availability_without_overriding_module_child_policy(): void
+    {
+        $countryId = $this->createCountryFixture(true);
+        $moduleId = (int) DB::table('modules')->insertGetId([
+            'module_name' => 'Module Availability Child Policy '.Str::random(8),
+            'module_type' => 'grocery',
+            'status' => 1,
+            'stores_count' => 0,
+            'theme_id' => 1,
+            'all_zone_service' => 0,
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+        $key = 'module.available.'.$moduleId;
+
+        DB::table('platform_scope_policies')->insert([
+            'scope_type' => 'module',
+            'scope_id' => $moduleId,
+            'capability_key' => $key,
+            'is_enabled' => false,
+            'version' => 1,
+            'effective_at' => now()->subMinute(),
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+
+        app(ScopePolicyResolver::class)->set(
+            'country',
+            $countryId,
+            $key,
+            true,
+            1,
+            'Allow the module in this Country; retain its local restriction.'
+        );
+
+        $countryDecision = app(ScopePolicyResolver::class)->resolve($key, [
+            ['type' => 'global', 'id' => 0],
+            ['type' => 'country', 'id' => $countryId],
+        ]);
+        $moduleDecision = app(ScopePolicyResolver::class)->resolve($key, [
+            ['type' => 'global', 'id' => 0],
+            ['type' => 'country', 'id' => $countryId],
+            ['type' => 'module', 'id' => $moduleId],
+        ]);
+
+        $this->assertTrue($countryDecision['allowed']);
+        $this->assertFalse($moduleDecision['allowed']);
+        $this->assertSame('denied_by_module', $moduleDecision['reason']);
+    }
+
     public function test_canonical_business_module_registry_contains_twenty_modules_without_seeding(): void
     {
         $registry = app(MasterCapabilityRegistry::class);
