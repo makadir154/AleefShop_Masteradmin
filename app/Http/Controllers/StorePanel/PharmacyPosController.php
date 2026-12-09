@@ -304,6 +304,7 @@ class PharmacyPosController extends Controller
             $pointRate = max(0.000001, (float) $pointConfig['exchange_rate']);
 
             $discount = round((float) ($data['discount'] ?? 0), 2);
+            $shippingCharge = 0.0;
             if ($onlineOrder) {
                 // Retain the original Storefront tax and payable amount. A
                 // Pharmacy POS conversion must not tax the order a second time.
@@ -319,6 +320,7 @@ class PharmacyPosController extends Controller
                 $vatPercent = max(0, (float) ($onlineOrder->tax_percentage ?? 0));
                 $vatRevisionId = $onlineOrder->country_tax_revision_id ?? null;
                 $vatPolicyVersion = $onlineOrder->country_tax_policy_version ?? null;
+                $shippingCharge = round((float) ($onlineOrder->delivery_charge ?? 0), 2);
                 $total = round((float) $onlineOrder->order_amount, 2);
             } else {
                 $vatCalculation = app(CountryTaxPolicyResolver::class)->calculateForStore(
@@ -334,7 +336,8 @@ class PharmacyPosController extends Controller
                 $vatPolicyVersion = $vatCalculation['country_tax_policy_version'] ?? null;
                 $total = round(
                     (float) $vatCalculation['taxable_base']
-                    + (float) $vatCalculation['vat_addition'],
+                    + (float) $vatCalculation['vat_addition']
+                    + $shippingCharge,
                     2
                 );
             }
@@ -445,6 +448,7 @@ class PharmacyPosController extends Controller
                 'tax' => $tax,
                 'vat_type' => $vatType,
                 'vat_percent' => $vatPercent,
+                'shipping_charge' => $shippingCharge,
                 'country_tax_revision_id' => $vatRevisionId,
                 'country_tax_policy_version' => $vatPolicyVersion,
                 'total' => $total,
