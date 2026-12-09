@@ -5,8 +5,8 @@ declare(strict_types=1);
 namespace Tests\Unit;
 
 use App\StorePanel\Services\PurchaseReturnTaxCalculator;
+use Tests\TestCase;
 use Illuminate\Validation\ValidationException;
-use PHPUnit\Framework\TestCase;
 
 class PurchaseReturnTaxCalculatorTest extends TestCase
 {
