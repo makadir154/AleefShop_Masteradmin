@@ -408,6 +408,27 @@ class AccountingJournalService
         return $this->post(['journal_date' => $payment->payment_date ?? now(), 'journal_type' => 'receipt', 'source_type' => 'courier_payment', 'source_id' => $payment->id, 'source_no' => $payment->payment_no, 'description' => 'Courier payment '.$payment->payment_no], $lines);
     }
 
+
+    private function ecommerceRevenueCode(EcommerceOrder $order): string
+    {
+        $moduleType = strtolower((string) DB::table('stores as s')
+            ->leftJoin('modules as m', 'm.id', '=', 's.module_id')
+            ->where('s.id', (int) $order->store_id)
+            ->value('m.module_type'));
+
+        if (str_contains($moduleType, 'pharmacy')) {
+            return 'SALES-PHARMACY';
+        }
+        if (str_contains($moduleType, 'food') || str_contains($moduleType, 'restaurant')) {
+            return 'SALES-RESTAURANT';
+        }
+        if (in_array($moduleType, ['grocery', 'fish_seafood', 'meat', 'vegetables_fruits'], true)) {
+            return 'SALES-GROCERY';
+        }
+
+        return 'SALES-ECOMMERCE';
+    }
+
     public function syncEcommerceOrder(EcommerceOrder $order): ?StoreJournal
     {
         if (in_array($order->order_status, ['canceled', 'cancelled', 'returned', 'refunded'], true) || $order->payment_status === 'refunded') { $this->void('ecommerce_order', $order->id); return null; }
@@ -444,7 +465,7 @@ class AccountingJournalService
             $remaining -= $pointDiscount;
         }
         if ($remaining > 0.009) $lines[] = ['account_id' => $this->account('AR-CUSTOMER')->id, 'debit' => $remaining, 'narration' => 'E-commerce receivable', 'party_type' => 'customer', 'party_id' => $order->customer_id];
-        if ($revenue > 0) $lines[] = ['account_id' => $this->account('SALES-ECOMMERCE')->id, 'credit' => $revenue, 'narration' => 'E-commerce sales'];
+        if ($revenue > 0) $lines[] = ['account_id' => $this->account($this->ecommerceRevenueCode($order))->id, 'credit' => $revenue, 'narration' => 'Online Store sales'];
         if ($vat > 0) $lines[] = ['account_id' => $this->account('TAX-COLLECTED')->id, 'credit' => $vat, 'narration' => 'Output tax'];
         $order->loadMissing('items');
         $productCosts = Product::query()->whereIn('id', $order->items->pluck('product_id')->filter())->get()->keyBy('id');
