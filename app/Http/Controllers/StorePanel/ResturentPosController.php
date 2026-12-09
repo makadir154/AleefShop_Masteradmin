@@ -368,8 +368,20 @@ class ResturentPosController extends Controller
                 : null;
 
             if ($onlineOrder) {
-                // Online checkout has already calculated VAT and the payable
-                // amount. Preserve those values during Restaurant POS conversion.
+                // Online checkout has already calculated discounts, VAT and
+                // payable amount. Preserve that breakdown during POS conversion.
+                $discount = round(
+                    (float) ($onlineOrder->coupon_discount_amount ?? 0)
+                    + (float) ($onlineOrder->store_discount_amount ?? 0)
+                    + (float) ($onlineOrder->flash_admin_discount_amount ?? 0)
+                    + (float) ($onlineOrder->flash_store_discount_amount ?? 0),
+                    2
+                );
+                $service = round(
+                    (float) ($onlineOrder->delivery_charge ?? 0)
+                    + (float) ($onlineOrder->additional_charge ?? 0),
+                    2
+                );
                 $vat = round((float) ($onlineOrder->total_tax_amount ?? 0), 2);
                 $vatType = ($onlineOrder->tax_status ?? 'excluded') === 'included' ? 'included' : 'excluded';
                 $vatPercent = max(0, (float) ($onlineOrder->tax_percentage ?? 0));
