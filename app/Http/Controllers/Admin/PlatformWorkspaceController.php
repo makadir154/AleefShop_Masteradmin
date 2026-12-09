@@ -224,7 +224,7 @@ class PlatformWorkspaceController extends Controller
             }
             if ($storeIds) {
                 $branchQuery->whereIn('store_id', $storeIds);
-            } elseif ($geographyOrBusinessFilterActive) {
+            } else {
                 $branchQuery->whereRaw('1 = 0');
             }
             if ($effectiveBranchId > 0) {
@@ -244,7 +244,7 @@ class PlatformWorkspaceController extends Controller
             }
             if ($storeIds) {
                 $warehouseQuery->whereIn('store_id', $storeIds);
-            } elseif ($geographyOrBusinessFilterActive) {
+            } else {
                 $warehouseQuery->whereRaw('1 = 0');
             }
 
@@ -268,7 +268,7 @@ class PlatformWorkspaceController extends Controller
             }
             if ($storeIds) {
                 $counterQuery->whereIn('store_id', $storeIds);
-            } elseif ($geographyOrBusinessFilterActive) {
+            } else {
                 $counterQuery->whereRaw('1 = 0');
             }
 
@@ -372,8 +372,11 @@ class PlatformWorkspaceController extends Controller
         // country code and existing zone.country ID without creating a second
         // country directory table.
         $storeCountsByCountry = DB::table('stores')
-            ->select('country_code', DB::raw('COUNT(*) as total'))
-            ->groupBy('country_code')->pluck('total', 'country_code');
+            ->leftJoin('zones as store_zones', 'stores.zone_id', '=', 'store_zones.id')
+            ->leftJoin('countries as zone_countries', 'store_zones.country', '=', 'zone_countries.id')
+            ->selectRaw("COALESCE(NULLIF(UPPER(stores.country_code), ''), UPPER(zone_countries.iso2)) as resolved_country_code, COUNT(*) as total")
+            ->groupByRaw("COALESCE(NULLIF(UPPER(stores.country_code), ''), UPPER(zone_countries.iso2))")
+            ->pluck('total', 'resolved_country_code');
         $zoneCountsByCountry = DB::table('zones')
             ->select('country', DB::raw('COUNT(*) as total'))
             ->groupBy('country')->pluck('total', 'country');
