@@ -171,6 +171,7 @@
             'label' => 'Warehouse',
             'icon' => 'warehouse',
             'items' => [
+                ['label' => 'Branches', 'route' => 'inventory.branches.index', 'active' => 'inventory.branches.*'],
                 ['label' => 'Warehouses', 'route' => 'inventory.warehouses.index', 'active' => 'inventory.warehouses.*'],
                 ['label' => 'Warehouse Stock', 'route' => 'inventory.stocks.index', 'active' => 'inventory.stocks.*'],
                 ['label' => 'Stock Movements', 'route' => 'inventory.movements.index', 'active' => 'inventory.movements.*'],
@@ -324,7 +325,8 @@
             'items' => [
                 ['label' => 'Point Wallet', 'route' => 'point-wallet.index', 'active' => 'point-wallet.*'],
                 ['label' => 'Subscription', 'route' => 'subscription.index', 'active' => 'subscription.*'],
-                ['label' => 'Store Configuration', 'route' => 'store-settings.edit', 'active' => 'store-settings.*'],
+                ['label' => 'Store Configuration', 'route' => 'store-settings.edit', 'active' => 'store-settings.edit'],
+                ['label' => 'Business Features', 'route' => 'store-settings.business-features.index', 'active' => 'store-settings.business-features.*'],
                 ['label' => 'VAT Configuration', 'route' => 'vat-settings.edit', 'active' => 'vat-settings.*'],
                 ['label' => 'Switch Store', 'route' => 'store-context.index', 'active' => 'store-context.*'],
                 ['label' => 'Activity Log', 'route' => 'activity-logs.index', 'active' => 'activity-logs.*'],
