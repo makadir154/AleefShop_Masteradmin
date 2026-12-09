@@ -19,7 +19,7 @@ use Illuminate\Validation\ValidationException;
 
 class PlatformCapabilityController extends Controller
 {
-    private const CONFIGURABLE_SCOPES = ['global', 'country', 'state', 'city', 'zone', 'module', 'store'];
+    private const CONFIGURABLE_SCOPES = ['global', 'country', 'state', 'city', 'zone', 'module', 'store', 'branch', 'warehouse', 'cash_counter', 'pos_register'];
 
     private function authorizeSuperAdmin(): void
     {
@@ -233,7 +233,32 @@ class PlatformCapabilityController extends Controller
             ->when((int) $request->query('zone_id', 0), fn ($q, $id) => $q->where('zone_id', $id))
             ->orderBy('name')->get(['id', 'name', 'country_code', 'zone_id', 'module_id']);
 
-        return compact('countries', 'states', 'cities', 'zones', 'modules', 'stores');
+        $storeId = (int) $request->query('store_id', 0);
+        $branchId = (int) $request->query('branch_id', 0);
+        $branches = Schema::hasTable('branches')
+            ? DB::table('branches')->when($storeId, fn ($q) => $q->where('store_id', $storeId))
+                ->when(Schema::hasColumn('branches', 'deleted_at'), fn ($q) => $q->whereNull('deleted_at'))
+                ->orderBy('name')->limit(500)->get(['id', 'name', 'store_id'])
+            : collect();
+        $warehouses = Schema::hasTable('warehouses')
+            ? DB::table('warehouses')->when($storeId, fn ($q) => $q->where('store_id', $storeId))
+                ->when($branchId && Schema::hasColumn('warehouses', 'branch_id'), fn ($q) => $q->where('branch_id', $branchId))
+                ->when(Schema::hasColumn('warehouses', 'deleted_at'), fn ($q) => $q->whereNull('deleted_at'))
+                ->orderBy('name')->limit(500)->get(['id', 'name', 'store_id'])
+            : collect();
+        $cashCounters = Schema::hasTable('cash_counters')
+            ? DB::table('cash_counters')->when($storeId, fn ($q) => $q->where('store_id', $storeId))
+                ->when($branchId, fn ($q) => $q->where('branch_id', $branchId))
+                ->when(Schema::hasColumn('cash_counters', 'deleted_at'), fn ($q) => $q->whereNull('deleted_at'))
+                ->orderBy('name')->limit(500)->get(['id', 'name', 'store_id', 'branch_id'])
+            : collect();
+        $posRegisters = Schema::hasTable('pos_registers')
+            ? DB::table('pos_registers')->when($storeId, fn ($q) => $q->where('store_id', $storeId))
+                ->when($branchId && Schema::hasColumn('pos_registers', 'branch_id'), fn ($q) => $q->where('branch_id', $branchId))
+                ->orderBy('name')->limit(500)->get(['id', 'name', 'store_id'])
+            : collect();
+
+        return compact('countries', 'states', 'cities', 'zones', 'modules', 'stores', 'branches', 'warehouses', 'cashCounters', 'posRegisters');
     }
 
     private function scopeLabel(string $scopeType, int $scopeId): string
@@ -245,6 +270,8 @@ class PlatformCapabilityController extends Controller
         $table = [
             'country' => 'countries', 'state' => 'states', 'city' => 'cities',
             'zone' => 'zones', 'module' => 'modules', 'store' => 'stores',
+            'branch' => 'branches', 'warehouse' => 'warehouses',
+            'cash_counter' => 'cash_counters', 'pos_register' => 'pos_registers',
         ][$scopeType] ?? null;
         if (! $table || ! Schema::hasTable($table)) {
             return strtoupper($scopeType).' #'.$scopeId;
