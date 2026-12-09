@@ -77,7 +77,7 @@ class PlatformCapabilityController extends Controller
                 : array_values(array_filter($moduleScopes, fn ($scope) => $scope['type'] !== $scopeType));
             $parentDecision = $policies->resolve($key, $parentScopes);
             $module->effective_enabled = (string) $module->status === '1' && $moduleDecision['allowed'];
-            $module->parent_allowed = (string) $module->status === '1' && $parentDecision['allowed'];
+            $module->parent_allowed = $scopeType === 'global' || ((string) $module->status === '1' && $parentDecision['allowed']);
             $module->local_override = $this->localOverride($scopeType, $scopeId, $key);
             return $module;
         });
