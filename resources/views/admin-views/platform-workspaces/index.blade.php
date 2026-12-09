@@ -273,7 +273,11 @@
                                 <td>{{ $item->display_name ?: $item->name }}</td>
                                 <td>{{ $item->country }}</td>
                                 <td><span class="status-pill {{ (int) $item->status === 1 ? 'status-on' : 'status-off' }}">{{ (int) $item->status === 1 ? 'Active' : 'Disabled' }}</span></td>
-                                <td><a class="config-link" href="{{ route('admin.business-settings.platform-capabilities.index', ['scope_type' => 'zone', 'scope_id' => $item->id]) }}">Open settings</a></td>
+                                <td>
+                                    <a class="config-link" href="{{ route('admin.business-settings.zone-workspaces.index', $item->id) }}">Zone Workspace</a>
+                                    <span class="text-muted"> · </span>
+                                    <a class="config-link" href="{{ route('admin.business-settings.platform-capabilities.index', ['scope_type' => 'zone', 'scope_id' => $item->id]) }}">Feature Controls</a>
+                                </td>
                             </tr>
                         @empty
                             <tr><td colspan="4" class="text-center text-muted py-4">No zones match the current filter.</td></tr>
