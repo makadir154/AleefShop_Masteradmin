@@ -10,7 +10,7 @@
             <p class="text-muted mb-0">Existing Store, Module, Subscription, Branch, Warehouse and POS location records.</p>
         </div>
         <div>
-            <a href="{{ route('admin.business-settings.platform-workspaces.index', ['country_id' => $storeRecord->country_id, 'zone_id' => $storeRecord->zone_id, 'module_id' => $storeRecord->module_id, 'store_id' => $storeRecord->id]) }}" class="btn btn-outline-secondary">Global Overview</a>
+            <a href="{{ route('admin.business-settings.platform-workspaces.index', ['country_id' => ($storeRecord->country_id ?: $storeRecord->zone_country_id), 'zone_id' => $storeRecord->zone_id, 'module_id' => $storeRecord->module_id, 'store_id' => $storeRecord->id]) }}" class="btn btn-outline-secondary">Global Overview</a>
             <a href="{{ route('admin.business-settings.platform-capabilities.index', ['scope_type' => 'store', 'scope_id' => $storeRecord->id]) }}" class="btn btn-primary">Store Feature Controls</a>
         </div>
     </div>
