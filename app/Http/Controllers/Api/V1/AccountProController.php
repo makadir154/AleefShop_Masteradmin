@@ -21,15 +21,28 @@ use Illuminate\Support\Facades\DB;
 class AccountProController extends Controller
 {
 
-    private $proService;
-    public function __construct()
+    private ?AccountProService $proService = null;
+
+    /**
+     * Resolve the authenticated customer's Pro service only when an action
+     * executes. Controllers are also instantiated by route:list and other CLI
+     * tooling where no API user is authenticated.
+     */
+    private function proService(): AccountProService
     {
-        $this->proService = new AccountProService(auth('api')->user());
+        if ($this->proService === null) {
+            $user = auth('api')->user();
+            abort_unless($user instanceof User, 401, 'Unauthenticated.');
+
+            $this->proService = new AccountProService($user);
+        }
+
+        return $this->proService;
     }
     public function upgradeAccount(Request $request)
     {
         try {
-            $response = $this->proService->convertToProAccount();
+            $response = $this->proService()->convertToProAccount();
 
             if (isset($response['error'])) {
                 return response()->json($response, 422);
