@@ -42,7 +42,7 @@ class ModuleWorkspaceController extends Controller
             ->selectRaw("COALESCE(NULLIF(UPPER(s.country_code), ''), UPPER(country_by_zone.iso2), UPPER(country_by_code.iso2)) as country_iso2")
             ->selectRaw('COUNT(*) as stores_count')
             ->selectRaw('SUM(CASE WHEN s.active = 1 THEN 1 ELSE 0 END) as active_stores_count')
-            ->groupByRaw("COALESCE(NULLIF(UPPER(s.country_code), ''), UPPER(c.iso2))")
+            ->groupByRaw("COALESCE(NULLIF(UPPER(s.country_code), ''), UPPER(country_by_zone.iso2), UPPER(country_by_code.iso2))")
             ->orderByDesc('stores_count')
             ->get();
 
