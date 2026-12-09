@@ -6,7 +6,7 @@ This is the Laravel foundation for the Global-to-Store control plane. It is addi
 ## Services
 - MasterCapabilityRegistry: code-owned capability definitions plus a persisted registry. Synchronization preserves administrator activation state.
 - ScopePolicyResolver: resolves explicit policies supplied by the caller in applicable scope order. A denial at any parent or child scope denies access; a child cannot re-enable a parent-disabled capability.
-- SubscriptionEntitlementResolver: checks the active per-store entitlement projection, effective dates and optional quantity limit.
+- SubscriptionEntitlementResolver: reads the existing active StoreSubscription + SubscriptionPackage records, rejects subscription-based Stores with a missing/expired subscription or missing package, reads the optional per-package `capabilities` and `resource_limits` JSON configuration, then applies the per-store entitlement projection, effective dates and quantity limits.
 - EffectiveCapabilityResolver: combines global registry, scope policy and subscription entitlement into one decision object.
 
 ## Scope model
@@ -32,6 +32,12 @@ Boolean capabilities and resource limits use stable keys, for example:
 
 A resource-limit row should be projected into store_feature_entitlements with quantity_limit. A missing entitlement is denied by default.
 
+## Package fields and backward compatibility
+
+Migration `2026_12_09_000006_add_subscription_package_capability_fields.php` adds nullable JSON `capabilities` and `resource_limits` columns to the existing `subscription_packages` table. Existing packages remain `NULL` and retain their legacy access behavior until an administrator explicitly configures a capability map. A subscription-based Store must have a current, non-expired `store_subscriptions` row and a valid package; an expired or missing subscription cannot fall back to a stale `stores.package_id`. Commission-model Stores continue using the existing commission model and are not forced into a subscription.
+
+The existing Store GRN switch is retained: every GRN StorePanel route also checks `store_configs.grn_enabled`. Disabling GRN does not disable Direct Stock Update, POS, or Stock Adjustment because they have separate capability keys.
+
 ## Important integration boundary
 This commit introduces the resolvers and schema only. Existing subscription billing must project approved package/add-on entitlements into store_feature_entitlements before Store Admin screens or operational endpoints are switched to this resolver. Existing modules.status and store_configs.grn_enabled remain in place and must be intersected, not replaced. Route navigation is never authorization.
 
@@ -42,3 +48,8 @@ This commit introduces the resolvers and schema only. Existing subscription bill
 4. Apply EffectiveCapabilityResolver in middleware, policies, controllers and domain services.
 5. Add branch/warehouse/counter creation limits and reports/ledger filters.
 6. Integrate Reward/Points ledgers and finance/tax/inventory workflows after the control plane is enforced.
+
+
+## Step 1 implementation verification — 9 December 2026
+
+The capability, scope and subscription resolver foundation is committed to the development branch. The GitHub Actions push and pull-request runs against head `01f455c31c46a0343a3398c02bf58d3830d77efb` both completed successfully on MariaDB 11.4. Migration execution, PHP syntax checks and the full Laravel test suite passed: 19 tests, 110 assertions. This is repository CI verification; it is not live/staging acceptance.
