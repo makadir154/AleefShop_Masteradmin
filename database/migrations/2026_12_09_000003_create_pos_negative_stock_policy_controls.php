@@ -64,14 +64,8 @@ return new class extends Migration
 
     public function down(): void
     {
-        Schema::dropIfExists('pos_negative_stock_policy_audits');
-        Schema::dropIfExists('pos_negative_stock_access');
-        Schema::dropIfExists('pos_negative_stock_policies');
-
-        if (Schema::hasTable('pos_registers') && Schema::hasColumn('pos_registers', 'allow_negative_stock')) {
-            Schema::table('pos_registers', function (Blueprint $table) {
-                $table->dropColumn('allow_negative_stock');
-            });
-        }
+        // Preserve AleefShop operational and audit data on rollback. These
+        // migrations are additive; schema rollback must not delete branches,
+        // cash counters, location bindings, ledger history or policy records.
     }
 };
