@@ -7,7 +7,7 @@ use Illuminate\Database\Eloquent\Model;
 class StockAdjustment extends StoreScopedModel
 {
     protected $fillable = [
-        'adjustment_no','adjustment_date','type','note','user_id',
+        'adjustment_no','adjustment_date','warehouse_id','type','note','user_id',
         'total_in_qty','total_out_qty','total_amount',
     ];
 
@@ -17,6 +17,11 @@ class StockAdjustment extends StoreScopedModel
         'total_out_qty' => 'float',
         'total_amount' => 'float',
     ];
+
+    public function warehouse()
+    {
+        return $this->belongsTo(Warehouse::class);
+    }
 
     public function items()
     {
