@@ -34,11 +34,12 @@ class ModuleWorkspaceController extends Controller
 
         $storeSummary = DB::table('stores as s')
             ->leftJoin('zones as z', 'z.id', '=', 's.zone_id')
-            ->leftJoin('countries as c', function ($join) {
-                $join->on('c.iso2', '=', 's.country_code');
+            ->leftJoin('countries as country_by_code', function ($join) {
+                $join->on(DB::raw('UPPER(country_by_code.iso2)'), '=', DB::raw('UPPER(s.country_code)'));
             })
+            ->leftJoin('countries as country_by_zone', 'country_by_zone.id', '=', 'z.country')
             ->where('s.module_id', $module)
-            ->selectRaw("COALESCE(NULLIF(UPPER(s.country_code), ''), UPPER(c.iso2)) as country_iso2")
+            ->selectRaw("COALESCE(NULLIF(UPPER(s.country_code), ''), UPPER(country_by_zone.iso2), UPPER(country_by_code.iso2)) as country_iso2")
             ->selectRaw('COUNT(*) as stores_count')
             ->selectRaw('SUM(CASE WHEN s.active = 1 THEN 1 ELSE 0 END) as active_stores_count')
             ->groupByRaw("COALESCE(NULLIF(UPPER(s.country_code), ''), UPPER(c.iso2))")
@@ -46,7 +47,37 @@ class ModuleWorkspaceController extends Controller
             ->get();
 
         $zoneCoverage = collect();
-        if (Schema::hasTable('module_zone')) {
+        if ((int) $moduleRecord->all_zone_service === 1) {
+            // The legacy Module Master flag means this Module serves all
+            // active Zones; do not interpret an empty module_zone pivot as no
+            // coverage when this existing flag is enabled.
+            $zoneCoverage = DB::table('zones as z')
+                ->leftJoin('countries as c', 'c.id', '=', 'z.country')
+                ->leftJoin('states as st', 'st.id', '=', 'z.state')
+                ->leftJoin('cities as ci', 'ci.id', '=', 'z.city')
+                ->where('z.status', 1)
+                ->orderBy('c.name')
+                ->orderBy('st.name')
+                ->orderBy('ci.name')
+                ->orderBy('z.name')
+                ->get([
+                    'z.id',
+                    'z.name as zone_name',
+                    'z.display_name',
+                    'z.status as zone_status',
+                    'c.name as country_name',
+                    'c.iso2 as country_iso2',
+                    'st.name as state_name',
+                    'ci.name as city_name',
+                ]);
+            $zoneCoverage = $zoneCoverage->map(function ($zone) {
+                $zone->per_km_shipping_charge = null;
+                $zone->minimum_shipping_charge = null;
+                $zone->maximum_shipping_charge = null;
+                $zone->maximum_cod_order_amount = null;
+                return $zone;
+            });
+        } elseif (Schema::hasTable('module_zone')) {
             $zoneCoverage = DB::table('module_zone as mz')
                 ->join('zones as z', 'z.id', '=', 'mz.zone_id')
                 ->leftJoin('countries as c', 'c.id', '=', 'z.country')
