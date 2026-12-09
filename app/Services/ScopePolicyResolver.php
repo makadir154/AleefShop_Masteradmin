@@ -162,10 +162,18 @@ class ScopePolicyResolver
                 $this->scopesForEntity($scopeType, $scopeId),
                 fn ($scope) => $scope['type'] !== $scopeType
             ));
-            // A module-specific override is still bounded by the existing
-            // modules.status root switch, even when editing a Country or Zone.
-            if (preg_match('/^module\\.available\\.([1-9][0-9]*)$/', $capabilityKey, $matches)) {
-                $parents[] = ['type' => 'module', 'id' => (int) $matches[1]];
+            // Module availability is bounded by the existing Module
+            // Master status, not by a descendant Module-scope override.
+            // The Module-scope policy is a child decision and must not block
+            // its Country/Zone parent from changing its own policy.
+            if (preg_match('/^module\\.available\\.([1-9][0-9]*)$/', $capabilityKey, $matches)
+                && Schema::hasTable('modules')) {
+                $moduleStatus = DB::table('modules')->where('id', (int) $matches[1])->value('status');
+                if ($moduleStatus === null || (string) $moduleStatus !== '1') {
+                    throw ValidationException::withMessages([
+                        'enabled' => 'A disabled Module Master cannot be re-enabled by a lower workspace.',
+                    ]);
+                }
             }
             if ($scopeType === 'module' && Schema::hasTable('modules')) {
                 $moduleStatus = DB::table('modules')->where('id', $scopeId)->value('status');
