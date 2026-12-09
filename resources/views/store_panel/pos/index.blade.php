@@ -2436,7 +2436,6 @@
                 if ($('deliveryCharge')) $('deliveryCharge').value = activeOnlineOrderShippingCharge.toFixed(2);
                 if ($('deliveryAddress')) $('deliveryAddress').value = o.delivery_address || '';
                 $('discount').value = Number(o.discount || 0).toFixed(2);
-                vatTouched = true;
                 $('vat').value = Number(o.vat || 0).toFixed(2);
                 $('saleNote').value = o.note || ('Online order #' + o.id);
                 $('affectsStock').checked = false;
