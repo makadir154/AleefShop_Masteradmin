@@ -260,6 +260,33 @@
                     </table>
                 </div>
             </div>
+            <div class="card section-card mt-3">
+                <div class="card-header">
+                    <h5 class="mb-0">AleefShop Canonical 20 Business Modules</h5>
+                    <small class="muted-note">Canonical business catalogue. Missing legacy Module records are shown as not provisioned; this view never inserts duplicate Module rows.</small>
+                </div>
+                <div class="table-responsive">
+                    <table class="table table-sm table-hover mb-0">
+                        <thead><tr><th>Canonical Module</th><th>Code</th><th>Legacy Master Mapping</th></tr></thead>
+                        <tbody>
+                        @foreach ($canonicalModuleDirectory as $canonical)
+                            <tr>
+                                <td><strong>{{ $canonical['label'] }}</strong></td>
+                                <td><code>{{ $canonical['type'] }}</code></td>
+                                <td>
+                                    @forelse ($canonical['records'] as $record)
+                                        <a href="{{ route('admin.business-settings.module-workspaces.index', $record->id) }}">#{{ $record->id }} · {{ $record->module_name }}</a>
+                                        <span class="badge badge-{{ (string) $record->status === '1' ? 'success' : 'secondary' }}">{{ (string) $record->status === '1' ? 'Enabled' : 'Disabled' }}</span>
+                                    @empty
+                                        <span class="text-muted">Not yet mapped to an existing Module record</span>
+                                    @endforelse
+                                </td>
+                            </tr>
+                        @endforeach
+                        </tbody>
+                    </table>
+                </div>
+            </div>
         </div>
 
         <div class="col-xl-6">
