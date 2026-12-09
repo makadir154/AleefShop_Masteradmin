@@ -92,13 +92,11 @@ class EffectiveCapabilityResolverTest extends TestCase
             ]
         );
 
-        $result = app(EffectiveCapabilityResolver::class)->resolve('store.multi_branch', [
-            ['type' => 'global', 'id' => 0],
-        ], 99002, 3);
+        $result = app(\\App\\Services\\SubscriptionEntitlementResolver::class)
+            ->resolve(99002, 'resource.branch_count', 3);
 
-        // Resource limits are separate entitlement keys. A feature key cannot
-        // implicitly consume a different entitlement key.
         $this->assertFalse($result['allowed']);
-        $this->assertSame('not_in_active_subscription_entitlements', $result['reason']);
+        $this->assertSame('subscription_quantity_limit_exceeded', $result['reason']);
+        $this->assertSame(2.0, $result['limit']);
     }
 }
