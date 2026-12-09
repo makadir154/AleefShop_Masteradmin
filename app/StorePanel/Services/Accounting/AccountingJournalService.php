@@ -428,10 +428,10 @@ class AccountingJournalService
     {
         $moduleType = strtolower(trim($moduleType));
 
-        if (str_contains($moduleType, 'pharmacy')) {
+        if (in_array($moduleType, ['pharmacy'], true)) {
             return 'SALES-PHARMACY';
         }
-        if (str_contains($moduleType, 'food') || str_contains($moduleType, 'restaurant')) {
+        if (in_array($moduleType, ['food', 'restaurant'], true)) {
             return 'SALES-RESTAURANT';
         }
         if (in_array($moduleType, ['grocery', 'fish_seafood', 'meat', 'vegetables_fruits'], true)) {
