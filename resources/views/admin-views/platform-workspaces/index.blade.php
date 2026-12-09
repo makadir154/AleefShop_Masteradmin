@@ -59,11 +59,11 @@
     <div class="card filter-card mb-3">
         <div class="card-header bg-white"><h5 class="mb-0">Global → Country → State / Division → City / District → Zone / Area Filters</h5></div>
         <div class="card-body">
-            <form method="GET" action="{{ route('admin.business-settings.platform-workspaces.index') }}">
+            <form id="platformWorkspaceFilters" method="GET" action="{{ route('admin.business-settings.platform-workspaces.index') }}">
                 <div class="row">
                     <div class="col-lg-3 col-md-4 form-group">
                         <label>Country</label>
-                        <select name="country_id" class="form-control">
+                        <select id="filter-country" name="country_id" class="form-control">
                             <option value="">All Countries</option>
                             @foreach ($filtersData['countries'] as $item)
                                 <option value="{{ $item->id }}" {{ $filters['country_id'] === (int) $item->id ? 'selected' : '' }}>{{ $item->name }} ({{ $item->iso2 }})</option>
@@ -72,7 +72,7 @@
                     </div>
                     <div class="col-lg-3 col-md-4 form-group">
                         <label>State / Province / Division</label>
-                        <select name="state_id" class="form-control">
+                        <select id="filter-state" name="state_id" class="form-control">
                             <option value="">All States</option>
                             @foreach ($filtersData['states'] as $item)
                                 <option value="{{ $item->id }}" {{ $filters['state_id'] === (int) $item->id ? 'selected' : '' }}>{{ $item->name }}</option>
@@ -81,7 +81,7 @@
                     </div>
                     <div class="col-lg-3 col-md-4 form-group">
                         <label>City / District</label>
-                        <select name="city_id" class="form-control">
+                        <select id="filter-city" name="city_id" class="form-control">
                             <option value="">All Cities</option>
                             @foreach ($filtersData['cities'] as $item)
                                 <option value="{{ $item->id }}" {{ $filters['city_id'] === (int) $item->id ? 'selected' : '' }}>{{ $item->name }}</option>
@@ -90,7 +90,7 @@
                     </div>
                     <div class="col-lg-3 col-md-4 form-group">
                         <label>Zone / Area</label>
-                        <select name="zone_id" class="form-control">
+                        <select id="filter-zone" name="zone_id" class="form-control">
                             <option value="">All Zones</option>
                             @foreach ($filtersData['zones'] as $item)
                                 <option value="{{ $item->id }}" {{ $filters['zone_id'] === (int) $item->id ? 'selected' : '' }}>{{ $item->name }}</option>
@@ -99,7 +99,7 @@
                     </div>
                     <div class="col-lg-3 col-md-4 form-group">
                         <label>Business Module</label>
-                        <select name="module_id" class="form-control">
+                        <select id="filter-module" name="module_id" class="form-control">
                             <option value="">All Modules</option>
                             @foreach ($filtersData['modules'] as $item)
                                 <option value="{{ $item->id }}" {{ $filters['module_id'] === (int) $item->id ? 'selected' : '' }}>{{ $item->module_name }}</option>
@@ -108,7 +108,7 @@
                     </div>
                     <div class="col-lg-3 col-md-4 form-group">
                         <label>Seller / Store</label>
-                        <select name="store_id" class="form-control">
+                        <select id="filter-store" name="store_id" class="form-control">
                             <option value="">All Stores</option>
                             @foreach ($filtersData['stores'] as $item)
                                 <option value="{{ $item->id }}" {{ $filters['store_id'] === (int) $item->id ? 'selected' : '' }}>{{ $item->name }}</option>
@@ -117,7 +117,7 @@
                     </div>
                     <div class="col-lg-3 col-md-4 form-group">
                         <label>Branch</label>
-                        <select name="branch_id" class="form-control">
+                        <select id="filter-branch" name="branch_id" class="form-control">
                             <option value="">All Branches</option>
                             @foreach ($filtersData['branches'] as $item)
                                 <option value="{{ $item->id }}" {{ $filters['branch_id'] === (int) $item->id ? 'selected' : '' }}>{{ $item->name }}</option>
@@ -126,7 +126,7 @@
                     </div>
                     <div class="col-lg-3 col-md-4 form-group">
                         <label>Warehouse</label>
-                        <select name="warehouse_id" class="form-control">
+                        <select id="filter-warehouse" name="warehouse_id" class="form-control">
                             <option value="">All Warehouses</option>
                             @foreach ($filtersData['warehouses'] as $item)
                                 <option value="{{ $item->id }}" {{ $filters['warehouse_id'] === (int) $item->id ? 'selected' : '' }}>{{ $item->name }}</option>
@@ -373,4 +373,38 @@
         <strong>Phase 1 scope:</strong> This is a live Laravel overview over existing platform masters and ledgers. Currency totals are intentionally kept country-specific. Subscription capability and resource quota enforcement is provided by the resolver; Store branch/warehouse/cash-counter CRUD and the remaining finance, tax/VAT, rewards, points and ranking workstreams are delivered in their respective integration phases, not simulated in this overview.
     </div>
 </div>
+
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+    const form = document.getElementById('platformWorkspaceFilters');
+    if (!form) return;
+
+    const fields = {
+        country: document.getElementById('filter-country'),
+        state: document.getElementById('filter-state'),
+        city: document.getElementById('filter-city'),
+        zone: document.getElementById('filter-zone'),
+        module: document.getElementById('filter-module'),
+        store: document.getElementById('filter-store'),
+        branch: document.getElementById('filter-branch'),
+        warehouse: document.getElementById('filter-warehouse')
+    };
+
+    const submitAfterClearing = function (source, clearKeys) {
+        clearKeys.forEach(function (key) {
+            if (fields[key]) fields[key].value = '';
+        });
+        form.submit();
+    };
+
+    fields.country?.addEventListener('change', () => submitAfterClearing('country', ['state','city','zone','store','branch','warehouse']));
+    fields.state?.addEventListener('change', () => submitAfterClearing('state', ['city','zone','store','branch','warehouse']));
+    fields.city?.addEventListener('change', () => submitAfterClearing('city', ['zone','store','branch','warehouse']));
+    fields.zone?.addEventListener('change', () => submitAfterClearing('zone', ['store','branch','warehouse']));
+    fields.module?.addEventListener('change', () => submitAfterClearing('module', ['store','branch','warehouse']));
+    fields.store?.addEventListener('change', () => submitAfterClearing('store', ['branch','warehouse']));
+    fields.branch?.addEventListener('change', () => submitAfterClearing('branch', ['warehouse']));
+    fields.warehouse?.addEventListener('change', () => form.submit());
+});
+</script>
 @endsection
