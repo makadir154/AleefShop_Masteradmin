@@ -24,6 +24,7 @@ class WarehouseController extends Controller
         $canAddWarehouse = $this->canAddWarehouse($storeId);
 
         $warehouses = $this->baseQuery()
+            ->with(['branch:id,name'])
             ->withCount('stocks')
             ->when($q, fn ($query) => $query->where(function ($w) use ($q) {
                 $w->where('name', 'like', "%{$q}%")
@@ -63,7 +64,8 @@ class WarehouseController extends Controller
     public function edit(Warehouse $warehouse)
     {
         $this->ensureOwnWarehouse($warehouse);
-        return view('store-panel::inventory.warehouses.edit', compact('warehouse'));
+        $branches = DB::table('branches')->where('store_id', $warehouse->store_id)->where('is_active', true)->orderBy('name')->get(['id', 'name']);
+        return view('store-panel::inventory.warehouses.edit', compact('warehouse', 'branches'));
     }
 
     public function store(Request $request)
@@ -78,6 +80,7 @@ class WarehouseController extends Controller
         $data['vendor_id'] = $store->vendor_id;
         $data['country_code'] = $data['country_code'] ?? $store->country_code;
         $data['currency_code'] = $data['currency_code'] ?? $store->currency_code;
+        $data['branch_id'] = $data['branch_id'] ?? DB::table('branches')->where('store_id', $store->id)->where('is_default', true)->value('id');
         if (! empty($data['branch_id'])) {
             abort_unless(DB::table('branches')->where('id', $data['branch_id'])->where('store_id', $store->id)->where('is_active', true)->exists(), 422, 'Selected branch is not active in this store.');
         }
@@ -115,6 +118,9 @@ class WarehouseController extends Controller
 
         $data['store_id'] = $warehouse->store_id;
         $data['vendor_id'] = $warehouse->vendor_id;
+        if (! empty($data['branch_id'])) {
+            abort_unless(DB::table('branches')->where('id', $data['branch_id'])->where('store_id', $warehouse->store_id)->where('is_active', true)->exists(), 422, 'Selected branch is not active in this store.');
+        }
 
         if (!empty($data['is_default'])) {
             Warehouse::where('store_id', $warehouse->store_id)
