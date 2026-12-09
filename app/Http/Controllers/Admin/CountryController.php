@@ -86,11 +86,24 @@ class CountryController extends Controller
         // Get stores/shops for this country (you can modify this query based on your store structure)
         abort_unless($country, 404, 'No active default Country is configured.');
 
-        $stores = Store::where('country_code', $country->iso2)
-                      ->orWhere('currency_code', $country->currency_code)
-                      ->active()
-                      ->take(10)
-                      ->get();
+        abort_unless($country, 404, 'No active default Country is configured.');
+
+        $countryZoneIds = \Illuminate\Support\Facades\DB::table('zones')
+            ->where('country', $country->id)
+            ->pluck('id');
+
+        $stores = Store::query()
+            ->where(function ($query) use ($country, $countryZoneIds) {
+                $query->where('country_code', strtoupper($country->iso2));
+                if ($countryZoneIds->isNotEmpty()) {
+                    $query->orWhere(function ($legacy) use ($countryZoneIds) {
+                        $legacy->whereNull('country_code')->whereIn('zone_id', $countryZoneIds);
+                    });
+                }
+            })
+            ->active()
+            ->limit(10)
+            ->get();
 
         return response()->json([
             'country' => $country,
@@ -147,7 +160,7 @@ class CountryController extends Controller
             'all_session' => Session::all()
         ]);
         
-        $country = Country::where('iso2', $countryCode)->first();
+        $country = Country::where('iso2', $countryCode)->where('is_active', true)->first();
         
         if (!$country) {
             \Log::warning('Country not found for code: ' . $countryCode);
