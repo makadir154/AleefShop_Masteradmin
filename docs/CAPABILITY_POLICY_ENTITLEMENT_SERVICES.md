@@ -1,0 +1,44 @@
+# AleefShop Capability, Scope Policy and Subscription Resolution
+
+## Purpose
+This is the Laravel foundation for the Global-to-Store control plane. It is additive and reuses the existing Country, Zone, Module, Store, SubscriptionPackage, StoreSubscription and store_feature_entitlements structures.
+
+## Services
+- MasterCapabilityRegistry: code-owned capability definitions plus a persisted registry. Synchronization preserves administrator activation state.
+- ScopePolicyResolver: resolves explicit policies supplied by the caller in applicable scope order. A denial at any parent or child scope denies access; a child cannot re-enable a parent-disabled capability.
+- SubscriptionEntitlementResolver: checks the active per-store entitlement projection, effective dates and optional quantity limit.
+- EffectiveCapabilityResolver: combines global registry, scope policy and subscription entitlement into one decision object.
+
+## Scope model
+Geography and business topology are associations, not one linear tree:
+- Geography: Global, Country, State/Division, District/City, Zone/Area.
+- Business: Organization/Seller, Store, Branch, Warehouse, Cash Counter.
+- Capability association: Module and capability.
+- Actor authorization: Admin role, Store role, employee/user.
+
+Callers must supply only the actual applicable scopes, in authority order. Module is not a geographic parent.
+
+## Entitlement keys
+Boolean capabilities and resource limits use stable keys, for example:
+- workflow.grn
+- inventory.direct_stock_update
+- store.multi_branch
+- store.multi_warehouse
+- store.cash_counters
+- resource.branch_count
+- resource.warehouse_count
+- resource.cash_counter_count
+- resource.staff_seats
+
+A resource-limit row should be projected into store_feature_entitlements with quantity_limit. A missing entitlement is denied by default.
+
+## Important integration boundary
+This commit introduces the resolvers and schema only. Existing subscription billing must project approved package/add-on entitlements into store_feature_entitlements before Store Admin screens or operational endpoints are switched to this resolver. Existing modules.status and store_configs.grn_enabled remain in place and must be intersected, not replaced. Route navigation is never authorization.
+
+## Next implementation
+1. Seed/synchronize the capability registry and map existing module IDs to the canonical 20-module registry without deleting legacy rows.
+2. Build Global/Country/Zone/Module/Store workspaces and scope-specific dashboards.
+3. Project SubscriptionPackage + StoreSubscription + purchased add-ons into entitlements.
+4. Apply EffectiveCapabilityResolver in middleware, policies, controllers and domain services.
+5. Add branch/warehouse/counter creation limits and reports/ledger filters.
+6. Integrate Reward/Points ledgers and finance/tax/inventory workflows after the control plane is enforced.
