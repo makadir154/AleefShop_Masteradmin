@@ -1415,6 +1415,8 @@
         let activeOnlineOrderId = Number(@json($initialOnlineOrderId ?? 0)) || null;
         let activeOnlineOrderPrepaidAmount = 0;
         let activeOnlineOrderShippingCharge = 0;
+        let activeOnlineOrderVatAmount = null;
+        let activeOnlineOrderTaxStatus = 'excluded';
         let paymentModal = null;
         let addonSelectionModal = null;
         let pendingAddonProduct = null;
@@ -2068,13 +2070,19 @@
                 : (taxableBase * vatRate / 100);
             const precision = Math.min(4, Math.max(0, Number(STORE_VAT_PROFILE.vat_rounding ?? 2)));
             const multiplier = Math.pow(10, precision);
-            const vat = vatRate > 0
+            const policyVat = vatRate > 0
                 ? Math.round((rawVat + Number.EPSILON) * multiplier) / multiplier
                 : 0;
-            const vatAddition = STORE_VAT_PROFILE.vat_price_mode === 'exclusive' ? vat : 0;
+            const vat = activeOnlineOrderVatAmount !== null
+                ? Math.max(0, Number(activeOnlineOrderVatAmount))
+                : policyVat;
+            const vatPriceMode = activeOnlineOrderVatAmount !== null
+                ? activeOnlineOrderTaxStatus
+                : STORE_VAT_PROFILE.vat_price_mode;
+            const vatAddition = vatPriceMode === 'exclusive' ? vat : 0;
 
-            // Display the server-policy preview. This input is read-only and
-            // POSController independently recalculates the final VAT amount.
+            // Display the historical source VAT for online orders; otherwise
+            // show a policy preview. POSController recalculates new sales.
             $('vat').value = money(vat);
             return {
                 sub,
@@ -2436,7 +2444,12 @@
                 if ($('deliveryCharge')) $('deliveryCharge').value = activeOnlineOrderShippingCharge.toFixed(2);
                 if ($('deliveryAddress')) $('deliveryAddress').value = o.delivery_address || '';
                 $('discount').value = Number(o.discount || 0).toFixed(2);
-                $('vat').value = Number(o.vat || 0).toFixed(2);
+                activeOnlineOrderVatAmount = Number(o.total_tax_amount ?? o.vat ?? 0);
+                activeOnlineOrderTaxStatus = (o.tax_status === 'included' || o.vat_type === 'included') ? 'included' : 'excluded';
+                $('vat').value = Number(activeOnlineOrderVatAmount || 0).toFixed(2);
+                if ($('vatRateLabel')) {
+                    $('vatRateLabel').textContent = Number(o.tax_percentage ?? o.vat_percent ?? 0).toFixed(3) + '% · ' + activeOnlineOrderTaxStatus;
+                }
                 $('saleNote').value = o.note || ('Online order #' + o.id);
                 $('affectsStock').checked = false;
                 $('affectsStock').disabled = true;
@@ -2573,7 +2586,12 @@
             activeOnlineOrderId = null;
             activeOnlineOrderPrepaidAmount = 0;
             activeOnlineOrderShippingCharge = 0;
+            activeOnlineOrderVatAmount = null;
+            activeOnlineOrderTaxStatus = 'excluded';
             $('activeOnlineOrderBox').textContent = 'No online order loaded.';
+            if ($('vatRateLabel')) {
+                $('vatRateLabel').textContent = Number(STORE_VAT_PROFILE.vat_rate || 0).toFixed(3) + '% · ' + String(STORE_VAT_PROFILE.vat_price_mode || 'exclusive');
+            }
             resetDeliveryForm();
             $('affectsStock').disabled = false;
             $('affectsStock').checked = true;
