@@ -416,6 +416,18 @@ class AccountingJournalService
             ->where('s.id', (int) $order->store_id)
             ->value('m.module_type'));
 
+        return self::ecommerceRevenueCodeForModuleType($moduleType);
+    }
+
+    /**
+     * Module-to-revenue mapping uses existing chart-of-account codes only.
+     * New module types deliberately fall back to the E-commerce revenue account
+     * until Finance configures a dedicated existing account code.
+     */
+    public static function ecommerceRevenueCodeForModuleType(string $moduleType): string
+    {
+        $moduleType = strtolower(trim($moduleType));
+
         if (str_contains($moduleType, 'pharmacy')) {
             return 'SALES-PHARMACY';
         }
