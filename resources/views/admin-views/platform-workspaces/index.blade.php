@@ -45,6 +45,10 @@
                     @if ($selectedState) / {{ $selectedState->name }} @endif
                     @if ($selectedCity) / {{ $selectedCity->name }} @endif
                     @if ($selectedZone) / {{ $selectedZone->name }} @endif
+                    @if ($selectedModule) / {{ $selectedModule->module_name }} @endif
+                    @if ($selectedStore) / {{ $selectedStore->name }} @endif
+                    @if ($selectedBranch) / {{ $selectedBranch->name }} @endif
+                    @if ($selectedWarehouse) / {{ $selectedWarehouse->name }} @endif
                 </h2>
                 <p>Currency amounts are not aggregated across countries. The global dashboard presents counts and drill-down reports; each country ledger remains in its own currency.</p>
             </div>
@@ -57,7 +61,7 @@
     </div>
 
     <div class="card filter-card mb-3">
-        <div class="card-header bg-white"><h5 class="mb-0">Global → Country → State / Division → City / District → Zone / Area Filters</h5></div>
+        <div class="card-header bg-white"><h5 class="mb-0">Global → Country → State / Division → City / District → Zone / Area → Module → Store → Branch → Warehouse Filters</h5></div>
         <div class="card-body">
             <form id="platformWorkspaceFilters" method="GET" action="{{ route('admin.business-settings.platform-workspaces.index') }}">
                 <div class="row">
