@@ -224,6 +224,27 @@ class PlatformWorkspaceController extends Controller
                 ->groupBy('store_category')->orderByDesc('total')->get()
             : collect();
 
+        // Global Country Business Directory: aggregate counts by existing ISO2
+        // country code and existing zone.country ID without creating a second
+        // country directory table.
+        $storeCountsByCountry = DB::table('stores')
+            ->select('country_code', DB::raw('COUNT(*) as total'))
+            ->groupBy('country_code')->pluck('total', 'country_code');
+        $zoneCountsByCountry = DB::table('zones')
+            ->select('country', DB::raw('COUNT(*) as total'))
+            ->groupBy('country')->pluck('total', 'country');
+        $stateCountsByCountry = DB::table('states')
+            ->select('country_id', DB::raw('COUNT(*) as total'))
+            ->groupBy('country_id')->pluck('total', 'country_id');
+        $countryDirectory = Country::query()->orderBy('name')->get([
+            'id', 'name', 'iso2', 'currency_code', 'is_active',
+        ])->map(function ($item) use ($storeCountsByCountry, $zoneCountsByCountry, $stateCountsByCountry) {
+            $item->stores_count = (int) ($storeCountsByCountry[strtoupper((string) $item->iso2)] ?? 0);
+            $item->zones_count = (int) ($zoneCountsByCountry[$item->id] ?? 0);
+            $item->states_count = (int) ($stateCountsByCountry[$item->id] ?? 0);
+            return $item;
+        });
+
         $filtersData = [
             'countries' => Country::query()->orderBy('name')->get(['id', 'name', 'iso2']),
             'states' => (clone $stateQuery)->orderBy('name')->get(['id', 'name', 'country_id']),
@@ -252,6 +273,7 @@ class PlatformWorkspaceController extends Controller
             'branches' => $branches,
             'warehouses' => $warehouses,
             'storeCategories' => $storeCategories,
+            'countryDirectory' => $countryDirectory,
             'recentAudits' => $recentAudits,
             'filtersData' => $filtersData,
         ]);
