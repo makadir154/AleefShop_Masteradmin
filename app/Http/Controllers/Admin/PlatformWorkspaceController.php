@@ -151,9 +151,25 @@ class PlatformWorkspaceController extends Controller
 
         $storeQuery = Store::query();
         if ($filters['country_id']) {
-            $iso2 = $country?->iso2;
-            if ($iso2) {
-                $storeQuery->where('country_code', strtoupper($iso2));
+            $iso2 = strtoupper((string) ($country?->iso2 ?? ''));
+            $countryZoneIds = DB::table('zones')
+                ->where('country', $filters['country_id'])
+                ->pluck('id');
+
+            if ($iso2 !== '') {
+                $storeQuery->where(function ($query) use ($iso2, $countryZoneIds) {
+                    $query->where('country_code', $iso2);
+
+                    // Older Store rows may not have country_code populated.
+                    // Fall back to the Store's existing Zone only when the
+                    // country_code is null; conflicting explicit codes are not
+                    // silently overridden by a location relationship.
+                    if ($countryZoneIds->isNotEmpty()) {
+                        $query->orWhere(function ($legacy) use ($countryZoneIds) {
+                            $legacy->whereNull('country_code')->whereIn('zone_id', $countryZoneIds);
+                        });
+                    }
+                });
             }
         }
         if ($filters['state_id'] || $filters['city_id']) {
@@ -213,6 +229,10 @@ class PlatformWorkspaceController extends Controller
             }
             if ($effectiveBranchId > 0) {
                 $branchQuery->where('id', $effectiveBranchId);
+            } elseif ($filters['warehouse_id']) {
+                // The selected legacy Warehouse has no branch link. Do not
+                // imply that every Store Branch owns that Warehouse.
+                $branchQuery->whereRaw('1 = 0');
             }
         }
 
@@ -254,6 +274,10 @@ class PlatformWorkspaceController extends Controller
 
             if ($effectiveBranchId > 0 && Schema::hasColumn('cash_counters', 'branch_id')) {
                 $counterQuery->where('branch_id', $effectiveBranchId);
+            } elseif ($filters['warehouse_id']) {
+                // A warehouse without a branch_id cannot safely be attributed
+                // to any cash counter.
+                $counterQuery->whereRaw('1 = 0');
             } elseif ($branchIds && Schema::hasColumn('cash_counters', 'branch_id')) {
                 $counterQuery->whereIn('branch_id', $branchIds);
             }
