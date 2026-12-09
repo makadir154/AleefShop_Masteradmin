@@ -45,6 +45,7 @@ class EffectiveCapabilityResolverTest extends TestCase
 
     public function test_store_capability_requires_an_active_subscription_entitlement(): void
     {
+        $storeId = $this->createStoreFixture();
         $key = 'workflow.grn';
         $now = now();
 
@@ -54,7 +55,7 @@ class EffectiveCapabilityResolverTest extends TestCase
         );
 
         DB::table('store_feature_entitlements')->updateOrInsert(
-            ['store_id' => 99001, 'feature_key' => $key],
+            ['store_id' => $storeId, 'feature_key' => $key],
             [
                 'entitlement_type' => 'boolean',
                 'source_type' => 'subscription',
@@ -69,7 +70,7 @@ class EffectiveCapabilityResolverTest extends TestCase
 
         $result = app(EffectiveCapabilityResolver::class)->resolve($key, [
             ['type' => 'global', 'id' => 0],
-        ], 99001);
+        ], $storeId);
 
         $this->assertTrue($result['allowed']);
         $this->assertSame('global_scope_and_subscription_allow', $result['reason']);
@@ -77,9 +78,10 @@ class EffectiveCapabilityResolverTest extends TestCase
 
     public function test_resource_quantity_cannot_exceed_subscription_limit(): void
     {
+        $storeId = $this->createStoreFixture();
         $now = now();
         DB::table('store_feature_entitlements')->updateOrInsert(
-            ['store_id' => 99002, 'feature_key' => 'resource.branch_count'],
+            ['store_id' => $storeId, 'feature_key' => 'resource.branch_count'],
             [
                 'entitlement_type' => 'quantity',
                 'source_type' => 'subscription',
@@ -93,10 +95,53 @@ class EffectiveCapabilityResolverTest extends TestCase
         );
 
         $result = app(\\App\\Services\\SubscriptionEntitlementResolver::class)
-            ->resolve(99002, 'resource.branch_count', 3);
+            ->resolve($storeId, 'resource.branch_count', 3);
 
         $this->assertFalse($result['allowed']);
-        $this->assertSame('subscription_quantity_limit_exceeded', $result['reason']);
+        $this->assertSame('store_entitlement_quantity_limit_exceeded', $result['reason']);
         $this->assertSame(2.0, $result['limit']);
     }
+
+    private function createStoreFixture(): int
+    {
+        $suffix = \\Illuminate\\Support\\Str::lower(\\Illuminate\\Support\\Str::random(8));
+
+        $moduleId = DB::table('modules')->insertGetId([
+            'module_name' => 'Resolver CI Module '.$suffix,
+            'module_type' => 'grocery',
+            'status' => 1,
+            'stores_count' => 0,
+            'theme_id' => 1,
+            'all_zone_service' => 0,
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+
+        $vendorId = DB::table('vendors')->insertGetId([
+            'f_name' => 'Resolver CI',
+            'l_name' => $suffix,
+            'phone' => '971'.random_int(1000000000, 9999999999),
+            'email' => 'resolver-'.$suffix.'@example.test',
+            'password' => bcrypt('test-only-password'),
+            'status' => 1,
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+
+        return (int) DB::table('stores')->insertGetId([
+            'name' => 'Resolver CI Store '.$suffix,
+            'phone' => '971'.random_int(1000000000, 9999999999),
+            'email' => 'resolver-store-'.$suffix.'@example.test',
+            'vendor_id' => $vendorId,
+            'module_id' => $moduleId,
+            'country_code' => 'AE',
+            'currency_code' => 'AED',
+            'status' => 1,
+            'active' => 1,
+            'off_day' => ' ',
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+    }
+
 }
