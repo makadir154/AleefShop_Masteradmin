@@ -634,7 +634,8 @@ class POSController extends Controller
             ->where('pos_register_session_id', $session->id)->where('type', 'in')->sum('amount');
         $cashOut = (float) RegisterCashTransaction::query()
             ->where('pos_register_session_id', $session->id)->where('type', 'out')->sum('amount');
-        $expectedCash = (float) $session->opening_cash + $cashSalesTotal + $cashIn - $cashOut - $refundTotal;
+        // Cash refunds are already represented in cash_out by SaleReturnService. Non-cash refunds do not move the drawer.
+        $expectedCash = (float) $session->opening_cash + $cashSalesTotal + $cashIn - $cashOut;
 
         return [
             'opening_cash' => round((float) $session->opening_cash, 2),
