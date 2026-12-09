@@ -75,23 +75,28 @@ class WarehouseController extends Controller
         $store = storeConfigHelper::store();
 
         abort_unless($store, 403, 'No active store selected.');
-        $this->assertCanAddWarehouse((int) $store->id);
 
-        $data['store_id'] = $store->id;
-        $data['vendor_id'] = $store->vendor_id;
-        $data['country_code'] = $data['country_code'] ?? $store->country_code;
-        $data['currency_code'] = $data['currency_code'] ?? $store->currency_code;
-        $data['branch_id'] = $data['branch_id'] ?? DB::table('branches')->where('store_id', $store->id)->where('is_default', true)->value('id');
-        if (! empty($data['branch_id'])) {
-            abort_unless(DB::table('branches')->where('id', $data['branch_id'])->where('store_id', $store->id)->where('is_active', true)->exists(), 422, 'Selected branch is not active in this store.');
-        }
-        $data['code'] = $data['code'] ?: $this->nextCode($store->id);
+        $warehouse = DB::transaction(function () use ($request, $data, $store) {
+            // Serialize the capacity check with Branch/Cash Counter creation.
+            DB::table('stores')->where('id', $store->id)->lockForUpdate()->first();
+            $this->assertCanAddWarehouse((int) $store->id);
 
-        if (!empty($data['is_default'])) {
-            Warehouse::where('store_id', $store->id)->update(['is_default' => false]);
-        }
+            $data['store_id'] = $store->id;
+            $data['vendor_id'] = $store->vendor_id;
+            $data['country_code'] = $data['country_code'] ?? $store->country_code;
+            $data['currency_code'] = $data['currency_code'] ?? $store->currency_code;
+            $data['branch_id'] = $data['branch_id'] ?? DB::table('branches')->where('store_id', $store->id)->where('is_default', true)->value('id');
+            if (! empty($data['branch_id'])) {
+                abort_unless(DB::table('branches')->where('id', $data['branch_id'])->where('store_id', $store->id)->where('is_active', true)->exists(), 422, 'Selected branch is not active in this store.');
+            }
+            $data['code'] = $data['code'] ?: $this->nextCode($store->id);
 
-        $warehouse = Warehouse::create($data);
+            if (!empty($data['is_default'])) {
+                Warehouse::where('store_id', $store->id)->update(['is_default' => false]);
+            }
+
+            return Warehouse::create($data);
+        });
 
         if ($request->expectsJson()) {
             return response()->json(['ok' => true, 'message' => 'Warehouse created.', 'data' => $warehouse], 201);
@@ -117,25 +122,33 @@ class WarehouseController extends Controller
         $this->ensureOwnWarehouse($warehouse);
         $data = $this->validated($request, $warehouse->id);
 
-        $data['store_id'] = $warehouse->store_id;
-        $data['vendor_id'] = $warehouse->vendor_id;
-        if (! $warehouse->is_active && ! empty($data['is_active'])) {
-            $this->assertCanAddWarehouse((int) $warehouse->store_id);
-        }
-        if (! empty($data['branch_id'])) {
-            abort_unless(DB::table('branches')->where('id', $data['branch_id'])->where('store_id', $warehouse->store_id)->where('is_active', true)->exists(), 422, 'Selected branch is not active in this store.');
-        }
+        $updatedWarehouse = DB::transaction(function () use ($request, $warehouse, $data) {
+            // Keep the same Store -> Warehouse lock order as resource creation.
+            DB::table('stores')->where('id', $warehouse->store_id)->lockForUpdate()->first();
+            $locked = Warehouse::query()->lockForUpdate()->findOrFail($warehouse->id);
 
-        if (!empty($data['is_default'])) {
-            Warehouse::where('store_id', $warehouse->store_id)
-                ->whereKeyNot($warehouse->id)
-                ->update(['is_default' => false]);
-        }
+            $data['store_id'] = $locked->store_id;
+            $data['vendor_id'] = $locked->vendor_id;
+            if (! $locked->is_active && ! empty($data['is_active'])) {
+                $this->assertCanAddWarehouse((int) $locked->store_id);
+            }
+            if (! empty($data['branch_id'])) {
+                abort_unless(DB::table('branches')->where('id', $data['branch_id'])->where('store_id', $locked->store_id)->where('is_active', true)->exists(), 422, 'Selected branch is not active in this store.');
+            }
 
-        $warehouse->update($data);
+            if (!empty($data['is_default'])) {
+                Warehouse::where('store_id', $locked->store_id)
+                    ->whereKeyNot($locked->id)
+                    ->update(['is_default' => false]);
+            }
+
+            $locked->update($data);
+
+            return $locked;
+        });
 
         if ($request->expectsJson()) {
-            return response()->json(['ok' => true, 'message' => 'Warehouse updated.', 'data' => $warehouse->refresh()]);
+            return response()->json(['ok' => true, 'message' => 'Warehouse updated.', 'data' => $updatedWarehouse->refresh()]);
         }
 
         return redirect()->route('store-panel.inventory.warehouses.index')->with('success', 'Warehouse updated.');
