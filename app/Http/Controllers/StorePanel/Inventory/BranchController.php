@@ -83,6 +83,10 @@ class BranchController extends Controller
                 'code', 'name', 'branch_type', 'country_id', 'state_id', 'city_id', 'zone_id', 'is_default', 'is_active',
             ]);
 
+            if (! $locked->is_active && ! empty($data['is_active'])) {
+                $this->assertCanAddBranch((int) $locked->store_id);
+            }
+
             if (! empty($data['is_default'])) {
                 Branch::query()->where('store_id', $locked->store_id)->whereKeyNot($locked->id)
                     ->update(['is_default' => false]);
@@ -128,7 +132,7 @@ class BranchController extends Controller
 
     private function validated(Request $request, ?int $ignoreId = null): array
     {
-        return $request->validate([
+        $data = $request->validate([
             'name' => ['required', 'string', 'max:160'],
             'code' => [
                 'nullable', 'string', 'max:64',
@@ -148,6 +152,29 @@ class BranchController extends Controller
             'is_default' => ['nullable', 'boolean'],
             'is_active' => ['nullable', 'boolean'],
         ]);
+
+        $countryId = (int) ($data['country_id'] ?? 0);
+        $stateId = (int) ($data['state_id'] ?? 0);
+        $cityId = (int) ($data['city_id'] ?? 0);
+        $zoneId = (int) ($data['zone_id'] ?? 0);
+
+        if ($stateId && ! DB::table('states')->where('id', $stateId)
+            ->when($countryId, fn ($q) => $q->where('country_id', $countryId))->exists()) {
+            throw \Illuminate\Validation\ValidationException::withMessages(['state_id' => 'Selected State does not belong to the selected Country.']);
+        }
+        if ($cityId && ! DB::table('cities')->where('id', $cityId)
+            ->when($countryId, fn ($q) => $q->where('country_id', $countryId))
+            ->when($stateId, fn ($q) => $q->where('state_id', $stateId))->exists()) {
+            throw \Illuminate\Validation\ValidationException::withMessages(['city_id' => 'Selected City does not belong to the selected State/Country.']);
+        }
+        if ($zoneId && ! DB::table('zones')->where('id', $zoneId)
+            ->when($countryId, fn ($q) => $q->where('country', $countryId))
+            ->when($stateId, fn ($q) => $q->where('state', $stateId))
+            ->when($cityId, fn ($q) => $q->where('city', $cityId))->exists()) {
+            throw \Illuminate\Validation\ValidationException::withMessages(['zone_id' => 'Selected Zone does not belong to the selected geography.']);
+        }
+
+        return $data;
     }
 
     private function baseQuery()
