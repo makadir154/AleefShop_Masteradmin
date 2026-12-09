@@ -46,6 +46,23 @@ Route::group(['namespace' => 'Admin', 'as' => 'admin.'], function () {
             ->middleware('module:settings')
             ->name('business-settings.platform-workspaces.index');
 
+        // Country profile workspace with draft / submit / maker-checker approval / publish lifecycle.
+        Route::get('business-settings/country-workspaces', 'CountryWorkspaceController@index')
+            ->middleware('module:settings')
+            ->name('business-settings.country-workspaces.index');
+        Route::post('business-settings/country-workspaces/draft', 'CountryWorkspaceController@saveDraft')
+            ->middleware('module:settings')
+            ->name('business-settings.country-workspaces.draft');
+        Route::post('business-settings/country-workspaces/{revision}/submit', 'CountryWorkspaceController@submit')
+            ->whereNumber('revision')->middleware('module:settings')
+            ->name('business-settings.country-workspaces.submit');
+        Route::post('business-settings/country-workspaces/{revision}/approve', 'CountryWorkspaceController@approve')
+            ->whereNumber('revision')->middleware('module:settings')
+            ->name('business-settings.country-workspaces.approve');
+        Route::post('business-settings/country-workspaces/{revision}/publish', 'CountryWorkspaceController@publish')
+            ->whereNumber('revision')->middleware('module:settings')
+            ->name('business-settings.country-workspaces.publish');
+
         // Root-level module, feature and Store button availability controls.
         Route::get('business-settings/platform-capabilities', 'PlatformCapabilityController@index')
             ->middleware('module:settings')
