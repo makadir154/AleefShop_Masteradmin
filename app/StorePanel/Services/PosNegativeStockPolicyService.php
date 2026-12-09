@@ -59,33 +59,40 @@ class PosNegativeStockPolicyService
             return false;
         }
 
+        // This exception is a cashier / seller permission, never a vendor or
+        // platform-admin bypass. The authenticated employee must still be active
+        // and attached to the exact Store being sold from.
         $actorType = (string) storeConfigHelper::authType();
         $actorId = (int) (storeConfigHelper::actorId() ?? 0);
-        if ($actorType === '' || $actorId <= 0) {
+        $employee = storeConfigHelper::employee();
+
+        if (
+            $actorType !== 'vendor_employee'
+            || $actorId <= 0
+            || ! $employee
+            || (int) $employee->id !== $actorId
+            || (int) $employee->store_id !== $storeId
+            || (int) $employee->status !== 1
+        ) {
             return false;
         }
 
         $access = DB::table('pos_negative_stock_access')
             ->where('store_id', $storeId)
             ->where('pos_register_id', (int) $session->pos_register_id)
+            ->where('actor_type', 'vendor_employee')
             ->where('is_active', true);
 
         $userGranted = (clone $access)
             ->where('subject_type', 'user')
             ->where('subject_id', $actorId)
-            ->where('actor_type', $actorType)
             ->exists();
 
         if ($userGranted) {
             return true;
         }
 
-        if ($actorType !== 'vendor_employee') {
-            return false;
-        }
-
-        $employee = storeConfigHelper::employee();
-        $roleId = (int) ($employee?->role_id ?: $employee?->role?->id ?: 0);
+        $roleId = (int) ($employee->role?->id ?? $employee->employee_role_id ?? 0);
         if ($roleId <= 0) {
             return false;
         }
