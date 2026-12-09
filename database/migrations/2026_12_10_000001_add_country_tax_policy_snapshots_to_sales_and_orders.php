@@ -8,19 +8,21 @@ return new class extends Migration
 {
     public function up(): void
     {
-        foreach (['sales', 'orders'] as $tableName) {
+        foreach (['sales', 'orders', 'restaurant_orders'] as $tableName) {
             if (! Schema::hasTable($tableName)) {
                 continue;
             }
 
             $addRevision = ! Schema::hasColumn($tableName, 'country_tax_revision_id');
             $addVersion = ! Schema::hasColumn($tableName, 'country_tax_policy_version');
+            $addVatType = $tableName === 'restaurant_orders' && ! Schema::hasColumn($tableName, 'vat_type');
+            $addVatPercent = $tableName === 'restaurant_orders' && ! Schema::hasColumn($tableName, 'vat_percent');
 
-            if (! $addRevision && ! $addVersion) {
+            if (! $addRevision && ! $addVersion && ! $addVatType && ! $addVatPercent) {
                 continue;
             }
 
-            Schema::table($tableName, function (Blueprint $table) use ($addRevision, $addVersion, $tableName) {
+            Schema::table($tableName, function (Blueprint $table) use ($addRevision, $addVersion, $addVatType, $addVatPercent, $tableName) {
                 if ($addRevision) {
                     $table->unsignedBigInteger('country_tax_revision_id')->nullable();
                     $table->index(
@@ -31,6 +33,14 @@ return new class extends Migration
 
                 if ($addVersion) {
                     $table->unsignedInteger('country_tax_policy_version')->nullable();
+                }
+
+                if ($addVatType) {
+                    $table->string('vat_type', 16)->default('excluded');
+                }
+
+                if ($addVatPercent) {
+                    $table->decimal('vat_percent', 8, 3)->default(0);
                 }
             });
         }
