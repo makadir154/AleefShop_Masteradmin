@@ -33,6 +33,8 @@ return new class extends Migration
 
     public function down(): void
     {
-        Schema::dropIfExists('platform_feature_controls');
+        // Preserve AleefShop operational and audit data on rollback. These
+        // migrations are additive; schema rollback must not delete branches,
+        // cash counters, location bindings, ledger history or policy records.
     }
 };
