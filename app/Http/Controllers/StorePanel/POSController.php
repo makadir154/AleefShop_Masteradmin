@@ -355,8 +355,8 @@ class POSController extends Controller
             return response()->json(['ok' => false, 'message' => 'Open register session not found.'], 404);
         }
 
-        // Blind-count rule: the cashier may see their session context, but not the
-        // system-calculated expected cash, tender totals or variance.
+        // Blind-count rule: no monetary aggregate is returned to the cashier.
+        // Even total sales could reveal the expected drawer amount in a cash-only shift.
         $summary = $this->registerSummary($session, $this->currentStoreId());
 
         return response()->json([
@@ -370,8 +370,8 @@ class POSController extends Controller
                 'register' => $session->register()->first(['id', 'name', 'location']),
             ],
             'summary' => [
-                'sales_total' => $summary['sales_total'],
-                'transaction_count' => $summary['transaction_count'],
+                'transaction_count' => (int) $summary['transaction_count'],
+                'finance_totals_hidden' => true,
             ],
         ]);
     }
