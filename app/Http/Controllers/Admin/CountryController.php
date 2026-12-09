@@ -34,7 +34,7 @@ class CountryController extends Controller
             'country_code' => 'required|string|exists:countries,iso2'
         ]);
 
-        $country = Country::where('iso2', $request->country_code)->first();
+        $country = Country::where('iso2', $request->country_code)->where('is_active', true)->first();
         
         if (!$country) {
             return response()->json(['success' => false, 'message' => 'Country not found']);
@@ -74,10 +74,10 @@ class CountryController extends Controller
     public function getCountryData(Request $request)
     {
         $countryCode = $request->get('country_code', Session::get('selected_country', 'AE'));
-        $country = Country::where('iso2', $countryCode)->first();
+        $country = Country::where('iso2', $countryCode)->where('is_active', true)->first();
         
         if (!$country) {
-            $country = Country::where('is_default', true)->first();
+            $country = Country::where('is_default', true)->where('is_active', true)->first();
         }
 
         // Get currency information
@@ -153,7 +153,7 @@ class CountryController extends Controller
             $country = Country::where('is_default', true)->first();
             if (!$country) {
                 // Final fallback to UAE
-                $country = Country::where('iso2', 'AE')->first();
+                $country = Country::where('iso2', 'AE')->where('is_active', true)->first();
             }
         }
 
