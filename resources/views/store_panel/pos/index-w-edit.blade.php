@@ -314,7 +314,8 @@
 
                             <div class="pos-border bg-gray-50 p-3">
                                 <div class="text-xs text-gray-500">VAT</div>
-                                <input id="vat" type="number" step="0.01" min="0" value="0"
+                                <input id="vat" type="number" step="0.01" min="0" value="0" readonly aria-readonly="true"
+                                    title="VAT is recalculated by the server from the active Country and Store VAT policy"
                                     class="in w-full bg-white text-right mono font-bold">
                             </div>
 
