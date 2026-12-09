@@ -60,6 +60,10 @@ class EnsureModuleFeature
         }
 
         $platformCapability = $this->platformCapabilityForRoute($name);
+        if ($platformCapability === 'workflow.grn' && ! storeConfigHelper::grnEnabled()) {
+            abort(403, 'GRN is disabled in this Store\'s Business Settings. Direct Stock Update remains available when separately enabled.');
+        }
+
         if ($platformCapability) {
             $store = $storeContext;
             $scopeChain = $storeScopes;
