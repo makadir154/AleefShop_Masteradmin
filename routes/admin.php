@@ -46,6 +46,14 @@ Route::group(['namespace' => 'Admin', 'as' => 'admin.'], function () {
             ->middleware('module:settings')
             ->name('business-settings.platform-workspaces.index');
 
+        // Zone operational workspace reuses the existing zones and module_zone masters.
+        Route::get('business-settings/zone-workspaces/{zone}', 'ZoneWorkspaceController@index')
+            ->whereNumber('zone')->middleware('module:settings')
+            ->name('business-settings.zone-workspaces.index');
+        Route::put('business-settings/zone-workspaces/{zone}', 'ZoneWorkspaceController@update')
+            ->whereNumber('zone')->middleware('module:settings')
+            ->name('business-settings.zone-workspaces.update');
+
         // Country profile workspace with draft / submit / maker-checker approval / publish lifecycle.
         Route::get('business-settings/country-workspaces', 'CountryWorkspaceController@index')
             ->middleware('module:settings')
