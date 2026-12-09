@@ -20,6 +20,7 @@ use App\StorePanel\Services\LoyaltyPointService;
 use App\StorePanel\Services\SaleInvoiceService;
 use App\StorePanel\Services\StoreDocumentNumberService;
 use App\StorePanel\Services\InventoryService;
+use App\Services\CountryTaxPolicyResolver;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
@@ -34,6 +35,7 @@ class PharmacyPosController extends Controller
         $zoneId = storeConfigHelper::zoneId();
         $storeSettings = storeConfigHelper::store();
         $storeConfig = StoreConfig::query()->where('store_id', $storeId)->first();
+        $vatProfile = app(CountryTaxPolicyResolver::class)->effectiveForStore($storeId, $storeConfig, $storeSettings);
         $deliveryOptions = $this->deliveryOptionsForStore($storeSettings, $storeConfig);
 
         $registers = PosRegister::query()
@@ -95,6 +97,7 @@ class PharmacyPosController extends Controller
             'initialOnlineOrderId',
             'storeSettings',
             'storeConfig',
+            'vatProfile',
             'deliveryOptions',
             'isPharmacyPos'
         ));
@@ -301,8 +304,40 @@ class PharmacyPosController extends Controller
             $pointRate = max(0.000001, (float) $pointConfig['exchange_rate']);
 
             $discount = round((float) ($data['discount'] ?? 0), 2);
-            $tax = round((float) ($data['tax'] ?? 0), 2);
-            $total = max(0, round($subtotal - $discount + $tax, 2));
+            if ($onlineOrder) {
+                // Retain the original Storefront tax and payable amount. A
+                // Pharmacy POS conversion must not tax the order a second time.
+                $discount = round(
+                    (float) ($onlineOrder->coupon_discount_amount ?? 0)
+                    + (float) ($onlineOrder->store_discount_amount ?? 0)
+                    + (float) ($onlineOrder->flash_admin_discount_amount ?? 0)
+                    + (float) ($onlineOrder->flash_store_discount_amount ?? 0),
+                    2
+                );
+                $tax = round((float) ($onlineOrder->total_tax_amount ?? 0), 2);
+                $vatType = ($onlineOrder->tax_status ?? 'excluded') === 'included' ? 'included' : 'excluded';
+                $vatPercent = max(0, (float) ($onlineOrder->tax_percentage ?? 0));
+                $vatRevisionId = $onlineOrder->country_tax_revision_id ?? null;
+                $vatPolicyVersion = $onlineOrder->country_tax_policy_version ?? null;
+                $total = round((float) $onlineOrder->order_amount, 2);
+            } else {
+                $vatCalculation = app(CountryTaxPolicyResolver::class)->calculateForStore(
+                    $storeId,
+                    (float) $subtotal,
+                    $discount,
+                    StoreConfig::query()->where('store_id', $storeId)->first()
+                );
+                $tax = (float) $vatCalculation['vat_amount'];
+                $vatType = $vatCalculation['vat_price_mode'] === 'inclusive' ? 'included' : 'excluded';
+                $vatPercent = (float) $vatCalculation['vat_rate'];
+                $vatRevisionId = $vatCalculation['country_tax_revision_id'] ?? null;
+                $vatPolicyVersion = $vatCalculation['country_tax_policy_version'] ?? null;
+                $total = round(
+                    (float) $vatCalculation['taxable_base']
+                    + (float) $vatCalculation['vat_addition'],
+                    2
+                );
+            }
 
             $tenderedPaid = min(round((float) ($data['paid_amount'] ?? 0), 2), $total);
             $requestedPoints = (float) ($data['point_redeemed'] ?? 0);
@@ -408,6 +443,10 @@ class PharmacyPosController extends Controller
                 'discount' => $discount,
                 'vat' => $tax,
                 'tax' => $tax,
+                'vat_type' => $vatType,
+                'vat_percent' => $vatPercent,
+                'country_tax_revision_id' => $vatRevisionId,
+                'country_tax_policy_version' => $vatPolicyVersion,
                 'total' => $total,
                 'paid_amount' => $totalPaid,
                 'paid_total' => $totalPaid,
