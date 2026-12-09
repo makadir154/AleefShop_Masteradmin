@@ -284,6 +284,18 @@ class PlatformWorkspaceController extends Controller
         }
 
         $modules = Module::query()->orderBy('module_name')->get();
+        // Show the 20 approved AleefShop business domains without inserting
+        // placeholder rows into the legacy Mostofa-Adnan modules master.
+        $canonicalModuleDirectory = collect(app(\\App\\Services\\MasterCapabilityRegistry::class)->canonicalModules())
+            ->map(function (string $label, string $type) use ($modules) {
+                $matches = $modules->where('module_type', $type)->values();
+                return [
+                    'type' => $type,
+                    'label' => $label,
+                    'records' => $matches,
+                    'provisioned' => $matches->isNotEmpty(),
+                ];
+            })->values();
         $moduleCounts = $storeIds
             ? DB::table('stores')->select('module_id', DB::raw('COUNT(*) as stores_count'))
                 ->whereIn('id', $storeIds)->groupBy('module_id')->pluck('stores_count', 'module_id')
@@ -416,6 +428,7 @@ class PlatformWorkspaceController extends Controller
             'metrics' => $metrics,
             'reportCounts' => $reportCounts,
             'modules' => $modules,
+            'canonicalModuleDirectory' => $canonicalModuleDirectory,
             'moduleCounts' => $moduleCounts,
             'zones' => $zones,
             'stores' => $stores,
