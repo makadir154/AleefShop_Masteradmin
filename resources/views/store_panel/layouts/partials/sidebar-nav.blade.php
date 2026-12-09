@@ -167,7 +167,7 @@
                 ['label' => 'POS Register', 'route' => 'pos-register-flow.start', 'active' => 'pos-register-flow.start'],
                 ['label' => 'Register Setup', 'route' => 'pos-registers.index', 'active' => 'pos-registers.index'],
                 ['label' => 'Register Sessions', 'route' => 'pos-registers.sessions', 'active' => 'pos-registers.sessions'],
-                ['label' => 'Negative Stock Policy', 'route' => 'pos-settings.negative-stock-policy.manage', 'active' => 'pos-settings.negative-stock-policy.*', 'enabled' => (\\App\\StorePanel\\Helpers\\storeConfigHelper::isAdmin() || \\App\\StorePanel\\Helpers\\storeConfigHelper::vendor())],
+                ['label' => 'Negative Stock Policy', 'route' => 'pos-settings.negative-stock-policy.manage', 'active' => 'pos-settings.negative-stock-policy.*', 'enabled' => (\App\StorePanel\Helpers\storeConfigHelper::isAdmin() || \App\StorePanel\Helpers\storeConfigHelper::vendor())],
                 ['label' => 'POS Return', 'route' => 'pos_return.screen', 'active' => 'pos_return.*', 'target' => '_blank'],
                 ['label' => 'Sale Returns', 'route' => 'sale_returns.index', 'active' => 'sale_returns.*'],
             ],
