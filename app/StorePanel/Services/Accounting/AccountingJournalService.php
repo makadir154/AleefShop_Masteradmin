@@ -332,12 +332,51 @@ class AccountingJournalService
 
     public function syncPurchaseReturn(PurchaseReturn $return): ?StoreJournal
     {
-        if ($return->status !== 'returned') { $this->void('purchase_return', $return->id); return null; }
-        $total = max(0, (float) $return->total); if ($total <= 0) return null;
-        return $this->post(['journal_date' => $return->return_date ?? now(), 'source_type' => 'purchase_return', 'source_id' => $return->id, 'source_no' => $return->return_no, 'description' => 'Purchase return '.$return->return_no], [
-            ['account_id' => $this->account('AP-SUPPLIER')->id, 'debit' => $total, 'narration' => 'Supplier payable reduced', 'party_type' => 'supplier', 'party_id' => $return->supplier_id],
-            ['account_id' => $this->account('INVENTORY-RESALE')->id, 'credit' => $total, 'narration' => 'Inventory returned'],
-        ]);
+        if ($return->status !== 'returned') {
+            $this->void('purchase_return', $return->id);
+            return null;
+        }
+
+        $subtotal = max(0, (float) $return->subtotal);
+        $discount = min($subtotal, max(0, (float) ($return->discount ?? 0)));
+        $inventoryCredit = round(max(0, $subtotal - $discount), 2);
+        $inputVatReversal = min(
+            max(0, (float) ($return->vat ?? 0)),
+            max(0, (float) $return->total - $inventoryCredit)
+        );
+        $total = round($inventoryCredit + $inputVatReversal, 2);
+        if ($total <= 0) return null;
+
+        $lines = [
+            [
+                'account_id' => $this->account('AP-SUPPLIER')->id,
+                'debit' => $total,
+                'narration' => 'Supplier payable reduced',
+                'party_type' => 'supplier',
+                'party_id' => $return->supplier_id,
+            ],
+            [
+                'account_id' => $this->account('INVENTORY-RESALE')->id,
+                'credit' => $inventoryCredit,
+                'narration' => 'Inventory returned at net cost',
+            ],
+        ];
+
+        if ($inputVatReversal > 0) {
+            $lines[] = [
+                'account_id' => $this->account('TAX-INPUT')->id,
+                'credit' => $inputVatReversal,
+                'narration' => 'Reverse supplier input VAT on returned goods',
+            ];
+        }
+
+        return $this->post([
+            'journal_date' => $return->return_date ?? now(),
+            'source_type' => 'purchase_return',
+            'source_id' => $return->id,
+            'source_no' => $return->return_no,
+            'description' => 'Purchase return '.$return->return_no,
+        ], $lines);
     }
 
     public function syncExpense(Expense $expense): ?StoreJournal
