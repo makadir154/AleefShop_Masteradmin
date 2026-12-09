@@ -169,6 +169,61 @@ class PlatformCapabilityHierarchyTest extends TestCase
         ], array_keys($registry->canonicalModules()));
     }
 
+
+    public function test_inactive_store_master_blocks_descendant_capability_access(): void
+    {
+        $storeId = $this->createStoreFixture();
+        DB::table('stores')->where('id', $storeId)->update(['status' => 0]);
+
+        $decision = app(ScopePolicyResolver::class)->resolve('inventory.multi_warehouse', [
+            ['type' => 'global', 'id' => 0],
+            ['type' => 'store', 'id' => $storeId],
+        ]);
+
+        $this->assertFalse($decision['allowed']);
+        $this->assertSame('store_disabled_in_existing_master', $decision['reason']);
+    }
+
+    private function createStoreFixture(): int
+    {
+        $suffix = Str::lower(Str::random(8));
+        $moduleId = DB::table('modules')->insertGetId([
+            'module_name' => 'Inactive Store Test Module '.$suffix,
+            'module_type' => 'grocery',
+            'status' => 1,
+            'stores_count' => 0,
+            'theme_id' => 1,
+            'all_zone_service' => 0,
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+        $vendorId = DB::table('vendors')->insertGetId([
+            'f_name' => 'Inactive Store',
+            'l_name' => $suffix,
+            'phone' => '971'.random_int(1000000000, 9999999999),
+            'email' => 'inactive-store-'.$suffix.'@example.test',
+            'password' => bcrypt('test-only-password'),
+            'status' => 1,
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+
+        return (int) DB::table('stores')->insertGetId([
+            'name' => 'Inactive Store Test '.$suffix,
+            'phone' => '971'.random_int(1000000000, 9999999999),
+            'email' => 'inactive-store-front-'.$suffix.'@example.test',
+            'vendor_id' => $vendorId,
+            'module_id' => $moduleId,
+            'country_code' => 'AE',
+            'currency_code' => 'AED',
+            'status' => 1,
+            'active' => 1,
+            'off_day' => ' ',
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+    }
+
     private function createCountryFixture(bool $active): int
     {
         $iso2 = Str::upper(Str::random(2));
