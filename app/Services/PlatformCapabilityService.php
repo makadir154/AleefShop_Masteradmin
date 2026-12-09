@@ -55,84 +55,38 @@ class PlatformCapabilityService
         ];
     }
 
+    /**
+     * Backward-compatible façade. All application checks are delegated to the
+     * same hierarchical policy resolver, including state, city and module
+     * ancestors when callers supply a complete scope chain.
+     */
     public static function isEnabled(string $key, ?int $countryId = null, ?int $zoneId = null): bool
     {
-        $default = self::defaultFor($key);
-        if ($default === null) {
-            return false;
+        $scopes = [['type' => 'global', 'id' => 0]];
+        if ($countryId) {
+            $scopes[] = ['type' => 'country', 'id' => $countryId];
+        }
+        if ($zoneId) {
+            $scopes[] = ['type' => 'zone', 'id' => $zoneId];
         }
 
-        // A child scope can restrict an enabled parent, but can never re-enable
-        // a feature disabled by a parent scope.
-        if (! self::scopeEnabled('global', 0, $key, $default)) {
-            return false;
-        }
-        if ($countryId && ! self::scopeEnabled('country', $countryId, $key, true)) {
-            return false;
-        }
-        if ($zoneId && ! self::scopeEnabled('zone', $zoneId, $key, true)) {
-            return false;
-        }
+        return app(ScopePolicyResolver::class)->resolve($key, $scopes)['allowed'];
+    }
 
-        return true;
+    public static function isEnabledForScopes(string $key, array $scopes): bool
+    {
+        return app(ScopePolicyResolver::class)->resolve($key, $scopes)['allowed'];
     }
 
     public static function setGlobalEnabled(string $key, bool $enabled, ?int $actorId = null): void
     {
-        if (self::defaultFor($key) === null) {
-            throw new \InvalidArgumentException('Unknown platform capability: '.$key);
-        }
-
-        $now = now();
-        $existing = DB::table('platform_feature_controls')
-            ->where('scope_type', 'global')
-            ->where('scope_id', 0)
-            ->where('capability_key', $key)
-            ->lockForUpdate()
-            ->first();
-
-        DB::table('platform_feature_controls')->updateOrInsert(
-            [
-                'scope_type' => 'global',
-                'scope_id' => 0,
-                'capability_key' => $key,
-            ],
-            [
-                'is_enabled' => $enabled,
-                'version' => $existing ? ((int) $existing->version + 1) : 1,
-                'changed_by' => $actorId,
-                'changed_at' => $now,
-                'updated_at' => $now,
-                'created_at' => $existing?->created_at ?? $now,
-            ]
+        app(ScopePolicyResolver::class)->set(
+            'global',
+            0,
+            $key,
+            $enabled,
+            $actorId,
+            'Global Super Admin capability change.'
         );
-    }
-
-    private static function scopeEnabled(string $scopeType, int $scopeId, string $key, bool $default): bool
-    {
-        if (! Schema::hasTable('platform_feature_controls')) {
-            return $default;
-        }
-
-        $value = DB::table('platform_feature_controls')
-            ->where('scope_type', $scopeType)
-            ->where('scope_id', $scopeId)
-            ->where('capability_key', $key)
-            ->value('is_enabled');
-
-        return $value === null ? $default : (bool) $value;
-    }
-
-    private static function defaultFor(string $key): ?bool
-    {
-        foreach (self::catalog() as $features) {
-            foreach ($features as $feature) {
-                if ($feature['key'] === $key) {
-                    return true;
-                }
-            }
-        }
-
-        return null;
     }
 }
