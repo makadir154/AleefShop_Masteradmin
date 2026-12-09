@@ -159,7 +159,7 @@ class InventoryService
             ]);
 
             if (($data['sync_aggregate'] ?? true) !== false) {
-                self::syncAggregateStock($productId, $variantId, $signedQty, $allowNegative);
+                self::syncAggregateStock($productId, $variantId);
             }
 
             $movement = StockMovement::create([
@@ -243,9 +243,7 @@ class InventoryService
                 if (! $alreadyApplied) {
                     self::syncAggregateStock(
                         (int) $movement->product_id,
-                        $variantId ? (int) $variantId : null,
-                        -$signedQty,
-                        $allowNegative
+                        $variantId ? (int) $variantId : null
                     );
                 }
 
@@ -643,29 +641,32 @@ class InventoryService
      * Mirror the warehouse ledger into the legacy/core aggregate stock columns.
      * This keeps storefront order logic and StorePanel ERP stock on the same number.
      */
-    private static function syncAggregateStock(int $productId, ?int $variantId, float $delta, bool $allowNegative = false): void
+    /**
+     * Rebuild the legacy aggregate quantity from the warehouse ledger.
+     *
+     * Some supported MariaDB snapshots have AFTER INSERT/UPDATE/DELETE triggers
+     * that already project warehouse_stocks into items.stock. Applying a second
+     * signed delta here double-decrements the storefront aggregate. Recomputing
+     * from the ledger is idempotent and works both with and without those triggers.
+     */
+    private static function syncAggregateStock(int $productId, ?int $variantId): void
     {
-        if (abs($delta) < 0.0000001) {
-            return;
-        }
+        $warehouseRows = WarehouseStock::query()->where('product_id', $productId);
+        $productTotal = (float) (clone $warehouseRows)->sum('qty');
 
         $product = Product::withoutGlobalScopes()->whereKey($productId)->lockForUpdate()->first();
         if ($product) {
-            $next = (float) $product->stock + $delta;
-            if (! $allowNegative) {
-                $next = max(0, $next);
-            }
-            $product->forceFill(['stock' => $next])->save();
+            $product->forceFill(['stock' => $productTotal])->save();
         }
 
         if ($variantId) {
+            $variantTotal = (float) (clone $warehouseRows)
+                ->where('product_variant_id', $variantId)
+                ->sum('qty');
+
             $variant = ProductVariant::withoutGlobalScopes()->whereKey($variantId)->lockForUpdate()->first();
             if ($variant) {
-                $next = (float) $variant->stock + $delta;
-                if (! $allowNegative) {
-                    $next = max(0, $next);
-                }
-                $variant->forceFill(['stock' => $next])->save();
+                $variant->forceFill(['stock' => $variantTotal])->save();
             }
         }
     }
