@@ -72,12 +72,14 @@ class PlatformCapabilityController extends Controller
                 $moduleScopes[] = ['type' => 'module', 'id' => (int) $module->id];
             }
             $moduleDecision = $policies->resolve($key, $moduleScopes);
-            $parentScopes = $scopeType === 'module'
-                ? $moduleScopes
-                : array_values(array_filter($moduleScopes, fn ($scope) => $scope['type'] !== $scopeType));
+            // A module's own Master status is checked separately. Its
+            // module-scope policy is the setting being edited, not a parent
+            // restriction that should lock its own switch permanently.
+            $parentScopes = array_values(array_filter($moduleScopes, fn ($scope) => $scope['type'] !== 'module'));
             $parentDecision = $policies->resolve($key, $parentScopes);
             $module->effective_enabled = (string) $module->status === '1' && $moduleDecision['allowed'];
-            $module->parent_allowed = $scopeType === 'global' || ((string) $module->status === '1' && $parentDecision['allowed']);
+            $module->parent_allowed = $scopeType === 'global'
+                || ((string) $module->status === '1' && $parentDecision['allowed']);
             $module->local_override = $this->localOverride($scopeType, $scopeId, $key);
             return $module;
         });
@@ -86,12 +88,17 @@ class PlatformCapabilityController extends Controller
         foreach (\App\Services\PlatformCapabilityService::catalog() as $group => $items) {
             $featureGroups[$group] = array_map(function (array $item) use ($scopeChain, $policies, $scopeType, $scopeId) {
                 $decision = $policies->resolve($item['key'], $scopeChain);
-                $parentScopes = $scopeType === 'module'
-                    ? $scopeChain
-                    : array_values(array_filter($scopeChain, fn ($scope) => $scope['type'] !== $scopeType));
+                $parentScopes = array_values(array_filter(
+                    $scopeChain,
+                    fn ($scope) => $scope['type'] !== $scopeType
+                ));
                 $parentDecision = $policies->resolve($item['key'], $parentScopes);
                 $item['enabled'] = (bool) $decision['allowed'];
                 $item['parent_allowed'] = (bool) $parentDecision['allowed'];
+                if ($scopeType === 'module') {
+                    $item['parent_allowed'] = $item['parent_allowed']
+                        && (string) DB::table('modules')->where('id', $scopeId)->value('status') === '1';
+                }
                 $item['reason'] = $decision['reason'];
                 $item['local_override'] = $this->localOverride($scopeType, $scopeId, $item['key']);
                 $item['inherited'] = $item['local_override'] === null;
