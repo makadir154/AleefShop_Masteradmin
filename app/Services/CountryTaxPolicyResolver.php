@@ -126,6 +126,13 @@ class CountryTaxPolicyResolver
             ? (float) $storeConfig->vat_rate
             : (float) $countryPolicy['vat_rate'];
 
+        if ($enabled && $mandatory && $overrideAllowed
+            && $storeRate < (float) $countryPolicy['vat_rate']) {
+            // Mandatory Country VAT cannot be reduced below its published
+            // standard rate by a Store-level preference.
+            $storeRate = (float) $countryPolicy['vat_rate'];
+        }
+
         $rate = $enabled
             ? ($overrideAllowed ? min($storeRate, (float) $countryPolicy['store_max_rate']) : (float) $countryPolicy['vat_rate'])
             : 0.0;
@@ -164,6 +171,16 @@ class CountryTaxPolicyResolver
     public function calculateForStore(int $storeId, float $grossBase, float $discount = 0, ?StoreConfig $storeConfig = null): array
     {
         $profile = $this->effectiveForStore($storeId, $storeConfig);
+        if (
+            ($profile['vat_enabled'] ?? false)
+            && ($profile['registration_required'] ?? false)
+            && trim((string) ($profile['vat_registration_no'] ?? '')) === ''
+        ) {
+            throw \\Illuminate\\Validation\\ValidationException::withMessages([
+                'vat_registration_no' => 'A VAT registration number is required by the published Country VAT Policy before processing taxable sales.',
+            ]);
+        }
+
         $amounts = $this->calculateAmounts(
             $grossBase,
             $discount,
