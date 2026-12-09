@@ -21,6 +21,7 @@ use App\Models\StorePanel\RestaurantOrder;
 use App\Models\StorePanel\User;
 use App\StorePanel\Services\StoreDocumentNumberService;
 use App\StorePanel\Services\InventoryService;
+use App\StorePanel\Services\PosNegativeStockPolicyService;
 use App\Models\Order;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -1626,8 +1627,8 @@ class POSController extends Controller
                 $paymentType = $due > 0.0001 ? 'mixed' : (($prepaidOnline > 0 && $cashPaid <= 0) ? 'mixed' : 'cash');
             }
 
-            $affectsStock = (int) ($v['affects_stock'] ?? 1);
-            $allowOOS     = storeConfigHelper::allowNegativeStockSale() ? 1 : 0;
+            $affectsStock = $onlineOrder ? 0 : 1;
+            $negativeStockPolicy = app(PosNegativeStockPolicyService::class);
 
             $sale = Sale::create($this->onlyExistingColumns('sales', [
                 'invoice_no'              => $invoiceNo,
@@ -1714,20 +1715,19 @@ class POSController extends Controller
                     ? (float) ($variant->buy_price ?? 0)
                     : (float) ($product->buy_price ?? 0);
 
-                $curStock = $this->currentStock($product->id, $variant?->id, $variant ? (float) ($variant->stock ?? 0) : (float) ($product->stock ?? 0));
+                $tracksStock = ! Schema::hasColumn('items', 'track_stock') || (bool) $product->track_stock;
+                $lineAffectsStock = $affectsStock && $tracksStock;
+                $allowOOS = $lineAffectsStock && $negativeStockPolicy->allows($storeId, $session, $product);
+                $curStock = $lineAffectsStock
+                    ? $this->currentStock($product->id, $variant?->id, $variant ? (float) ($variant->stock ?? 0) : (float) ($product->stock ?? 0), $warehouseId)
+                    : 0.0;
 
-                if ($affectsStock) {
-                    if (!$allowOOS && $curStock <= 0) {
-                        throw new \Exception("Stock not available for: {$product->name}");
-                    }
-
-                    if (!$allowOOS && $curStock < ($qty - 0.0000001)) {
-                        throw new \Exception("Stock not enough for: {$product->name}");
-                    }
+                if ($lineAffectsStock && ! $allowOOS && $curStock < ($qty - 0.0000001)) {
+                    throw new \Exception("Insufficient stock in this POS warehouse for: {$product->name}");
                 }
 
                 $stockBefore = $curStock;
-                $stockAfter  = $affectsStock ? ($stockBefore - $qty) : $stockBefore;
+                $stockAfter  = $lineAffectsStock ? ($stockBefore - $qty) : $stockBefore;
                 $pointPerUnit = isset($it['bundle_earned_point']) && $qty > 0
                     ? round((float) $it['bundle_earned_point'] / $qty, 3)
                     : (isset($it['point_per_unit'])
@@ -1752,6 +1752,7 @@ class POSController extends Controller
                 $item->forceFill($this->onlyExistingColumns('sale_items', [
                     'sale_id'         => $sale->id,
                     'product_id'      => $product->id,
+                    'warehouse_id'   => $warehouseId,
                     'product_bundle_id' => $it['bundle_id'] ?? null,
                     'bundle_group_uuid' => $it['bundle_group_uuid'] ?? null,
                     'is_bundle_component' => !empty($it['bundle_id']) ? 1 : 0,
@@ -1795,7 +1796,7 @@ class POSController extends Controller
                     'earned_point'  => $linePoint,
                 ]);
 
-                if ($affectsStock) {
+                if ($lineAffectsStock) {
                     InventoryService::move([
                         'warehouse_id' => $warehouseId,
                         'store_id' => $storeId,
@@ -2080,8 +2081,8 @@ class POSController extends Controller
                 $paymentType = $due > 0.0001 ? 'mixed' : 'cash';
             }
 
-            $affectsStock = (int) ($v['affects_stock'] ?? 1);
-            $allowOOS     = storeConfigHelper::allowNegativeStockSale() ? 1 : 0;
+            $affectsStock = 1;
+            $negativeStockPolicy = app(PosNegativeStockPolicyService::class);
 
             InventoryService::reverseSource('sale', (int) $sale->id, $storeId);
 
@@ -2180,20 +2181,19 @@ class POSController extends Controller
                     ? (float) ($variant->buy_price ?? 0)
                     : (float) ($product->buy_price ?? 0);
 
-                $curStock = $this->currentStock($product->id, $variant?->id, $variant ? (float) ($variant->stock ?? 0) : (float) ($product->stock ?? 0));
+                $tracksStock = ! Schema::hasColumn('items', 'track_stock') || (bool) $product->track_stock;
+                $lineAffectsStock = $affectsStock && $tracksStock;
+                $allowOOS = $lineAffectsStock && $negativeStockPolicy->allows($storeId, $session, $product);
+                $curStock = $lineAffectsStock
+                    ? $this->currentStock($product->id, $variant?->id, $variant ? (float) ($variant->stock ?? 0) : (float) ($product->stock ?? 0), $warehouseId)
+                    : 0.0;
 
-                if ($affectsStock) {
-                    if (!$allowOOS && $curStock <= 0) {
-                        throw new \Exception("Stock not available for: {$product->name}");
-                    }
-
-                    if (!$allowOOS && $curStock < ($qty - 0.0000001)) {
-                        throw new \Exception("Stock not enough for: {$product->name}");
-                    }
+                if ($lineAffectsStock && ! $allowOOS && $curStock < ($qty - 0.0000001)) {
+                    throw new \Exception("Insufficient stock in this POS warehouse for: {$product->name}");
                 }
 
                 $stockBefore = $curStock;
-                $stockAfter  = $affectsStock ? ($stockBefore - $qty) : $stockBefore;
+                $stockAfter  = $lineAffectsStock ? ($stockBefore - $qty) : $stockBefore;
                 $pointPerUnit = isset($it['bundle_earned_point']) && $qty > 0
                     ? round((float) $it['bundle_earned_point'] / $qty, 3)
                     : (isset($it['point_per_unit'])
@@ -2218,6 +2218,7 @@ class POSController extends Controller
                 $item->forceFill($this->onlyExistingColumns('sale_items', [
                     'sale_id'         => $sale->id,
                     'product_id'      => $product->id,
+                    'warehouse_id'   => $warehouseId,
                     'product_bundle_id' => $it['bundle_id'] ?? null,
                     'bundle_group_uuid' => $it['bundle_group_uuid'] ?? null,
                     'is_bundle_component' => !empty($it['bundle_id']) ? 1 : 0,
@@ -2261,7 +2262,7 @@ class POSController extends Controller
                     'earned_point'  => $linePoint,
                 ]);
 
-                if ($affectsStock) {
+                if ($lineAffectsStock) {
                     InventoryService::move([
                         'warehouse_id' => $warehouseId,
                         'store_id' => $storeId,
@@ -2631,8 +2632,12 @@ class POSController extends Controller
         return $expanded;
     }
 
-    private function currentStock(int $productId, ?int $variantId, float $openingStock): float
+    private function currentStock(int $productId, ?int $variantId, float $openingStock, ?int $warehouseId = null): float
     {
+        if ($warehouseId) {
+            return InventoryService::availableQty($warehouseId, $productId, $variantId);
+        }
+
         if ($variantId) {
             return (float) (ProductVariant::query()->whereKey($variantId)->value('stock') ?? 0);
         }
