@@ -60,6 +60,23 @@ class ScopePolicyResolver
         }
 
         foreach ($scopes as $scope) {
+            $scopeType = (string) ($scope['type'] ?? '');
+            $scopeId = (int) ($scope['id'] ?? 0);
+            $masterStatus = $this->masterScopeStatus($scopeType, $scopeId);
+            if ($masterStatus === false) {
+                return [
+                    'allowed' => false,
+                    'reason' => $scopeType.'_disabled_in_existing_master',
+                    'matched_scope' => [
+                        'scope_type' => $scopeType.'_master',
+                        'scope_id' => $scopeId,
+                        'source' => $scopeType.'_master_status',
+                        'is_enabled' => false,
+                    ],
+                    'evaluated' => $matched,
+                ];
+            }
+
             if (($scope['type'] ?? null) === 'module' && Schema::hasTable('modules')) {
                 $status = DB::table('modules')->where('id', (int) $scope['id'])->value('status');
                 if ($status === null || (string) $status !== '1') {
@@ -269,6 +286,43 @@ class ScopePolicyResolver
             }
         }
         return $context;
+    }
+
+
+    /**
+     * Existing geography masters remain authoritative. A disabled Country,
+     * State, City or Zone blocks all descendant workspaces even if no explicit
+     * capability override has yet been written for that record.
+     */
+    private function masterScopeStatus(string $scopeType, int $scopeId): ?bool
+    {
+        $tables = [
+            'country' => 'countries',
+            'state' => 'states',
+            'city' => 'cities',
+            'zone' => 'zones',
+        ];
+        $table = $tables[$scopeType] ?? null;
+        if (! $table || $scopeId < 1 || ! Schema::hasTable($table)) {
+            return null;
+        }
+
+        $column = null;
+        if (Schema::hasColumn($table, 'is_active')) {
+            $column = 'is_active';
+        } elseif (Schema::hasColumn($table, 'status')) {
+            $column = 'status';
+        }
+        if (! $column) {
+            return null;
+        }
+
+        $value = DB::table($table)->where('id', $scopeId)->value($column);
+        if ($value === null) {
+            return false;
+        }
+
+        return in_array(strtolower((string) $value), ['1', 'true', 'yes'], true);
     }
 
     private function orderScopes(array $scopes): array
