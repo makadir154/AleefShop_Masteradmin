@@ -173,6 +173,47 @@ class AccountingEventBridge
         if (! $return) return;
 
         self::invoke('syncPurchaseReturn', $return);
+        PurchaseReturn::saved(function (PurchaseReturn $return): void {
+            if (! self::ready()) return;
+            self::$posting = true;
+            try {
+                app(AccountingJournalService::class)->syncPurchaseReturn($return);
+            } finally {
+                self::$posting = false;
+            }
+        });
+        PurchaseReturn::deleted(function (PurchaseReturn $return): void {
+            if (! self::ready()) return;
+            app(AccountingJournalService::class)->void(
+                'purchase_return',
+                (int) $return->id,
+                'posted',
+                (int) $return->store_id
+            );
+        });
+        PurchaseReturnItem::saved(function (PurchaseReturnItem $item): void {
+            if (! self::ready() || (int) $item->purchase_return_id < 1) return;
+            $return = PurchaseReturn::withoutStore()->find((int) $item->purchase_return_id);
+            if (! $return) return;
+            self::$posting = true;
+            try {
+                app(AccountingJournalService::class)->syncPurchaseReturn($return);
+            } finally {
+                self::$posting = false;
+            }
+        });
+        PurchaseReturnItem::deleted(function (PurchaseReturnItem $item): void {
+            if (! self::ready() || (int) $item->purchase_return_id < 1) return;
+            $return = PurchaseReturn::withoutStore()->find((int) $item->purchase_return_id);
+            if (! $return) return;
+            self::$posting = true;
+            try {
+                app(AccountingJournalService::class)->syncPurchaseReturn($return);
+            } finally {
+                self::$posting = false;
+            }
+        });
+
     }
 
     private static function ready(): bool
