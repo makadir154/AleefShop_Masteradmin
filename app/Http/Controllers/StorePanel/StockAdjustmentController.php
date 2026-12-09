@@ -45,6 +45,7 @@ class StockAdjustmentController extends Controller
         return view('store-panel::stock_adjustments.form', [
             'adj' => null,
             'units' => $this->unitOptions(),
+            'warehouses' => $this->warehouseOptions(),
             'existingItems' => [],
             'saveUrl' => route('store-panel.stock_adjustments.store'),
             'saveMethod' => 'POST',
@@ -53,6 +54,16 @@ class StockAdjustmentController extends Controller
 
     public function edit(StockAdjustment $stock_adjustment)
     {
+        if (! $stock_adjustment->warehouse_id) {
+            // Legacy adjustments historically posted to the default warehouse.
+            // Prefer the original ledger movement's warehouse when it exists.
+            $stock_adjustment->warehouse_id = DB::table('stock_movements')
+                ->where('source', 'adjustment')
+                ->where('source_id', $stock_adjustment->id)
+                ->value('warehouse_id')
+                ?: InventoryService::defaultWarehouseId(storeConfigHelper::storeId());
+        }
+
         $stock_adjustment->load([
             'items.product:id,name,sku,barcode,product_code,unit_id,buy_price',
             'items.variant:id,product_id,name,sku,barcode,buy_price,sell_price,stock',
@@ -79,6 +90,7 @@ class StockAdjustmentController extends Controller
         return view('store-panel::stock_adjustments.form', [
             'adj' => $stock_adjustment,
             'units' => $this->unitOptions(),
+            'warehouses' => $this->warehouseOptions(),
             'existingItems' => $existingItems,
             'saveUrl' => route('store-panel.stock_adjustments.update', $stock_adjustment),
             'saveMethod' => 'PUT',
@@ -349,6 +361,7 @@ class StockAdjustmentController extends Controller
                 $adjustment = StockAdjustment::create([
                     'adjustment_no' => $this->generateNo(),
                     'adjustment_date' => $data['adjustment_date'],
+                    'warehouse_id' => (int) $data['warehouse_id'],
                     'type' => $data['type'],
                     'note' => $data['note'] ?? null,
                     'user_id' => storeConfigHelper::actorId(),
@@ -384,6 +397,7 @@ class StockAdjustmentController extends Controller
 
                 $stock_adjustment->update([
                     'adjustment_date' => $data['adjustment_date'],
+                    'warehouse_id' => (int) $data['warehouse_id'],
                     'type' => $data['type'],
                     'note' => $data['note'] ?? null,
                     'total_in_qty' => $totIn,
@@ -449,6 +463,13 @@ class StockAdjustmentController extends Controller
     {
         return $request->validate([
             'adjustment_date' => ['required','date'],
+            'warehouse_id' => [
+                'required',
+                'integer',
+                Rule::exists('warehouses', 'id')->where(fn ($query) => $query
+                    ->where('store_id', $this->currentStoreId())
+                    ->where('is_active', 1)),
+            ],
             'type'            => ['required', Rule::in([
                 'Expired / Wastage',
                 'Return',
@@ -529,13 +550,20 @@ class StockAdjustmentController extends Controller
     {
         InventoryService::reverseSource('adjustment', $adjId, storeConfigHelper::storeId());
 
-        $adj = StockAdjustment::select('id','adjustment_date','type')->findOrFail($adjId);
+        $adj = StockAdjustment::select('id','adjustment_date','type','warehouse_id')->findOrFail($adjId);
 
         $items = DB::table('stock_adjustment_items')
             ->where('stock_adjustment_id', $adjId)
             ->get(['product_id', 'product_variant_id', 'product_unit_id', 'qty_base', 'direction', 'amount']);
 
-        $warehouseId = InventoryService::defaultWarehouseId(storeConfigHelper::storeId());
+        $legacyMovementWarehouseId = $adj->warehouse_id ? null : DB::table('stock_movements')
+            ->where('source', 'adjustment')
+            ->where('source_id', $adjId)
+            ->value('warehouse_id');
+
+        $warehouseId = (int) ($adj->warehouse_id
+            ?: $legacyMovementWarehouseId
+            ?: InventoryService::defaultWarehouseId(storeConfigHelper::storeId()));
         foreach ($items as $it) {
             $isIn = $it->direction === 'in';
             InventoryService::move([
@@ -561,6 +589,15 @@ class StockAdjustmentController extends Controller
         abort_if(!$storeId, 403, 'No store assigned to this vendor.');
 
         return (int) $storeId;
+    }
+
+    private function warehouseOptions()
+    {
+        return DB::table('warehouses')
+            ->where('store_id', $this->currentStoreId())
+            ->where('is_active', 1)
+            ->orderBy('name')
+            ->get(['id', 'name', 'code']);
     }
 
     private function unitOptions()
