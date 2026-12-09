@@ -75,7 +75,7 @@
     <div class="card mb-3">
         <div class="card-header d-flex flex-wrap justify-content-between align-items-center">
             <h5 class="mb-0">Subscription Capacity & Resource Usage</h5>
-            <a href="{{ route('admin.business-settings.subscriptionackage.index') }}" class="btn btn-sm btn-outline-primary">Subscription Package Master</a>
+            <span class="text-muted small">Package capacity is read from the existing Subscription Package / Store Subscription records.</span>
         </div>
         <div class="table-responsive">
             <table class="table table-hover mb-0">
