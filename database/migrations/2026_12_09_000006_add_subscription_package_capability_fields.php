@@ -30,21 +30,8 @@ return new class extends Migration
 
     public function down(): void
     {
-        if (! Schema::hasTable('subscription_packages')) {
-            return;
-        }
-
-        $drop = [];
-        foreach (['capabilities', 'resource_limits'] as $column) {
-            if (Schema::hasColumn('subscription_packages', $column)) {
-                $drop[] = $column;
-            }
-        }
-
-        if ($drop !== []) {
-            Schema::table('subscription_packages', function (Blueprint $table) use ($drop) {
-                $table->dropColumn($drop);
-            });
-        }
+        // Intentionally retain these nullable metadata columns on rollback.
+        // Existing package definitions may have been populated after migration;
+        // dropping them would destroy subscription configuration data.
     }
 };
