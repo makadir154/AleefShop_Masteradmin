@@ -1587,6 +1587,8 @@ class POSController extends Controller
                 $vat = round((float) ($onlineOrder->total_tax_amount ?? 0), 2);
                 $vatType = ($onlineOrder->tax_status ?? 'excluded') === 'included' ? 'included' : 'excluded';
                 $vatPercent = max(0, (float) ($onlineOrder->tax_percentage ?? 0));
+                $vatRevisionId = $onlineOrder->country_tax_revision_id ?? null;
+                $vatPolicyVersion = $onlineOrder->country_tax_policy_version ?? null;
                 $shippingCharge = round((float) ($onlineOrder->delivery_charge ?? 0), 2);
                 $total = round((float) $onlineOrder->order_amount, 2);
             } else {
@@ -1597,6 +1599,8 @@ class POSController extends Controller
                 $vat = (float) $vatCalculation['vat_amount'];
                 $vatType = $vatCalculation['vat_price_mode'] === 'inclusive' ? 'included' : 'excluded';
                 $vatPercent = (float) $vatCalculation['vat_rate'];
+                $vatRevisionId = $vatCalculation['country_tax_revision_id'] ?? null;
+                $vatPolicyVersion = $vatCalculation['country_tax_policy_version'] ?? null;
                 $total = round(max(
                     0,
                     (float) $vatCalculation['taxable_base']
@@ -1700,6 +1704,8 @@ class POSController extends Controller
                 'vat'                     => $vat,
                 'vat_type'                => $vatType,
                 'vat_percent'             => $vatPercent,
+                'country_tax_revision_id' => $vatRevisionId,
+                'country_tax_policy_version' => $vatPolicyVersion,
                 'shipping_charge'         => $shippingCharge,
                 'total'                   => $total,
 
@@ -2065,6 +2071,8 @@ class POSController extends Controller
             $vat = (float) $vatCalculation['vat_amount'];
             $vatType = $vatCalculation['vat_price_mode'] === 'inclusive' ? 'included' : 'excluded';
             $vatPercent = (float) $vatCalculation['vat_rate'];
+            $vatRevisionId = $vatCalculation['country_tax_revision_id'] ?? null;
+            $vatPolicyVersion = $vatCalculation['country_tax_policy_version'] ?? null;
             $total = round(max(
                 0,
                 (float) $vatCalculation['taxable_base']
