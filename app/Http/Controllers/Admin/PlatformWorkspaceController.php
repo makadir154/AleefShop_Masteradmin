@@ -286,7 +286,7 @@ class PlatformWorkspaceController extends Controller
         $modules = Module::query()->orderBy('module_name')->get();
         // Show the 20 approved AleefShop business domains without inserting
         // placeholder rows into the legacy Mostofa-Adnan modules master.
-        $canonicalModuleDirectory = collect(app(\\App\\Services\\MasterCapabilityRegistry::class)->canonicalModules())
+        $canonicalModuleDirectory = collect(app(\App\Services\MasterCapabilityRegistry::class)->canonicalModules())
             ->map(function (string $label, string $type) use ($modules) {
                 $matches = $modules->where('module_type', $type)->values();
                 return [
