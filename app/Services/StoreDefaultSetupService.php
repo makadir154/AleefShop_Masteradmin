@@ -62,6 +62,28 @@ class StoreDefaultSetupService
             $cashAccount = $createCashAccount ? $this->createDefaultCashAccount($store) : null;
             $locations = $this->provisionDefaultLocations($store, $vendor, $warehouse);
 
+            if (Schema::hasTable('aleefshop_audit_events')) {
+                DB::table('aleefshop_audit_events')->insert([
+                    'event_key' => 'store.default_locations.provisioned',
+                    'subject_type' => Store::class,
+                    'subject_id' => $store->id,
+                    'actor_id' => auth('admin')->id(),
+                    'actor_type' => 'admin',
+                    'store_id' => $store->id,
+                    'branch_id' => $locations['branch']->id,
+                    'cash_counter_id' => $locations['cash_counter']->id,
+                    'before_data' => json_encode([]),
+                    'after_data' => json_encode([
+                        'warehouse_id' => $warehouse->id,
+                        'branch_id' => $locations['branch']->id,
+                        'cash_counter_id' => $locations['cash_counter']->id,
+                        'pos_register_id' => $locations['pos_register']->id,
+                    ]),
+                    'reason' => 'Mandatory Main Branch, Main Warehouse, Main Cash Counter and Main POS Register provisioned for the new Store.',
+                    'occurred_at' => now(),
+                ]);
+            }
+
             return [
                 'warehouse' => $warehouse,
                 'cash_account' => $cashAccount,
