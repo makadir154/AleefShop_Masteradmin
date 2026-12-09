@@ -52,7 +52,7 @@
     <div class="row mb-3">
         <div class="col-md-3"><div class="card"><div class="card-body"><small class="text-muted">Total Stores</small><h3>{{ number_format($totalStores) }}</h3></div></div></div>
         <div class="col-md-3"><div class="card"><div class="card-body"><small class="text-muted">Active Stores</small><h3>{{ number_format($activeStores) }}</h3></div></div></div>
-        <div class="col-md-3"><div class="card"><div class="card-body"><small class="text-muted">Assigned Zones</small><h3>{{ number_format($totalZones) }}</h3></div></div></div>
+        <div class="col-md-3"><div class="card"><div class="card-body"><small class="text-muted">Zones in Service Coverage</small><h3>{{ number_format($totalZones) }}</h3></div></div></div>
         <div class="col-md-3"><div class="card"><div class="card-body"><small class="text-muted">Active Assigned Zones</small><h3>{{ number_format($activeZones) }}</h3></div></div></div>
     </div>
 
@@ -98,7 +98,13 @@
                 </tbody>
             </table>
         </div>
-        <div class="card-footer text-muted small">Coverage is read from the existing module_zone pivot. This workspace does not create or duplicate Zone assignments.</div>
+        <div class="card-footer text-muted small">
+            @if ((int) $moduleRecord->all_zone_service === 1)
+                All-Zone Service is enabled in the existing Module Master; active Zones are shown from the existing Zone master.
+            @else
+                Coverage is read from the existing module_zone pivot. This workspace does not create or duplicate Zone assignments.
+            @endif
+        </div>
     </div>
 
     <div class="card mb-3">
