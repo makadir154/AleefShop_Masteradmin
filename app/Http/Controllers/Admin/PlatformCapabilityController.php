@@ -214,9 +214,18 @@ class PlatformCapabilityController extends Controller
         $modules = Module::query()->orderBy('module_name')->get(['id', 'module_name']);
         $stores = Store::query()
             ->when($countryId, function ($q) use ($countryId) {
-                $iso2 = Country::query()->whereKey($countryId)->value('iso2');
-                if ($iso2) {
-                    $q->where('country_code', strtoupper($iso2));
+                $iso2 = strtoupper((string) Country::query()->whereKey($countryId)->value('iso2'));
+                $zoneIds = DB::table('zones')->where('country', $countryId)->pluck('id');
+
+                if ($iso2 !== '') {
+                    $q->where(function ($scope) use ($iso2, $zoneIds) {
+                        $scope->where('country_code', $iso2);
+                        if ($zoneIds->isNotEmpty()) {
+                            $scope->orWhere(function ($legacy) use ($zoneIds) {
+                                $legacy->whereNull('country_code')->whereIn('zone_id', $zoneIds);
+                            });
+                        }
+                    });
                 }
             })
             ->when($stateId, fn ($q) => $q->whereHas('zone', fn ($z) => $z->where('state', $stateId)))
