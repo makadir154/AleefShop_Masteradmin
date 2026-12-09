@@ -79,7 +79,7 @@
         </div>
         <div class="table-responsive">
             <table class="table table-hover mb-0">
-                <thead><tr><th>Resource</th><th>Current Usage</th><th>Plan Limit</th><th>Remaining</th><th>New Resource Allowed</th></tr></thead>
+                <thead><tr><th>Resource</th><th>Current Usage</th><th>Plan Limit</th><th>Remaining</th><th>Plan Capacity</th></tr></thead>
                 <tbody>
                 @foreach ($resources as $resource)
                     <tr>
@@ -87,7 +87,7 @@
                         <td>{{ number_format($resource['usage']) }}</td>
                         <td>{{ $resource['unlimited'] ? 'Unlimited' : number_format($resource['limit']) }}</td>
                         <td>{{ $resource['unlimited'] ? 'Unlimited' : number_format($resource['remaining']) }}</td>
-                        <td><span class="badge badge-{{ $resource['can_add'] ? 'success' : 'warning' }}">{{ $resource['can_add'] ? 'Allowed by plan capacity' : 'Capacity reached / unavailable' }}</span></td>
+                        <td><span class="badge badge-{{ $resource['plan_capacity_available'] ? 'success' : 'warning' }}">{{ $resource['plan_capacity_available'] ? 'Capacity available' : 'Limit reached / plan unavailable' }}</span></td>
                     </tr>
                 @endforeach
                 </tbody>
