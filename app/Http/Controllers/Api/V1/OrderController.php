@@ -65,7 +65,7 @@ class OrderController extends Controller
             $store
         );
 
-        if ($profile['country_policy_configured']) {
+        if ($profile['country_policy_configured'] || $storeConfig !== null) {
             return [
                 'rate' => $profile['vat_enabled'] ? (float) $profile['vat_rate'] : 0.0,
                 'price_mode' => $profile['vat_price_mode'],
