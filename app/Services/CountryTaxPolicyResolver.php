@@ -110,7 +110,7 @@ class CountryTaxPolicyResolver
                 'vat_enabled' => $enabled,
                 'vat_mandatory' => false,
                 'vat_name' => (string) ($storeConfig->vat_name ?? 'VAT'),
-                'vat_registration_no' => $storeConfig->vat_registration_no ?? null,
+                'vat_registration_no' => $registrationNumber,
                 'registration_required' => false,
                 'vat_rate' => $enabled
                     ? (float) ($storeConfig->vat_rate ?? $store->tax ?? 0)
@@ -127,13 +127,25 @@ class CountryTaxPolicyResolver
 
         $countryEnabled = (bool) $countryPolicy['vat_enabled'];
         $mandatory = (bool) $countryPolicy['vat_mandatory'];
-        $storeEnabled = $storeConfig ? (bool) $storeConfig->vat_enabled : false;
+        // Existing Stores may predate store_configs. Preserve their legacy
+        // stores.tax preference when the Country policy is optional.
+        $storeEnabled = $storeConfig
+            ? (bool) $storeConfig->vat_enabled
+            : ((float) ($store->tax ?? 0) > 0);
         $enabled = $countryEnabled && ($mandatory || $storeEnabled);
 
         $overrideAllowed = (bool) $countryPolicy['store_override_allowed'];
         $storeRate = $storeConfig && $storeConfig->vat_rate !== null
             ? (float) $storeConfig->vat_rate
-            : (float) $countryPolicy['vat_rate'];
+            : ($store !== null && isset($store->tax)
+                ? (float) $store->tax
+                : (float) $countryPolicy['vat_rate']);
+
+        $legacyGst = $store !== null
+            ? (json_decode((string) ($store->gst ?? ''), true) ?: [])
+            : [];
+        $registrationNumber = $storeConfig->vat_registration_no
+            ?? ($legacyGst['code'] ?? null);
 
         if ($enabled && $mandatory && $overrideAllowed
             && $storeRate < (float) $countryPolicy['vat_rate']) {
