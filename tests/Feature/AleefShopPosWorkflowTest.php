@@ -52,8 +52,8 @@ class AleefShopPosWorkflowTest extends TestCase
         Auth::guard('vendor')->login($vendor);
         storeConfigHelper::setStore($store);
 
-        $controller = app(POSController::class);
-        $opened = $controller->openRegister(Request::create('/store-erp/pos-register-flow/open', 'POST', [
+        $controller = app(\\App\\Http\\Controllers\\StorePanel\\POSController::class);
+        $opened = $controller->openRegister(\\Illuminate\\Http\\Request::create('/store-erp/pos-register-flow/open', 'POST', [
             'pos_register_id' => (int) $locations['pos_register']->id,
             'opening_cash' => 50,
         ]));
