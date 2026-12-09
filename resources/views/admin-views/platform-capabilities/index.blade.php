@@ -48,7 +48,7 @@
             <div>
                 <div class="scope-tag">ACTIVE WORKSPACE</div>
                 <h4 class="mb-1 mt-2">{{ $scopeLabel }}</h4>
-                <div class="scope-meta">Selected scope: {{ strtoupper($scopeType) }} · ID {{ $scopeId }} · changes are versioned and audit logged.</div>
+                <div class="scope-meta">Selected scope: {{ strtoupper(str_replace('_', ' ', $scopeType)) }} · ID {{ $scopeId }} · changes are versioned and audit logged.</div>
             </div>
             <a class="btn btn-outline-primary btn-sm mt-2" href="{{ route('admin.business-settings.platform-workspaces.index') }}">Open hierarchy overview</a>
         </div>
@@ -87,6 +87,26 @@
                             <option value="store:{{ $option->id }}" {{ $scopeType === 'store' && $scopeId === (int) $option->id ? 'selected' : '' }}>{{ $option->name }}</option>
                         @endforeach
                     </optgroup>
+                    <optgroup label="Store Branches">
+                        @foreach ($scopeOptions['branches'] as $option)
+                            <option value="branch:{{ $option->id }}" {{ $scopeType === 'branch' && $scopeId === (int) $option->id ? 'selected' : '' }}>{{ $option->name }} · Store #{{ $option->store_id }}</option>
+                        @endforeach
+                    </optgroup>
+                    <optgroup label="Warehouses">
+                        @foreach ($scopeOptions['warehouses'] as $option)
+                            <option value="warehouse:{{ $option->id }}" {{ $scopeType === 'warehouse' && $scopeId === (int) $option->id ? 'selected' : '' }}>{{ $option->name }} · Store #{{ $option->store_id }}</option>
+                        @endforeach
+                    </optgroup>
+                    <optgroup label="Cash Counters">
+                        @foreach ($scopeOptions['cashCounters'] as $option)
+                            <option value="cash_counter:{{ $option->id }}" {{ $scopeType === 'cash_counter' && $scopeId === (int) $option->id ? 'selected' : '' }}>{{ $option->name }} · Branch #{{ $option->branch_id }}</option>
+                        @endforeach
+                    </optgroup>
+                    <optgroup label="POS Registers">
+                        @foreach ($scopeOptions['posRegisters'] as $option)
+                            <option value="pos_register:{{ $option->id }}" {{ $scopeType === 'pos_register' && $scopeId === (int) $option->id ? 'selected' : '' }}>{{ $option->name }} · Store #{{ $option->store_id }}</option>
+                        @endforeach
+                    </optgroup>
                 </select>
             </div>
             <div class="col-lg-7 col-md-6 mb-2">
@@ -102,8 +122,16 @@
                         Zone workspace: module access, operational features and local restrictions.
                     @elseif ($scopeType === 'module')
                         Module workspace: module-specific common capability settings.
-                    @else
+                    @elseif ($scopeType === 'store')
                         Store workspace: store-specific feature choices, still bounded by upper policies and subscription.
+                    @elseif ($scopeType === 'branch')
+                        Branch workspace: local operational capability choices, still bounded by Store, Module, Country and Global policies.
+                    @elseif ($scopeType === 'warehouse')
+                        Warehouse workspace: inventory and stock-operation controls for this physical location.
+                    @elseif ($scopeType === 'cash_counter')
+                        Cash Counter workspace: POS/cashier operation controls for this counter.
+                    @else
+                        POS Register workspace: register-level operational controls within its Store, Branch and Counter authority.
                     @endif
                 </div>
             </div>
