@@ -1139,7 +1139,7 @@ class OrderController extends Controller
 
             // All order lines and payment rows have been written. Post the
             // same idempotent ecommerce journal source used by StorePanel.
-            \\App\\StorePanel\\Services\\Accounting\\AccountingEventBridge::syncOrderTableRecord((int) $order->id);
+            \App\StorePanel\Services\Accounting\AccountingEventBridge::syncOrderTableRecord((int) $order->id);
             DB::commit();
 
             // START SERVICE: Affiliate and other Loyalty Point Distribute here ....... 
@@ -1614,7 +1614,7 @@ class OrderController extends Controller
             }
             // All order lines and payment rows have been written. Post the
             // same idempotent ecommerce journal source used by StorePanel.
-            \\App\\StorePanel\\Services\\Accounting\\AccountingEventBridge::syncOrderTableRecord((int) $order->id);
+            \App\StorePanel\Services\Accounting\AccountingEventBridge::syncOrderTableRecord((int) $order->id);
             DB::commit();
             if($order->payment_method != 'digital_payment'){
                 Helpers::send_order_notification($order);
