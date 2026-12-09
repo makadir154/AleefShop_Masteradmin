@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Models\StorePanel\StoreConfig;
+use App\Models\BusinessSetting;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 
@@ -94,6 +95,12 @@ class CountryTaxPolicyResolver
             $enabled = $storeConfig
                 ? (bool) $storeConfig->vat_enabled
                 : ((float) ($store->tax ?? 0) > 0);
+            $legacyTaxIncluded = ! $storeConfig
+                && Schema::hasTable('business_settings')
+                && (string) BusinessSetting::query()->where('key', 'tax_included')->value('value') === '1';
+            $legacyPriceMode = $storeConfig
+                ? (string) ($storeConfig->vat_price_mode ?? 'exclusive')
+                : ($legacyTaxIncluded ? 'inclusive' : 'exclusive');
 
             return [
                 'country_policy_configured' => false,
@@ -108,8 +115,8 @@ class CountryTaxPolicyResolver
                 'vat_rate' => $enabled
                     ? (float) ($storeConfig->vat_rate ?? $store->tax ?? 0)
                     : 0.0,
-                'vat_price_mode' => in_array(($storeConfig->vat_price_mode ?? 'exclusive'), ['inclusive', 'exclusive'], true)
-                    ? ($storeConfig->vat_price_mode ?? 'exclusive')
+                'vat_price_mode' => in_array($legacyPriceMode, ['inclusive', 'exclusive'], true)
+                    ? $legacyPriceMode
                     : 'exclusive',
                 'vat_rounding' => min(4, max(0, (int) ($storeConfig->vat_rounding ?? 2))),
                 'store_override_allowed' => true,
