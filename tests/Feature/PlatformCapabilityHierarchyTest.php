@@ -140,6 +140,49 @@ class PlatformCapabilityHierarchyTest extends TestCase
         $this->assertTrue($resolver->resolve($key, [['type' => 'global', 'id' => 0]])['allowed']);
     }
 
+
+    public function test_inactive_country_master_blocks_descendant_capability_access(): void
+    {
+        $suffix = \\Illuminate\\Support\\Str::upper(\\Illuminate\\Support\\Str::random(2));
+        $countryId = DB::table('countries')->insertGetId([
+            'name' => 'Inactive Test Country '.$suffix,
+            'iso2' => $suffix,
+            'iso3' => $suffix.'X',
+            'phone_code' => '+999',
+            'region' => 'Test',
+            'subregion' => 'Test',
+            'status' => 0,
+            'currency_code' => 'USD',
+            'currency_symbol' => '    {
+        $registry = app(MasterCapabilityRegistry::class);
+
+        $this->assertCount(20, $registry->canonicalModules());
+        $this->assertSame([
+            'grocery', 'food', 'pharmacy', 'fish_seafood', 'meat',
+            'vegetables_fruits', 'ecommerce', 'parcel_courier', 'delivery_rider',
+            'personal_shopper', 'passenger_rider', 'car_rental', 'services_provider',
+            'b2b', 'buy_sell', 'auction', 'appointment', 'booking',
+            'digital_products', 'library_bookshop',
+        ], array_keys($registry->canonicalModules()));
+    }
+}
+,
+            'flag_url' => 'test.svg',
+            'is_active' => false,
+            'is_default' => false,
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+
+        $decision = app(ScopePolicyResolver::class)->resolve('workflow.grn', [
+            ['type' => 'global', 'id' => 0],
+            ['type' => 'country', 'id' => $countryId],
+        ]);
+
+        $this->assertFalse($decision['allowed']);
+        $this->assertSame('country_disabled_in_existing_master', $decision['reason']);
+    }
+
     public function test_canonical_business_module_registry_contains_twenty_modules_without_seeding(): void
     {
         $registry = app(MasterCapabilityRegistry::class);
