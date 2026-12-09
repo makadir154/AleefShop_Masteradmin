@@ -40,7 +40,7 @@ class EffectiveCapabilityResolverTest extends TestCase
         ]);
 
         $this->assertFalse($result['allowed']);
-        $this->assertSame('denied_by_scope_policy', $result['reason']);
+        $this->assertSame('denied_by_global', $result['reason']);
     }
 
     public function test_store_capability_requires_an_active_subscription_entitlement(): void
@@ -94,7 +94,7 @@ class EffectiveCapabilityResolverTest extends TestCase
             ]
         );
 
-        $result = app(\\App\\Services\\SubscriptionEntitlementResolver::class)
+        $result = app(\App\Services\SubscriptionEntitlementResolver::class)
             ->resolve($storeId, 'resource.branch_count', 3);
 
         $this->assertFalse($result['allowed']);
@@ -104,7 +104,7 @@ class EffectiveCapabilityResolverTest extends TestCase
 
     private function createStoreFixture(): int
     {
-        $suffix = \\Illuminate\\Support\\Str::lower(\\Illuminate\\Support\\Str::random(8));
+        $suffix = \Illuminate\Support\Str::lower(\Illuminate\Support\Str::random(8));
 
         $moduleId = DB::table('modules')->insertGetId([
             'module_name' => 'Resolver CI Module '.$suffix,
