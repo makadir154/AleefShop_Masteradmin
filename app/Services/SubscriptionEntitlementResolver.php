@@ -54,17 +54,32 @@ class SubscriptionEntitlementResolver
      * is an additional, narrowing projection for store-level entitlements.
      * Legacy packages with no capability JSON keep their existing behavior.
      */
-    public function resolve(int $storeId, string $featureKey, ?float $requestedQuantity = null): array
+    /**
+     * Resolve the subscription/entitlement envelope without the Store Admin's
+     * local preference. A Store may turn an entitled feature back on, but
+     * cannot use this method to broaden the plan or a parent platform policy.
+     */
+    public function resolveBase(int $storeId, string $featureKey, ?float $requestedQuantity = null): array
     {
         $context = $this->subscriptionContext($storeId);
         if (! $context['store']) {
-            return ['allowed' => false, 'reason' => 'store_not_found', 'limit' => null];
+            return ['allowed' => false, 'base_allowed' => false, 'reason' => 'store_not_found', 'limit' => null];
         }
 
         $package = $context['package'];
         $hasPlanConfig = $package && isset($package->capabilities) && $package->capabilities !== null;
         $capabilities = $this->decodeJson($package->capabilities ?? null);
         $planAllows = $this->capabilityDecision($capabilities, $featureKey, ! $hasPlanConfig);
+        if (! $planAllows) {
+            return [
+                'allowed' => false,
+                'base_allowed' => false,
+                'reason' => 'not_in_subscription_package',
+                'limit' => null,
+                'source_type' => 'subscription_package',
+                'source_id' => $package->id ?? null,
+            ];
+        }
 
         $entitlement = null;
         if (Schema::hasTable('store_feature_entitlements')) {
@@ -80,7 +95,14 @@ class SubscriptionEntitlementResolver
                 && (empty($entitlement->starts_at) || now()->greaterThanOrEqualTo($entitlement->starts_at))
                 && (empty($entitlement->ends_at) || now()->lessThan($entitlement->ends_at));
             if (! $active) {
-                return ['allowed' => false, 'reason' => 'store_entitlement_inactive_or_out_of_date', 'limit' => null];
+                return [
+                    'allowed' => false,
+                    'base_allowed' => false,
+                    'reason' => 'store_entitlement_inactive_or_out_of_date',
+                    'limit' => null,
+                    'source_type' => $entitlement->source_type,
+                    'source_id' => $entitlement->source_id,
+                ];
             }
 
             if ($entitlement->entitlement_type === 'quantity'
@@ -89,26 +111,56 @@ class SubscriptionEntitlementResolver
                 && $requestedQuantity > (float) $entitlement->quantity_limit) {
                 return [
                     'allowed' => false,
+                    'base_allowed' => false,
                     'reason' => 'store_entitlement_quantity_limit_exceeded',
                     'limit' => (float) $entitlement->quantity_limit,
+                    'source_type' => $entitlement->source_type,
+                    'source_id' => $entitlement->source_id,
                 ];
             }
         }
 
-        if (! $planAllows) {
-            return ['allowed' => false, 'reason' => 'not_in_subscription_package', 'limit' => null];
-        }
+        $configuration = $entitlement && $entitlement->configuration
+            ? $this->decodeJson($entitlement->configuration)
+            : [];
 
         return [
             'allowed' => true,
+            'base_allowed' => true,
             'reason' => $entitlement ? 'package_and_store_entitlement_allow' : 'subscription_package_allows',
             'limit' => $entitlement?->quantity_limit !== null ? (float) $entitlement->quantity_limit : null,
             'source_type' => $entitlement->source_type ?? 'subscription_package',
             'source_id' => isset($entitlement->source_id) ? (int) $entitlement->source_id : ($package->id ?? null),
-            'configuration' => isset($entitlement->configuration) && $entitlement->configuration
-                ? $this->decodeJson($entitlement->configuration)
-                : null,
+            'configuration' => $configuration,
         ];
+    }
+
+    /**
+     * Effective entitlement includes the Store Admin preference, but remains
+     * bounded by resolveBase() and the scope policy resolver.
+     */
+    public function resolve(int $storeId, string $featureKey, ?float $requestedQuantity = null): array
+    {
+        $base = $this->resolveBase($storeId, $featureKey, $requestedQuantity);
+        if (! $base['allowed']) {
+            return $base;
+        }
+
+        $configuration = $base['configuration'] ?? [];
+        if (array_key_exists('store_enabled', $configuration)
+            && ! filter_var($configuration['store_enabled'], FILTER_VALIDATE_BOOLEAN)) {
+            return [
+                'allowed' => false,
+                'base_allowed' => true,
+                'reason' => 'disabled_by_store_configuration',
+                'limit' => $base['limit'] ?? null,
+                'source_type' => $base['source_type'] ?? null,
+                'source_id' => $base['source_id'] ?? null,
+                'configuration' => $configuration,
+            ];
+        }
+
+        return $base;
     }
 
     public function allows(int $storeId, string $featureKey, ?float $requestedQuantity = null): bool
