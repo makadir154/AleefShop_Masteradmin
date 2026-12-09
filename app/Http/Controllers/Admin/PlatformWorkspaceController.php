@@ -144,9 +144,9 @@ class PlatformWorkspaceController extends Controller
                 $warehouseQuery->where('id', $filters['warehouse_id']);
             } elseif ($filters['branch_id'] && Schema::hasColumn('warehouses', 'branch_id')) {
                 $warehouseQuery->where('branch_id', $filters['branch_id']);
-            } elseif ($branchIds && Schema::hasColumn('warehouses', 'branch_id')) {
-                $warehouseQuery->whereIn('branch_id', $branchIds);
             } elseif ($storeIds) {
+                // Include both new branch-linked warehouses and legacy Main /
+                // default warehouses that pre-date branch_id assignment.
                 $warehouseQuery->whereIn('store_id', $storeIds);
             } elseif ($geographyOrBusinessFilterActive) {
                 $warehouseQuery->whereRaw('1 = 0');
