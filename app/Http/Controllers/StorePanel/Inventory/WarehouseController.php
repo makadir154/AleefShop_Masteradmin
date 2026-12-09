@@ -7,6 +7,7 @@ use App\Http\Controllers\StorePanel\Controller;
 use App\Models\StorePanel\Warehouse;
 use App\Services\ScopePolicyResolver;
 use App\Services\SubscriptionEntitlementResolver;
+use App\Services\EffectiveCapabilityResolver;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
@@ -218,12 +219,13 @@ class WarehouseController extends Controller
         // The included Main Warehouse is covered by the base plan. Additional
         // warehouses require plan capacity and the effective master policy.
         if ($entitlements->usageFor($storeId, 'warehouses') > 0) {
-            $policies = app(ScopePolicyResolver::class);
-            $scopes = $policies->scopesForEntity('store', $storeId);
-            if (! $policies->resolve('inventory.multi_warehouse', $scopes)['allowed']) {
-                return false;
-            }
-            if (! $entitlements->allows($storeId, 'inventory.multi_warehouse')) {
+            $scopes = app(ScopePolicyResolver::class)->scopesForEntity('store', $storeId);
+            $decision = app(EffectiveCapabilityResolver::class)->resolve(
+                'inventory.multi_warehouse',
+                $scopes,
+                $storeId
+            );
+            if (! $decision['allowed']) {
                 return false;
             }
         }
