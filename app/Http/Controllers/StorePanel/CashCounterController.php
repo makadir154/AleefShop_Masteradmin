@@ -127,6 +127,10 @@ class CashCounterController extends Controller
                 'branch_id', 'code', 'name', 'counter_type', 'is_default', 'is_active',
             ]);
 
+            if ($locked->is_default && empty($data['is_active'])) {
+                abort(422, 'The Main Cash Counter must remain active. Assign another counter as Main before changing this one.');
+            }
+
             if (! $locked->is_active && ! empty($data['is_active'])) {
                 $this->assertCanAddCounter((int) $locked->store_id);
             }
