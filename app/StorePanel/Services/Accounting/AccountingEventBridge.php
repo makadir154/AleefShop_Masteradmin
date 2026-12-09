@@ -8,6 +8,8 @@ use App\Models\StorePanel\CourierShipment;
 use App\Models\StorePanel\CustomerPayment;
 use App\Models\StorePanel\EcommerceOrder;
 use App\Models\StorePanel\EcommerceOrderPayment;
+use App\Models\StorePanel\EcommerceOrderItem;
+use App\Models\StorePanel\RestaurantOrderItem;
 use App\Models\StorePanel\EcommerceOrderRefund;
 use App\Models\StorePanel\Expense;
 use App\Models\StorePanel\Purchase;
@@ -62,6 +64,7 @@ class AccountingEventBridge
         self::direct(CourierShipment::class, 'syncCourierShipment', 'courier_shipment');
         self::direct(CourierPayment::class, 'syncCourierPayment', 'courier_payment');
         self::direct(EcommerceOrder::class, 'syncEcommerceOrder', 'ecommerce_order');
+        self::child(EcommerceOrderItem::class, EcommerceOrder::class, 'order_id', 'syncEcommerceOrder');
         self::child(EcommerceOrderPayment::class, EcommerceOrder::class, 'order_id', 'syncEcommerceOrder');
 
         // Public Storefront checkout uses App\\Models\\Order, while the
@@ -83,6 +86,7 @@ class AccountingEventBridge
         self::child(ApiOrderPayment::class, EcommerceOrder::class, 'order_id', 'syncEcommerceOrder');
         self::direct(EcommerceOrderRefund::class, 'syncEcommerceRefund', 'ecommerce_refund_transfer');
         self::direct(RestaurantOrder::class, 'syncRestaurantOrder', 'restaurant_order');
+        self::child(RestaurantOrderItem::class, RestaurantOrder::class, 'restaurant_order_id', 'syncRestaurantOrder');
         self::direct(SalaryPayment::class, 'syncSalaryPayment', 'salary_payment');
         self::direct(StaffAdvance::class, 'syncStaffAdvance', 'staff_advance');
         self::direct(StockAdjustment::class, 'syncStockAdjustment', 'stock_adjustment');
@@ -91,13 +95,43 @@ class AccountingEventBridge
         AccountTransaction::saved(function (AccountTransaction $tx): void {
             if (! self::ready()) return;
             self::$posting = true;
-            try { app(AccountingJournalService::class)->syncAccountCashTransaction($tx); } finally { self::$posting = false; }
+            try {
+                $service = app(AccountingJournalService::class);
+                $service->syncAccountCashTransaction($tx);
+
+                // Restaurant partial tenders are stored in the existing
+                // account_transactions table. Rebuild the parent Restaurant
+                // journal whenever one of those tender rows changes.
+                if (
+                    $tx->reference_table === 'restaurant_orders'
+                    && (int) $tx->reference_id > 0
+                ) {
+                    $restaurantOrder = RestaurantOrder::withoutStore()->find((int) $tx->reference_id);
+                    if ($restaurantOrder) {
+                        $service->syncRestaurantOrder($restaurantOrder);
+                    }
+                }
+            } finally {
+                self::$posting = false;
+            }
         });
         AccountTransaction::deleted(function (AccountTransaction $tx): void {
             if (! self::ready()) return;
             $service = app(AccountingJournalService::class);
             if ($tx->type === 'cash_withdraw') $service->void('cash_withdraw', (int)$tx->id, 'posted', (int)$tx->store_id);
             if ($tx->type === 'cash_deposit') $service->void('cash_deposit', (int)$tx->id, 'posted', (int)$tx->store_id);
+
+            if (
+                $tx->reference_table === 'restaurant_orders'
+                && (int) $tx->reference_id > 0
+            ) {
+                $restaurantOrder = RestaurantOrder::withoutStore()->find((int) $tx->reference_id);
+                if ($restaurantOrder) {
+                    self::$posting = true;
+                    try { $service->syncRestaurantOrder($restaurantOrder); }
+                    finally { self::$posting = false; }
+                }
+            }
         });
     }
 
