@@ -306,7 +306,11 @@
                                 <td>{{ strtoupper($item->country_code ?: '—') }} / {{ $item->currency_code ?: '—' }}</td>
                                 <td>{{ $item->module_id }}</td>
                                 <td><span class="status-pill {{ $item->active ? 'status-on' : 'status-off' }}">{{ $item->active ? 'Active' : 'Inactive' }}</span></td>
-                                <td><a class="config-link" href="{{ route('admin.business-settings.platform-capabilities.index', ['scope_type' => 'store', 'scope_id' => $item->id]) }}">Open settings</a></td>
+                                <td>
+                                    <a class="config-link" href="{{ route('admin.business-settings.store-workspaces.index', $item->id) }}">Store Workspace</a>
+                                    <span class="text-muted"> · </span>
+                                    <a class="config-link" href="{{ route('admin.business-settings.platform-capabilities.index', ['scope_type' => 'store', 'scope_id' => $item->id]) }}">Feature Controls</a>
+                                </td>
                             </tr>
                         @empty
                             <tr><td colspan="6" class="text-center text-muted py-4">No stores match the current filters.</td></tr>
