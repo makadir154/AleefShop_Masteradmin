@@ -187,7 +187,7 @@ class CountryTaxPolicyResolver
             && ($profile['registration_required'] ?? false)
             && trim((string) ($profile['vat_registration_no'] ?? '')) === ''
         ) {
-            throw \\Illuminate\\Validation\\ValidationException::withMessages([
+            throw \Illuminate\Validation\ValidationException::withMessages([
                 'vat_registration_no' => 'A VAT registration number is required by the published Country VAT Policy before processing taxable sales.',
             ]);
         }
