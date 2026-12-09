@@ -88,7 +88,7 @@ class PlatformWorkspaceScopeResolverTest extends TestCase
 
         $moduleId = DB::table('modules')->insertGetId([
             'module_name' => 'Workspace Scope Module '.$suffix,
-            'module_type' => 'grocery',
+            'module_type' => 'test_grocery_'.$suffix,
             'status' => 1,
             'stores_count' => 0,
             'theme_id' => 1,
