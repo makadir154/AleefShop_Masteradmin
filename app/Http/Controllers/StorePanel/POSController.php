@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\StorePanel;
 
 use App\StorePanel\Helpers\storeConfigHelper;
+use App\Services\CountryTaxPolicyResolver;
 use App\Models\StorePanel\Product;
 use App\Models\StorePanel\AddOn;
 use App\Models\StorePanel\ProductBundle;
@@ -1563,9 +1564,19 @@ class POSController extends Controller
             $sub = round($sub, 2);
 
             $discount = (float) ($v['discount'] ?? 0);
-            $vat      = (float) ($v['vat'] ?? 0);
             $shippingCharge = (float) ($v['shipping_charge'] ?? 0);
-            $total    = round(max(0, $sub + $addOnTotal - $discount + $vat + $shippingCharge), 2);
+
+            // Client-submitted VAT is deliberately ignored. Country/Store VAT
+            // configuration is resolved again inside the transaction and
+            // determines both the VAT amount and the amount payable.
+            $vatCalculation = $this->calculateStoreVat($storeId, $sub + $addOnTotal, $discount);
+            $vat = (float) $vatCalculation['vat_amount'];
+            $total = round(max(
+                0,
+                (float) $vatCalculation['taxable_base']
+                    + (float) $vatCalculation['vat_addition']
+                    + $shippingCharge
+            ), 2);
             $eligibleMerchandise = max(0, $sub + $addOnTotal);
             $earnedPointFactor = $eligibleMerchandise > 0
                 ? max(0, ($eligibleMerchandise - min($discount, $eligibleMerchandise)) / $eligibleMerchandise)
@@ -2016,9 +2027,19 @@ class POSController extends Controller
             $sub = round($sub, 2);
 
             $discount = (float) ($v['discount'] ?? 0);
-            $vat      = (float) ($v['vat'] ?? 0);
             $shippingCharge = (float) ($v['shipping_charge'] ?? 0);
-            $total    = round(max(0, $sub + $addOnTotal - $discount + $vat + $shippingCharge), 2);
+
+            // Client-submitted VAT is deliberately ignored. Country/Store VAT
+            // configuration is resolved again inside the transaction and
+            // determines both the VAT amount and the amount payable.
+            $vatCalculation = $this->calculateStoreVat($storeId, $sub + $addOnTotal, $discount);
+            $vat = (float) $vatCalculation['vat_amount'];
+            $total = round(max(
+                0,
+                (float) $vatCalculation['taxable_base']
+                    + (float) $vatCalculation['vat_addition']
+                    + $shippingCharge
+            ), 2);
             $eligibleMerchandise = max(0, $sub + $addOnTotal);
             $earnedPointFactor = $eligibleMerchandise > 0
                 ? max(0, ($eligibleMerchandise - min($discount, $eligibleMerchandise)) / $eligibleMerchandise)
@@ -2424,6 +2445,26 @@ class POSController extends Controller
                 'message' => 'Sale voided successfully.'
             ]);
         });
+    }
+
+
+    /**
+     * Server-authoritative Store/Country VAT calculation for POS create/edit.
+     * The browser may display a preview, but its submitted VAT amount is never
+     * used to post a sale or calculate its payable total.
+     */
+    private function calculateStoreVat(int $storeId, float $grossBase, float $discount): array
+    {
+        $storeConfig = StoreConfig::query()
+            ->where('store_id', $storeId)
+            ->first();
+
+        return app(CountryTaxPolicyResolver::class)->calculateForStore(
+            $storeId,
+            $grossBase,
+            $discount,
+            $storeConfig
+        );
     }
 
     private function pointConfig(): array
