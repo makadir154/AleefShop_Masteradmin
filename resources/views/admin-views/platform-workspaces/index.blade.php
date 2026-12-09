@@ -73,6 +73,7 @@
                         <div class="col-6"><a class="btn btn-outline-primary btn-block" href="{{ route('admin.business-settings.module.index') }}">Business Modules</a></div>
                         <div class="col-6"><a class="btn btn-outline-primary btn-block" href="{{ route('admin.business-settings.zone.home') }}">Zone Setup</a></div>
                         <div class="col-6"><a class="btn btn-outline-primary btn-block" href="{{ route('admin.business-settings.business-setup') }}">Business Settings</a></div>
+                        <div class="col-6"><a class="btn btn-outline-primary btn-block" href="{{ route('admin.business-settings.platform-capabilities.index') }}">Global Module & Feature Controls</a></div>
                         <div class="col-6"><a class="btn btn-outline-primary btn-block" href="{{ route('admin.dashboard') }}">Module Dashboard</a></div>
                     </div>
                     <p class="muted-note mt-3 mb-0">These links open existing Mostofa-Adnan Admin screens. Workspace scope and permissions remain server-side concerns.</p>
