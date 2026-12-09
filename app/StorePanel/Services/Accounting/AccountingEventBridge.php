@@ -160,6 +160,21 @@ class AccountingEventBridge
         self::invoke('syncEcommerceOrder', $order);
     }
 
+    /**
+     * Explicit completion hook for supplier returns. The PurchaseReturn row
+     * and all return-item rows are written before this is called, avoiding an
+     * early journal snapshot with missing return inventory lines.
+     */
+    public static function syncPurchaseReturnRecord(int $returnId): void
+    {
+        if (! self::ready() || $returnId < 1) return;
+
+        $return = PurchaseReturn::withoutStore()->find($returnId);
+        if (! $return) return;
+
+        self::invoke('syncPurchaseReturn', $return);
+    }
+
     private static function ready(): bool
     {
         return ! self::$posting && Schema::hasTable('store_journals') && Schema::hasTable('store_journal_entries');
