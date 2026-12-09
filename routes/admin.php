@@ -46,6 +46,14 @@ Route::group(['namespace' => 'Admin', 'as' => 'admin.'], function () {
             ->middleware('module:settings')
             ->name('business-settings.platform-workspaces.index');
 
+        // Root-level module, feature and Store button availability controls.
+        Route::get('business-settings/platform-capabilities', 'PlatformCapabilityController@index')
+            ->middleware('module:settings')
+            ->name('business-settings.platform-capabilities.index');
+        Route::put('business-settings/platform-capabilities', 'PlatformCapabilityController@update')
+            ->middleware('module:settings')
+            ->name('business-settings.platform-capabilities.update');
+
         // Country management routes
         Route::group(['prefix' => 'country', 'as' => 'country.'], function () {
             Route::get('/', 'CountryController@getCountries')->name('list');
