@@ -52,8 +52,8 @@ class AleefShopPosWorkflowTest extends TestCase
         Auth::guard('vendor')->login($vendor);
         storeConfigHelper::setStore($store);
 
-        $controller = app(\\App\\Http\\Controllers\\StorePanel\\POSController::class);
-        $opened = $controller->openRegister(\\Illuminate\\Http\\Request::create('/store-erp/pos-register-flow/open', 'POST', [
+        $controller = app(\App\Http\Controllers\StorePanel\POSController::class);
+        $opened = $controller->openRegister(\Illuminate\Http\Request::create('/store-erp/pos-register-flow/open', 'POST', [
             'pos_register_id' => (int) $locations['pos_register']->id,
             'opening_cash' => 50,
         ]));
@@ -61,7 +61,7 @@ class AleefShopPosWorkflowTest extends TestCase
         $this->assertSame(200, $opened->getStatusCode());
         $sessionId = (int) $opened->getData(true)['session']['id'];
 
-        $preview = $controller->registerPreview(\\Illuminate\\Http\\Request::create(
+        $preview = $controller->registerPreview(\Illuminate\Http\Request::create(
             '/store-erp/pos-register-flow/preview',
             'GET',
             ['session_id' => $sessionId]
@@ -75,7 +75,7 @@ class AleefShopPosWorkflowTest extends TestCase
         $this->assertArrayNotHasKey('cash_in', $previewSummary);
         $this->assertArrayNotHasKey('cash_out', $previewSummary);
 
-        $closed = $controller->closeRegister(Request::create('/store-erp/pos-register-flow/close', 'POST', [
+        $closed = $controller->closeRegister(\Illuminate\Http\Request::create('/store-erp/pos-register-flow/close', 'POST', [
             'session_id' => $sessionId,
             'closing_cash' => 50,
             'declared_tenders' => ['cash' => 50],
