@@ -46,6 +46,11 @@ Route::group(['namespace' => 'Admin', 'as' => 'admin.'], function () {
             ->middleware('module:settings')
             ->name('business-settings.platform-workspaces.index');
 
+        // Business Module workspace reads the existing Module master and module_zone coverage.
+        Route::get('business-settings/module-workspaces/{module}', 'ModuleWorkspaceController@index')
+            ->whereNumber('module')->middleware('module:settings')
+            ->name('business-settings.module-workspaces.index');
+
         // Store business, subscription capacity and physical location workspace.
         Route::get('business-settings/store-workspaces/{store}', 'StoreWorkspaceController@index')
             ->whereNumber('store')->middleware('module:settings')
