@@ -74,9 +74,14 @@ class PlatformWorkspaceController extends Controller
             $countryQuery->whereKey($country->id);
         }
 
+        // Metric queries resolve to the exact selected entity. Separate
+        // option queries retain the child lists needed for cascading filters.
         $stateQuery = State::query();
         if ($filters['country_id']) {
             $stateQuery->where('country_id', $filters['country_id']);
+        }
+        if ($filters['state_id']) {
+            $stateQuery->whereKey($filters['state_id']);
         }
 
         $cityQuery = City::query();
@@ -85,6 +90,9 @@ class PlatformWorkspaceController extends Controller
         }
         if ($filters['state_id']) {
             $cityQuery->where('state_id', $filters['state_id']);
+        }
+        if ($filters['city_id']) {
+            $cityQuery->whereKey($filters['city_id']);
         }
 
         $zoneQuery = Zone::withoutGlobalScope(ZoneScope::class);
@@ -96,6 +104,33 @@ class PlatformWorkspaceController extends Controller
         }
         if ($filters['city_id']) {
             $zoneQuery->where('city', $filters['city_id']);
+        }
+        if ($filters['zone_id']) {
+            $zoneQuery->whereKey($filters['zone_id']);
+        }
+
+        $stateOptionsQuery = State::query();
+        if ($filters['country_id']) {
+            $stateOptionsQuery->where('country_id', $filters['country_id']);
+        }
+
+        $cityOptionsQuery = City::query();
+        if ($filters['country_id']) {
+            $cityOptionsQuery->where('country_id', $filters['country_id']);
+        }
+        if ($filters['state_id']) {
+            $cityOptionsQuery->where('state_id', $filters['state_id']);
+        }
+
+        $zoneOptionsQuery = Zone::withoutGlobalScope(ZoneScope::class);
+        if ($filters['country_id']) {
+            $zoneOptionsQuery->where('country', $filters['country_id']);
+        }
+        if ($filters['state_id']) {
+            $zoneOptionsQuery->where('state', $filters['state_id']);
+        }
+        if ($filters['city_id']) {
+            $zoneOptionsQuery->where('city', $filters['city_id']);
         }
 
         $selectedBranch = $filters['branch_id'] && Schema::hasTable('branches')
@@ -332,9 +367,9 @@ class PlatformWorkspaceController extends Controller
 
         $filtersData = [
             'countries' => Country::query()->orderBy('name')->get(['id', 'name', 'iso2']),
-            'states' => (clone $stateQuery)->orderBy('name')->get(['id', 'name', 'country_id']),
-            'cities' => (clone $cityQuery)->orderBy('name')->get(['id', 'name', 'state_id', 'country_id']),
-            'zones' => (clone $zoneQuery)->orderBy('name')->get(['id', 'name', 'country', 'state', 'city']),
+            'states' => (clone $stateOptionsQuery)->orderBy('name')->get(['id', 'name', 'country_id']),
+            'cities' => (clone $cityOptionsQuery)->orderBy('name')->get(['id', 'name', 'state_id', 'country_id']),
+            'zones' => (clone $zoneOptionsQuery)->orderBy('name')->get(['id', 'name', 'country', 'state', 'city']),
             'modules' => $modules,
             'stores' => (clone $storeQuery)->orderBy('name')->limit(500)->get(['id', 'name', 'module_id', 'zone_id']),
             'branches' => $branchQuery ? (clone $branchQuery)->orderBy('name')->limit(500)->get(['id', 'name', 'store_id']) : collect(),
