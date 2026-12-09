@@ -59,22 +59,20 @@ class EnsureModuleFeature
             abort(403, 'Delivery is disabled for this store. Enable Home Delivery or Online Delivery in Store Settings.');
         }
 
-        $platformCapability = $this->platformCapabilityForRoute($name);
-        if ($platformCapability === 'workflow.grn' && ! storeConfigHelper::grnEnabled()) {
+        $platformCapabilities = $this->platformCapabilitiesForRoute($name);
+        if (in_array('workflow.grn', $platformCapabilities, true) && ! storeConfigHelper::grnEnabled()) {
             abort(403, 'GRN is disabled in this Store\'s Business Settings. Direct Stock Update remains available when separately enabled.');
         }
 
-        if ($platformCapability) {
-            $store = $storeContext;
-            $scopeChain = $storeScopes;
+        foreach ($platformCapabilities as $platformCapability) {
             $decision = app(EffectiveCapabilityResolver::class)->resolve(
                 $platformCapability,
-                $scopeChain,
-                (int) $store->id
+                $storeScopes,
+                (int) $storeContext->id
             );
 
             if (! $decision['allowed']) {
-                abort(403, 'This workflow is not available under the current Global/Country/Zone/Module policy or Store subscription.');
+                abort(403, 'This workflow or entry button is not available under the current Global/Country/Zone/Module policy or Store subscription.');
             }
         }
 
@@ -90,34 +88,34 @@ class EnsureModuleFeature
         return $next($request);
     }
 
-    private function platformCapabilityForRoute(string $route): ?string
+    private function platformCapabilitiesForRoute(string $route): array
     {
         if ($this->startsWithAny($route, ['grn.'])) {
-            return 'workflow.grn';
+            return ['workflow.grn', 'button.grn'];
         }
-        if ($this->startsWithAny($route, ['purchase.', 'purchases.', 'purchase-orders.'])) {
-            return 'workflow.purchase_orders';
+        if ($this->startsWithAny($route, ['purchase.', 'purchases.', 'purchase-orders.', 'purchase_returns.'])) {
+            return ['workflow.purchase_orders', 'button.purchase_order'];
         }
         if ($this->startsWithAny($route, ['pos.', 'pos-registers.', 'pos-register-flow.'])) {
-            return 'pos.registers';
+            return ['pos.registers'];
         }
         if ($this->startsWithAny($route, ['opening.stock.', 'direct-stock-update.'])) {
-            return 'inventory.direct_stock_update';
+            return ['inventory.direct_stock_update', 'button.direct_stock_update'];
         }
         if ($this->startsWithAny($route, ['stock_adjustments.'])) {
-            return 'inventory.stock_adjustment';
+            return ['inventory.stock_adjustment', 'button.stock_adjustment'];
         }
         if ($this->startsWithAny($route, ['inventory.stock-transfers.'])) {
-            return 'inventory.stock_transfer';
+            return ['inventory.stock_transfer', 'button.stock_transfer'];
         }
         if ($this->startsWithAny($route, ['batch-expiry-products.'])) {
-            return 'inventory.batch_expiry';
+            return ['inventory.batch_expiry', 'button.batch_management'];
         }
         if ($this->startsWithAny($route, ['pos-settings.negative-stock-policy.'])) {
-            return 'inventory.negative_stock_sale';
+            return ['inventory.negative_stock_sale', 'button.negative_stock'];
         }
 
-        return null;
+        return [];
     }
 
     private function featureForRoute(string $route): ?string
