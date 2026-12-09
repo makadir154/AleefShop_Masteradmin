@@ -40,13 +40,22 @@ class SubscriptionEntitlementResolver
             }
         }
 
-        $packageId = $subscription->package_id ?? ($store->package_id ?? null);
+        $requiresSubscription = strtolower((string) ($store->store_business_model ?? 'commission')) === 'subscription';
+        $packageId = $requiresSubscription
+            ? ($subscription->package_id ?? null)
+            : null;
         $package = null;
         if ($packageId && Schema::hasTable('subscription_packages')) {
             $package = DB::table('subscription_packages')->where('id', $packageId)->first();
         }
 
-        return ['store' => $store, 'subscription' => $subscription, 'package' => $package];
+        return [
+            'store' => $store,
+            'subscription' => $subscription,
+            'package' => $package,
+            'requires_subscription' => $requiresSubscription,
+            'subscription_valid' => ! $requiresSubscription || ($subscription !== null && $package !== null),
+        ];
     }
 
     /**
@@ -64,6 +73,15 @@ class SubscriptionEntitlementResolver
         $context = $this->subscriptionContext($storeId);
         if (! $context['store']) {
             return ['allowed' => false, 'base_allowed' => false, 'reason' => 'store_not_found', 'limit' => null];
+        }
+
+        if ($context['requires_subscription'] && ! $context['subscription_valid']) {
+            return [
+                'allowed' => false,
+                'base_allowed' => false,
+                'reason' => 'subscription_missing_expired_or_package_unavailable',
+                'limit' => null,
+            ];
         }
 
         $package = $context['package'];
@@ -181,6 +199,10 @@ class SubscriptionEntitlementResolver
 
         $context = $this->subscriptionContext($storeId);
         if (! $context['store']) {
+            return 0;
+        }
+
+        if ($context['requires_subscription'] && ! $context['subscription_valid']) {
             return 0;
         }
 
