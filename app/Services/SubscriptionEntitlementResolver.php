@@ -4,54 +4,255 @@ namespace App\Services;
 
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
+use Illuminate\Validation\ValidationException;
 
 class SubscriptionEntitlementResolver
 {
+    private const DEFAULT_LIMITS = [
+        'branches' => 1,
+        'warehouses' => 1,
+        'cash_counters' => 1,
+        'staff_users' => null,
+    ];
+
+    public function subscriptionContext(int $storeId): array
+    {
+        if ($storeId < 1 || ! Schema::hasTable('stores')) {
+            return ['store' => null, 'subscription' => null, 'package' => null];
+        }
+
+        $store = DB::table('stores')->where('id', $storeId)->first();
+        if (! $store) {
+            return ['store' => null, 'subscription' => null, 'package' => null];
+        }
+
+        $subscription = null;
+        if (Schema::hasTable('store_subscriptions')) {
+            $subscription = DB::table('store_subscriptions')
+                ->where('store_id', $storeId)
+                ->where('status', 1)
+                ->orderByDesc('id')
+                ->first();
+
+            if ($subscription && ! empty($subscription->expiry_date)
+                && now()->greaterThan(\Illuminate\Support\Carbon::parse($subscription->expiry_date)->endOfDay())) {
+                $subscription = null;
+            }
+        }
+
+        $packageId = $subscription->package_id ?? ($store->package_id ?? null);
+        $package = null;
+        if ($packageId && Schema::hasTable('subscription_packages')) {
+            $package = DB::table('subscription_packages')->where('id', $packageId)->first();
+        }
+
+        return ['store' => $store, 'subscription' => $subscription, 'package' => $package];
+    }
+
     /**
-     * store_feature_entitlements is the subscription projection table. The
-     * existing SubscriptionPackage and StoreSubscription remain the billing
-     * source of truth; this resolver only consumes the effective projection.
+     * SubscriptionPackage remains the plan source. store_feature_entitlements
+     * is an additional, narrowing projection for store-level entitlements.
+     * Legacy packages with no capability JSON keep their existing behavior.
      */
     public function resolve(int $storeId, string $featureKey, ?float $requestedQuantity = null): array
     {
-        if (! Schema::hasTable('store_feature_entitlements')) {
-            return ['allowed' => false, 'reason' => 'entitlement_table_missing', 'limit' => null];
+        $context = $this->subscriptionContext($storeId);
+        if (! $context['store']) {
+            return ['allowed' => false, 'reason' => 'store_not_found', 'limit' => null];
         }
 
-        $row = DB::table('store_feature_entitlements')
-            ->where('store_id', $storeId)
-            ->where('feature_key', $featureKey)
-            ->where('is_active', true)
-            ->where(function ($query) {
-                $query->whereNull('starts_at')->orWhere('starts_at', '<=', now());
-            })
-            ->where(function ($query) {
-                $query->whereNull('ends_at')->orWhere('ends_at', '>', now());
-            })
-            ->orderByDesc('id')
-            ->first();
+        $package = $context['package'];
+        $hasPlanConfig = $package && isset($package->capabilities) && $package->capabilities !== null;
+        $capabilities = $this->decodeJson($package->capabilities ?? null);
+        $planAllows = $this->capabilityDecision($capabilities, $featureKey, ! $hasPlanConfig);
 
-        if (! $row) {
-            return ['allowed' => false, 'reason' => 'not_in_active_subscription_entitlements', 'limit' => null];
+        $entitlement = null;
+        if (Schema::hasTable('store_feature_entitlements')) {
+            $entitlement = DB::table('store_feature_entitlements')
+                ->where('store_id', $storeId)
+                ->where('feature_key', $featureKey)
+                ->orderByDesc('id')
+                ->first();
         }
 
-        $limit = $row->quantity_limit === null ? null : (float) $row->quantity_limit;
-        if ($requestedQuantity !== null && $limit !== null && $requestedQuantity > $limit) {
-            return ['allowed' => false, 'reason' => 'subscription_quantity_limit_exceeded', 'limit' => $limit];
+        if ($entitlement) {
+            $active = (bool) $entitlement->is_active
+                && (empty($entitlement->starts_at) || now()->greaterThanOrEqualTo($entitlement->starts_at))
+                && (empty($entitlement->ends_at) || now()->lessThan($entitlement->ends_at));
+            if (! $active) {
+                return ['allowed' => false, 'reason' => 'store_entitlement_inactive_or_out_of_date', 'limit' => null];
+            }
+
+            if ($entitlement->entitlement_type === 'quantity'
+                && $requestedQuantity !== null
+                && $entitlement->quantity_limit !== null
+                && $requestedQuantity > (float) $entitlement->quantity_limit) {
+                return [
+                    'allowed' => false,
+                    'reason' => 'store_entitlement_quantity_limit_exceeded',
+                    'limit' => (float) $entitlement->quantity_limit,
+                ];
+            }
+        }
+
+        if (! $planAllows) {
+            return ['allowed' => false, 'reason' => 'not_in_subscription_package', 'limit' => null];
         }
 
         return [
             'allowed' => true,
-            'reason' => 'active_subscription_entitlement',
-            'limit' => $limit,
-            'source_type' => $row->source_type,
-            'source_id' => $row->source_id ? (int) $row->source_id : null,
-            'configuration' => $row->configuration ? json_decode($row->configuration, true) : null,
+            'reason' => $entitlement ? 'package_and_store_entitlement_allow' : 'subscription_package_allows',
+            'limit' => $entitlement?->quantity_limit !== null ? (float) $entitlement->quantity_limit : null,
+            'source_type' => $entitlement->source_type ?? 'subscription_package',
+            'source_id' => isset($entitlement->source_id) ? (int) $entitlement->source_id : ($package->id ?? null),
+            'configuration' => isset($entitlement->configuration) && $entitlement->configuration
+                ? $this->decodeJson($entitlement->configuration)
+                : null,
         ];
     }
 
     public function allows(int $storeId, string $featureKey, ?float $requestedQuantity = null): bool
     {
         return (bool) $this->resolve($storeId, $featureKey, $requestedQuantity)['allowed'];
+    }
+
+    /**
+     * Resource limits are total allowed resource counts, including the
+     * provisioned Main Branch, Main Warehouse and Main Cash Counter.
+     * -1 / "unlimited" means no numeric cap.
+     */
+    public function limitFor(int $storeId, string $resource): ?int
+    {
+        if (! array_key_exists($resource, self::DEFAULT_LIMITS)) {
+            throw new \InvalidArgumentException('Unsupported subscription resource: '.$resource);
+        }
+
+        $context = $this->subscriptionContext($storeId);
+        if (! $context['store']) {
+            return 0;
+        }
+
+        $package = $context['package'];
+        $limits = $this->decodeJson($package->resource_limits ?? null);
+        $limit = array_key_exists($resource, $limits)
+            ? $this->normalizeLimit($limits[$resource])
+            : self::DEFAULT_LIMITS[$resource];
+
+        if (Schema::hasTable('store_feature_entitlements')) {
+            $row = DB::table('store_feature_entitlements')
+                ->where('store_id', $storeId)
+                ->where('feature_key', 'limit.'.$resource)
+                ->orderByDesc('id')
+                ->first();
+
+            if ($row) {
+                $active = (bool) $row->is_active
+                    && (empty($row->starts_at) || now()->greaterThanOrEqualTo($row->starts_at))
+                    && (empty($row->ends_at) || now()->lessThan($row->ends_at));
+                if (! $active) {
+                    return 0;
+                }
+                if ($row->quantity_limit !== null) {
+                    $storeLimit = max(0, (int) $row->quantity_limit);
+                    $limit = $limit === null ? $storeLimit : min($limit, $storeLimit);
+                }
+            }
+        }
+
+        return $limit;
+    }
+
+    public function usageFor(int $storeId, string $resource): int
+    {
+        $tableMap = [
+            'branches' => 'branches',
+            'warehouses' => 'warehouses',
+            'cash_counters' => 'cash_counters',
+        ];
+        if (! array_key_exists($resource, self::DEFAULT_LIMITS)) {
+            throw new \InvalidArgumentException('Unsupported subscription resource: '.$resource);
+        }
+
+        $table = $tableMap[$resource] ?? null;
+        if ($resource === 'staff_users') {
+            $table = Schema::hasTable('vendor_employees')
+                ? 'vendor_employees'
+                : (Schema::hasTable('employees') ? 'employees' : null);
+        }
+        if (! $table || ! Schema::hasTable($table)) {
+            return 0;
+        }
+
+        $query = DB::table($table);
+        if (Schema::hasColumn($table, 'store_id')) {
+            $query->where('store_id', $storeId);
+        } elseif ($resource === 'staff_users' && Schema::hasColumn($table, 'vendor_id')) {
+            $vendorId = DB::table('stores')->where('id', $storeId)->value('vendor_id');
+            $query->where('vendor_id', $vendorId);
+        }
+        if (Schema::hasColumn($table, 'deleted_at')) {
+            $query->whereNull('deleted_at');
+        }
+        if (Schema::hasColumn($table, 'is_active')) {
+            $query->where('is_active', true);
+        }
+
+        return (int) $query->count();
+    }
+
+    public function canCreateResource(int $storeId, string $resource): bool
+    {
+        $context = $this->subscriptionContext($storeId);
+        if (! $context['store']) {
+            return false;
+        }
+
+        $limit = $this->limitFor($storeId, $resource);
+        return $limit === null || $this->usageFor($storeId, $resource) < $limit;
+    }
+
+    public function assertCanCreateResource(int $storeId, string $resource): void
+    {
+        if (! $this->canCreateResource($storeId, $resource)) {
+            $limit = $this->limitFor($storeId, $resource);
+            throw ValidationException::withMessages([
+                $resource => 'Your current subscription allows '.$limit.' '.$resource.'. Upgrade the plan to add another resource. Existing records are retained and are never deleted on downgrade.',
+            ]);
+        }
+    }
+
+    private function capabilityDecision(array $capabilities, string $featureKey, bool $legacyDefault): bool
+    {
+        if ($legacyDefault) {
+            return true;
+        }
+        if (array_is_list($capabilities)) {
+            return in_array($featureKey, $capabilities, true);
+        }
+
+        return array_key_exists($featureKey, $capabilities)
+            && filter_var($capabilities[$featureKey], FILTER_VALIDATE_BOOLEAN);
+    }
+
+    private function decodeJson(mixed $value): array
+    {
+        if (is_array($value)) {
+            return $value;
+        }
+        if (! is_string($value) || trim($value) === '') {
+            return [];
+        }
+
+        $decoded = json_decode($value, true);
+        return is_array($decoded) ? $decoded : [];
+    }
+
+    private function normalizeLimit(mixed $value): ?int
+    {
+        if ($value === null || $value === 'unlimited' || $value === -1 || $value === '-1') {
+            return null;
+        }
+
+        return max(0, (int) $value);
     }
 }
