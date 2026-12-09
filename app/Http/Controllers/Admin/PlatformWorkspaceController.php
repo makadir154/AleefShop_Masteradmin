@@ -411,6 +411,8 @@ class PlatformWorkspaceController extends Controller
             'selectedZone' => $zone,
             'selectedModule' => $module,
             'selectedStore' => $store,
+            'selectedBranch' => $selectedBranch,
+            'selectedWarehouse' => $selectedWarehouse,
             'metrics' => $metrics,
             'reportCounts' => $reportCounts,
             'modules' => $modules,
