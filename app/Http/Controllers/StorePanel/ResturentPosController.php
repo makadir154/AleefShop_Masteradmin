@@ -378,8 +378,8 @@ class ResturentPosController extends Controller
                     2
                 );
                 $service = round(
-                    (float) ($onlineOrder->delivery_charge ?? 0)
-                    + (float) ($onlineOrder->additional_charge ?? 0),
+                    (float) ($onlineOrder->shipping_charge
+                        ?? ((float) ($onlineOrder->delivery_charge ?? 0) + (float) ($onlineOrder->additional_charge ?? 0))),
                     2
                 );
                 $vat = round((float) ($onlineOrder->total_tax_amount ?? 0), 2);
