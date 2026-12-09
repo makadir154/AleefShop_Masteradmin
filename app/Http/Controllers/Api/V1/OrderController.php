@@ -963,15 +963,18 @@ class OrderController extends Controller
 
 
 
-            $tax = ($store->tax > 0) ? $store->tax : 0;
-            $order->tax_status = 'excluded';
-
-            $tax_included = BusinessSetting::where(['key' => 'tax_included'])->first() ?  BusinessSetting::where(['key' => 'tax_included'])->first()->value : 0;
-            if ($tax_included ==  1) {
-                $order->tax_status = 'included';
+            $vatSettings = $this->resolveOrderVatSettings($store, $taxPolicies);
+            if ($vatSettings['registration_missing']) {
+                return response()->json([
+                    'errors' => [
+                        ['code' => 'vat_registration_no', 'message' => 'This Store must complete its VAT registration before accepting taxable online orders.'],
+                    ],
+                ], 422);
             }
 
-            $total_tax_amount = Helpers::product_tax($total_price, $tax, $order->tax_status == 'included');
+            $tax = (float) $vatSettings['rate'];
+            $order->tax_status = $vatSettings['price_mode'] === 'inclusive' ? 'included' : 'excluded';
+            $total_tax_amount = Helpers::product_tax($total_price, $tax, $order->tax_status === 'included');
 
             $tax_a = $order->tax_status == 'included' ? 0 : $total_tax_amount;
 
@@ -1530,15 +1533,18 @@ class OrderController extends Controller
 
 
 
-        $tax = ($store->tax > 0) ? $store->tax : 0;
-        $order->tax_status = 'excluded';
-
-        $tax_included = BusinessSetting::where(['key' => 'tax_included'])->first() ?  BusinessSetting::where(['key' => 'tax_included'])->first()->value : 0;
-        if ($tax_included ==  1) {
-            $order->tax_status = 'included';
+        $vatSettings = $this->resolveOrderVatSettings($store, $taxPolicies);
+        if ($vatSettings['registration_missing']) {
+            return response()->json([
+                'errors' => [
+                    ['code' => 'vat_registration_no', 'message' => 'This Store must complete its VAT registration before accepting taxable prescription orders.'],
+                ],
+            ], 422);
         }
 
-        $total_tax_amount = Helpers::product_tax($total_price, $tax, $order->tax_status == 'included');
+        $tax = (float) $vatSettings['rate'];
+        $order->tax_status = $vatSettings['price_mode'] === 'inclusive' ? 'included' : 'excluded';
+        $total_tax_amount = Helpers::product_tax($total_price, $tax, $order->tax_status === 'included');
 
         $tax_a = $order->tax_status == 'included' ? 0 : $total_tax_amount;
 
