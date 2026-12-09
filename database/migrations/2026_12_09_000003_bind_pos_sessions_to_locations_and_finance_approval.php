@@ -35,19 +35,8 @@ return new class extends Migration
 
     public function down(): void
     {
-        foreach ([
-            'pos_session_reconciliations' => ['approved_cash', 'approved_variance', 'adjustment_reason'],
-            'sales' => ['branch_id', 'cash_counter_id', 'warehouse_id'],
-            'pos_register_sessions' => ['warehouse_id', 'finance_approved_cash'],
-        ] as $tableName => $columns) {
-            if (! Schema::hasTable($tableName)) {
-                continue;
-            }
-            foreach ($columns as $column) {
-                if (Schema::hasColumn($tableName, $column)) {
-                    Schema::table($tableName, fn (Blueprint $table) => $table->dropColumn($column));
-                }
-            }
-        }
+        // Preserve AleefShop operational and audit data on rollback. These
+        // migrations are additive; schema rollback must not delete branches,
+        // cash counters, location bindings, ledger history or policy records.
     }
 };
