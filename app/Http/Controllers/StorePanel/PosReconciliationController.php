@@ -133,9 +133,10 @@ class PosReconciliationController extends Controller
                     'finance_reviewed_by_type' => $actorType,
                     'finance_reviewed_at' => $now,
                     'finance_approved_cash' => $approvedCash,
-                    'finance_variance' => $approvedVariance,
+                    'finance_variance' => $approvedVariance ?? round((float) $reconciliation->cash_variance, 2),
                     'finance_note' => trim((string) $data['review_note']),
-                    'cash_difference' => $approvedVariance,
+                    // Rejection does not erase the original declared-vs-expected variance.
+                    'cash_difference' => $approvedVariance ?? round((float) $reconciliation->cash_variance, 2),
                     'updated_at' => $now,
                 ]);
 
