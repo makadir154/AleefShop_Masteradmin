@@ -111,7 +111,7 @@
                     @endforeach
                     <div class="col-md-4 form-group">
                         <label>Additional Delivery Fee</label>
-                        <input type="number" min="0" step="0.01" name="increased_delivery_fee" class="form-control" value="{{ old('increased_delivery_fee', $zoneModel->increased_delivery_fee) }}">
+                        <input type="number" min="0" step="1" name="increased_delivery_fee" class="form-control" value="{{ old('increased_delivery_fee', $zoneModel->increased_delivery_fee) }}">
                     </div>
                     <div class="col-md-8 form-group">
                         <label>Delivery Charge Message</label>
