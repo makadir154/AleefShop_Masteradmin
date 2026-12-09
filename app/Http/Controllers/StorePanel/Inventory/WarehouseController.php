@@ -138,6 +138,10 @@ class WarehouseController extends Controller
             $before = $locked->only([
                 'branch_id', 'code', 'name', 'type', 'is_default', 'is_active', 'country_code', 'currency_code',
             ]);
+            if ($locked->is_default && empty($data['is_default'])) {
+                abort(422, 'The Store must retain one Main Warehouse. Mark another active Warehouse as Main first.');
+            }
+
             if ($locked->is_default && empty($data['is_active'])) {
                 abort(422, 'The Main Warehouse must remain active. Assign another warehouse as Main before changing this one.');
             }
