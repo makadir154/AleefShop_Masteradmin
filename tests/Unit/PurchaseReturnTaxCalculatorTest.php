@@ -36,7 +36,7 @@ class PurchaseReturnTaxCalculatorTest extends TestCase
         $this->assertSame(100.0, $result['subtotal']);
         $this->assertSame(10.0, $result['discount']);
         $this->assertSame(4.5, $result['vat']);
-        $this->assertSame(90.0, $result['total']);
+        $this->assertSame(94.5, $result['total']);
         $this->assertSame('percent', $result['vat_type']);
         $this->assertSame(5.0, $result['vat_percent']);
     }
