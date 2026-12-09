@@ -319,6 +319,12 @@ class PurchaseReturnController extends Controller
             'purchase' => [
                 'id' => $purchase->id,
                 'po_number' => $purchase->po_number,
+                'subtotal' => (float) $purchase->subtotal,
+                'discount' => (float) $purchase->discount,
+                'vat' => (float) $purchase->vat,
+                'vat_type' => (string) ($purchase->vat_type ?? 'fixed'),
+                'vat_percent' => (float) ($purchase->vat_percent ?? 0),
+                'total' => (float) $purchase->total,
                 'supplier' => [
                     'id' => $purchase->supplier?->id,
                     'name' => $purchase->supplier?->name,
@@ -597,6 +603,40 @@ class PurchaseReturnController extends Controller
 
             'items.*.purchase_item_id' => ['nullable', 'integer', Rule::exists('purchase_items', 'id')],
         ]);
+    }
+
+    /**
+     * Replace client-provided unit costs/units with values from the linked
+     * supplier Purchase. This ensures returned inventory and tax allocation
+     * use the original supplier invoice cost basis.
+     */
+    private function canonicalisePurchaseReturnItems(array $items, Purchase $purchase): array
+    {
+        $canonical = [];
+
+        foreach ($items as $row) {
+            $purchaseItemId = (int) ($row['purchase_item_id'] ?? 0);
+            abort_if($purchaseItemId <= 0, 422, 'purchase_item_id is required for by-purchase return items.');
+
+            $purchaseItem = PurchaseItem::query()
+                ->where('purchase_id', $purchase->id)
+                ->lockForUpdate()
+                ->find($purchaseItemId);
+
+            abort_unless($purchaseItem, 422, 'Return item does not belong to the selected Purchase.');
+            abort_if(
+                (int) $purchaseItem->product_id !== (int) $row['product_id'],
+                422,
+                'Return item product does not match the original Purchase item.'
+            );
+
+            $row['unit_id'] = (int) $purchaseItem->unit_id;
+            $row['unit_cost'] = (float) $purchaseItem->unit_cost;
+            $row['purchase_item_id'] = (int) $purchaseItem->id;
+            $canonical[] = $row;
+        }
+
+        return $canonical;
     }
 
     private function validateByPurchaseReturnQty(array $data, int $storeId): void
