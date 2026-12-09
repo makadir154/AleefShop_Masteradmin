@@ -29,7 +29,8 @@ class CountryWorkspaceController extends Controller
         $countryId = (int) $request->query('country_id', 0);
         $country = $countryId
             ? Country::query()->findOrFail($countryId)
-            : Country::query()->where('iso2', strtoupper((string) session('selected_country', 'AE')))->first();
+            : Country::query()->where('iso2', strtoupper((string) session('selected_country', 'AE')))->first()
+                ?: Country::query()->where('is_default', true)->first();
 
         abort_unless($country, 404, 'Select a valid Country workspace.');
 
@@ -163,8 +164,6 @@ class CountryWorkspaceController extends Controller
         $this->authorizeMasterAdmin();
         $row = $this->revision($revision);
         abort_unless($row->status === 'approved', 422, 'Only an approved country profile can be published.');
-        abort_if((int) $row->approved_by === (int) auth('admin')->id(), 403, 'The approving administrator cannot publish their own approval.');
-
         $configuration = json_decode($row->configuration, true) ?: [];
         $currency = Currency::query()->active()
             ->where('currency_code', strtoupper((string) ($configuration['currency_code'] ?? '')))
@@ -214,10 +213,14 @@ class CountryWorkspaceController extends Controller
 
     private function revision(int $id): object
     {
-        return DB::table('country_governance_revisions')
+        $row = DB::table('country_governance_revisions')
             ->where('id', $id)
             ->where('section', 'profile')
-            ->firstOrFail();
+            ->first();
+
+        abort_unless($row, 404, 'Country profile revision not found.');
+
+        return $row;
     }
 
     private function backToCountry(int $countryId, string $message)
