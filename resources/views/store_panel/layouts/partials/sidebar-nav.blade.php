@@ -2,6 +2,8 @@
     use Illuminate\Support\Facades\Route;
     use App\Http\Middleware\StorePanel\CheckPermission;
     use App\StorePanel\Support\RapidReportCatalog;
+    use App\Services\EffectiveCapabilityResolver;
+    use App\Services\ScopePolicyResolver;
 
     /**
      * Match the current named route against one or more route patterns.
@@ -80,11 +82,56 @@
         return true;
     };
 
-    $visibleItems = static function (array $items) use ($routeIsAllowed): array {
-        return array_values(array_filter(
-            $items,
-            static fn (array $item): bool => ($item['enabled'] ?? true) && isset($item['route']) && $routeIsAllowed($item['route'])
-        ));
+    $sidebarStoreContext = \App\StorePanel\Helpers\storeConfigHelper::store();
+    $sidebarStoreId = (int) ($sidebarStoreContext?->id ?? 0);
+    $sidebarScopeChain = [];
+    $sidebarCapabilityResolver = null;
+    try {
+        if ($sidebarStoreId > 0) {
+            $sidebarScopeChain = app(ScopePolicyResolver::class)->scopesForEntity('store', $sidebarStoreId);
+            $sidebarCapabilityResolver = app(EffectiveCapabilityResolver::class);
+        }
+    } catch (\Throwable $e) {
+        $sidebarScopeChain = [];
+        $sidebarCapabilityResolver = null;
+    }
+
+    $sidebarCapabilityCache = [];
+    $capabilityIsAllowed = static function (string $key) use (
+        $sidebarStoreId,
+        $sidebarScopeChain,
+        $sidebarCapabilityResolver,
+        &$sidebarCapabilityCache
+    ): bool {
+        if ($sidebarStoreId < 1 || ! $sidebarCapabilityResolver) {
+            return false;
+        }
+        if (! array_key_exists($key, $sidebarCapabilityCache)) {
+            try {
+                $sidebarCapabilityCache[$key] = (bool) $sidebarCapabilityResolver
+                    ->resolve($key, $sidebarScopeChain, $sidebarStoreId)['allowed'];
+            } catch (\Throwable $e) {
+                $sidebarCapabilityCache[$key] = false;
+            }
+        }
+
+        return $sidebarCapabilityCache[$key];
+    };
+
+    $visibleItems = static function (array $items) use ($routeIsAllowed, $capabilityIsAllowed): array {
+        return array_values(array_filter($items, static function (array $item) use ($routeIsAllowed, $capabilityIsAllowed): bool {
+            if (! ($item['enabled'] ?? true) || ! isset($item['route']) || ! $routeIsAllowed($item['route'])) {
+                return false;
+            }
+
+            foreach ((array) ($item['capabilities'] ?? []) as $capabilityKey) {
+                if (! $capabilityIsAllowed((string) $capabilityKey)) {
+                    return false;
+                }
+            }
+
+            return true;
+        }));
     };
 
     $restaurantKitchenEnabled = (bool) restaurant('kitchen_screen_enabled', true);
@@ -107,7 +154,7 @@
             'icon' => 'boxes',
             'items' => [
                 ['label' => 'Products', 'route' => 'products.index', 'active' => 'products.*'],
-                ['label' => 'Batch & Expiry Products', 'route' => 'batch-expiry-products.index', 'active' => 'batch-expiry-products.*'],
+                ['label' => 'Batch & Expiry Products', 'route' => 'batch-expiry-products.index', 'active' => 'batch-expiry-products.*', 'capabilities' => ['inventory.batch_expiry', 'button.batch_management']],
                 ['label' => 'Product Categories', 'route' => 'categories.index', 'active' => 'categories.*'],
                 ['label' => 'Brands', 'route' => 'brands.index', 'active' => ['brands.*', 'ecommerce.brands.*']],
                 ['label' => 'Product Units', 'route' => 'product_units.index', 'active' => 'product_units.*'],
@@ -116,8 +163,8 @@
                 ['label' => 'Product Bundles', 'route' => 'product-bundles.index', 'active' => 'product-bundles.*'],
                 ['label' => 'Quick Price Update', 'route' => 'products-quick.quick_price.index', 'active' => ['products-quick.*', 'products.quick_price.*']],
                 ['label' => 'Barcode Labels', 'route' => 'barcode_labels.index', 'active' => 'barcode_labels.*'],
-                ['label' => 'Opening Stock', 'route' => 'opening.stock.screen', 'active' => 'opening.stock.*', 'target' => '_blank'],
-                ['label' => 'Stock Adjustments', 'route' => 'stock_adjustments.index', 'active' => 'stock_adjustments.*'],
+                ['label' => 'Opening Stock', 'route' => 'opening.stock.screen', 'active' => 'opening.stock.*', 'target' => '_blank', 'capabilities' => ['inventory.direct_stock_update', 'button.direct_stock_update']],
+                ['label' => 'Stock Adjustments', 'route' => 'stock_adjustments.index', 'active' => 'stock_adjustments.*', 'capabilities' => ['inventory.stock_adjustment', 'button.stock_adjustment']],
             ],
         ],
         [
@@ -127,7 +174,7 @@
                 ['label' => 'Warehouses', 'route' => 'inventory.warehouses.index', 'active' => 'inventory.warehouses.*'],
                 ['label' => 'Warehouse Stock', 'route' => 'inventory.stocks.index', 'active' => 'inventory.stocks.*'],
                 ['label' => 'Stock Movements', 'route' => 'inventory.movements.index', 'active' => 'inventory.movements.*'],
-                ['label' => 'Stock Transfers', 'route' => 'inventory.stock-transfers.index', 'active' => 'inventory.stock-transfers.*'],
+                ['label' => 'Stock Transfers', 'route' => 'inventory.stock-transfers.index', 'active' => 'inventory.stock-transfers.*', 'capabilities' => ['inventory.stock_transfer', 'button.stock_transfer']],
                 ['label' => 'Stock Receive', 'route' => 'inventory.stock-receives.index', 'active' => 'inventory.stock-receives.*'],
                 ['label' => 'Inventory Alerts', 'route' => 'inventory.alerts.index', 'active' => 'inventory.alerts.*'],
             ],
@@ -151,9 +198,9 @@
             'label' => 'Purchase',
             'icon' => 'receipt',
             'items' => [
-                ['label' => 'Purchase List', 'route' => 'purchases.index', 'active' => 'purchases.*'],
-                ['label' => 'New Purchase', 'route' => 'purchase.pos', 'active' => 'purchase.*', 'target' => '_blank'],
-                ['label' => 'GRN', 'route' => 'grn.index', 'active' => ['grn.index', 'grn.create', 'grn.show']],
+                ['label' => 'Purchase List', 'route' => 'purchases.index', 'active' => 'purchases.*', 'capabilities' => ['workflow.purchase_orders', 'button.purchase_order']],
+                ['label' => 'New Purchase', 'route' => 'purchase.pos', 'active' => 'purchase.*', 'target' => '_blank', 'capabilities' => ['workflow.purchase_orders', 'button.purchase_order']],
+                ['label' => 'GRN', 'route' => 'grn.index', 'active' => ['grn.index', 'grn.create', 'grn.show'], 'capabilities' => ['workflow.grn', 'button.grn']],
                 ['label' => 'Purchase Returns', 'route' => 'purchase_returns.index', 'active' => 'purchase_returns.*'],
             ],
         ],
@@ -161,13 +208,13 @@
             'label' => 'Sales & POS',
             'icon' => 'shopping-bag',
             'items' => [
-                ['label' => 'POS', 'route' => 'pos.index', 'active' => 'pos.*'],
+                ['label' => 'POS', 'route' => 'pos.index', 'active' => 'pos.*', 'capabilities' => ['pos.registers']],
                 ['label' => 'Online Orders', 'route' => 'online-orders.index', 'active' => 'online-orders.*'],
                 ['label' => 'Sales List', 'route' => 'sales.index', 'active' => 'sales.*'],
-                ['label' => 'POS Register', 'route' => 'pos-register-flow.start', 'active' => 'pos-register-flow.start'],
-                ['label' => 'Register Setup', 'route' => 'pos-registers.index', 'active' => 'pos-registers.index'],
-                ['label' => 'Register Sessions', 'route' => 'pos-registers.sessions', 'active' => 'pos-registers.sessions'],
-                ['label' => 'Negative Stock Policy', 'route' => 'pos-settings.negative-stock-policy.manage', 'active' => 'pos-settings.negative-stock-policy.*', 'enabled' => (\App\StorePanel\Helpers\storeConfigHelper::isAdmin() || \App\StorePanel\Helpers\storeConfigHelper::vendor())],
+                ['label' => 'POS Register', 'route' => 'pos-register-flow.start', 'active' => 'pos-register-flow.start', 'capabilities' => ['pos.registers']],
+                ['label' => 'Register Setup', 'route' => 'pos-registers.index', 'active' => 'pos-registers.index', 'capabilities' => ['pos.registers']],
+                ['label' => 'Register Sessions', 'route' => 'pos-registers.sessions', 'active' => 'pos-registers.sessions', 'capabilities' => ['pos.registers']],
+                ['label' => 'Negative Stock Policy', 'route' => 'pos-settings.negative-stock-policy.manage', 'active' => 'pos-settings.negative-stock-policy.*', 'enabled' => (\App\StorePanel\Helpers\storeConfigHelper::isAdmin() || \App\StorePanel\Helpers\storeConfigHelper::vendor()), 'capabilities' => ['inventory.negative_stock_sale', 'button.negative_stock']],
                 ['label' => 'POS Return', 'route' => 'pos_return.screen', 'active' => 'pos_return.*', 'target' => '_blank'],
                 ['label' => 'Sale Returns', 'route' => 'sale_returns.index', 'active' => 'sale_returns.*'],
             ],
