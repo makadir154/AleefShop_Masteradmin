@@ -174,7 +174,10 @@ class ScopePolicyResolver
                         'enabled' => 'A globally disabled module cannot be re-enabled from its own lower-level workspace.',
                     ]);
                 }
-                $parents[] = ['type' => 'module', 'id' => $scopeId];
+                // Module.status is the master gate. Do not append the same
+                // module scope policy being edited to the parent chain, or a
+                // local deny would permanently prevent its own authorized
+                // Super Admin from restoring it.
             }
             $parent = $this->resolve($capabilityKey, $parents);
             if (! $parent['allowed']) {
