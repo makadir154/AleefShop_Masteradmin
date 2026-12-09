@@ -47,7 +47,8 @@ return new class extends Migration
 
     public function down(): void
     {
-        Schema::dropIfExists('platform_scope_policies');
-        Schema::dropIfExists('platform_capabilities');
+        // Preserve administrator-authored capability, policy and plan data.
+        // These are additive compatibility migrations and rollback must not
+        // remove tables/columns that may already contain live configuration.
     }
 };
