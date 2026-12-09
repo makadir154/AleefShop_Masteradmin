@@ -17,6 +17,7 @@ use App\StorePanel\Helpers\storeConfigHelper;
 use App\StorePanel\Services\EcommerceOrderWorkflowService;
 use App\StorePanel\Services\InventoryService;
 use App\StorePanel\Services\LoyaltyPointService;
+use App\Services\CountryTaxPolicyResolver;
 use App\StorePanel\Services\StoreDocumentNumberService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -299,9 +300,26 @@ class EcommerceOrderController extends Controller
             }
 
             [$coupon, $couponDiscount] = $this->couponDiscount($data['coupon_code'] ?? null, $subtotal, $data['customer_id'] ?? null);
-            $vat = round((float) ($data['vat'] ?? 0), 2);
+            // Ignore any VAT amount sent by the browser. The published Country
+            // policy and effective Store configuration determine the tax rate,
+            // inclusive/exclusive mode, rounding, and final payable amount.
             $shipping = round((float) ($data['shipping_charge'] ?? 0), 2);
-            $total = max(0, round($subtotal - $manualDiscount - $couponDiscount + $vat + $shipping, 2));
+            $vatCalculation = app(CountryTaxPolicyResolver::class)->calculateForStore(
+                $storeId,
+                $subtotal,
+                $manualDiscount + $couponDiscount
+            );
+            $vat = (float) $vatCalculation['vat_amount'];
+            $vatType = $vatCalculation['vat_price_mode'] === 'inclusive' ? 'included' : 'excluded';
+            $vatPercent = (float) $vatCalculation['vat_rate'];
+            $vatRevisionId = $vatCalculation['country_tax_revision_id'] ?? null;
+            $vatPolicyVersion = $vatCalculation['country_tax_policy_version'] ?? null;
+            $total = max(0, round(
+                (float) $vatCalculation['taxable_base']
+                + (float) $vatCalculation['vat_addition']
+                + $shipping,
+                2
+            ));
 
             $requestedPoints = floor((float) ($data['point_redeemed'] ?? 0));
             $pointDiscount = 0.0;
@@ -345,6 +363,10 @@ class EcommerceOrderController extends Controller
                 'coupon_code' => $coupon?->code,
                 'coupon_created_by' => $coupon ? 'vendor' : null,
                 'total_tax_amount' => $vat,
+                'tax_status' => $vatType,
+                'tax_percentage' => $vatPercent,
+                'country_tax_revision_id' => $vatRevisionId,
+                'country_tax_policy_version' => $vatPolicyVersion,
                 'delivery_charge' => $shipping,
                 'point_redeemed' => $requestedPoints,
                 'point_discount_amount' => $pointDiscount,
