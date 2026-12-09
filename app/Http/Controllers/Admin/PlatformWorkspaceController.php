@@ -176,8 +176,8 @@ class PlatformWorkspaceController extends Controller
             } elseif ($geographyOrBusinessFilterActive) {
                 $branchQuery->whereRaw('1 = 0');
             }
-            if ($filters['branch_id']) {
-                $branchQuery->where('id', $filters['branch_id']);
+            if ($effectiveBranchId > 0) {
+                $branchQuery->where('id', $effectiveBranchId);
             }
         }
 
@@ -296,7 +296,7 @@ class PlatformWorkspaceController extends Controller
             if ($filters['warehouse_id']) {
                 if (Schema::hasColumn($auditTable, 'warehouse_id')) {
                     $auditQuery->where('warehouse_id', $filters['warehouse_id']);
-                } elseif ($effectiveBranchId <= 0) {
+                } else {
                     $auditQuery->whereRaw('1 = 0');
                 }
             }
@@ -408,13 +408,13 @@ class PlatformWorkspaceController extends Controller
         }
 
         if ($warehouseId > 0) {
-            if ($hasWarehouse) {
-                $query->where('warehouse_id', $warehouseId);
-            } elseif ($hasBranch && $branchId > 0) {
-                $query->where('branch_id', $branchId);
-            } else {
+            if (! $hasWarehouse) {
+                // A Branch-level column cannot prove that a row belongs to
+                // one selected Warehouse; do not widen a Warehouse report.
                 return 0;
             }
+
+            $query->where('warehouse_id', $warehouseId);
         } elseif ($branchId > 0 && $hasWarehouse && ! $hasBranch) {
             if ($warehouseIds) {
                 $query->whereIn('warehouse_id', $warehouseIds);
