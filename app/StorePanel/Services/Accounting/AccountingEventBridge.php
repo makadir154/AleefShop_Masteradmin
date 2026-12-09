@@ -26,6 +26,9 @@ use App\Models\StorePanel\StaffAdvance;
 use App\Models\StorePanel\StockAdjustment;
 use App\Models\StorePanel\StockAdjustmentItem;
 use App\Models\StorePanel\SupplierPayment;
+use App\Models\Order as ApiOrder;
+use App\Models\OrderDetail as ApiOrderDetail;
+use App\Models\OrderPayment as ApiOrderPayment;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\Schema;
 
@@ -60,6 +63,24 @@ class AccountingEventBridge
         self::direct(CourierPayment::class, 'syncCourierPayment', 'courier_payment');
         self::direct(EcommerceOrder::class, 'syncEcommerceOrder', 'ecommerce_order');
         self::child(EcommerceOrderPayment::class, EcommerceOrder::class, 'order_id', 'syncEcommerceOrder');
+
+        // Public Storefront checkout uses App\\Models\\Order, while the
+        // Store ERP uses EcommerceOrder for the same physical orders table.
+        // Bridge both entry paths to one idempotent journal source key.
+        ApiOrder::updated(function (ApiOrder $order): void {
+            self::syncOrderTableRecord((int) $order->id);
+        });
+        ApiOrder::deleted(function (ApiOrder $order): void {
+            if (! self::ready() || (int) $order->store_id < 1) return;
+            app(AccountingJournalService::class)->void(
+                'ecommerce_order',
+                (int) $order->id,
+                'posted',
+                (int) $order->store_id
+            );
+        });
+        self::child(ApiOrderDetail::class, EcommerceOrder::class, 'order_id', 'syncEcommerceOrder');
+        self::child(ApiOrderPayment::class, EcommerceOrder::class, 'order_id', 'syncEcommerceOrder');
         self::direct(EcommerceOrderRefund::class, 'syncEcommerceRefund', 'ecommerce_refund_transfer');
         self::direct(RestaurantOrder::class, 'syncRestaurantOrder', 'restaurant_order');
         self::direct(SalaryPayment::class, 'syncSalaryPayment', 'salary_payment');
@@ -78,6 +99,29 @@ class AccountingEventBridge
             if ($tx->type === 'cash_withdraw') $service->void('cash_withdraw', (int)$tx->id, 'posted', (int)$tx->store_id);
             if ($tx->type === 'cash_deposit') $service->void('cash_deposit', (int)$tx->id, 'posted', (int)$tx->store_id);
         });
+    }
+
+
+    /**
+     * Explicit post-checkout bridge for API orders. The API bulk-inserts
+     * OrderDetail rows, which do not fire Eloquent child events; calling this
+     * after all order lines and payments exist ensures COGS and tenders are
+     * included in the first journal snapshot.
+     */
+    public static function syncOrderTableRecord(int $orderId): void
+    {
+        if (! self::ready() || $orderId < 1) return;
+
+        $order = EcommerceOrder::withoutStore()->find($orderId);
+        if (! $order || (int) $order->store_id < 1) return;
+        if ((string) ($order->order_type ?? '') === 'parcel') return;
+
+        $source = (string) ($order->order_source ?? '');
+        if ($source !== '' && ! in_array($source, ['website', 'web', 'ecommerce', 'online', 'admin'], true)) {
+            return;
+        }
+
+        self::invoke('syncEcommerceOrder', $order);
     }
 
     private static function ready(): bool
