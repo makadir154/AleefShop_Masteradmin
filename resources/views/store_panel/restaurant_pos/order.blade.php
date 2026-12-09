@@ -597,7 +597,7 @@ table th,table td{padding-top:4px!important;padding-bottom:4px!important}
                                 <input id="service_charge" class="r-in text-right" type="number" value="0" placeholder="0">
                             </div>
                             <div>
-                                <label class="r-label">{{ $vatConfig['name'] ?? 'VAT' }} <span class="r-sub">({{ number_format((float)($vatConfig['rate'] ?? 0), 2) }}%)</span></label>
+                                <label class="r-label">{{ $vatConfig['name'] ?? 'VAT' }} <span class="r-sub">(<span id="vatRateLabel">{{ number_format((float)($vatConfig['rate'] ?? 0), 3) }}% · {{ ucfirst($vatConfig['mode'] ?? 'exclusive') }}</span>)</span></label>
                                 <input id="vat" class="r-in text-right" type="number" value="0" placeholder="0" readonly data-default-rate="{{ $defaultVatRate ?? 0 }}">
                             </div>
                         </div>
@@ -895,12 +895,17 @@ table th,table td{padding-top:4px!important;padding-bottom:4px!important}
             let vatAmount = 0;
             let total = base;
 
-            if (rate > 0) {
+            if (activeOnlineOrderVatAmount !== null && activeOnlineOrderTotal !== null) {
+                // Show the tax and payable amount captured on the original
+                // Storefront order when it is loaded into Restaurant POS.
+                vatAmount = Math.max(0, Number(activeOnlineOrderVatAmount));
+                total = Math.max(0, Number(activeOnlineOrderTotal));
+            } else if (rate > 0) {
                 if (VAT_CONFIG.mode === 'inclusive') {
-                    vatAmount = base - (base / (1 + (rate / 100)));
+                    vatAmount = Math.round((base * rate / (100 + rate)) * Math.pow(10, precision)) / Math.pow(10, precision);
                     total = base;
                 } else {
-                    vatAmount = base * rate / 100;
+                    vatAmount = Math.round((base * rate / 100) * Math.pow(10, precision)) / Math.pow(10, precision);
                     total = base + vatAmount;
                 }
             }
@@ -995,6 +1000,12 @@ table th,table td{padding-top:4px!important;padding-bottom:4px!important}
             lastSavedOrderId = null;
             onlineOrderId = null;
             activePrepaidAmount = 0;
+            activeOnlineOrderVatAmount = null;
+            activeOnlineOrderTaxStatus = 'excluded';
+            activeOnlineOrderTotal = null;
+            if (document.getElementById('vatRateLabel')) {
+                document.getElementById('vatRateLabel').textContent = Number(VAT_CONFIG.rate || 0).toFixed(3) + '% · ' + String(VAT_CONFIG.mode || 'exclusive');
+            }
             selectedTable = null;
             document.querySelectorAll('[data-table]').forEach(button => button.classList.remove('active'));
             setCustomer(null);
@@ -1343,6 +1354,12 @@ table th,table td{padding-top:4px!important;padding-bottom:4px!important}
                     cart.push({menu_id:menu.menu_id,variation_id:variation?.id||null,product_id:menu.product_id||null,product_name:menu.name,size:variation?.name||'Regular',qty:Number(item.qty||item.quantity||0),unit_price:Number(variation?.price??menu.price??0),note:''});
                 }
                 order_type.value = o.restaurant_order_type || 'online_order';
+                activeOnlineOrderVatAmount = Number(o.total_tax_amount ?? o.vat ?? 0);
+                activeOnlineOrderTaxStatus = o.tax_status === 'included' ? 'included' : 'excluded';
+                activeOnlineOrderTotal = Number(o.order_amount || 0);
+                if (document.getElementById('vatRateLabel')) {
+                    document.getElementById('vatRateLabel').textContent = Number(o.tax_percentage || 0).toFixed(3) + '% · ' + activeOnlineOrderTaxStatus;
+                }
                 delivery_address.value = o.delivery_address || '';
                 discount.value = Number(o.discount || 0).toFixed(2);
                 service_charge.value = Number(o.shipping_charge || o.delivery_charge || 0).toFixed(2);
