@@ -34,3 +34,38 @@
 - Route, top-bar and Settings sidebar integration are additive.
 - No production database migration was run and no live staging deployment was performed.
 - Full Laravel feature tests and MariaDB integration tests remain required before deployment.
+
+
+## Follow-up workspace slices implemented on the integration branch
+
+### Country Workspace
+- Existing Country profile editing follows Draft → Submit → Approval by a different Global Super Admin → Publish.
+- Draft values are stored in `country_governance_revisions`; live Country fields are not changed until publish.
+- Publish updates the existing Country record and is audit logged.
+- Country activation is honoured by Country selection endpoints and the capability scope resolver.
+- Country currency selection uses the existing active Currency master. FX rates/snapshots remain a separate finance phase.
+
+### Zone Workspace
+- Existing Zone profile, geographic assignment, currency, delivery/payment configuration and active status.
+- Existing `module_zone` assignments are read, not duplicated or rewritten.
+- Zone save has country/state/city consistency validation and audit logging.
+- Geography of a Zone that already has Stores cannot be changed in-place; Stores must be moved/reassigned through a controlled process first.
+- Zone status is enforced for descendant capability checks.
+
+### Store Workspace
+- Store category editing updates only the existing `stores.store_category` field and records before/after audit values.
+- Displays the existing subscription plan, validity, module status, Branch/Warehouse/Cash Counter/Staff Seat usage and limits.
+- Displays existing Branch, Warehouse, Cash Counter and POS Register records.
+- Shows effective multi-branch, multi-warehouse and cash-counter capabilities and links to existing Package Master and Store feature controls.
+- No duplicate Store, Module, Subscription Package, Branch, Warehouse or Currency masters are created by these screens.
+
+### Runtime enforcement additions
+- Scope resolution now honours active/disabled flags on the existing Country, State, City and Zone records, and on Store, Branch, Warehouse, Cash Counter and POS Register records where the status columns exist.
+- Disabled subscription packages no longer count as valid for subscription-based Stores.
+- Existing inactive/soft-deleted physical locations cannot authorize a feature.
+- Capability migrations were deduplicated: the retained migration creates the registry/scope tables and seeds the code-owned catalogue; the retained package migration adds nullable capability/resource-limit JSON columns with schema guards.
+
+## Current validation status
+- A GitHub Actions MariaDB workflow was started for the integration branch after the latest enforcement and workspace changes. Its status must be checked against the latest commit before claiming success.
+- No production/staging migrations have been run from this conversation.
+- Do not merge the Draft PR into `mostofa-Adnan` until the complete workflow and review pass.
