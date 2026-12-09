@@ -143,6 +143,11 @@ class ScopePolicyResolver
                 $this->scopesForEntity($scopeType, $scopeId),
                 fn ($scope) => $scope['type'] !== $scopeType
             ));
+            // A module-specific override is still bounded by the existing
+            // modules.status root switch, even when editing a Country or Zone.
+            if (preg_match('/^module\\.available\\.([1-9][0-9]*)$/', $capabilityKey, $matches)) {
+                $parents[] = ['type' => 'module', 'id' => (int) $matches[1]];
+            }
             $parent = $this->resolve($capabilityKey, $parents);
             if (! $parent['allowed']) {
                 throw ValidationException::withMessages(['enabled' => 'A higher-level rule disabled this capability. A lower administrator cannot override it.']);
