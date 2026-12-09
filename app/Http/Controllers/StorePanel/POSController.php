@@ -1585,6 +1585,8 @@ class POSController extends Controller
                     2
                 );
                 $vat = round((float) ($onlineOrder->total_tax_amount ?? 0), 2);
+                $vatType = ($onlineOrder->tax_status ?? 'excluded') === 'included' ? 'included' : 'excluded';
+                $vatPercent = max(0, (float) ($onlineOrder->tax_percentage ?? 0));
                 $shippingCharge = round((float) ($onlineOrder->delivery_charge ?? 0), 2);
                 $total = round((float) $onlineOrder->order_amount, 2);
             } else {
@@ -1593,6 +1595,8 @@ class POSController extends Controller
                 // final amount due.
                 $vatCalculation = $this->calculateStoreVat($storeId, $sub + $addOnTotal, $discount);
                 $vat = (float) $vatCalculation['vat_amount'];
+                $vatType = $vatCalculation['vat_price_mode'] === 'inclusive' ? 'included' : 'excluded';
+                $vatPercent = (float) $vatCalculation['vat_rate'];
                 $total = round(max(
                     0,
                     (float) $vatCalculation['taxable_base']
@@ -1694,6 +1698,8 @@ class POSController extends Controller
                 'add_on_total'            => $addOnTotal,
                 'discount'                => $discount,
                 'vat'                     => $vat,
+                'vat_type'                => $vatType,
+                'vat_percent'             => $vatPercent,
                 'shipping_charge'         => $shippingCharge,
                 'total'                   => $total,
 
@@ -2057,6 +2063,8 @@ class POSController extends Controller
             // determines both the VAT amount and the amount payable.
             $vatCalculation = $this->calculateStoreVat($storeId, $sub + $addOnTotal, $discount);
             $vat = (float) $vatCalculation['vat_amount'];
+            $vatType = $vatCalculation['vat_price_mode'] === 'inclusive' ? 'included' : 'excluded';
+            $vatPercent = (float) $vatCalculation['vat_rate'];
             $total = round(max(
                 0,
                 (float) $vatCalculation['taxable_base']
