@@ -95,7 +95,12 @@ class WarehouseController extends Controller
                 Warehouse::where('store_id', $store->id)->update(['is_default' => false]);
             }
 
-            return Warehouse::create($data);
+            $warehouse = Warehouse::create($data);
+            $this->audit('store.warehouse.created', $warehouse, [], $warehouse->only([
+                'branch_id', 'code', 'name', 'type', 'is_default', 'is_active', 'country_code', 'currency_code',
+            ]));
+
+            return $warehouse;
         });
 
         if ($request->expectsJson()) {
@@ -129,6 +134,9 @@ class WarehouseController extends Controller
 
             $data['store_id'] = $locked->store_id;
             $data['vendor_id'] = $locked->vendor_id;
+            $before = $locked->only([
+                'branch_id', 'code', 'name', 'type', 'is_default', 'is_active', 'country_code', 'currency_code',
+            ]);
             if ($locked->is_default && empty($data['is_active'])) {
                 abort(422, 'The Main Warehouse must remain active. Assign another warehouse as Main before changing this one.');
             }
@@ -147,6 +155,7 @@ class WarehouseController extends Controller
             }
 
             $locked->update($data);
+            $this->audit('store.warehouse.updated', $locked, $before, $locked->fresh()->only(array_keys($before)));
 
             return $locked;
         });
@@ -171,7 +180,12 @@ class WarehouseController extends Controller
         }
 
         // Keep location references and inventory audit history; disable instead of deleting.
+        $before = $warehouse->only(['is_active', 'is_default']);
         $warehouse->update(['is_active' => false, 'is_default' => false]);
+        $this->audit('store.warehouse.deactivated', $warehouse, $before, [
+            'is_active' => false,
+            'is_default' => false,
+        ]);
 
         if ($request->expectsJson()) {
             return response()->json(['ok' => true, 'message' => 'Warehouse deleted.']);
@@ -225,6 +239,28 @@ class WarehouseController extends Controller
             403,
             'This warehouse does not belong to your current store.'
         );
+    }
+
+
+    private function audit(string $event, Warehouse $warehouse, array $before, array $after): void
+    {
+        if (! Schema::hasTable('aleefshop_audit_events')) {
+            return;
+        }
+
+        DB::table('aleefshop_audit_events')->insert([
+            'event_key' => $event,
+            'subject_type' => Warehouse::class,
+            'subject_id' => $warehouse->id,
+            'actor_id' => storeConfigHelper::actorId(),
+            'actor_type' => 'store_user',
+            'store_id' => $warehouse->store_id,
+            'branch_id' => $warehouse->branch_id,
+            'before_data' => json_encode($before),
+            'after_data' => json_encode($after),
+            'reason' => 'Warehouse configuration changed by an authorized Store Admin.',
+            'occurred_at' => now(),
+        ]);
     }
 
     private function canAddWarehouse(int $storeId): bool
