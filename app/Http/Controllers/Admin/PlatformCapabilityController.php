@@ -199,6 +199,31 @@ class PlatformCapabilityController extends Controller
         $countryId = (int) $request->query('country_id', 0);
         $stateId = (int) $request->query('state_id', 0);
         $cityId = (int) $request->query('city_id', 0);
+        $selectedType = (string) $request->query('scope_type', '');
+        $selectedId = (int) $request->query('scope_id', 0);
+        $storeId = (int) $request->query('store_id', 0);
+        $branchId = (int) $request->query('branch_id', 0);
+
+        // Deep-linking to a physical workspace also scopes its selector lists
+        // to the owning Store/Branch. This avoids showing unrelated locations.
+        if ($selectedType === 'store' && $selectedId > 0) {
+            $storeId = $selectedId;
+        } elseif ($selectedType === 'branch' && $selectedId > 0 && Schema::hasTable('branches')) {
+            $branch = DB::table('branches')->where('id', $selectedId)->first(['store_id']);
+            $storeId = (int) ($branch->store_id ?? $storeId);
+            $branchId = $selectedId;
+        } elseif (in_array($selectedType, ['warehouse', 'cash_counter', 'pos_register'], true) && $selectedId > 0) {
+            $table = [
+                'warehouse' => 'warehouses',
+                'cash_counter' => 'cash_counters',
+                'pos_register' => 'pos_registers',
+            ][$selectedType];
+            if (Schema::hasTable($table)) {
+                $location = DB::table($table)->where('id', $selectedId)->first();
+                $storeId = (int) ($location->store_id ?? $storeId);
+                $branchId = (int) ($location->branch_id ?? $branchId);
+            }
+        }
 
         $countries = Country::query()->orderBy('name')->get(['id', 'name', 'iso2']);
         $states = State::query()->when($countryId, fn ($q) => $q->where('country_id', $countryId))
@@ -233,8 +258,6 @@ class PlatformCapabilityController extends Controller
             ->when((int) $request->query('zone_id', 0), fn ($q, $id) => $q->where('zone_id', $id))
             ->orderBy('name')->get(['id', 'name', 'country_code', 'zone_id', 'module_id']);
 
-        $storeId = (int) $request->query('store_id', 0);
-        $branchId = (int) $request->query('branch_id', 0);
         $branches = Schema::hasTable('branches')
             ? DB::table('branches')->when($storeId, fn ($q) => $q->where('store_id', $storeId))
                 ->when(Schema::hasColumn('branches', 'deleted_at'), fn ($q) => $q->whereNull('deleted_at'))
