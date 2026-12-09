@@ -5,6 +5,9 @@ namespace App\Http\Controllers\StorePanel\Inventory;
 use App\StorePanel\Helpers\storeConfigHelper;
 use App\Http\Controllers\StorePanel\Controller;
 use App\Models\StorePanel\Warehouse;
+use App\Services\ScopePolicyResolver;
+use App\Services\SubscriptionEntitlementResolver;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
 
@@ -13,6 +16,12 @@ class WarehouseController extends Controller
     public function index(Request $request)
     {
         $q = trim((string) $request->get('q', ''));
+
+        $storeId = (int) storeConfigHelper::storeId();
+        $entitlements = app(SubscriptionEntitlementResolver::class);
+        $warehouseUsage = $entitlements->usageFor($storeId, 'warehouses');
+        $warehouseLimit = $entitlements->limitFor($storeId, 'warehouses');
+        $canAddWarehouse = $this->canAddWarehouse($storeId);
 
         $warehouses = $this->baseQuery()
             ->withCount('stocks')
@@ -25,7 +34,7 @@ class WarehouseController extends Controller
             ->paginate((int) $request->get('per_page', 20));
 
         if (!$request->expectsJson()) {
-            return view('store-panel::inventory.warehouses.index', compact('warehouses', 'q'));
+            return view('store-panel::inventory.warehouses.index', compact('warehouses', 'q', 'warehouseUsage', 'warehouseLimit', 'canAddWarehouse'));
         }
 
         return response()->json(['ok' => true, 'data' => $warehouses]);
@@ -36,14 +45,19 @@ class WarehouseController extends Controller
         $store = storeConfigHelper::store();
         abort_unless($store, 403, 'No active store selected.');
 
+        $this->assertCanAddWarehouse((int) $store->id);
+        $branchId = DB::table('branches')->where('store_id', $store->id)->where('is_default', true)->value('id');
+        $branches = DB::table('branches')->where('store_id', $store->id)->where('is_active', true)->orderBy('name')->get(['id', 'name']);
+
         $warehouse = new Warehouse([
+            'branch_id' => $branchId,
             'type' => 'main',
             'country_code' => $store->country_code,
             'currency_code' => $store->currency_code,
             'is_active' => true,
         ]);
 
-        return view('store-panel::inventory.warehouses.create', compact('warehouse'));
+        return view('store-panel::inventory.warehouses.create', compact('warehouse', 'branches'));
     }
 
     public function edit(Warehouse $warehouse)
@@ -58,11 +72,15 @@ class WarehouseController extends Controller
         $store = storeConfigHelper::store();
 
         abort_unless($store, 403, 'No active store selected.');
+        $this->assertCanAddWarehouse((int) $store->id);
 
         $data['store_id'] = $store->id;
         $data['vendor_id'] = $store->vendor_id;
         $data['country_code'] = $data['country_code'] ?? $store->country_code;
         $data['currency_code'] = $data['currency_code'] ?? $store->currency_code;
+        if (! empty($data['branch_id'])) {
+            abort_unless(DB::table('branches')->where('id', $data['branch_id'])->where('store_id', $store->id)->where('is_active', true)->exists(), 422, 'Selected branch is not active in this store.');
+        }
         $data['code'] = $data['code'] ?: $this->nextCode($store->id);
 
         if (!empty($data['is_default'])) {
@@ -124,7 +142,8 @@ class WarehouseController extends Controller
             return back()->with('error', 'Warehouse has stock and cannot be deleted.');
         }
 
-        $warehouse->delete();
+        // Keep location references and inventory audit history; disable instead of deleting.
+        $warehouse->update(['is_active' => false, 'is_default' => false]);
 
         if ($request->expectsJson()) {
             return response()->json(['ok' => true, 'message' => 'Warehouse deleted.']);
@@ -139,6 +158,7 @@ class WarehouseController extends Controller
             'name' => ['required', 'string', 'max:160'],
             'code' => ['nullable', 'string', 'max:80', Rule::unique('warehouses', 'code')->ignore($ignoreId)],
             'type' => ['required', Rule::in(['main', 'branch', 'vendor', '3pl'])],
+            'branch_id' => ['nullable', 'integer'],
             'country' => ['nullable', 'string', 'max:100'],
             'country_code' => ['nullable', 'string', 'max:3'],
             'currency' => ['nullable', 'string', 'max:80'],
@@ -171,6 +191,35 @@ class WarehouseController extends Controller
             403,
             'This warehouse does not belong to your current store.'
         );
+    }
+
+    private function canAddWarehouse(int $storeId): bool
+    {
+        $entitlements = app(SubscriptionEntitlementResolver::class);
+        if (! $entitlements->canCreateResource($storeId, 'warehouses')) {
+            return false;
+        }
+
+        // The included Main Warehouse is covered by the base plan. Additional
+        // warehouses require plan capacity and the effective master policy.
+        if ($entitlements->usageFor($storeId, 'warehouses') > 0) {
+            $policies = app(ScopePolicyResolver::class);
+            $scopes = $policies->scopesForEntity('store', $storeId);
+            if (! $policies->resolve('inventory.multi_warehouse', $scopes)['allowed']) {
+                return false;
+            }
+            if (! $entitlements->allows($storeId, 'inventory.multi_warehouse')) {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    private function assertCanAddWarehouse(int $storeId): void
+    {
+        abort_unless($this->canAddWarehouse($storeId), 403,
+            'Your subscription or an upper-level platform rule does not allow another warehouse. Existing warehouse data is retained.');
     }
 
     private function nextCode(int $storeId): string
