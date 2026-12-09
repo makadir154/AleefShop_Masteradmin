@@ -109,6 +109,7 @@ class EcommerceOrderController extends Controller
         return view('store-panel::ecommerce.orders.create', [
             'categories' => Category::query()->where('status', 1)->whereIn('id', $storeProductCategories)->orderBy('name')->get(['id', 'name']),
             'pointRate' => (float) LoyaltyPointService::config()['exchange_rate'],
+            'vatProfile' => app(CountryTaxPolicyResolver::class)->effectiveForStore((int) storeConfigHelper::storeId()),
             'paymentAccounts' => $this->paymentAccounts(),
             'activeCoupons' => EcommerceCoupon::query()->forStore((int) storeConfigHelper::storeId())->when(storeConfigHelper::moduleId(), fn ($q) => $q->forModule((int) storeConfigHelper::moduleId()))->validToday()->where('status', 1)->orderBy('title')->get(),
             'canPriceOverride' => $this->canPriceOverride(),
