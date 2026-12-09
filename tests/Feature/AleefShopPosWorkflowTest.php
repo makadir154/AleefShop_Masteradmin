@@ -108,12 +108,12 @@ class AleefShopPosWorkflowTest extends TestCase
             ->count());
 
         $reconciliationId = (int) $reconciliation->id;
-        $reconciliationController = app(\App\\Http\\Controllers\\StorePanel\\PosReconciliationController::class);
+        $reconciliationController = app(\App\Http\Controllers\StorePanel\PosReconciliationController::class);
 
         // The submitting cashier must not review their own reconciliation.
         try {
             $reconciliationController->review(
-                \Illuminate\\Http\\Request::create('/store-erp/pos-reconciliations/' . $reconciliationId . '/review', 'POST', [
+                \Illuminate\Http\Request::create('/store-erp/pos-reconciliations/' . $reconciliationId . '/review', 'POST', [
                     'decision' => 'approve',
                     'approved_cash' => 52,
                     'review_note' => 'Attempt by original cashier',
@@ -121,7 +121,7 @@ class AleefShopPosWorkflowTest extends TestCase
                 $reconciliationId
             );
             $this->fail('The submitting cashier unexpectedly reviewed their own reconciliation.');
-        } catch (\Symfony\\Component\\HttpKernel\\Exception\\HttpException $exception) {
+        } catch (\Symfony\Component\HttpKernel\Exception\HttpException $exception) {
             $this->assertSame(403, $exception->getStatusCode());
         }
 
@@ -144,12 +144,12 @@ class AleefShopPosWorkflowTest extends TestCase
             'created_at' => now(),
             'updated_at' => now(),
         ]);
-        $financeAdmin = \App\\Models\\Admin::query()->findOrFail($financeAdminId);
+        $financeAdmin = \App\Models\Admin::query()->findOrFail($financeAdminId);
         Auth::guard('admin')->login($financeAdmin);
         storeConfigHelper::setStore($store);
 
         $reviewResponse = $reconciliationController->review(
-            \Illuminate\\Http\\Request::create('/store-erp/pos-reconciliations/' . $reconciliationId . '/review', 'POST', [
+            \Illuminate\Http\Request::create('/store-erp/pos-reconciliations/' . $reconciliationId . '/review', 'POST', [
                 'decision' => 'approve',
                 'approved_cash' => 52,
                 'review_note' => 'Finance verified a two-unit cash overage.',
@@ -167,8 +167,8 @@ class AleefShopPosWorkflowTest extends TestCase
 
         $postResponse = $reconciliationController->post(
             $reconciliationId,
-            app(\App\\StorePanel\\Services\\Accounting\\ChartOfAccountsService::class),
-            app(\App\\StorePanel\\Services\\Accounting\\AccountingJournalService::class)
+            app(\App\StorePanel\Services\Accounting\ChartOfAccountsService::class),
+            app(\App\StorePanel\Services\Accounting\AccountingJournalService::class)
         );
         $this->assertSame(302, $postResponse->getStatusCode());
 
@@ -197,11 +197,11 @@ class AleefShopPosWorkflowTest extends TestCase
         try {
             $reconciliationController->post(
                 $reconciliationId,
-                app(\App\\StorePanel\\Services\\Accounting\\ChartOfAccountsService::class),
-                app(\App\\StorePanel\\Services\\Accounting\\AccountingJournalService::class)
+                app(\App\StorePanel\Services\Accounting\ChartOfAccountsService::class),
+                app(\App\StorePanel\Services\Accounting\AccountingJournalService::class)
             );
             $this->fail('The same Finance reconciliation was posted more than once.');
-        } catch (\Symfony\\Component\\HttpKernel\\Exception\\HttpException $exception) {
+        } catch (\Symfony\Component\HttpKernel\Exception\HttpException $exception) {
             $this->assertSame(409, $exception->getStatusCode());
         }
     }
@@ -275,7 +275,7 @@ class AleefShopPosWorkflowTest extends TestCase
             'qty' => 2,
             'source' => 'sale',
             'source_id' => 90001,
-            'reference_type' => 'App\\Models\\StorePanel\\SaleItem',
+            'reference_type' => 'App\Models\StorePanel\SaleItem',
             'reference_id' => 90002,
             'user_id' => (int) $vendor->id,
             'note' => 'Automated branch-scoped POS stock test',
