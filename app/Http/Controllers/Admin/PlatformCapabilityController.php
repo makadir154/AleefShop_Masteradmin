@@ -20,6 +20,7 @@ use Illuminate\Validation\ValidationException;
 class PlatformCapabilityController extends Controller
 {
     private const CONFIGURABLE_SCOPES = ['global', 'country', 'state', 'city', 'zone', 'module', 'store', 'branch', 'warehouse', 'cash_counter', 'pos_register'];
+    private const SCOPE_ORDER = ['global', 'country', 'state', 'city', 'zone', 'module', 'store', 'branch', 'warehouse', 'cash_counter', 'pos_register'];
 
     private function authorizeSuperAdmin(): void
     {
@@ -75,7 +76,7 @@ class PlatformCapabilityController extends Controller
             // A module's own Master status is checked separately. Its
             // module-scope policy is the setting being edited, not a parent
             // restriction that should lock its own switch permanently.
-            $parentScopes = array_values(array_filter($moduleScopes, fn ($scope) => $scope['type'] !== 'module'));
+            $parentScopes = $this->parentScopesFor($scopeType, $moduleScopes);
             $parentDecision = $policies->resolve($key, $parentScopes);
             $module->effective_enabled = (string) $module->status === '1' && $moduleDecision['allowed'];
             $module->parent_allowed = $scopeType === 'global'
@@ -88,10 +89,7 @@ class PlatformCapabilityController extends Controller
         foreach (\App\Services\PlatformCapabilityService::catalog() as $group => $items) {
             $featureGroups[$group] = array_map(function (array $item) use ($scopeChain, $policies, $scopeType, $scopeId) {
                 $decision = $policies->resolve($item['key'], $scopeChain);
-                $parentScopes = array_values(array_filter(
-                    $scopeChain,
-                    fn ($scope) => $scope['type'] !== $scopeType
-                ));
+                $parentScopes = $this->parentScopesFor($scopeType, $scopeChain);
                 $parentDecision = $policies->resolve($item['key'], $parentScopes);
                 $item['enabled'] = (bool) $decision['allowed'];
                 $item['parent_allowed'] = (bool) $parentDecision['allowed'];
@@ -199,6 +197,24 @@ class PlatformCapabilityController extends Controller
                 'scope_id' => $scopeId,
             ])
             ->with('success', 'The selected workspace configuration was saved with an audit history.');
+    }
+
+    /**
+     * Only true ancestors of the edited workspace can block its configuration.
+     * Descendant policies remain effective for those descendants, but must not
+     * lock an administrator out of changing the higher-level policy itself.
+     */
+    private function parentScopesFor(string $scopeType, array $scopeChain): array
+    {
+        $targetIndex = array_search($scopeType, self::SCOPE_ORDER, true);
+        if ($targetIndex === false) {
+            return [];
+        }
+
+        return array_values(array_filter($scopeChain, function ($scope) use ($targetIndex) {
+            $scopeIndex = array_search($scope['type'] ?? '', self::SCOPE_ORDER, true);
+            return $scopeIndex !== false && $scopeIndex < $targetIndex;
+        }));
     }
 
     private function scopeOptions(Request $request): array
