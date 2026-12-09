@@ -74,6 +74,9 @@ Route::group(['namespace' => 'Admin', 'as' => 'admin.'], function () {
         Route::post('business-settings/country-workspaces/draft', 'CountryWorkspaceController@saveDraft')
             ->middleware('module:settings')
             ->name('business-settings.country-workspaces.draft');
+        Route::post('business-settings/country-workspaces/tax-draft', 'CountryWorkspaceController@saveTaxDraft')
+            ->middleware('module:settings')
+            ->name('business-settings.country-workspaces.tax-draft');
         Route::post('business-settings/country-workspaces/{revision}/submit', 'CountryWorkspaceController@submit')
             ->whereNumber('revision')->middleware('module:settings')
             ->name('business-settings.country-workspaces.submit');
