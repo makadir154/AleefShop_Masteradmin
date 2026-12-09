@@ -30,6 +30,8 @@ class SubscriptionPackage extends Model
         'max_product'=>'string',
         'capabilities' => 'array',
         'resource_limits' => 'array',
+        'capabilities' => 'array',
+        'resource_limits' => 'array',
     ];
     public function transactions()
     {
