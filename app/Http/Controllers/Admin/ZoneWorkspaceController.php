@@ -83,6 +83,16 @@ class ZoneWorkspaceController extends Controller
             throw ValidationException::withMessages(['city' => 'Selected City does not belong to the selected Country / State.']);
         }
 
+        $hasStores = DB::table('stores')->where('zone_id', $zoneModel->id)->exists();
+        $geographyChanged = (int) $zoneModel->country !== (int) $data['country']
+            || (int) ($zoneModel->state ?? 0) !== (int) ($data['state'] ?? 0)
+            || (int) ($zoneModel->city ?? 0) !== (int) ($data['city'] ?? 0);
+        abort_if(
+            $hasStores && $geographyChanged,
+            422,
+            'This Zone already contains Stores. Move or reassign those Stores through the approved migration process before changing the Zone geography.'
+        );
+
         DB::transaction(function () use ($zoneModel, $data) {
             $locked = Zone::withoutGlobalScope(ZoneScope::class)->lockForUpdate()->findOrFail($zoneModel->id);
             $before = $locked->only([
