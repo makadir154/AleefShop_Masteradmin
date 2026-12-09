@@ -69,6 +69,8 @@ class OrderController extends Controller
             return [
                 'rate' => $profile['vat_enabled'] ? (float) $profile['vat_rate'] : 0.0,
                 'price_mode' => $profile['vat_price_mode'],
+                'revision_id' => $profile['country_tax_revision_id'] ?? null,
+                'policy_version' => $profile['country_tax_policy_version'] ?? null,
                 'registration_missing' => (bool) (
                     $profile['vat_enabled']
                     && $profile['registration_required']
@@ -82,6 +84,8 @@ class OrderController extends Controller
         return [
             'rate' => max(0, (float) ($store->tax ?? 0)),
             'price_mode' => (string) $taxIncluded === '1' ? 'inclusive' : 'exclusive',
+            'revision_id' => null,
+            'policy_version' => null,
             'registration_missing' => false,
         ];
     }
@@ -974,6 +978,8 @@ class OrderController extends Controller
 
             $tax = (float) $vatSettings['rate'];
             $order->tax_status = $vatSettings['price_mode'] === 'inclusive' ? 'included' : 'excluded';
+            $order->country_tax_revision_id = $vatSettings['revision_id'];
+            $order->country_tax_policy_version = $vatSettings['policy_version'];
             $total_tax_amount = Helpers::product_tax($total_price, $tax, $order->tax_status === 'included');
 
             $tax_a = $order->tax_status == 'included' ? 0 : $total_tax_amount;
@@ -1544,6 +1550,8 @@ class OrderController extends Controller
 
         $tax = (float) $vatSettings['rate'];
         $order->tax_status = $vatSettings['price_mode'] === 'inclusive' ? 'included' : 'excluded';
+        $order->country_tax_revision_id = $vatSettings['revision_id'];
+        $order->country_tax_policy_version = $vatSettings['policy_version'];
         $total_tax_amount = Helpers::product_tax($total_price, $tax, $order->tax_status === 'included');
 
         $tax_a = $order->tax_status == 'included' ? 0 : $total_tax_amount;
