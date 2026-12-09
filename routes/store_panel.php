@@ -62,6 +62,7 @@ use App\Http\Controllers\StorePanel\StaffReportController;
 use App\Http\Controllers\StorePanel\StockAdjustmentController;
 use App\Http\Controllers\StorePanel\StockReportController;
 use App\Http\Controllers\StorePanel\StoreSettingController;
+use App\Http\Controllers\StorePanel\StoreBusinessFeatureController;
 use App\Http\Controllers\StorePanel\StorePointWalletController;
 use App\Http\Controllers\StorePanel\SupplierController;
 use App\Http\Controllers\StorePanel\SupplierPaymentController;
@@ -745,6 +746,8 @@ Route::middleware(['store-panel.auth', 'store-panel.context', 'store-panel.modul
     Route::prefix('store-settings')->name('store-settings.')->middleware(CheckPermission::class . ':store_settings.manage')->group(function () {
         Route::get('/edit', [StoreSettingController::class, 'edit'])->name('edit');
         Route::put('/', [StoreSettingController::class, 'update'])->name('update');
+        Route::get('/business-features', [StoreBusinessFeatureController::class, 'index'])->name('business-features.index');
+        Route::put('/business-features', [StoreBusinessFeatureController::class, 'update'])->name('business-features.update');
     });
 
 
