@@ -67,7 +67,7 @@
         <div class="card-body">
             <div class="small text-muted">Decision: {{ $availability['reason'] }}</div>
             <a href="{{ route('admin.business-settings.platform-capabilities.index', ['scope_type' => 'module', 'scope_id' => $moduleRecord->id]) }}" class="btn btn-sm btn-outline-primary mt-2">Configure module feature and button policies</a>
-            <a href="{{ route('admin.business-settings.module.index') }}" class="btn btn-sm btn-outline-secondary mt-2">Open existing Module Master</a>
+            <a href="{{ route('admin.business-settings.platform-workspaces.index') }}" class="btn btn-sm btn-outline-secondary mt-2">Return to Module Directory</a>
         </div>
     </div>
 
