@@ -3,8 +3,8 @@
 namespace App\Http\Middleware\StorePanel;
 
 use App\StorePanel\Helpers\storeConfigHelper;
-use App\Models\Country;
-use App\Services\PlatformCapabilityService;
+use App\Services\EffectiveCapabilityResolver;
+use App\Services\ScopePolicyResolver;
 use Closure;
 use Illuminate\Http\Request;
 
@@ -49,17 +49,17 @@ class EnsureModuleFeature
         $platformCapability = $this->platformCapabilityForRoute($name);
         if ($platformCapability) {
             $store = storeConfigHelper::store();
-            $countryId = $store?->country_code
-                ? Country::query()->where('iso2', strtoupper((string) $store->country_code))->value('id')
-                : null;
-            $zoneId = $store?->zone_id ? (int) $store->zone_id : null;
+            abort_unless($store, 403, 'No active Store context is selected.');
 
-            if (! PlatformCapabilityService::isEnabled(
+            $scopeChain = app(ScopePolicyResolver::class)->scopesForEntity('store', (int) $store->id);
+            $decision = app(EffectiveCapabilityResolver::class)->resolve(
                 $platformCapability,
-                $countryId ? (int) $countryId : null,
-                $zoneId
-            )) {
-                abort(403, 'This workflow is disabled by the AleefShop Global Admin for this scope.');
+                $scopeChain,
+                (int) $store->id
+            );
+
+            if (! $decision['allowed']) {
+                abort(403, 'This workflow is not available under the current Global/Country/Zone/Module policy or Store subscription.');
             }
         }
 
@@ -79,6 +79,15 @@ class EnsureModuleFeature
     {
         if ($this->startsWithAny($route, ['grn.'])) {
             return 'workflow.grn';
+        }
+        if ($this->startsWithAny($route, ['purchase.', 'purchases.', 'purchase-orders.'])) {
+            return 'workflow.purchase_orders';
+        }
+        if ($this->startsWithAny($route, ['pos.', 'pos-registers.', 'pos-register-flow.'])) {
+            return 'pos.registers';
+        }
+        if ($this->startsWithAny($route, ['opening.stock.', 'direct-stock-update.'])) {
+            return 'inventory.direct_stock_update';
         }
         if ($this->startsWithAny($route, ['stock_adjustments.'])) {
             return 'inventory.stock_adjustment';
