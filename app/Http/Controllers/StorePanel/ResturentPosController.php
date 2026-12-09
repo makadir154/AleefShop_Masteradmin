@@ -21,6 +21,7 @@ use App\Models\StorePanel\User;
 use App\StorePanel\Services\LoyaltyPointService;
 use App\StorePanel\Services\StoreDocumentNumberService;
 use App\StorePanel\Services\InventoryService;
+use App\Services\CountryTaxPolicyResolver;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
@@ -111,26 +112,30 @@ class ResturentPosController extends Controller
             ->orderBy('name')
             ->get(['id', 'name', 'account_no', 'provider', 'payment_method_id', 'is_primary', 'type', 'code']);
 
+        $storeConfig = Schema::hasTable('store_configs')
+            ? StoreConfig::query()->where('store_id', $storeId)->first()
+            : null;
+        $effectiveVat = app(CountryTaxPolicyResolver::class)->effectiveForStore(
+            $storeId,
+            $storeConfig,
+            storeConfigHelper::store()
+        );
         $vatConfig = [
-            'enabled' => false,
-            'name' => 'VAT',
-            'rate' => (float) (storeConfigHelper::store()?->tax ?? 0),
-            'mode' => 'exclusive',
-            'rounding' => 2,
+            'enabled' => (bool) $effectiveVat['vat_enabled'],
+            'name' => (string) $effectiveVat['vat_name'],
+            'rate' => (float) $effectiveVat['vat_rate'],
+            'mode' => (string) $effectiveVat['vat_price_mode'],
+            'rounding' => (int) $effectiveVat['vat_rounding'],
+            'registration_required' => (bool) $effectiveVat['registration_required'],
+            'registration_missing' => (bool) (
+                $effectiveVat['vat_enabled']
+                && $effectiveVat['registration_required']
+                && trim((string) ($effectiveVat['vat_registration_no'] ?? '')) === ''
+            ),
+            'country_policy_configured' => (bool) $effectiveVat['country_policy_configured'],
+            'country_tax_revision_id' => $effectiveVat['country_tax_revision_id'] ?? null,
+            'country_tax_policy_version' => $effectiveVat['country_tax_policy_version'] ?? null,
         ];
-
-        if (Schema::hasTable('store_configs')) {
-            $config = StoreConfig::query()->where('store_id', $storeId)->first();
-            if ($config) {
-                $vatConfig = [
-                    'enabled' => (bool) $config->vat_enabled,
-                    'name' => trim((string) ($config->vat_name ?: 'VAT')),
-                    'rate' => (float) ($config->vat_rate ?? 0),
-                    'mode' => in_array($config->vat_price_mode, ['inclusive', 'exclusive'], true) ? $config->vat_price_mode : 'exclusive',
-                    'rounding' => max(0, min(4, (int) ($config->vat_rounding ?? 2))),
-                ];
-            }
-        }
 
         $pointConfig = LoyaltyPointService::config();
 
@@ -358,14 +363,37 @@ class ResturentPosController extends Controller
             $subtotal = round($subtotal, 2);
             $discount = round((float)($v['discount'] ?? 0), 2);
             $service = round((float)($v['service_charge'] ?? 0), 2);
-            $taxableBase = max(0, round($subtotal - $discount + $service, 4));
+            $vatConfigForSale = Schema::hasTable('store_configs')
+                ? StoreConfig::query()->where('store_id', $storeId)->first()
+                : null;
 
-            $config = Schema::hasTable('store_configs') ? StoreConfig::query()->where('store_id',$storeId)->first() : null;
-            if ($config && (bool)$config->vat_enabled && (float)$config->vat_rate > 0) {
-                $rate=(float)$config->vat_rate; $rounding=max(0,min(4,(int)($config->vat_rounding??2)));
-                if ((string)$config->vat_price_mode === 'inclusive') { $vat=round($taxableBase-($taxableBase/(1+($rate/100))),$rounding); $total=round($taxableBase,2); }
-                else { $vat=round($taxableBase*($rate/100),$rounding); $total=round($taxableBase+$vat,2); }
-            } else { $vat=round((float)($v['vat']??0),2); $total=max(0,round($taxableBase+$vat,2)); }
+            if ($onlineOrder) {
+                // Online checkout has already calculated VAT and the payable
+                // amount. Preserve those values during Restaurant POS conversion.
+                $vat = round((float) ($onlineOrder->total_tax_amount ?? 0), 2);
+                $vatType = ($onlineOrder->tax_status ?? 'excluded') === 'included' ? 'included' : 'excluded';
+                $vatPercent = max(0, (float) ($onlineOrder->tax_percentage ?? 0));
+                $vatRevisionId = $onlineOrder->country_tax_revision_id ?? null;
+                $vatPolicyVersion = $onlineOrder->country_tax_policy_version ?? null;
+                $total = round((float) $onlineOrder->order_amount, 2);
+            } else {
+                $vatCalculation = app(CountryTaxPolicyResolver::class)->calculateForStore(
+                    $storeId,
+                    $subtotal + $service,
+                    $discount,
+                    $vatConfigForSale
+                );
+                $vat = (float) $vatCalculation['vat_amount'];
+                $vatType = $vatCalculation['vat_price_mode'] === 'inclusive' ? 'included' : 'excluded';
+                $vatPercent = (float) $vatCalculation['vat_rate'];
+                $vatRevisionId = $vatCalculation['country_tax_revision_id'] ?? null;
+                $vatPolicyVersion = $vatCalculation['country_tax_policy_version'] ?? null;
+                $total = round(
+                    (float) $vatCalculation['taxable_base']
+                    + (float) $vatCalculation['vat_addition'],
+                    2
+                );
+            }
 
             $customerName=$v['customer_name']??null; $customerPhone=$v['customer_phone']??null;
             if (!empty($v['customer_id']) && ($user=User::forCurrentStore()->find($v['customer_id']))) { $payload=$this->customerPayload($user); $customerName=$customerName?:$payload['display_name']; $customerPhone=$customerPhone?:$payload['phone']; }
@@ -386,7 +414,9 @@ class ResturentPosController extends Controller
                 'restaurant_table_id'=>$v['restaurant_table_id']??null,'waiter_id'=>$v['waiter_id']??null,'customer_id'=>$v['customer_id']??null,
                 'order_type'=>$v['order_type'],'status'=>$order->exists && in_array($order->status,['sent_to_kitchen','preparing','ready','served'],true)?$order->status:'running',
                 'kitchen_status'=>$order->kitchen_status?:'pending','customer_name'=>$customerName,'customer_phone'=>$customerPhone,
-                'delivery_address'=>$v['delivery_address']??null,'subtotal'=>$subtotal,'discount'=>$discount,'service_charge'=>$service,'vat'=>$vat,'total'=>$total,
+                'delivery_address'=>$v['delivery_address']??null,'subtotal'=>$subtotal,'discount'=>$discount,'service_charge'=>$service,
+                'vat'=>$vat,'vat_type'=>$vatType,'vat_percent'=>$vatPercent,
+                'country_tax_revision_id'=>$vatRevisionId,'country_tax_policy_version'=>$vatPolicyVersion,'total'=>$total,
                 'prepaid_amount'=>$prepaidAmount,'paid_amount'=>$alreadyPaid,'due_amount'=>$due,'payment_method'=>$onlineOrder?->payment_method ?: ($order->payment_method??null),
                 'payment_reference'=>$onlineOrder?->transaction_reference ?: ($order->payment_reference??null),
                 'stock_posted_at'=>$onlineOrder && Schema::hasColumn('restaurant_orders','stock_posted_at') ? ($order->stock_posted_at?:now()) : ($order->stock_posted_at??null),
