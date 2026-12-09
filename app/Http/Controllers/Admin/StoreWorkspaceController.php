@@ -112,12 +112,13 @@ class StoreWorkspaceController extends Controller
             ? DB::table('pos_registers')->where('store_id', $store)->orderBy('name')->get()
             : collect();
 
+        $subscriptionRow = $subscription['subscription'] ?? null;
         $subscriptionSummary = [
             'business_model' => (string) ($storeRecord->store_business_model ?? 'commission'),
             'valid' => (bool) ($subscription['subscription_valid'] ?? false),
             'package_name' => $package->package_name ?? null,
-            'package_id' => $package->id ?? ($subscription['subscription']->package_id ?? null),
-            'expiry_date' => $subscription['subscription']->expiry_date ?? null,
+            'package_id' => $package->id ?? $subscriptionRow?->package_id,
+            'expiry_date' => $subscriptionRow?->expiry_date,
             'capabilities' => $package->capabilities ?? null,
             'resource_limits' => $package->resource_limits ?? null,
         ];
