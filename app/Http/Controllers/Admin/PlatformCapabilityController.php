@@ -199,8 +199,11 @@ class PlatformCapabilityController extends Controller
         $countryId = (int) $request->query('country_id', 0);
         $stateId = (int) $request->query('state_id', 0);
         $cityId = (int) $request->query('city_id', 0);
-        $selectedType = (string) $request->query('scope_type', '');
-        $selectedId = (int) $request->query('scope_id', 0);
+        $selection = explode(':', (string) $request->query('scope_selection', ''), 2);
+        $selectionType = count($selection) === 2 ? $selection[0] : '';
+        $selectionId = count($selection) === 2 ? (int) $selection[1] : 0;
+        $selectedType = (string) $request->query('scope_type', $selectionType);
+        $selectedId = (int) $request->query('scope_id', $selectionId);
         $storeId = (int) $request->query('store_id', 0);
         $branchId = (int) $request->query('branch_id', 0);
 
