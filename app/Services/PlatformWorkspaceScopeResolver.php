@@ -22,13 +22,21 @@ class PlatformWorkspaceScopeResolver
 
         if (! empty($filters['branch_id'])) {
             abort_unless(Schema::hasTable('branches'), 404, 'Branch records are not available.');
-            $branch = DB::table('branches')->where('id', (int) $filters['branch_id'])->first();
+            $branchQuery = DB::table('branches')->where('id', (int) $filters['branch_id']);
+            if (Schema::hasColumn('branches', 'deleted_at')) {
+                $branchQuery->whereNull('deleted_at');
+            }
+            $branch = $branchQuery->first();
             abort_unless($branch, 404, 'Selected branch was not found.');
         }
 
         if (! empty($filters['warehouse_id'])) {
             abort_unless(Schema::hasTable('warehouses'), 404, 'Warehouse records are not available.');
-            $warehouse = DB::table('warehouses')->where('id', (int) $filters['warehouse_id'])->first();
+            $warehouseQuery = DB::table('warehouses')->where('id', (int) $filters['warehouse_id']);
+            if (Schema::hasColumn('warehouses', 'deleted_at')) {
+                $warehouseQuery->whereNull('deleted_at');
+            }
+            $warehouse = $warehouseQuery->first();
             abort_unless($warehouse, 404, 'Selected warehouse was not found.');
         }
 
