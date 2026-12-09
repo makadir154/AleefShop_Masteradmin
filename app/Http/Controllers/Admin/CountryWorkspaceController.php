@@ -29,8 +29,10 @@ class CountryWorkspaceController extends Controller
         $countryId = (int) $request->query('country_id', 0);
         $country = $countryId
             ? Country::query()->findOrFail($countryId)
-            : Country::query()->where('iso2', strtoupper((string) session('selected_country', 'AE')))->first()
-                ?: Country::query()->where('is_default', true)->first();
+            : (
+                Country::query()->where('iso2', strtoupper((string) session('selected_country', 'AE')))->first()
+                ?: Country::query()->where('is_default', true)->first()
+            );
 
         abort_unless($country, 404, 'Select a valid Country workspace.');
 
