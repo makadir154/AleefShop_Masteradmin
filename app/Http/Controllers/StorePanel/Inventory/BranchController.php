@@ -91,6 +91,10 @@ class BranchController extends Controller
                 'code', 'name', 'branch_type', 'country_id', 'state_id', 'city_id', 'zone_id', 'is_default', 'is_active',
             ]);
 
+            if ($locked->is_default && empty($data['is_default'])) {
+                abort(422, 'The Store must retain one Main Branch. Mark another active Branch as Main first.');
+            }
+
             if ($locked->is_default && empty($data['is_active'])) {
                 abort(422, 'The Main Branch must remain active. Assign another branch as Main before changing this one.');
             }
