@@ -17,7 +17,7 @@ The event bridge now:
 - invokes that explicit sync after all order lines and payment rows have been written, because API checkout bulk-inserts detail rows and those inserts do not emit Eloquent model events;
 - uses the same `ecommerce_order` source type and order ID as StorePanel, so it updates the same journal source rather than posting a second parallel journal.
 
-Only Store-owned non-parcel e-commerce order rows are eligible for this adapter. Existing EcommerceOrder source filtering rules are retained.
+Only Store-owned, non-parcel/non-courier order rows are eligible. Storefront channels are not allowlisted: website, Flutter/mobile, customer-app and future Storefront sources all use the same bridge.
 
 ## Revenue and VAT
 Online order revenue maps through the existing Store → Module relationship:
@@ -42,3 +42,10 @@ VAT amount is read from the effective `total_tax_amount` / VAT accessor and post
 - Unit tests cover VAT calculations and the existing module-to-revenue mapping.
 - The MariaDB CI workflow includes syntax checks for the Accounting Event Bridge and Accounting Journal Service and runs the full Laravel test suite.
 - Production/staging migrations and live financial posting have not been executed in this task.
+
+
+## Idempotency and rebalance
+- Journal source identity remains `(store_id, source_type, source_id, source_event)`; `AccountingJournalService::post()` locks and replaces the existing journal entries for that source rather than inserting a second posted journal.
+- API Order update, detail and payment model events can request a rebuild; checkout also performs one explicit final sync after all order lines/payment rows exist.
+- Restaurant item and account-transaction tender events rebuild the single `restaurant_order` journal using the existing RestaurantOrder and AccountTransaction tables.
+- The module revenue mapping is unit-tested and uses exact module_type matches; `fish_seafood` must never be mistaken for Food/Restaurant simply because the word contains the substring `food`.
