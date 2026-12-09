@@ -44,6 +44,56 @@ class AleefShopPosWorkflowTest extends TestCase
         $this->assertSame(1, DB::table('pos_registers')->where('store_id', $store->id)->where('cash_counter_id', $first['cash_counter']->id)->count());
     }
 
+    public function test_cashier_blind_close_locks_session_without_returning_system_totals(): void
+    {
+        [$store, $vendor] = $this->createStoreFixture();
+        $locations = app(StoreDefaultSetupService::class)->provision($store, $vendor, true, true);
+
+        Auth::guard('vendor')->login($vendor);
+        storeConfigHelper::setStore($store);
+
+        $controller = app(POSController::class);
+        $opened = $controller->openRegister(Request::create('/store-erp/pos-register-flow/open', 'POST', [
+            'pos_register_id' => (int) $locations['pos_register']->id,
+            'opening_cash' => 50,
+        ]));
+
+        $this->assertSame(200, $opened->getStatusCode());
+        $sessionId = (int) $opened->getData(true)['session']['id'];
+
+        $closed = $controller->closeRegister(Request::create('/store-erp/pos-register-flow/close', 'POST', [
+            'session_id' => $sessionId,
+            'closing_cash' => 50,
+            'declared_tenders' => ['cash' => 50],
+            'closing_note' => 'CI blind-close verification',
+        ]));
+
+        $response = $closed->getData(true);
+        $this->assertSame(202, $closed->getStatusCode());
+        $this->assertSame('pending', $response['finance_status']);
+        $this->assertArrayNotHasKey('expected_cash', $response);
+        $this->assertArrayNotHasKey('cash_difference', $response);
+        $this->assertArrayNotHasKey('expected_tenders', $response);
+        $this->assertArrayNotHasKey('summary', $response);
+
+        $session = DB::table('pos_register_sessions')->where('id', $sessionId)->first();
+        $reconciliation = DB::table('pos_session_reconciliations')
+            ->where('pos_register_session_id', $sessionId)
+            ->first();
+
+        $this->assertSame('closed', $session->status);
+        $this->assertNotNull($session->locked_at);
+        $this->assertNotNull($session->blind_close_submitted_at);
+        $this->assertSame('pending', $session->finance_review_status);
+        $this->assertEquals(50.00, (float) $reconciliation->expected_cash);
+        $this->assertEquals(50.00, (float) $reconciliation->declared_cash);
+        $this->assertSame('pending', $reconciliation->status);
+        $this->assertSame(1, DB::table('aleefshop_audit_events')
+            ->where('subject_id', $sessionId)
+            ->where('event_key', 'pos.cashier.blind_close_submitted')
+            ->count());
+    }
+
     public function test_sale_movement_deducts_only_the_selected_warehouse_and_is_idempotent(): void
     {
         [$store, $vendor, $moduleId] = $this->createStoreFixture();
