@@ -23,7 +23,7 @@
 - A subscription Store's linked package must exist and be active.
 - Package capabilities and resource limits are authoritative; Store feature preferences can narrow access only.
 - Global, Country, State, City, Zone or Module denial cannot be overridden by Store.
-- Every newly created Store is provisioned with exactly one active Main Branch, one active Main Warehouse, one active Main Cash Counter and one Main POS Register. The Main Warehouse is mandatory even when the legacy form previously allowed it to be unchecked. Additional locations require capacity and the related capability.
+- Every newly created Store is provisioned with exactly one active Main Branch, one active Main Warehouse, one active Main Cash Counter and one Main POS Register. Main Warehouse provisioning is mandatory even when the legacy form previously allowed it to be unchecked. Provisioning is audit logged. The Main Branch, Main Warehouse and Main Cash Counter cannot be deactivated while marked as the default; select another active default first. Additional locations require capacity and the related capability.
 - Downgrade does not delete old locations or their history; it blocks new resource creation when usage is over the new plan limit.
 
 ## Limits of this slice
