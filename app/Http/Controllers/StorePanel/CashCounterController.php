@@ -120,13 +120,14 @@ class CashCounterController extends Controller
         $data = $this->validated($request, $this->currentStoreId(), (int) $cashCounter->id);
 
         DB::transaction(function () use ($cashCounter, $data) {
+            // Serialize Store quota before locking the individual counter.
+            DB::table('stores')->where('id', $cashCounter->store_id)->lockForUpdate()->first();
             $locked = CashCounter::query()->lockForUpdate()->findOrFail($cashCounter->id);
             $before = $locked->only([
                 'branch_id', 'code', 'name', 'counter_type', 'is_default', 'is_active',
             ]);
 
             if (! $locked->is_active && ! empty($data['is_active'])) {
-                DB::table('stores')->where('id', $locked->store_id)->lockForUpdate()->first();
                 $this->assertCanAddCounter((int) $locked->store_id);
             }
 
