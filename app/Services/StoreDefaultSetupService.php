@@ -17,7 +17,8 @@ class StoreDefaultSetupService
     {
         $missing = [];
 
-        if ($createWarehouse && !Schema::hasTable('warehouses')) {
+        // Every Store must start with one Main Warehouse, regardless of size.
+        if (!Schema::hasTable('warehouses')) {
             $missing[] = 'warehouses';
         }
 
@@ -55,7 +56,9 @@ class StoreDefaultSetupService
             // second Main Branch, Main Cash Counter or default register.
             DB::table('stores')->where('id', $store->id)->lockForUpdate()->first();
 
-            $warehouse = $createWarehouse ? $this->createDefaultWarehouse($store, $vendor) : null;
+            // Keep the legacy parameter for call-site compatibility, but Main Warehouse
+            // provisioning is mandatory under the AleefShop Store baseline.
+            $warehouse = $this->createDefaultWarehouse($store, $vendor);
             $cashAccount = $createCashAccount ? $this->createDefaultCashAccount($store) : null;
             $locations = $this->provisionDefaultLocations($store, $vendor, $warehouse);
 
