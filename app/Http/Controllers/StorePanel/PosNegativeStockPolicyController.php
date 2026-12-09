@@ -26,6 +26,32 @@ class PosNegativeStockPolicyController extends Controller
             ->where('store_id', $storeId)
             ->first();
 
+        // Only active staff belonging to this Store may be granted the exception.
+        // Role choices are derived from roles actually assigned to this Store's staff.
+        $employees = DB::table('vendor_employees')
+            ->where('store_id', $storeId)
+            ->where('status', 1)
+            ->orderBy('f_name')
+            ->orderBy('l_name')
+            ->get(['id', 'f_name', 'l_name', 'employee_code', 'employee_role_id'])
+            ->map(fn ($employee) => [
+                'id' => (int) $employee->id,
+                'name' => trim((string) $employee->f_name . ' ' . (string) $employee->l_name),
+                'employee_code' => (string) ($employee->employee_code ?? ''),
+                'employee_role_id' => $employee->employee_role_id ? (int) $employee->employee_role_id : null,
+            ])
+            ->values();
+
+        $roleIds = $employees->pluck('employee_role_id')->filter()->unique()->values();
+        $roles = $roleIds->isEmpty()
+            ? collect()
+            : DB::table('employee_roles')
+                ->whereIn('id', $roleIds)
+                ->orderBy('name')
+                ->get(['id', 'name'])
+                ->map(fn ($role) => ['id' => (int) $role->id, 'name' => (string) $role->name])
+                ->values();
+
         return response()->json([
             'ok' => true,
             'policy' => [
@@ -36,8 +62,11 @@ class PosNegativeStockPolicyController extends Controller
                 ->where('store_id', $storeId)
                 ->orderBy('name')
                 ->get(['id', 'name', 'status', 'allow_negative_stock']),
+            'employees' => $employees,
+            'roles' => $roles,
             'assignments' => DB::table('pos_negative_stock_access')
                 ->where('store_id', $storeId)
+                ->where('actor_type', 'vendor_employee')
                 ->orderBy('pos_register_id')
                 ->orderBy('subject_type')
                 ->get([
@@ -45,8 +74,8 @@ class PosNegativeStockPolicyController extends Controller
                     'actor_type', 'is_active',
                 ]),
             'assignment_help' => [
-                'role' => 'Use the vendor employee role ID. This grants every active employee with that role access on the selected POS register.',
-                'user' => 'Use the registered actor ID and its authentication guard: vendor_employee, vendor, or admin.',
+                'role' => 'Choose an employee role currently assigned to active employees in this Store.',
+                'user' => 'Choose an active registered vendor employee in this Store. Vendor and platform admin accounts cannot receive cashier negative-stock grants.',
             ],
         ]);
     }
@@ -64,14 +93,45 @@ class PosNegativeStockPolicyController extends Controller
             'assignments.*.pos_register_id' => ['required', 'integer', 'min:1'],
             'assignments.*.subject_type' => ['required', 'in:role,user'],
             'assignments.*.subject_id' => ['required', 'integer', 'min:1'],
-            'assignments.*.actor_type' => ['required', 'in:vendor_employee,vendor,admin'],
+            'assignments.*.actor_type' => ['required', Rule::in(['vendor_employee'])],
             'assignments.*.is_active' => ['sometimes', 'boolean'],
         ]);
 
+        $seenAssignments = [];
         foreach ($data['assignments'] as $index => $assignment) {
-            if ($assignment['subject_type'] === 'role' && $assignment['actor_type'] !== 'vendor_employee') {
+            $identity = implode(':', [
+                (int) $assignment['pos_register_id'],
+                (string) $assignment['subject_type'],
+                (int) $assignment['subject_id'],
+                'vendor_employee',
+            ]);
+
+            if (isset($seenAssignments[$identity])) {
                 throw ValidationException::withMessages([
-                    "assignments.{$index}.actor_type" => 'Role grants are only supported for vendor employees.',
+                    "assignments.{$index}" => 'Duplicate cashier / role authorization.',
+                ]);
+            }
+            $seenAssignments[$identity] = true;
+
+            if (! (bool) ($assignment['is_active'] ?? true)) {
+                continue;
+            }
+
+            $subjectExists = $assignment['subject_type'] === 'user'
+                ? DB::table('vendor_employees')
+                    ->where('store_id', $storeId)
+                    ->where('status', 1)
+                    ->where('id', (int) $assignment['subject_id'])
+                    ->exists()
+                : DB::table('vendor_employees')
+                    ->where('store_id', $storeId)
+                    ->where('status', 1)
+                    ->where('employee_role_id', (int) $assignment['subject_id'])
+                    ->exists();
+
+            if (! $subjectExists) {
+                throw ValidationException::withMessages([
+                    "assignments.{$index}.subject_id" => 'Select an active registered employee or a role assigned to active employees in this Store.',
                 ]);
             }
         }
