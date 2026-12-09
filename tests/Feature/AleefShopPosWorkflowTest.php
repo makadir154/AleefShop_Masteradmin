@@ -61,6 +61,20 @@ class AleefShopPosWorkflowTest extends TestCase
         $this->assertSame(200, $opened->getStatusCode());
         $sessionId = (int) $opened->getData(true)['session']['id'];
 
+        $preview = $controller->registerPreview(\\Illuminate\\Http\\Request::create(
+            '/store-erp/pos-register-flow/preview',
+            'GET',
+            ['session_id' => $sessionId]
+        ));
+        $previewSummary = $preview->getData(true)['summary'];
+        $this->assertSame(200, $preview->getStatusCode());
+        $this->assertSame(true, $previewSummary['finance_totals_hidden']);
+        $this->assertArrayNotHasKey('sales_total', $previewSummary);
+        $this->assertArrayNotHasKey('expected_cash', $previewSummary);
+        $this->assertArrayNotHasKey('cash_sales_total', $previewSummary);
+        $this->assertArrayNotHasKey('cash_in', $previewSummary);
+        $this->assertArrayNotHasKey('cash_out', $previewSummary);
+
         $closed = $controller->closeRegister(Request::create('/store-erp/pos-register-flow/close', 'POST', [
             'session_id' => $sessionId,
             'closing_cash' => 50,
