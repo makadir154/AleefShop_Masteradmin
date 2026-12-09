@@ -98,6 +98,22 @@ class PlatformWorkspaceController extends Controller
             $zoneQuery->where('city', $filters['city_id']);
         }
 
+        $selectedBranch = $filters['branch_id'] && Schema::hasTable('branches')
+            ? DB::table('branches')->where('id', $filters['branch_id'])->first()
+            : null;
+        $selectedWarehouse = $filters['warehouse_id'] && Schema::hasTable('warehouses')
+            ? DB::table('warehouses')->where('id', $filters['warehouse_id'])->first()
+            : null;
+
+        abort_if($filters['branch_id'] && ! $selectedBranch, 404, 'Branch not found.');
+        abort_if($filters['warehouse_id'] && ! $selectedWarehouse, 404, 'Warehouse not found.');
+        abort_if($selectedBranch && $filters['store_id'] && (int) $selectedBranch->store_id !== $filters['store_id'], 422, 'Branch does not belong to the selected Store.');
+        abort_if($selectedWarehouse && $filters['store_id'] && (int) $selectedWarehouse->store_id !== $filters['store_id'], 422, 'Warehouse does not belong to the selected Store.');
+        abort_if($selectedWarehouse && $selectedBranch && Schema::hasColumn('warehouses', 'branch_id')
+            && (int) ($selectedWarehouse->branch_id ?? 0) !== (int) $selectedBranch->id,
+            422,
+            'Warehouse is not assigned to the selected Branch.');
+
         $storeQuery = Store::query();
         if ($filters['country_id']) {
             $iso2 = $country?->iso2;
@@ -120,6 +136,22 @@ class PlatformWorkspaceController extends Controller
         }
         if ($filters['store_id']) {
             $storeQuery->whereKey($filters['store_id']);
+        }
+        if ($selectedBranch) {
+            abort_unless(
+                (clone $storeQuery)->whereKey((int) $selectedBranch->store_id)->exists(),
+                422,
+                'Selected Branch is outside the current geography / module filters.'
+            );
+            $storeQuery->whereKey((int) $selectedBranch->store_id);
+        }
+        if ($selectedWarehouse) {
+            abort_unless(
+                (clone $storeQuery)->whereKey((int) $selectedWarehouse->store_id)->exists(),
+                422,
+                'Selected Warehouse is outside the current geography / module filters.'
+            );
+            $storeQuery->whereKey((int) $selectedWarehouse->store_id);
         }
 
         $storeIds = (clone $storeQuery)->pluck('id')->map(fn ($id) => (int) $id)->all();
