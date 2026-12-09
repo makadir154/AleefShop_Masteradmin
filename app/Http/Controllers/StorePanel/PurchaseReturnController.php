@@ -10,6 +10,7 @@ use App\Models\StorePanel\PurchaseItem;
 use App\Models\StorePanel\ProductUnit;
 use App\Models\StorePanel\StockMovement;
 use App\StorePanel\Services\InventoryService;
+use App\StorePanel\Services\PurchaseReturnTaxCalculator;
 use App\Models\StorePanel\PurchaseReturn;
 use App\Models\StorePanel\PurchaseReturnItem;
 use App\StorePanel\Services\StoreDocumentNumberService;
@@ -338,20 +339,69 @@ class PurchaseReturnController extends Controller
         $return = null;
 
         DB::transaction(function () use ($data, $storeId, &$return) {
-            if ($data['return_type'] === 'by_purchase' && empty($data['purchase_id'])) {
-                abort(422, 'Purchase is required for by purchase return.');
-            }
+            $purchase = null;
 
             if ($data['return_type'] === 'by_purchase') {
-                $purchaseExists = Purchase::query()
-                    ->where('store_id', $storeId)
-                    ->where('id', $data['purchase_id'])
-                    ->exists();
+                if (empty($data['purchase_id'])) {
+                    abort(422, 'Purchase is required for by purchase return.');
+                }
 
-                if (! $purchaseExists) {
+                // Lock the source Purchase first. This serializes supplier
+                // returns so VAT/discount allocation cannot exceed the bill.
+                $purchase = Purchase::query()
+                    ->where('store_id', $storeId)
+                    ->lockForUpdate()
+                    ->find((int) $data['purchase_id']);
+
+                if (! $purchase) {
                     abort(422, 'Invalid purchase for this store.');
                 }
+
+                abort_if(
+                    (int) $purchase->supplier_id !== (int) $data['supplier_id'],
+                    422,
+                    'Selected supplier does not match the linked Purchase.'
+                );
+
+                $data['items'] = $this->canonicalisePurchaseReturnItems(
+                    $data['items'],
+                    $purchase
+                );
+
+                $previousReturns = PurchaseReturn::query()
+                    ->where('store_id', $storeId)
+                    ->where('purchase_id', $purchase->id)
+                    ->where('status', 'returned')
+                    ->selectRaw('
+                        COALESCE(SUM(subtotal), 0) as returned_subtotal,
+                        COALESCE(SUM(discount), 0) as returned_discount,
+                        COALESCE(SUM(vat), 0) as returned_vat
+                    ')
+                    ->first();
+
+                $financials = app(PurchaseReturnTaxCalculator::class)->calculateLinkedPurchaseReturn(
+                    $purchase->toArray(),
+                    $data['items'],
+                    (float) ($previousReturns->returned_subtotal ?? 0),
+                    (float) ($previousReturns->returned_discount ?? 0),
+                    (float) ($previousReturns->returned_vat ?? 0)
+                );
+            } else {
+                // A direct/manual return is not linked to a supplier invoice.
+                // Never invent an input-VAT reversal from the browser payload.
+                $data['purchase_id'] = null;
+                $data['items'] = array_map(function (array $item) {
+                    $item['purchase_item_id'] = null;
+                    return $item;
+                }, $data['items']);
+
+                $financials = app(PurchaseReturnTaxCalculator::class)
+                    ->calculateDirectReturn($data['items']);
             }
+
+            // Posted financial values are always derived server-side. The
+            // submitted subtotal/total are retained only for form compatibility.
+            $data = array_merge($data, $financials);
 
             if (! empty($data['purchase_return_id'])) {
                 $return = PurchaseReturn::query()
@@ -376,6 +426,10 @@ class PurchaseReturnController extends Controller
                     'return_date' => $data['return_date'],
                     'status' => $data['status'],
                     'subtotal' => $data['subtotal'],
+                    'discount' => $data['discount'],
+                    'vat' => $data['vat'],
+                    'vat_type' => $data['vat_type'],
+                    'vat_percent' => $data['vat_percent'],
                     'total' => $data['total'],
                     'notes' => $data['notes'] ?? null,
                     'user_id' => \App\StorePanel\Helpers\storeConfigHelper::actorId(),
