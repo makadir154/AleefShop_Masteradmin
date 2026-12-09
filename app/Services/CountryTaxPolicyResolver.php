@@ -164,26 +164,54 @@ class CountryTaxPolicyResolver
     public function calculateForStore(int $storeId, float $grossBase, float $discount = 0, ?StoreConfig $storeConfig = null): array
     {
         $profile = $this->effectiveForStore($storeId, $storeConfig);
-        $taxableBase = round(max(0, $grossBase - max(0, $discount)), 2);
+        $amounts = $this->calculateAmounts(
+            $grossBase,
+            $discount,
+            (bool) $profile['vat_enabled'] ? (float) $profile['vat_rate'] : 0.0,
+            (string) $profile['vat_price_mode'],
+            (int) $profile['vat_rounding']
+        );
 
-        if (! $profile['vat_enabled'] || $profile['vat_rate'] <= 0 || $taxableBase <= 0) {
-            return $profile + [
+        return $profile + $amounts;
+    }
+
+
+    /**
+     * Pure VAT arithmetic shared by the Store policy resolver and unit tests.
+     * Inclusive rates are extracted from a VAT-inclusive base; exclusive rates
+     * are added to the post-discount taxable base.
+     */
+    public function calculateAmounts(
+        float $grossBase,
+        float $discount,
+        float $rate,
+        string $priceMode,
+        int $rounding
+    ): array {
+        $taxableBase = round(max(0, $grossBase - max(0, $discount)), 2);
+        $rate = max(0, min(100, $rate));
+        $rounding = min(4, max(0, $rounding));
+        $priceMode = in_array($priceMode, ['inclusive', 'exclusive'], true)
+            ? $priceMode
+            : 'exclusive';
+
+        if ($rate <= 0 || $taxableBase <= 0) {
+            return [
                 'taxable_base' => $taxableBase,
                 'vat_amount' => 0.0,
                 'vat_addition' => 0.0,
             ];
         }
 
-        $rate = (float) $profile['vat_rate'];
-        $rounding = (int) $profile['vat_rounding'];
-        $vatAmount = $profile['vat_price_mode'] === 'inclusive'
-            ? round($taxableBase * $rate / (100 + $rate), $rounding)
-            : round($taxableBase * $rate / 100, $rounding);
+        $rawVat = $priceMode === 'inclusive'
+            ? $taxableBase * $rate / (100 + $rate)
+            : $taxableBase * $rate / 100;
+        $vatAmount = round($rawVat, $rounding);
 
-        return $profile + [
+        return [
             'taxable_base' => $taxableBase,
             'vat_amount' => $vatAmount,
-            'vat_addition' => $profile['vat_price_mode'] === 'exclusive' ? $vatAmount : 0.0,
+            'vat_addition' => $priceMode === 'exclusive' ? $vatAmount : 0.0,
         ];
     }
 
