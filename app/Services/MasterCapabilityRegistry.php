@@ -7,6 +7,36 @@ use Illuminate\Support\Facades\Schema;
 
 class MasterCapabilityRegistry
 {
+    /**
+     * The platform's canonical business-module catalogue. Existing legacy
+     * Module rows are mapped to these types; this method never inserts them.
+     */
+    public function canonicalModules(): array
+    {
+        return [
+            'grocery' => 'Grocery / Supermarket ERP',
+            'food' => 'Food / Restaurant ERP',
+            'pharmacy' => 'Pharmacy ERP',
+            'fish_seafood' => 'Fish-Seafood & Marination ERP',
+            'meat' => 'Meat & Marination ERP',
+            'vegetables_fruits' => 'Vegetables & Fruits ERP',
+            'ecommerce' => 'Ecommerce Shopping ERP',
+            'parcel_courier' => 'Parcel & Courier ERP',
+            'delivery_rider' => 'Delivery Rider ERP',
+            'personal_shopper' => 'Personal Shopper ERP',
+            'passenger_rider' => 'Passenger Rider ERP',
+            'car_rental' => 'Car Rental ERP',
+            'services_provider' => 'Services Provider ERP',
+            'b2b' => 'B2B ERP',
+            'buy_sell' => 'Buy & Sell ERP',
+            'auction' => 'Auction ERP',
+            'appointment' => 'Appointment ERP',
+            'booking' => 'Booking ERP',
+            'digital_products' => 'Digital Products ERP',
+            'library_bookshop' => 'Library / Book Shop ERP',
+        ];
+    }
+
     public function all(): array
     {
         $catalog = [];
@@ -16,11 +46,11 @@ class MasterCapabilityRegistry
             }
         }
 
-        if (! Schema::hasTable('platform_capabilities')) {
-            return array_values($catalog);
+        $stored = collect();
+        if (Schema::hasTable('platform_capabilities')) {
+            $stored = DB::table('platform_capabilities')->get()->keyBy('capability_key');
         }
 
-        $stored = DB::table('platform_capabilities')->get()->keyBy('capability_key');
         foreach ($catalog as $key => &$item) {
             $row = $stored->get($key);
             $item['registered'] = (bool) $row;
@@ -98,9 +128,11 @@ class MasterCapabilityRegistry
             return false;
         }
 
+        // The dynamic key is a valid capability if its existing Module row
+        // exists. Module.status is checked separately by ScopePolicyResolver.
         if (! empty($capability['dynamic']) && preg_match('/^module\\.available\\.([1-9][0-9]*)$/', $key, $matches)) {
             return Schema::hasTable('modules')
-                && (string) DB::table('modules')->where('id', (int) $matches[1])->value('status') === '1';
+                && DB::table('modules')->where('id', (int) $matches[1])->exists();
         }
 
         if (! Schema::hasTable('platform_capabilities') || empty($capability['registered'])) {
