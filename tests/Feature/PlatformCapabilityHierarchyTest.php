@@ -155,6 +155,51 @@ class PlatformCapabilityHierarchyTest extends TestCase
         $this->assertSame('country_disabled_in_existing_master', $decision['reason']);
     }
 
+
+    public function test_module_scope_can_restore_its_own_local_feature_without_overriding_global_denial(): void
+    {
+        $suffix = Str::lower(Str::random(8));
+        $moduleId = (int) DB::table('modules')->insertGetId([
+            'module_name' => 'Module Scope Restore '.$suffix,
+            'module_type' => 'grocery',
+            'status' => 1,
+            'stores_count' => 0,
+            'theme_id' => 1,
+            'all_zone_service' => 0,
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+        $key = 'workflow.grn';
+
+        DB::table('platform_scope_policies')->insert([
+            'scope_type' => 'module',
+            'scope_id' => $moduleId,
+            'capability_key' => $key,
+            'is_enabled' => false,
+            'version' => 1,
+            'effective_at' => now()->subMinute(),
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+
+        app(ScopePolicyResolver::class)->set(
+            'module',
+            $moduleId,
+            $key,
+            true,
+            1,
+            'Restore within an enabled Module.'
+        );
+
+        $decision = app(ScopePolicyResolver::class)->resolve($key, [
+            ['type' => 'global', 'id' => 0],
+            ['type' => 'module', 'id' => $moduleId],
+        ]);
+
+        $this->assertTrue($decision['allowed']);
+        $this->assertSame(2, (int) $decision['matched_scope']['version']);
+    }
+
     public function test_canonical_business_module_registry_contains_twenty_modules_without_seeding(): void
     {
         $registry = app(MasterCapabilityRegistry::class);
