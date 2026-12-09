@@ -4,6 +4,7 @@ namespace App\Http\Controllers\StorePanel;
 
 use App\Http\Controllers\StorePanel\Controller;
 use App\Services\PlatformCapabilityService;
+use App\Services\EffectiveCapabilityResolver;
 use App\Services\ScopePolicyResolver;
 use App\Services\SubscriptionEntitlementResolver;
 use App\StorePanel\Helpers\storeConfigHelper;
@@ -16,7 +17,8 @@ class StoreBusinessFeatureController extends Controller
 {
     public function index(
         ScopePolicyResolver $policies,
-        SubscriptionEntitlementResolver $entitlements
+        SubscriptionEntitlementResolver $entitlements,
+        EffectiveCapabilityResolver $effective
     ) {
         $store = storeConfigHelper::store();
         abort_unless($store, 403, 'No active Store context is selected.');
@@ -26,10 +28,10 @@ class StoreBusinessFeatureController extends Controller
         $groups = [];
 
         foreach (PlatformCapabilityService::catalog() as $group => $items) {
-            $groups[$group] = array_map(function (array $item) use ($storeId, $scopes, $policies, $entitlements) {
+            $groups[$group] = array_map(function (array $item) use ($storeId, $scopes, $policies, $entitlements, $effective) {
                 $scopeDecision = $policies->resolve($item['key'], $scopes);
                 $baseEntitlement = $entitlements->resolveBase($storeId, $item['key']);
-                $effectiveEntitlement = $entitlements->resolve($storeId, $item['key']);
+                $effectiveDecision = $effective->resolve($item['key'], $scopes, $storeId);
                 $row = DB::table('store_feature_entitlements')
                     ->where('store_id', $storeId)
                     ->where('feature_key', $item['key'])
@@ -38,7 +40,7 @@ class StoreBusinessFeatureController extends Controller
                 $configuration = $row && $row->configuration
                     ? $this->decodeConfiguration($row->configuration)
                     : [];
-                $item['enabled'] = $scopeDecision['allowed'] && $effectiveEntitlement['allowed'];
+                $item['enabled'] = $scopeDecision['allowed'] && $effectiveDecision['allowed'];
                 $item['can_configure'] = $scopeDecision['allowed'] && $baseEntitlement['allowed'];
                 $item['plan_entitled'] = $baseEntitlement['allowed'];
                 $item['scope_allowed'] = $scopeDecision['allowed'];
@@ -60,7 +62,8 @@ class StoreBusinessFeatureController extends Controller
     public function update(
         Request $request,
         ScopePolicyResolver $policies,
-        SubscriptionEntitlementResolver $entitlements
+        SubscriptionEntitlementResolver $entitlements,
+        EffectiveCapabilityResolver $effective
     ) {
         $store = storeConfigHelper::store();
         abort_unless($store, 403, 'No active Store context is selected.');
@@ -88,13 +91,17 @@ class StoreBusinessFeatureController extends Controller
         $storeId = (int) $store->id;
         $scopes = $policies->scopesForEntity('store', $storeId);
 
-        DB::transaction(function () use ($data, $storeId, $scopes, $policies, $entitlements) {
+        DB::transaction(function () use ($data, $storeId, $scopes, $policies, $entitlements, $effective) {
             foreach ($data['features'] as $feature) {
                 $key = $feature['key'];
                 $enabled = (bool) $feature['enabled'];
 
                 $scopeDecision = $policies->resolve($key, $scopes);
-                if (! $scopeDecision['allowed']) {
+                $effectiveDecision = $effective->resolve($key, $scopes, $storeId);
+                if (! $scopeDecision['allowed'] || (
+                    ! $effectiveDecision['allowed']
+                    && ($effectiveDecision['reason'] ?? null) !== 'disabled_by_store_configuration'
+                )) {
                     throw ValidationException::withMessages([
                         'features' => 'This capability is disabled by a higher-level administrator and cannot be changed by the Store Admin: '.$key,
                     ]);
