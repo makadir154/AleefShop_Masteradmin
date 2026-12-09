@@ -141,7 +141,7 @@ class BranchController extends Controller
                     ->where(fn ($q) => $q->where('store_id', storeConfigHelper::storeId()))
                     ->ignore($ignoreId),
             ],
-            'branch_type' => ['required', Rule::in(['retail', 'warehouse', 'pickup', 'service', 'office'])],
+            'branch_type' => ['required', Rule::in(['main', 'retail', 'warehouse', 'pickup', 'service', 'office'])],
             'country_id' => ['nullable', 'integer', 'exists:countries,id'],
             'state_id' => ['nullable', 'integer', 'exists:states,id'],
             'city_id' => ['nullable', 'integer', 'exists:cities,id'],
