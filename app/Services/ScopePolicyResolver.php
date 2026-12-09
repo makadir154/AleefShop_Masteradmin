@@ -33,7 +33,9 @@ class ScopePolicyResolver
                     })->orderByDesc('version')->orderByDesc('id')->first();
             }
 
-            $legacy = Schema::hasTable('platform_feature_controls')
+            // Once a versioned policy is effective it is authoritative. The
+            // legacy control is a fallback only for scopes not yet migrated.
+            $legacy = ! $policy && Schema::hasTable('platform_feature_controls')
                 ? DB::table('platform_feature_controls')->where('scope_type', $type)
                     ->where('scope_id', $id)->where('capability_key', $capabilityKey)->first()
                 : null;
@@ -168,7 +170,8 @@ class ScopePolicyResolver
                 'effective_at' => $effectiveAt, 'created_at' => $now, 'updated_at' => $now,
             ]);
 
-            if (Schema::hasTable('platform_feature_controls')) {
+            if (Schema::hasTable('platform_feature_controls')
+                && (! $effectiveAt || $effectiveAt <= now())) {
                 $legacy = DB::table('platform_feature_controls')->where('scope_type', $scopeType)
                     ->where('scope_id', $scopeId)->where('capability_key', $capabilityKey)->first();
                 DB::table('platform_feature_controls')->updateOrInsert(
