@@ -1135,7 +1135,7 @@
                                     class="form-control mono text-end" type="number" min="0" step="0.01"
                                     value="0" style="width:120px"></div>
                             <div class="row-line" id="addOnSummaryRow" style="display:none"><span class="label">Add-ons</span><span class="value mono" id="addOnTotal">0.00</span></div>
-                            <div class="row-line"><span class="label">VAT <small>({{ number_format((float) ($vatProfile['vat_rate'] ?? 0), 3) }}% · {{ ucfirst($vatProfile['vat_price_mode'] ?? 'exclusive') }})</small></span><input id="vat"
+                            <div class="row-line"><span class="label">VAT <small>(<span id="vatRateLabel">{{ number_format((float) ($vatProfile['vat_rate'] ?? 0), 3) }}% · {{ ucfirst($vatProfile['vat_price_mode'] ?? 'exclusive') }}</span>)</small></span><input id="vat"
                                     class="form-control mono text-end" type="number" min="0" step="0.01"
                                     value="0" style="width:120px" readonly aria-readonly="true" title="VAT is calculated from the published Country and Store VAT policy"></div>
                             <div class="row-line"><span class="label">Delivery / Shipping Charge</span><span class="value mono" id="shippingCharge">0.00</span></div>
