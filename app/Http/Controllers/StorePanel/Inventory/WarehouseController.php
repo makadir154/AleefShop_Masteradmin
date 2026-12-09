@@ -11,6 +11,7 @@ use App\Services\EffectiveCapabilityResolver;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
+use Illuminate\Support\Facades\Schema;
 
 class WarehouseController extends Controller
 {
