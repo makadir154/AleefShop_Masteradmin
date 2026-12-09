@@ -11,7 +11,7 @@
     $minimumDeliveryTime = old('minimum_delivery_time', 30);
     $maximumDeliveryTime = old('maximum_delivery_time', 60);
     $deliveryTimeType = old('delivery_time_type', 'min');
-    $createDefaultWarehouse = (bool) old('create_default_warehouse', 1);
+    $createDefaultWarehouse = true;
     $createDefaultCashAccount = (bool) old('create_default_cash_account', 1);
     $selectedModuleId = (int) old('module_id', $currentModule?->id ?? $modules->first()?->id ?? 0);
     $selectedCurrencyCode = strtoupper((string) old('currency_code', $defaultCurrency ?? 'BDT'));
@@ -648,27 +648,16 @@
                             </div>
                         </div>
                         <div class="card-body">
-                            <input type="hidden" name="create_default_warehouse" value="0">
-                            <label class="setup-option" for="create_default_warehouse">
-                                <input type="checkbox"
-                                       class="form-check-input"
-                                       name="create_default_warehouse"
-                                       id="create_default_warehouse"
-                                       value="1"
-                                       @checked($createDefaultWarehouse)>
-                                <span>
-                                    <span class="setup-option-title">
-                                        <i class="tio-home-outlined mr-1"></i>
-                                        {{ translate('Create Default Warehouse') }}
-                                    </span>
-                                    <span class="setup-option-help">
-                                        {{ translate('Creates an active Main Warehouse and marks it as the default warehouse for this store.') }}
-                                    </span>
+                            <input type="hidden" name="create_default_warehouse" value="1">
+                            <div class="setup-option">
+                                <span class="setup-option-title">
+                                    <i class="tio-home-outlined mr-1"></i>
+                                    {{ translate('Main Warehouse — Required') }}
                                 </span>
-                            </label>
-                            @error('create_default_warehouse')
-                                <div class="text-danger small mt-1">{{ $message }}</div>
-                            @enderror
+                                <span class="setup-option-help">
+                                    {{ translate('Every new Store receives one active Main Warehouse linked to its Main Branch. Additional warehouses are controlled separately by subscription capacity and the Multi-Warehouse capability.') }}
+                                </span>
+                            </div>
 
                             <input type="hidden" name="create_default_cash_account" value="0">
                             <label class="setup-option" for="create_default_cash_account">
@@ -694,7 +683,7 @@
 
                             <div class="alert alert-soft-info py-2 px-3 mt-3 mb-0">
                                 <small>
-                                    {{ translate('Both options are enabled by default. Uncheck an option when you prefer to configure it manually later.') }}
+                                    {{ translate('Main Branch, Main Warehouse and Main Cash Counter are provisioned for every Store. Additional locations depend on the active subscription and platform capability settings. The Cash Account remains optional and can be configured separately.') }}
                                 </small>
                             </div>
                         </div>
