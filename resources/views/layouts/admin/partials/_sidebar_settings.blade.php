@@ -66,6 +66,22 @@
                                 <span class="navbar-vertical-aside-mini-mode-hidden-elements text-truncate">Global Workspace</span>
                             </a>
                         </li>
+                        <li class="navbar-vertical-aside-has-menu {{ Request::is('admin/business-settings/country-workspaces*') ? 'active' : '' }}">
+                            <a class="js-navbar-vertical-aside-menu-link nav-link"
+                               href="{{ route('admin.business-settings.country-workspaces.index') }}"
+                               title="Country Workspace">
+                                <i class="tio-flag nav-icon"></i>
+                                <span class="navbar-vertical-aside-mini-mode-hidden-elements text-truncate">Country Workspace</span>
+                            </a>
+                        </li>
+                        <li class="navbar-vertical-aside-has-menu {{ Request::is('admin/business-settings/platform-capabilities*') ? 'active' : '' }}">
+                            <a class="js-navbar-vertical-aside-menu-link nav-link"
+                               href="{{ route('admin.business-settings.platform-capabilities.index') }}"
+                               title="Master Capability Controls">
+                                <i class="tio-settings nav-icon"></i>
+                                <span class="navbar-vertical-aside-mini-mode-hidden-elements text-truncate">Master Capability Controls</span>
+                            </a>
+                        </li>
                     @endif
 
                     @if (\App\CentralLogics\Helpers::module_permission_check('zone'))
