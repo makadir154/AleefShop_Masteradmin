@@ -31,6 +31,23 @@ class MasterCapabilityRegistry
         }
         unset($item);
 
+        // Module availability is a capability per existing Module record.
+        // Do not create a second module master or persist duplicate module rows.
+        if (Schema::hasTable('modules')) {
+            foreach (DB::table('modules')->orderBy('id')->get(['id', 'module_name', 'module_type']) as $module) {
+                $key = 'module.available.'.(int) $module->id;
+                $catalog[$key] = [
+                    'key' => $key,
+                    'label' => 'Module: '.$module->module_name,
+                    'description' => 'Availability policy for the existing '.$module->module_type.' module.',
+                    'group' => 'Business Modules',
+                    'registered' => true,
+                    'is_active' => true,
+                    'dynamic' => true,
+                ];
+            }
+        }
+
         return array_values($catalog);
     }
 
@@ -42,30 +59,12 @@ class MasterCapabilityRegistry
             }
         }
 
-        // Module rows remain authoritative in the existing modules table.
-        // This dynamic key attaches the existing module to a lower scope;
-        // it does not create a second module registry.
-        if (preg_match('/^module\.available\.([1-9][0-9]*)$/', $key, $matches)
-            && Schema::hasTable('modules')) {
-            $module = DB::table('modules')->where('id', (int) $matches[1])->first();
-            if ($module) {
-                return [
-                    'key' => $key,
-                    'label' => $module->module_name,
-                    'description' => 'Scoped availability for an existing business module.',
-                    'group' => 'Business Modules',
-                    'registered' => true,
-                    'is_active' => true,
-                ];
-            }
-        }
-
         return null;
     }
 
     /**
-     * Synchronize code-owned feature definitions. Existing active/inactive
-     * administrator state is never reset by an upgrade.
+     * Synchronize code-owned capabilities. Existing admin activation state
+     * is preserved; module.available.* keys remain linked to modules master.
      */
     public function synchronize(): int
     {
@@ -76,30 +75,15 @@ class MasterCapabilityRegistry
         $count = 0;
         foreach (PlatformCapabilityService::catalog() as $group => $items) {
             foreach ($items as $item) {
-                $existing = DB::table('platform_capabilities')
-                    ->where('capability_key', $item['key'])
-                    ->first();
-
-                if ($existing) {
-                    DB::table('platform_capabilities')
-                        ->where('id', $existing->id)
-                        ->update([
-                            'group_name' => $group,
-                            'label' => $item['label'],
-                            'description' => $item['description'] ?? null,
-                            'updated_at' => now(),
-                        ]);
-                } else {
-                    DB::table('platform_capabilities')->insert([
-                        'capability_key' => $item['key'],
-                        'group_name' => $group,
-                        'label' => $item['label'],
-                        'description' => $item['description'] ?? null,
-                        'is_active' => true,
-                        'created_at' => now(),
-                        'updated_at' => now(),
-                    ]);
-                }
+                DB::table('platform_capabilities')->insertOrIgnore([
+                    'capability_key' => $item['key'],
+                    'group_name' => $group,
+                    'label' => $item['label'],
+                    'description' => $item['description'] ?? null,
+                    'is_active' => true,
+                    'created_at' => now(),
+                    'updated_at' => now(),
+                ]);
                 $count++;
             }
         }
@@ -114,36 +98,15 @@ class MasterCapabilityRegistry
             return false;
         }
 
+        if (! empty($capability['dynamic']) && preg_match('/^module\\.available\\.([1-9][0-9]*)$/', $key, $matches)) {
+            return Schema::hasTable('modules')
+                && (string) DB::table('modules')->where('id', (int) $matches[1])->value('status') === '1';
+        }
+
         if (! Schema::hasTable('platform_capabilities') || empty($capability['registered'])) {
             return true;
         }
 
         return (bool) $capability['is_active'];
-    }
-
-    public function canonicalModules(): array
-    {
-        return [
-            'grocery' => 'Grocery / Supermarket ERP',
-            'food' => 'Food / Restaurant ERP',
-            'pharmacy' => 'Pharmacy ERP',
-            'fish_seafood' => 'Fish-Seafood & Marination ERP',
-            'meat' => 'Meat & Marination ERP',
-            'vegetables_fruits' => 'Vegetables & Fruits ERP',
-            'ecommerce' => 'Ecommerce Shopping ERP',
-            'parcel_courier' => 'Parcel & Courier ERP',
-            'delivery_rider' => 'Delivery Rider ERP',
-            'personal_shopper' => 'Personal Shopper ERP',
-            'passenger_rider' => 'Passenger Rider ERP',
-            'car_rental' => 'Car Rental ERP',
-            'services_provider' => 'Services Provider ERP',
-            'b2b' => 'B2B ERP',
-            'buy_sell' => 'Buy & Sell ERP',
-            'auction' => 'Auction ERP',
-            'appointment' => 'Appointment ERP',
-            'booking' => 'Booking ERP',
-            'digital_products' => 'Digital Products ERP',
-            'library_bookshop' => 'Library / Book Shop ERP',
-        ];
     }
 }
