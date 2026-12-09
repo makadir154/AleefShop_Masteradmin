@@ -11,6 +11,7 @@ use App\Models\Zone;
 use App\Scopes\ZoneScope;
 use App\Services\ScopePolicyResolver;
 use App\Services\SubscriptionEntitlementResolver;
+use App\Services\EffectiveCapabilityResolver;
 use App\StorePanel\Helpers\storeConfigHelper;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -214,13 +215,14 @@ class BranchController extends Controller
         }
 
         if ($entitlements->usageFor($storeId, 'branches') > 0) {
-            $policies = app(ScopePolicyResolver::class);
-            $scopes = $policies->scopesForEntity('store', $storeId);
+            $scopes = app(ScopePolicyResolver::class)->scopesForEntity('store', $storeId);
+            $decision = app(EffectiveCapabilityResolver::class)->resolve(
+                'store.multi_branch',
+                $scopes,
+                $storeId
+            );
 
-            if (! $policies->resolve('store.multi_branch', $scopes)['allowed']) {
-                return false;
-            }
-            if (! $entitlements->allows($storeId, 'store.multi_branch')) {
+            if (! $decision['allowed']) {
                 return false;
             }
         }
