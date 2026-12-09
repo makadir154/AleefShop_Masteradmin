@@ -129,6 +129,10 @@ class WarehouseController extends Controller
 
             $data['store_id'] = $locked->store_id;
             $data['vendor_id'] = $locked->vendor_id;
+            if ($locked->is_default && empty($data['is_active'])) {
+                abort(422, 'The Main Warehouse must remain active. Assign another warehouse as Main before changing this one.');
+            }
+
             if (! $locked->is_active && ! empty($data['is_active'])) {
                 $this->assertCanAddWarehouse((int) $locked->store_id);
             }
@@ -157,6 +161,7 @@ class WarehouseController extends Controller
     public function destroy(Request $request, Warehouse $warehouse)
     {
         $this->ensureOwnWarehouse($warehouse);
+        abort_if($warehouse->is_default, 422, 'The Main Warehouse cannot be deactivated. Assign another warehouse as Main first.');
 
         if ($warehouse->stocks()->where('qty', '!=', 0)->exists()) {
             if ($request->expectsJson()) {
