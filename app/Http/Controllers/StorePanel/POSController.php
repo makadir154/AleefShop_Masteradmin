@@ -2195,6 +2195,8 @@ class POSController extends Controller
                 'vat'                     => $vat,
                 'vat_type'                => $vatType,
                 'vat_percent'             => $vatPercent,
+                'country_tax_revision_id' => $vatRevisionId,
+                'country_tax_policy_version' => $vatPolicyVersion,
                 'shipping_charge'         => $shippingCharge,
                 'total'                   => $total,
                 'paid_amount'             => $finalPaid,
