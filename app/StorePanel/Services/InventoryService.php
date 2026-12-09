@@ -146,9 +146,19 @@ class InventoryService
             $newAvg = $oldAvg;
 
             if ($signedQty > 0 && $cost !== null) {
-                $oldValue = $oldQty * $oldAvg;
-                $newValue = $qty * $cost;
-                $newAvg = $newQty > 0 ? (($oldValue + $newValue) / $newQty) : $cost;
+                // A negative on-hand quantity represents previously sold units
+                // awaiting receipt. Those units must not create negative inventory
+                // value in the moving-average calculation. Any positive balance
+                // remaining after this receipt comes from the current receipt lot.
+                if ($oldQty <= 0.0000001) {
+                    $newAvg = $cost;
+                } elseif ($newQty > 0) {
+                    $oldValue = $oldQty * $oldAvg;
+                    $newValue = $qty * $cost;
+                    $newAvg = ($oldValue + $newValue) / $newQty;
+                } else {
+                    $newAvg = $cost;
+                }
             }
 
             $stock->update([
