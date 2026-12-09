@@ -20,7 +20,20 @@ class VatSettingController extends Controller
         abort_if($storeId <= 0, 403, 'No store selected.');
 
         $store = Store::query()->whereKey($storeId)->firstOrFail();
-        $config = StoreConfig::query()->firstOrCreate(['store_id' => $storeId]);
+        $config = StoreConfig::query()->where('store_id', $storeId)->first();
+        if (! $config) {
+            // Preserve the legacy Store.tax setting as the initial Store VAT
+            // preference without creating a new configuration record on GET.
+            $legacyRate = (float) ($store->tax ?? 0);
+            $config = new StoreConfig([
+                'store_id' => $storeId,
+                'vat_enabled' => $legacyRate > 0,
+                'vat_rate' => $legacyRate,
+                'vat_name' => 'VAT',
+                'vat_price_mode' => 'exclusive',
+                'vat_rounding' => 2,
+            ]);
+        }
         $vatProfile = $taxPolicies->effectiveForStore($storeId, $config, $store);
         $countryPolicy = $vatProfile['country_policy'];
 
