@@ -2185,6 +2185,8 @@ class POSController extends Controller
                 'add_on_total'            => $addOnTotal,
                 'discount'                => $discount,
                 'vat'                     => $vat,
+                'vat_type'                => $vatType,
+                'vat_percent'             => $vatPercent,
                 'shipping_charge'         => $shippingCharge,
                 'total'                   => $total,
                 'paid_amount'             => $finalPaid,
