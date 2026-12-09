@@ -11,6 +11,13 @@ use Illuminate\Validation\ValidationException;
 
 class PosNegativeStockPolicyController extends Controller
 {
+    public function index()
+    {
+        $this->authorizedStoreId();
+
+        return view('store_panel.pos_settings.negative_stock_policy');
+    }
+
     public function show()
     {
         $storeId = $this->authorizedStoreId();
