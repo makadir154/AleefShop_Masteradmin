@@ -46,6 +46,11 @@ class POSController extends Controller
         $zoneId = storeConfigHelper::zoneId();
         $storeSettings = storeConfigHelper::store();
         $storeConfig = StoreConfig::query()->where('store_id', $storeId)->first();
+        $vatProfile = app(CountryTaxPolicyResolver::class)->effectiveForStore(
+            (int) $storeId,
+            $storeConfig,
+            $storeSettings
+        );
         $deliveryOptions = $this->deliveryOptionsForStore($storeSettings, $storeConfig);
 
         // Register sessions are explicitly opened/submitted by the cashier.
@@ -106,6 +111,7 @@ class POSController extends Controller
             'initialOnlineOrderId' => (int) $request->query('online_order_id', 0),
             'storeSettings'    => $storeSettings,
             'storeConfig'      => $storeConfig,
+            'vatProfile'       => $vatProfile,
             'deliveryOptions'  => $deliveryOptions,
         ]);
     }
