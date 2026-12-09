@@ -3,21 +3,20 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
+use App\Models\City;
 use App\Models\Country;
 use App\Models\Currency;
 use App\Models\Module;
+use App\Models\State;
 use App\Models\Store;
 use App\Models\Zone;
 use App\Scopes\ZoneScope;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 
 class PlatformWorkspaceController extends Controller
 {
-    /**
-     * Render the first integrated Global Control Plane overview.
-     *
-     * Read the existing platform masters; never create duplicate masters here.
-     */
     public function index(Request $request)
     {
         abort_unless(
@@ -26,71 +25,268 @@ class PlatformWorkspaceController extends Controller
             'Global Control Plane access is restricted to Super Admin.'
         );
 
-        $selectedCountryCode = (string) session('selected_country', 'all');
-        $selectedCountry = null;
+        $filters = [
+            'country_id' => (int) $request->query('country_id', 0),
+            'state_id' => (int) $request->query('state_id', 0),
+            'city_id' => (int) $request->query('city_id', 0),
+            'zone_id' => (int) $request->query('zone_id', 0),
+            'module_id' => (int) $request->query('module_id', 0),
+            'store_id' => (int) $request->query('store_id', 0),
+            'branch_id' => (int) $request->query('branch_id', 0),
+            'warehouse_id' => (int) $request->query('warehouse_id', 0),
+        ];
 
-        if ($selectedCountryCode !== 'all') {
-            $selectedCountry = Country::query()->where('iso2', $selectedCountryCode)->first();
-            if (!$selectedCountry) {
-                $selectedCountryCode = 'all';
+        // Preserve the legacy top-bar country selection when no explicit
+        // overview filter was selected. "all" remains a true global view.
+        if (! $filters['country_id'] && ! $request->has('country_id')) {
+            $selectedCountryCode = (string) session('selected_country', 'all');
+            if ($selectedCountryCode !== 'all') {
+                $filters['country_id'] = (int) Country::query()
+                    ->where('iso2', strtoupper($selectedCountryCode))->value('id');
             }
         }
 
-        $totalCountries = Country::query()->count();
-        $activeCountries = Country::query()->where('is_active', true)->count();
-        $currencyReadyCountries = Country::query()
-            ->whereNotNull('currency_code')
-            ->whereNotNull('currency_symbol')
-            ->count();
-        $activeCurrencies = Currency::query()->where('is_active', true)->count();
+        $country = $filters['country_id']
+            ? Country::query()->find($filters['country_id'])
+            : null;
+        $state = $filters['state_id'] ? State::query()->find($filters['state_id']) : null;
+        $city = $filters['city_id'] ? City::query()->find($filters['city_id']) : null;
+        $zone = $filters['zone_id']
+            ? Zone::withoutGlobalScope(ZoneScope::class)->find($filters['zone_id'])
+            : null;
+        $module = $filters['module_id'] ? Module::query()->find($filters['module_id']) : null;
+        $store = $filters['store_id'] ? Store::query()->find($filters['store_id']) : null;
 
-        $modules = Module::query()->withCount('stores')->orderBy('module_name')->get();
-        $totalModules = $modules->count();
-        $activeModules = $modules->where('status', 1)->count();
+        // Reject inconsistent filter chains instead of silently mixing records
+        // from different countries or administrative areas.
+        abort_if($filters['country_id'] && ! $country, 404, 'Country not found.');
+        abort_if($filters['state_id'] && (! $state || ($filters['country_id'] && (int) $state->country_id !== $filters['country_id'])), 422, 'State does not belong to the selected country.');
+        abort_if($filters['city_id'] && (! $city || ($filters['state_id'] && (int) $city->state_id !== $filters['state_id']) || ($filters['country_id'] && (int) $city->country_id !== $filters['country_id'])), 422, 'City does not belong to the selected geography.');
+        abort_if($filters['zone_id'] && (! $zone
+            || ($filters['country_id'] && (int) $zone->country !== $filters['country_id'])
+            || ($filters['state_id'] && (int) $zone->state !== $filters['state_id'])
+            || ($filters['city_id'] && (int) $zone->city !== $filters['city_id'])), 422, 'Zone does not belong to the selected geography.');
+        abort_if($filters['module_id'] && ! $module, 404, 'Module not found.');
+        abort_if($filters['store_id'] && ! $store, 404, 'Store not found.');
 
-        $zoneQuery = Zone::withoutGlobalScope(ZoneScope::class)
-            ->with('countryRelation:id,name,iso2')
-            ->withCount('stores');
-
-        if ($selectedCountry) {
-            $zoneQuery->where('country', $selectedCountry->id);
+        $countryQuery = Country::query();
+        if ($country) {
+            $countryQuery->whereKey($country->id);
         }
 
-        $totalZones = (clone $zoneQuery)->count();
-        $activeZones = (clone $zoneQuery)->where('status', 1)->count();
-        $zones = (clone $zoneQuery)->orderBy('name')->limit(12)->get();
+        $stateQuery = State::query();
+        if ($filters['country_id']) {
+            $stateQuery->where('country_id', $filters['country_id']);
+        }
+
+        $cityQuery = City::query();
+        if ($filters['country_id']) {
+            $cityQuery->where('country_id', $filters['country_id']);
+        }
+        if ($filters['state_id']) {
+            $cityQuery->where('state_id', $filters['state_id']);
+        }
+
+        $zoneQuery = Zone::withoutGlobalScope(ZoneScope::class);
+        if ($filters['country_id']) {
+            $zoneQuery->where('country', $filters['country_id']);
+        }
+        if ($filters['state_id']) {
+            $zoneQuery->where('state', $filters['state_id']);
+        }
+        if ($filters['city_id']) {
+            $zoneQuery->where('city', $filters['city_id']);
+        }
 
         $storeQuery = Store::query();
-        if ($selectedCountry) {
-            $storeQuery->where('country_code', $selectedCountry->iso2);
+        if ($filters['country_id']) {
+            $iso2 = $country?->iso2;
+            if ($iso2) {
+                $storeQuery->where('country_code', strtoupper($iso2));
+            }
+        }
+        if ($filters['state_id'] || $filters['city_id']) {
+            $matchingZones = DB::table('zones')
+                ->when($filters['state_id'], fn ($q) => $q->where('state', $filters['state_id']))
+                ->when($filters['city_id'], fn ($q) => $q->where('city', $filters['city_id']))
+                ->pluck('id');
+            $storeQuery->whereIn('zone_id', $matchingZones);
+        }
+        if ($filters['zone_id']) {
+            $storeQuery->where('zone_id', $filters['zone_id']);
+        }
+        if ($filters['module_id']) {
+            $storeQuery->where('module_id', $filters['module_id']);
+        }
+        if ($filters['store_id']) {
+            $storeQuery->whereKey($filters['store_id']);
         }
 
-        $totalStores = (clone $storeQuery)->count();
-        $activeStores = (clone $storeQuery)->where('active', 1)->count();
+        $storeIds = (clone $storeQuery)->pluck('id')->map(fn ($id) => (int) $id)->all();
+        $geographyOrBusinessFilterActive = collect($filters)->contains(fn ($value) => $value > 0);
 
-        $countries = Country::query()->orderBy('name')->paginate(20, [
-            'id', 'name', 'iso2', 'iso3', 'phone_code',
-            'currency_code', 'currency_symbol', 'is_active', 'is_default',
+        $branchQuery = Schema::hasTable('branches') ? DB::table('branches') : null;
+        if ($branchQuery) {
+            if ($storeIds) {
+                $branchQuery->whereIn('store_id', $storeIds);
+            } elseif ($geographyOrBusinessFilterActive) {
+                $branchQuery->whereRaw('1 = 0');
+            }
+            if ($filters['branch_id']) {
+                $branchQuery->where('id', $filters['branch_id']);
+            }
+        }
+
+        $branchIds = $branchQuery ? (clone $branchQuery)->pluck('id')->all() : [];
+        $warehouseQuery = Schema::hasTable('warehouses') ? DB::table('warehouses') : null;
+        if ($warehouseQuery) {
+            if ($filters['warehouse_id']) {
+                $warehouseQuery->where('id', $filters['warehouse_id']);
+            } elseif ($filters['branch_id'] && Schema::hasColumn('warehouses', 'branch_id')) {
+                $warehouseQuery->where('branch_id', $filters['branch_id']);
+            } elseif ($branchIds && Schema::hasColumn('warehouses', 'branch_id')) {
+                $warehouseQuery->whereIn('branch_id', $branchIds);
+            } elseif ($storeIds) {
+                $warehouseQuery->whereIn('store_id', $storeIds);
+            } elseif ($geographyOrBusinessFilterActive) {
+                $warehouseQuery->whereRaw('1 = 0');
+            }
+        }
+
+        $warehouseIds = $warehouseQuery ? (clone $warehouseQuery)->pluck('id')->all() : [];
+        $counterQuery = Schema::hasTable('cash_counters') ? DB::table('cash_counters') : null;
+        if ($counterQuery) {
+            if ($filters['branch_id'] && Schema::hasColumn('cash_counters', 'branch_id')) {
+                $counterQuery->where('branch_id', $filters['branch_id']);
+            } elseif ($branchIds && Schema::hasColumn('cash_counters', 'branch_id')) {
+                $counterQuery->whereIn('branch_id', $branchIds);
+            } elseif ($storeIds) {
+                $counterQuery->whereIn('store_id', $storeIds);
+            } elseif ($geographyOrBusinessFilterActive) {
+                $counterQuery->whereRaw('1 = 0');
+            }
+        }
+
+        $modules = Module::query()->orderBy('module_name')->get();
+        $moduleCounts = $storeIds
+            ? DB::table('stores')->select('module_id', DB::raw('COUNT(*) as stores_count'))
+                ->whereIn('id', $storeIds)->groupBy('module_id')->pluck('stores_count', 'module_id')
+            : collect();
+
+        $stores = (clone $storeQuery)->orderBy('name')->limit(20)->get([
+            'id', 'name', 'store_category', 'country_code', 'currency_code',
+            'zone_id', 'module_id', 'active', 'vendor_id',
         ]);
+
+        $zones = (clone $zoneQuery)->orderBy('name')->limit(20)->get();
+        $branches = $branchQuery ? (clone $branchQuery)->orderBy('name')->limit(20)->get() : collect();
+        $warehouses = $warehouseQuery ? (clone $warehouseQuery)->orderBy('name')->limit(20)->get() : collect();
+
+        $metrics = [
+            'countries' => (clone $countryQuery)->count(),
+            'active_countries' => (clone $countryQuery)->where('is_active', true)->count(),
+            'states' => (clone $stateQuery)->count(),
+            'cities' => (clone $cityQuery)->count(),
+            'zones' => (clone $zoneQuery)->count(),
+            'active_zones' => (clone $zoneQuery)->where('status', 1)->count(),
+            'modules' => $modules->count(),
+            'active_modules' => $modules->where('status', 1)->count(),
+            'stores' => count($storeIds),
+            'active_stores' => (clone $storeQuery)->where('active', 1)->count(),
+            'branches' => $branchQuery ? (clone $branchQuery)->count() : 0,
+            'warehouses' => $warehouseQuery ? (clone $warehouseQuery)->count() : 0,
+            'cash_counters' => $counterQuery ? (clone $counterQuery)->count() : 0,
+            'active_currencies' => Currency::query()->where('is_active', true)->count(),
+        ];
+
+        $reportCounts = [
+            'orders' => $this->countScopedTable('orders', $storeIds, $geographyOrBusinessFilterActive, $filters, $warehouseIds),
+            'sales' => $this->countScopedTable('sales', $storeIds, $geographyOrBusinessFilterActive, $filters, $warehouseIds),
+            'stock_movements' => $this->countScopedTable('stock_movements', $storeIds, $geographyOrBusinessFilterActive, $filters, $warehouseIds),
+            'account_transactions' => $this->countScopedTable('store_account_transactions', $storeIds, $geographyOrBusinessFilterActive, $filters, $warehouseIds),
+            'journal_entries' => $this->countScopedTable('store_journal_entries', $storeIds, $geographyOrBusinessFilterActive, $filters, $warehouseIds),
+            'audit_events' => $this->countScopedTable('aleefshop_audit_events', $storeIds, $geographyOrBusinessFilterActive, $filters, $warehouseIds),
+        ];
+
+        $recentAudits = collect();
+        if (Schema::hasTable('aleefshop_audit_events')) {
+            $auditQuery = DB::table('aleefshop_audit_events');
+            if ($storeIds && Schema::hasColumn('aleefshop_audit_events', 'store_id')) {
+                $auditQuery->whereIn('store_id', $storeIds);
+            } elseif ($geographyOrBusinessFilterActive && Schema::hasColumn('aleefshop_audit_events', 'store_id')) {
+                $auditQuery->whereRaw('1 = 0');
+            }
+            $recentAudits = $auditQuery->orderByDesc('occurred_at')->limit(8)->get();
+        }
+
+        $storeCategories = $storeIds
+            ? DB::table('stores')->whereIn('id', $storeIds)->select('store_category', DB::raw('COUNT(*) as total'))
+                ->groupBy('store_category')->orderByDesc('total')->get()
+            : collect();
+
+        $filtersData = [
+            'countries' => Country::query()->orderBy('name')->get(['id', 'name', 'iso2']),
+            'states' => (clone $stateQuery)->orderBy('name')->get(['id', 'name', 'country_id']),
+            'cities' => (clone $cityQuery)->orderBy('name')->get(['id', 'name', 'state_id', 'country_id']),
+            'zones' => (clone $zoneQuery)->orderBy('name')->get(['id', 'name', 'country', 'state', 'city']),
+            'modules' => $modules,
+            'stores' => (clone $storeQuery)->orderBy('name')->limit(500)->get(['id', 'name', 'module_id', 'zone_id']),
+            'branches' => $branchQuery ? (clone $branchQuery)->orderBy('name')->limit(500)->get(['id', 'name', 'store_id']) : collect(),
+            'warehouses' => $warehouseQuery ? (clone $warehouseQuery)->orderBy('name')->limit(500)->get(['id', 'name', 'store_id', 'branch_id']) : collect(),
+        ];
 
         return view('admin-views.platform-workspaces.index', [
-            'selectedCountryCode' => $selectedCountryCode,
-            'selectedCountry' => $selectedCountry,
-            'countries' => $countries,
+            'filters' => $filters,
+            'selectedCountry' => $country,
+            'selectedState' => $state,
+            'selectedCity' => $city,
+            'selectedZone' => $zone,
+            'selectedModule' => $module,
+            'selectedStore' => $store,
+            'metrics' => $metrics,
+            'reportCounts' => $reportCounts,
             'modules' => $modules,
+            'moduleCounts' => $moduleCounts,
             'zones' => $zones,
-            'metrics' => [
-                'countries' => $totalCountries,
-                'active_countries' => $activeCountries,
-                'currency_ready_countries' => $currencyReadyCountries,
-                'active_currencies' => $activeCurrencies,
-                'modules' => $totalModules,
-                'active_modules' => $activeModules,
-                'zones' => $totalZones,
-                'active_zones' => $activeZones,
-                'stores' => $totalStores,
-                'active_stores' => $activeStores,
-            ],
+            'stores' => $stores,
+            'branches' => $branches,
+            'warehouses' => $warehouses,
+            'storeCategories' => $storeCategories,
+            'recentAudits' => $recentAudits,
+            'filtersData' => $filtersData,
         ]);
+    }
+
+    private function countScopedTable(string $table, array $storeIds, bool $filtered, array $filters, array $warehouseIds): int
+    {
+        if (! Schema::hasTable($table)) {
+            return 0;
+        }
+
+        $query = DB::table($table);
+        if (Schema::hasColumn($table, 'store_id')) {
+            if ($storeIds) {
+                $query->whereIn('store_id', $storeIds);
+            } elseif ($filtered) {
+                return 0;
+            }
+        } elseif (Schema::hasColumn($table, 'warehouse_id')) {
+            if ($warehouseIds) {
+                $query->whereIn('warehouse_id', $warehouseIds);
+            } elseif ($filtered) {
+                return 0;
+            }
+        } elseif ($filtered) {
+            return 0;
+        }
+
+        if ($filters['branch_id'] && Schema::hasColumn($table, 'branch_id')) {
+            $query->where('branch_id', $filters['branch_id']);
+        }
+        if ($filters['warehouse_id'] && Schema::hasColumn($table, 'warehouse_id')) {
+            $query->where('warehouse_id', $filters['warehouse_id']);
+        }
+
+        return (int) $query->count();
     }
 }
