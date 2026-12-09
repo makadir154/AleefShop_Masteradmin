@@ -55,7 +55,7 @@ class MasterCapabilityRegistry
                     'description' => 'Scoped availability for an existing business module.',
                     'group' => 'Business Modules',
                     'registered' => true,
-                    'is_active' => (string) $module->status === '1',
+                    'is_active' => true,
                 ];
             }
         }
