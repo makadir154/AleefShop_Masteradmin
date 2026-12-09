@@ -1135,9 +1135,9 @@
                                     class="form-control mono text-end" type="number" min="0" step="0.01"
                                     value="0" style="width:120px"></div>
                             <div class="row-line" id="addOnSummaryRow" style="display:none"><span class="label">Add-ons</span><span class="value mono" id="addOnTotal">0.00</span></div>
-                            <div class="row-line"><span class="label">VAT <small>({{ number_format((float) ($storeSettings?->tax ?? 0), 2) }}%)</small></span><input id="vat"
+                            <div class="row-line"><span class="label">VAT <small>({{ number_format((float) ($vatProfile['vat_rate'] ?? 0), 3) }}% · {{ ucfirst($vatProfile['vat_price_mode'] ?? 'exclusive') }})</small></span><input id="vat"
                                     class="form-control mono text-end" type="number" min="0" step="0.01"
-                                    value="0" style="width:120px"></div>
+                                    value="0" style="width:120px" readonly aria-readonly="true" title="VAT is calculated from the published Country and Store VAT policy"></div>
                             <div class="row-line"><span class="label">Delivery / Shipping Charge</span><span class="value mono" id="shippingCharge">0.00</span></div>
                             <div class="row-line"><span class="label">Earn Point</span><span class="value mono"
                                     id="pointEarned">0.000</span></div>
@@ -1395,9 +1395,13 @@
             exchange_rate: 100,
             minimum_point: 0
         }, @json($pointConfig ?? []));
-        const STORE_TAX_PERCENT = Number(@json((float) ($storeSettings?->tax ?? 0)) || 0);
+        const STORE_VAT_PROFILE = Object.assign({
+            vat_enabled: false,
+            vat_rate: 0,
+            vat_price_mode: 'exclusive',
+            vat_rounding: 2
+        }, @json($vatProfile ?? []));
         const STORE_MINIMUM_ORDER = Number(@json((float) ($storeSettings?->minimum_order ?? 0)) || 0);
-        let vatTouched = false;
 
         const CSRF = document.querySelector('meta[name="csrf-token"]').content;
         const $ = id => document.getElementById(id);
@@ -2055,17 +2059,31 @@
                 ? Math.max(0, (eligibleMerchandise - Math.min(discount, eligibleMerchandise)) / eligibleMerchandise)
                 : 0;
             const earned = Number(cart.reduce((sum, it) => sum + Number((Number(it.point || 0) * Number(it.qty || 0) * earnedFactor).toFixed(3)), 0).toFixed(3));
-            if (!vatTouched && STORE_TAX_PERCENT > 0) {
-                $('vat').value = money(Math.max(0, sub + addOnTotal - discount) * STORE_TAX_PERCENT / 100);
-            }
-            const vat = Math.max(0, Number($('vat').value || 0));
+            const taxableBase = Math.max(0, sub + addOnTotal - discount);
+            const vatRate = STORE_VAT_PROFILE.vat_enabled
+                ? Math.max(0, Number(STORE_VAT_PROFILE.vat_rate || 0))
+                : 0;
+            const rawVat = STORE_VAT_PROFILE.vat_price_mode === 'inclusive'
+                ? (taxableBase * vatRate / (100 + vatRate))
+                : (taxableBase * vatRate / 100);
+            const precision = Math.min(4, Math.max(0, Number(STORE_VAT_PROFILE.vat_rounding ?? 2)));
+            const multiplier = Math.pow(10, precision);
+            const vat = vatRate > 0
+                ? Math.round((rawVat + Number.EPSILON) * multiplier) / multiplier
+                : 0;
+            const vatAddition = STORE_VAT_PROFILE.vat_price_mode === 'exclusive' ? vat : 0;
+
+            // Display the server-policy preview. This input is read-only and
+            // POSController independently recalculates the final VAT amount.
+            $('vat').value = money(vat);
             return {
                 sub,
                 addOnTotal,
                 count,
                 earned,
                 discount,
-                vat
+                vat,
+                vatAddition
             };
         }
 
@@ -2075,7 +2093,7 @@
 
         function applyMaximumPointRedemption(showMessage = false) {
             const base = rawTotals();
-            const gross = Math.max(0, base.sub + base.addOnTotal - base.discount + base.vat + activeOnlineOrderShippingCharge);
+            const gross = Math.max(0, base.sub + base.addOnTotal - base.discount + base.vatAddition + activeOnlineOrderShippingCharge);
             const maxPoint = Math.min(availablePoint(), maxPointsForAmount(gross));
 
             if (!(POINT_CONFIG.redeem_enabled ?? POINT_CONFIG.enabled)) {
@@ -2100,7 +2118,7 @@
 
         function sanitizePointByAmount(source = 'point') {
             const base = rawTotals();
-            const gross = Math.max(0, base.sub + base.addOnTotal - base.discount + base.vat + activeOnlineOrderShippingCharge);
+            const gross = Math.max(0, base.sub + base.addOnTotal - base.discount + base.vatAddition + activeOnlineOrderShippingCharge);
             let points = Number($('redeemPoint').value || 0);
             let amount = Number($('redeemAmount').value || 0);
             const maxPoint = Math.min(availablePoint(), maxPointsForAmount(gross));
@@ -2133,7 +2151,7 @@
         function recalc() {
             const t = rawTotals();
             const point = sanitizePointByAmount();
-            const grand = Math.max(0, t.sub + t.addOnTotal - t.discount + t.vat + activeOnlineOrderShippingCharge - point.amount);
+            const grand = Math.max(0, t.sub + t.addOnTotal - t.discount + t.vatAddition + activeOnlineOrderShippingCharge - point.amount);
             const prepaidPaid = Math.max(0, Number(activeOnlineOrderPrepaidAmount || 0));
             const maxTendered = Math.max(0, grand - prepaidPaid);
             // Keep the full tendered amount for change calculation. The server
@@ -2200,7 +2218,7 @@
             const hasCustomer = !!selectedCustomer;
             const minimumPoint = Math.max(0, Number(POINT_CONFIG.minimum_point || 0));
             const base = rawTotals();
-            const gross = Math.max(0, base.sub - base.discount + base.vat + activeOnlineOrderShippingCharge);
+            const gross = Math.max(0, base.sub - base.discount + base.vatAddition + activeOnlineOrderShippingCharge);
             const maxPossible = Math.min(availablePoint(), maxPointsForAmount(gross));
             const hasPoints = hasCustomer
                 && maxPossible + 0.0001 >= Math.max(minimumPoint, 0.001)
@@ -2551,7 +2569,6 @@
             cart = [];
             clearCustomer();
             $('discount').value = 0;
-            vatTouched = false;
             $('vat').value = 0;
             $('saleNote').value = '';
             activeOnlineOrderId = null;
@@ -2642,8 +2659,7 @@
                 $(id).addEventListener('input', recalc);
                 $(id).addEventListener('change', recalc);
             });
-            $('vat').addEventListener('input', () => { vatTouched = true; recalc(); });
-            $('vat').addEventListener('change', () => { vatTouched = true; recalc(); });
+            // VAT is preview-only; final amounts are calculated server-side.
 
             $('productSearch').addEventListener('keydown', e => {
                 if (!productResults.length) return;
