@@ -102,6 +102,30 @@ class EffectiveCapabilityResolverTest extends TestCase
         $this->assertSame(2.0, $result['limit']);
     }
 
+
+    public function test_existing_module_master_status_is_resolved_by_dynamic_module_capability_key(): void
+    {
+        $storeId = $this->createStoreFixture();
+        $moduleId = (int) DB::table('stores')->where('id', $storeId)->value('module_id');
+        $key = 'module.available.'.$moduleId;
+
+        $this->assertTrue(app(\App\Services\MasterCapabilityRegistry::class)->isAvailable($key));
+
+        $allowed = app(\App\Services\ScopePolicyResolver::class)->resolve($key, [
+            ['type' => 'global', 'id' => 0],
+            ['type' => 'module', 'id' => $moduleId],
+        ]);
+        $this->assertTrue($allowed['allowed']);
+
+        DB::table('modules')->where('id', $moduleId)->update(['status' => 0]);
+        $denied = app(\App\Services\ScopePolicyResolver::class)->resolve($key, [
+            ['type' => 'global', 'id' => 0],
+            ['type' => 'module', 'id' => $moduleId],
+        ]);
+        $this->assertFalse($denied['allowed']);
+        $this->assertSame('module_disabled_in_existing_module_master', $denied['reason']);
+    }
+
     private function createStoreFixture(): int
     {
         $suffix = \Illuminate\Support\Str::lower(\Illuminate\Support\Str::random(8));
