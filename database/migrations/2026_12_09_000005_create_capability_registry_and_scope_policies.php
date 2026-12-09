@@ -58,7 +58,8 @@ return new class extends Migration
 
     public function down(): void
     {
-        Schema::dropIfExists('platform_scope_policies');
-        Schema::dropIfExists('platform_capabilities');
+        // Keep policy and registry records on rollback. This migration is
+        // additive and may contain administrator-authored configuration.
+        // Removing these tables would erase audit-relevant control settings.
     }
 };
