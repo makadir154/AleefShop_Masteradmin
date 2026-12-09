@@ -83,6 +83,7 @@ use App\Http\Controllers\StorePanel\VehicleController;
 use App\Http\Controllers\StorePanel\VatSettingController;
 use App\Http\Controllers\StorePanel\EcommerceDeliveryAssignmentController;
 use App\Http\Controllers\StorePanel\PosRegisterController;
+use App\Http\Controllers\StorePanel\PosNegativeStockPolicyController;
 use App\Http\Controllers\StorePanel\PosReconciliationController;
 use App\Http\Controllers\StorePanel\CourierCargoController;
 use App\Http\Controllers\StorePanel\CourierDeliveryController;
