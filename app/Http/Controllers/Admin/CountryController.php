@@ -80,13 +80,10 @@ class CountryController extends Controller
             $country = Country::where('is_default', true)->where('is_active', true)->first();
         }
 
-        // Get currency information
+        abort_unless($country, 404, 'No active default Country is configured.');
+
+        // Get currency information after validating the active Country fallback.
         $currency = Currency::where('currency_code', $country->currency_code)->first();
-
-        // Get stores/shops for this country (you can modify this query based on your store structure)
-        abort_unless($country, 404, 'No active default Country is configured.');
-
-        abort_unless($country, 404, 'No active default Country is configured.');
 
         $countryZoneIds = \Illuminate\Support\Facades\DB::table('zones')
             ->where('country', $country->id)
