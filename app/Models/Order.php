@@ -43,6 +43,8 @@ class Order extends Model
         'dm_tips' => 'float',
         'distance' => 'float',
         'tax_percentage' => 'float',
+        'country_tax_revision_id' => 'integer',
+        'country_tax_policy_version' => 'integer',
         'prescription_order' => 'boolean',
         'cutlery' => 'boolean',
         'is_guest' => 'boolean',
