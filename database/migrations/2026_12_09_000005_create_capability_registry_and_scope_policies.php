@@ -2,6 +2,7 @@
 
 use Illuminate\Database\Migrations\Migration;
 use Illuminate\Database\Schema\Blueprint;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 
 return new class extends Migration
@@ -36,6 +37,22 @@ return new class extends Migration
                 $table->index(['scope_type', 'scope_id', 'capability_key', 'version'], 'platform_scope_policy_lookup_idx');
                 $table->index(['capability_key', 'is_enabled', 'effective_at'], 'platform_scope_policy_effective_idx');
             });
+        }
+
+        // Seed the registry from the code-owned catalogue without overwriting
+        // any existing admin-controlled active/inactive state.
+        foreach (\App\Services\PlatformCapabilityService::catalog() as $group => $items) {
+            foreach ($items as $item) {
+                DB::table('platform_capabilities')->insertOrIgnore([
+                    'capability_key' => $item['key'],
+                    'group_name' => $group,
+                    'label' => $item['label'],
+                    'description' => $item['description'] ?? null,
+                    'is_active' => true,
+                    'created_at' => now(),
+                    'updated_at' => now(),
+                ]);
+            }
         }
     }
 
