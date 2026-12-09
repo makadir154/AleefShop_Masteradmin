@@ -106,6 +106,104 @@ class AleefShopPosWorkflowTest extends TestCase
             ->where('subject_id', $sessionId)
             ->where('event_key', 'pos.cashier.blind_close_submitted')
             ->count());
+
+        $reconciliationId = (int) $reconciliation->id;
+        $reconciliationController = app(\\App\\Http\\Controllers\\StorePanel\\PosReconciliationController::class);
+
+        // The submitting cashier must not review their own reconciliation.
+        try {
+            $reconciliationController->review(
+                \\Illuminate\\Http\\Request::create('/store-erp/pos-reconciliations/' . $reconciliationId . '/review', 'POST', [
+                    'decision' => 'approve',
+                    'approved_cash' => 52,
+                    'review_note' => 'Attempt by original cashier',
+                ]),
+                $reconciliationId
+            );
+            $this->fail('The submitting cashier unexpectedly reviewed their own reconciliation.');
+        } catch (\\Symfony\\Component\\HttpKernel\\Exception\\HttpException $exception) {
+            $this->assertSame(403, $exception->getStatusCode());
+        }
+
+        // A different, authenticated Finance actor reviews the variance.
+        $financeRoleId = DB::table('admin_roles')->insertGetId([
+            'name' => 'CI Finance Review',
+            'modules' => json_encode(['pos_reconciliation.review', 'accounting.manage']),
+            'status' => 1,
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+        $financeAdminId = DB::table('admins')->insertGetId([
+            'f_name' => 'CI Finance',
+            'l_name' => 'Reviewer',
+            'phone' => '971' . random_int(1000000000, 9999999999),
+            'email' => 'finance-' . Str::lower(Str::random(8)) . '@example.test',
+            'password' => bcrypt('test-only-password'),
+            'role_id' => $financeRoleId,
+            'is_logged_in' => 1,
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+        $financeAdmin = \\App\\Models\\Admin::query()->findOrFail($financeAdminId);
+        Auth::guard('admin')->login($financeAdmin);
+        storeConfigHelper::setStore($store);
+
+        $reviewResponse = $reconciliationController->review(
+            \\Illuminate\\Http\\Request::create('/store-erp/pos-reconciliations/' . $reconciliationId . '/review', 'POST', [
+                'decision' => 'approve',
+                'approved_cash' => 52,
+                'review_note' => 'Finance verified a two-unit cash overage.',
+            ]),
+            $reconciliationId
+        );
+
+        $this->assertSame(302, $reviewResponse->getStatusCode());
+        $approved = DB::table('pos_session_reconciliations')->where('id', $reconciliationId)->first();
+        $approvedSession = DB::table('pos_register_sessions')->where('id', $sessionId)->first();
+        $this->assertSame('approved', $approved->status);
+        $this->assertEquals(2.00, (float) $approved->approved_variance);
+        $this->assertSame('approved', $approvedSession->finance_review_status);
+        $this->assertSame((int) $financeAdminId, (int) $approved->reviewed_by);
+
+        $postResponse = $reconciliationController->post(
+            $reconciliationId,
+            app(\\App\\StorePanel\\Services\\Accounting\\ChartOfAccountsService::class),
+            app(\\App\\StorePanel\\Services\\Accounting\\AccountingJournalService::class)
+        );
+        $this->assertSame(302, $postResponse->getStatusCode());
+
+        $posted = DB::table('pos_session_reconciliations')->where('id', $reconciliationId)->first();
+        $postedSession = DB::table('pos_register_sessions')->where('id', $sessionId)->first();
+        $this->assertSame('posted', $posted->status);
+        $this->assertNotNull($posted->posted_at);
+        $this->assertSame('posted', $postedSession->finance_review_status);
+
+        $journal = DB::table('store_journals')
+            ->where('store_id', $store->id)
+            ->where('source_type', 'pos_session_reconciliation')
+            ->where('source_id', $reconciliationId)
+            ->where('source_event', 'variance_adjustment')
+            ->first();
+        $this->assertNotNull($journal);
+        $this->assertEquals(2.00, (float) $journal->total_debit);
+        $this->assertEquals(2.00, (float) $journal->total_credit);
+        $this->assertSame(1, DB::table('store_journals')
+            ->where('store_id', $store->id)
+            ->where('source_type', 'pos_session_reconciliation')
+            ->where('source_id', $reconciliationId)
+            ->where('source_event', 'variance_adjustment')
+            ->count());
+
+        try {
+            $reconciliationController->post(
+                $reconciliationId,
+                app(\\App\\StorePanel\\Services\\Accounting\\ChartOfAccountsService::class),
+                app(\\App\\StorePanel\\Services\\Accounting\\AccountingJournalService::class)
+            );
+            $this->fail('The same Finance reconciliation was posted more than once.');
+        } catch (\\Symfony\\Component\\HttpKernel\\Exception\\HttpException $exception) {
+            $this->assertSame(409, $exception->getStatusCode());
+        }
     }
 
     public function test_sale_movement_deducts_only_the_selected_warehouse_and_is_idempotent(): void
