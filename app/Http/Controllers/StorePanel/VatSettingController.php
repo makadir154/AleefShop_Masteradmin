@@ -85,6 +85,17 @@ class VatSettingController extends Controller
                 ]);
             }
 
+            if (
+                $countryPolicy['vat_mandatory']
+                && $countryPolicy['store_override_allowed']
+                && $rate < (float) $countryPolicy['vat_rate']
+            ) {
+                throw ValidationException::withMessages([
+                    'vat_rate' => 'Mandatory Country VAT cannot be reduced below the published Country standard rate ('
+                        .number_format((float) $countryPolicy['vat_rate'], 3).'%).',
+                ]);
+            }
+
             if (! $countryPolicy['store_override_allowed']) {
                 $rate = (float) $countryPolicy['vat_rate'];
                 $name = (string) $countryPolicy['vat_name'];
