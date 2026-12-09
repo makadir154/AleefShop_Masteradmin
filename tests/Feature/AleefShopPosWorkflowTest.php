@@ -142,7 +142,7 @@ class AleefShopPosWorkflowTest extends TestCase
         $this->assertEquals(18.0, (float) DB::table('items')->where('id', $productId)->value('stock'));
 
         $this->expectException(\InvalidArgumentException::class);
-        InventoryService::move($movement + ['qty' => 50, 'source_id' => 90003, 'reference_id' => 90004]);
+        InventoryService::move(array_merge($movement, ['qty' => 50, 'source_id' => 90003, 'reference_id' => 90004]));
     }
 
     /**
