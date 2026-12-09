@@ -46,6 +46,14 @@ Route::group(['namespace' => 'Admin', 'as' => 'admin.'], function () {
             ->middleware('module:settings')
             ->name('business-settings.platform-workspaces.index');
 
+        // Store business, subscription capacity and physical location workspace.
+        Route::get('business-settings/store-workspaces/{store}', 'StoreWorkspaceController@index')
+            ->whereNumber('store')->middleware('module:settings')
+            ->name('business-settings.store-workspaces.index');
+        Route::put('business-settings/store-workspaces/{store}', 'StoreWorkspaceController@update')
+            ->whereNumber('store')->middleware('module:settings')
+            ->name('business-settings.store-workspaces.update');
+
         // Zone operational workspace reuses the existing zones and module_zone masters.
         Route::get('business-settings/zone-workspaces/{zone}', 'ZoneWorkspaceController@index')
             ->whereNumber('zone')->middleware('module:settings')
