@@ -10,6 +10,7 @@ class Warehouse extends StoreScopedModel
     protected $fillable = [
         'store_id',
         'vendor_id',
+        'branch_id',
         'name',
         'code',
         'type',
@@ -29,9 +30,15 @@ class Warehouse extends StoreScopedModel
     protected $casts = [
         'store_id' => 'integer',
         'vendor_id' => 'integer',
+        'branch_id' => 'integer',
         'is_default' => 'boolean',
         'is_active' => 'boolean',
     ];
+
+    public function branch(): BelongsTo
+    {
+        return $this->belongsTo(Branch::class, 'branch_id');
+    }
 
     public function store(): BelongsTo
     {
