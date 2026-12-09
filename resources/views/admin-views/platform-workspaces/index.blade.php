@@ -214,7 +214,9 @@
                         <td>
                             <a class="config-link" href="{{ route('admin.business-settings.platform-workspaces.index', ['country_id' => $item->id]) }}">Open Overview</a>
                             <span class="text-muted"> · </span>
-                            <a class="config-link" href="{{ route('admin.business-settings.platform-capabilities.index', ['scope_type' => 'country', 'scope_id' => $item->id]) }}">Business Settings</a>
+                            <a class="config-link" href="{{ route('admin.business-settings.country-workspaces.index', ['country_id' => $item->id]) }}">Country Workspace</a>
+                            <span class="text-muted"> · </span>
+                            <a class="config-link" href="{{ route('admin.business-settings.platform-capabilities.index', ['scope_type' => 'country', 'scope_id' => $item->id]) }}">Feature Controls</a>
                         </td>
                     </tr>
                 @empty
