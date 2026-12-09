@@ -35,3 +35,21 @@ A disabled geography master denies descendant Store capability checks even if no
 
 ## Validation status
 PHP syntax and route registration are included in the MariaDB GitHub Actions workflow. No workflow run has yet been returned for the latest commit; deployment remains blocked pending CI and staging migration verification.
+
+
+## Country VAT / tax policy extension
+- Uses the same existing `country_governance_revisions` table with `section=tax_profile`; no separate VAT policy table is added.
+- Policy fields: VAT availability, mandatory flag, label, registration-number requirement, standard rate, inclusive/exclusive mode, rounding precision, Store override permission and maximum Store rate.
+- Draft → Submit → Approve by a different Super Admin → Publish.
+- Only the latest effective Published `tax_profile` revision is read by the server.
+- Country policy can disable VAT or require it. A mandatory tax cannot be disabled at Store level; when rate override is allowed, the Store cannot reduce it below the Country standard rate and cannot exceed the Country ceiling.
+- VAT registration number requirement is enforced on Store VAT save, POS tax calculation and online/prescription checkout.
+- Publishing a Country VAT policy does not rewrite historical orders or sale rows. New transaction tax is recalculated from the active policy.
+
+## Transaction calculation integration
+- `CountryTaxPolicyResolver` resolves a Store's Country through existing `stores.country_code`, falling back to existing `zones.country` for legacy Stores.
+- POS create/edit paths calculate VAT on the post-discount base in Laravel. The VAT amount sent by the browser is not authoritative.
+- VAT-exclusive mode adds the calculated VAT to the payable amount. VAT-inclusive mode extracts the tax component without adding it a second time.
+- Existing online Storefront orders retain their already-calculated `total_tax_amount` and `order_amount` when converted to POS; the conversion does not tax them twice.
+- API and prescription checkout use the published Country profile when present. Without a published Country profile, existing legacy Store tax and global `tax_included` behaviour is preserved.
+- Country FX conversion, product-category tax schedules/exemptions and automated tax journal posting remain separate finance-phase work.
