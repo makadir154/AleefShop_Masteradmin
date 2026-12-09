@@ -521,6 +521,15 @@ Route::middleware(['store-panel.auth', 'store-panel.context', 'store-panel.modul
             Route::post('/{reconciliationId}/post', [PosReconciliationController::class, 'post'])->whereNumber('reconciliationId')->name('post');
         });
 
+    Route::prefix('pos-settings')->name('pos-settings.')->group(function () {
+        Route::get('/negative-stock-policy', [PosNegativeStockPolicyController::class, 'show'])
+            ->middleware(CheckPermission::class . ':pos.settings.view')
+            ->name('negative-stock-policy.show');
+        Route::put('/negative-stock-policy', [PosNegativeStockPolicyController::class, 'update'])
+            ->middleware(CheckPermission::class . ':pos.settings.manage')
+            ->name('negative-stock-policy.update');
+    });
+
     Route::prefix('pos')->middleware(CheckPermission::class . ':sales.view')->group(function () {
         Route::get('/', [POSController::class, 'index'])->name('pos.index');
 
