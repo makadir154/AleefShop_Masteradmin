@@ -18,8 +18,21 @@ class EnsureModuleFeature
         // The existing modules.status field is the Global Super Admin's
         // authoritative business-module switch for all StorePanel routes.
         $module = storeConfigHelper::module();
-        if (! $module || (int) $module->status !== 1) {
-            abort(403, 'This business module is disabled by the AleefShop Global Admin.');
+        $storeContext = storeConfigHelper::store();
+        if (! $module || ! $storeContext || (int) $module->status !== 1) {
+            abort(403, 'This business module is disabled by the AleefShop Global Admin or no Store is selected.');
+        }
+
+        // Every StorePanel route passes the same module-level scope + plan
+        // gate, not just the small set of routes with dedicated capabilities.
+        $storeScopes = app(ScopePolicyResolver::class)->scopesForEntity('store', (int) $storeContext->id);
+        $moduleDecision = app(EffectiveCapabilityResolver::class)->resolve(
+            'module.available.'.(int) $module->id,
+            $storeScopes,
+            (int) $storeContext->id
+        );
+        if (! $moduleDecision['allowed']) {
+            abort(403, 'This module is unavailable under the Global/Country/Zone policy or the Store subscription.');
         }
 
         if ($this->isPosRoute($name) && ! storeConfigHelper::posEnabled()) {
@@ -48,10 +61,8 @@ class EnsureModuleFeature
 
         $platformCapability = $this->platformCapabilityForRoute($name);
         if ($platformCapability) {
-            $store = storeConfigHelper::store();
-            abort_unless($store, 403, 'No active Store context is selected.');
-
-            $scopeChain = app(ScopePolicyResolver::class)->scopesForEntity('store', (int) $store->id);
+            $store = $storeContext;
+            $scopeChain = $storeScopes;
             $decision = app(EffectiveCapabilityResolver::class)->resolve(
                 $platformCapability,
                 $scopeChain,
