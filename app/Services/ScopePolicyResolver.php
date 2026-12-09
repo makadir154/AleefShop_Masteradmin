@@ -8,23 +8,13 @@ use Illuminate\Support\Facades\Schema;
 class ScopePolicyResolver
 {
     /**
-     * Resolve a capability across an explicitly ordered list of applicable
-     * scopes. The caller supplies the actual geography/business associations;
-     * Module is not treated as a geographic parent.
-     *
-     * Example scopes:
-     * [['type' => 'global', 'id' => 0], ['type' => 'country', 'id' => 4],
-     *  ['type' => 'zone', 'id' => 12], ['type' => 'module', 'id' => 2],
-     *  ['type' => 'store', 'id' => 88], ['type' => 'branch', 'id' => 9]]
+     * Scopes are supplied in authority order. Geography and business topology
+     * are associations; Module is not a geographic parent.
      */
     public function resolve(string $capabilityKey, array $scopes): array
     {
         if (! app(MasterCapabilityRegistry::class)->isAvailable($capabilityKey)) {
             return ['allowed' => false, 'reason' => 'capability_not_registered_or_retired', 'matched_scope' => null];
-        }
-
-        if (! Schema::hasTable('platform_scope_policies')) {
-            return ['allowed' => false, 'reason' => 'scope_policy_table_missing', 'matched_scope' => null];
         }
 
         $matched = [];
@@ -33,35 +23,61 @@ class ScopePolicyResolver
                 continue;
             }
 
-            $row = DB::table('platform_scope_policies')
-                ->where('scope_type', (string) $scope['type'])
-                ->where('scope_id', (int) $scope['id'])
-                ->where('capability_key', $capabilityKey)
-                ->where(function ($query) {
-                    $query->whereNull('effective_at')->orWhere('effective_at', '<=', now());
-                })
-                ->orderByDesc('version')
-                ->first();
+            $type = (string) $scope['type'];
+            $id = (int) $scope['id'];
+            $policy = null;
 
-            if (! $row) {
-                continue;
+            // New versioned scope policy history.
+            if (Schema::hasTable('platform_scope_policies')) {
+                $policy = DB::table('platform_scope_policies')
+                    ->where('scope_type', $type)
+                    ->where('scope_id', $id)
+                    ->where('capability_key', $capabilityKey)
+                    ->where(function ($query) {
+                        $query->whereNull('effective_at')->orWhere('effective_at', '<=', now());
+                    })
+                    ->orderByDesc('version')
+                    ->first();
             }
 
-            $matched[] = [
-                'scope_type' => $row->scope_type,
-                'scope_id' => (int) $row->scope_id,
-                'is_enabled' => (bool) $row->is_enabled,
-                'version' => (int) $row->version,
-            ];
+            // Bridge the existing Global/Country/Zone controls into the same
+            // resolver so the current Super Admin switch remains authoritative.
+            $legacy = null;
+            if (Schema::hasTable('platform_feature_controls') && in_array($type, ['global', 'country', 'zone'], true)) {
+                $legacy = DB::table('platform_feature_controls')
+                    ->where('scope_type', $type)
+                    ->where('scope_id', $id)
+                    ->where('capability_key', $capabilityKey)
+                    ->first();
+            }
 
-            // A child scope can narrow access, never override a parent denial.
-            if (! (bool) $row->is_enabled) {
-                return [
-                    'allowed' => false,
-                    'reason' => 'denied_by_scope_policy',
-                    'matched_scope' => end($matched),
-                    'evaluated' => $matched,
+            foreach ([
+                $policy ? ['source' => 'scope_policy', 'enabled' => (bool) $policy->is_enabled, 'version' => (int) $policy->version] : null,
+                $legacy ? ['source' => 'platform_feature_controls', 'enabled' => (bool) $legacy->is_enabled, 'version' => (int) ($legacy->version ?? 1)] : null,
+            ] as $decision) {
+                if (! $decision) {
+                    continue;
+                }
+
+                $entry = [
+                    'scope_type' => $type,
+                    'scope_id' => $id,
+                    'source' => $decision['source'],
+                    'is_enabled' => $decision['enabled'],
+                    'version' => $decision['version'],
                 ];
+                $matched[] = $entry;
+
+                // Explicit deny at any applicable level is final. A child
+                // enable cannot re-open a capability denied by its parent.
+                if (! $decision['enabled']) {
+                    return [
+                        'allowed' => false,
+                        'reason' => 'denied_by_scope_policy',
+                        'matched_scope' => $entry,
+                        'evaluated' => $matched,
+                    ];
+                }
             }
         }
 
@@ -90,11 +106,13 @@ class ScopePolicyResolver
         }
 
         DB::transaction(function () use ($scopeType, $scopeId, $capabilityKey, $enabled, $actorId, $reason, $effectiveAt) {
-            $query = DB::table('platform_scope_policies')
+            $current = DB::table('platform_scope_policies')
                 ->where('scope_type', $scopeType)
                 ->where('scope_id', $scopeId)
-                ->where('capability_key', $capabilityKey);
-            $current = (clone $query)->lockForUpdate()->orderByDesc('version')->first();
+                ->where('capability_key', $capabilityKey)
+                ->lockForUpdate()
+                ->orderByDesc('version')
+                ->first();
 
             DB::table('platform_scope_policies')->insert([
                 'scope_type' => $scopeType,
