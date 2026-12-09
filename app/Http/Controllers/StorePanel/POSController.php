@@ -1589,7 +1589,7 @@ class POSController extends Controller
                 $vatPercent = max(0, (float) ($onlineOrder->tax_percentage ?? 0));
                 $vatRevisionId = $onlineOrder->country_tax_revision_id ?? null;
                 $vatPolicyVersion = $onlineOrder->country_tax_policy_version ?? null;
-                $shippingCharge = round((float) ($onlineOrder->delivery_charge ?? 0), 2);
+                $shippingCharge = round((float) ($onlineOrder->shipping_charge ?? $onlineOrder->delivery_charge ?? 0), 2);
                 $total = round((float) $onlineOrder->order_amount, 2);
             } else {
                 // Client-submitted VAT is deliberately ignored. Country/Store
