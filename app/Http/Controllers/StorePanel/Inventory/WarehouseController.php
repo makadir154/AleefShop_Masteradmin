@@ -52,7 +52,7 @@ class WarehouseController extends Controller
 
         $warehouse = new Warehouse([
             'branch_id' => $branchId,
-            'type' => 'main',
+            'type' => app(SubscriptionEntitlementResolver::class)->usageFor((int) $store->id, 'warehouses') > 0 ? 'branch' : 'main',
             'country_code' => $store->country_code,
             'currency_code' => $store->currency_code,
             'is_active' => true,
@@ -118,6 +118,9 @@ class WarehouseController extends Controller
 
         $data['store_id'] = $warehouse->store_id;
         $data['vendor_id'] = $warehouse->vendor_id;
+        if (! $warehouse->is_active && ! empty($data['is_active'])) {
+            $this->assertCanAddWarehouse((int) $warehouse->store_id);
+        }
         if (! empty($data['branch_id'])) {
             abort_unless(DB::table('branches')->where('id', $data['branch_id'])->where('store_id', $warehouse->store_id)->where('is_active', true)->exists(), 422, 'Selected branch is not active in this store.');
         }
@@ -164,7 +167,13 @@ class WarehouseController extends Controller
             'name' => ['required', 'string', 'max:160'],
             'code' => ['nullable', 'string', 'max:80', Rule::unique('warehouses', 'code')->ignore($ignoreId)],
             'type' => ['required', Rule::in(['main', 'branch', 'vendor', '3pl'])],
-            'branch_id' => ['nullable', 'integer'],
+            'branch_id' => [
+                'nullable',
+                'integer',
+                Rule::exists('branches', 'id')->where(fn ($query) => $query
+                    ->where('store_id', storeConfigHelper::storeId())
+                    ->where('is_active', true)),
+            ],
             'country' => ['nullable', 'string', 'max:100'],
             'country_code' => ['nullable', 'string', 'max:3'],
             'currency' => ['nullable', 'string', 'max:80'],
