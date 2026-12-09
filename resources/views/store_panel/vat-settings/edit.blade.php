@@ -79,7 +79,7 @@
                     @if ($rateLocked)
                         <input type="hidden" name="vat_rate" value="{{ $vatProfile['vat_rate'] }}">
                     @endif
-                    <input type="number" step="0.001" min="0" max="100" name="vat_rate"
+                    <input type="number" step="0.001" min="{{ $countryPolicy && $countryPolicy['vat_mandatory'] ? $countryPolicy['vat_rate'] : 0 }}" max="100" name="vat_rate"
                         value="{{ $vatRate }}" class="sp-input" required {{ $rateLocked ? 'disabled' : '' }}>
                     @if ($vatProfile['store_override_allowed'] && $countryPolicy)
                         <small class="text-gray-500">Store rate may not exceed {{ number_format((float) $countryPolicy['store_max_rate'], 3) }}%.</small>
