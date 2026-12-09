@@ -49,12 +49,18 @@ class SubscriptionEntitlementResolver
             $package = DB::table('subscription_packages')->where('id', $packageId)->first();
         }
 
+        // A current subscription row is not sufficient if its linked
+        // package has since been disabled in the existing Package Master.
+        $packageActive = $package !== null
+            && (! property_exists($package, 'status') || (string) $package->status === '1');
+
         return [
             'store' => $store,
             'subscription' => $subscription,
             'package' => $package,
             'requires_subscription' => $requiresSubscription,
-            'subscription_valid' => ! $requiresSubscription || ($subscription !== null && $package !== null),
+            'package_active' => $packageActive,
+            'subscription_valid' => ! $requiresSubscription || ($subscription !== null && $packageActive),
         ];
     }
 
