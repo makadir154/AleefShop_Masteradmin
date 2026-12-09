@@ -150,11 +150,13 @@ class AccountingEventBridge
         if (! $order || (int) $order->store_id < 1) return;
         if ((string) ($order->order_type ?? '') === 'parcel') return;
 
-        $source = (string) ($order->order_source ?? '');
-        if ($source !== '' && ! in_array($source, ['website', 'web', 'ecommerce', 'online', 'admin'], true)) {
+        $source = strtolower(trim((string) ($order->order_source ?? '')));
+        if (in_array($source, ['parcel', 'courier', 'parcel_courier'], true)) {
             return;
         }
 
+        // Do not allowlist customer channels: website, Flutter/mobile,
+        // customer-app and future Storefront sources must all be journaled.
         self::invoke('syncEcommerceOrder', $order);
     }
 
