@@ -31,19 +31,8 @@ return new class extends Migration
 
     public function down(): void
     {
-        if (! Schema::hasTable('subscription_packages')) {
-            return;
-        }
-
-        $drop = array_values(array_filter(
-            ['capabilities', 'resource_limits'],
-            fn ($column) => Schema::hasColumn('subscription_packages', $column)
-        ));
-
-        if ($drop) {
-            Schema::table('subscription_packages', function (Blueprint $table) use ($drop) {
-                $table->dropColumn($drop);
-            });
-        }
+        // Preserve administrator-authored capability, policy and plan data.
+        // These are additive compatibility migrations and rollback must not
+        // remove tables/columns that may already contain live configuration.
     }
 };
