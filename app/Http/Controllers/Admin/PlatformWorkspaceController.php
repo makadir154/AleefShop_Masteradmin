@@ -154,7 +154,16 @@ class PlatformWorkspaceController extends Controller
             $storeQuery->whereKey((int) $selectedWarehouse->store_id);
         }
 
-        $storeIds = (clone $storeQuery)->pluck('id')->map(fn ($id) => (int) $id)->all();
+        $locationScope = app(\App\Services\PlatformWorkspaceScopeResolver::class)->resolve($filters, $storeQuery);
+        $storeQuery = $locationScope['store_query'];
+        $storeIds = $locationScope['store_ids'];
+        $selectedBranch = $locationScope['branch'];
+        $selectedWarehouse = $locationScope['warehouse'];
+        $effectiveBranchId = $filters['branch_id'] ?: (int) ($selectedWarehouse->branch_id ?? 0);
+        $reportFilters = $filters;
+        if ($effectiveBranchId > 0) {
+            $reportFilters['branch_id'] = $effectiveBranchId;
+        }
         $geographyOrBusinessFilterActive = collect($filters)->contains(fn ($value) => $value > 0);
 
         $branchQuery = Schema::hasTable('branches') ? DB::table('branches') : null;
@@ -172,30 +181,37 @@ class PlatformWorkspaceController extends Controller
         $branchIds = $branchQuery ? (clone $branchQuery)->pluck('id')->all() : [];
         $warehouseQuery = Schema::hasTable('warehouses') ? DB::table('warehouses') : null;
         if ($warehouseQuery) {
-            if ($filters['warehouse_id']) {
-                $warehouseQuery->where('id', $filters['warehouse_id']);
-            } elseif ($filters['branch_id'] && Schema::hasColumn('warehouses', 'branch_id')) {
-                $warehouseQuery->where('branch_id', $filters['branch_id']);
-            } elseif ($storeIds) {
-                // Include both new branch-linked warehouses and legacy Main /
-                // default warehouses that pre-date branch_id assignment.
+            if ($storeIds) {
                 $warehouseQuery->whereIn('store_id', $storeIds);
             } elseif ($geographyOrBusinessFilterActive) {
                 $warehouseQuery->whereRaw('1 = 0');
+            }
+
+            if ($filters['warehouse_id']) {
+                $warehouseQuery->where('id', $filters['warehouse_id']);
+            } elseif ($filters['branch_id'] && Schema::hasColumn('warehouses', 'branch_id')) {
+                // Existing warehouses created before branch linkage remain
+                // visible within their own Store; new warehouses are branch-bound.
+                $warehouseQuery->where(function ($query) use ($filters) {
+                    $query->where('branch_id', $filters['branch_id'])
+                        ->orWhereNull('branch_id');
+                });
             }
         }
 
         $warehouseIds = $warehouseQuery ? (clone $warehouseQuery)->pluck('id')->all() : [];
         $counterQuery = Schema::hasTable('cash_counters') ? DB::table('cash_counters') : null;
         if ($counterQuery) {
-            if ($filters['branch_id'] && Schema::hasColumn('cash_counters', 'branch_id')) {
-                $counterQuery->where('branch_id', $filters['branch_id']);
-            } elseif ($branchIds && Schema::hasColumn('cash_counters', 'branch_id')) {
-                $counterQuery->whereIn('branch_id', $branchIds);
-            } elseif ($storeIds) {
+            if ($storeIds) {
                 $counterQuery->whereIn('store_id', $storeIds);
             } elseif ($geographyOrBusinessFilterActive) {
                 $counterQuery->whereRaw('1 = 0');
+            }
+
+            if ($effectiveBranchId > 0 && Schema::hasColumn('cash_counters', 'branch_id')) {
+                $counterQuery->where('branch_id', $effectiveBranchId);
+            } elseif ($branchIds && Schema::hasColumn('cash_counters', 'branch_id')) {
+                $counterQuery->whereIn('branch_id', $branchIds);
             }
         }
 
@@ -232,22 +248,50 @@ class PlatformWorkspaceController extends Controller
         ];
 
         $reportCounts = [
-            'orders' => $this->countScopedTable('orders', $storeIds, $geographyOrBusinessFilterActive, $filters, $warehouseIds),
-            'sales' => $this->countScopedTable('sales', $storeIds, $geographyOrBusinessFilterActive, $filters, $warehouseIds),
-            'stock_movements' => $this->countScopedTable('stock_movements', $storeIds, $geographyOrBusinessFilterActive, $filters, $warehouseIds),
-            'account_transactions' => $this->countScopedTable('store_account_transactions', $storeIds, $geographyOrBusinessFilterActive, $filters, $warehouseIds),
-            'journal_entries' => $this->countScopedTable('store_journal_entries', $storeIds, $geographyOrBusinessFilterActive, $filters, $warehouseIds),
-            'audit_events' => $this->countScopedTable('aleefshop_audit_events', $storeIds, $geographyOrBusinessFilterActive, $filters, $warehouseIds),
+            'orders' => $this->countScopedTable('orders', $storeIds, $geographyOrBusinessFilterActive, $reportFilters, $warehouseIds),
+            'sales' => $this->countScopedTable('sales', $storeIds, $geographyOrBusinessFilterActive, $reportFilters, $warehouseIds),
+            'stock_movements' => $this->countScopedTable('stock_movements', $storeIds, $geographyOrBusinessFilterActive, $reportFilters, $warehouseIds),
+            'account_transactions' => $this->countScopedTable('store_account_transactions', $storeIds, $geographyOrBusinessFilterActive, $reportFilters, $warehouseIds),
+            'journal_entries' => $this->countScopedTable('store_journal_entries', $storeIds, $geographyOrBusinessFilterActive, $reportFilters, $warehouseIds),
+            'audit_events' => $this->countScopedTable('aleefshop_audit_events', $storeIds, $geographyOrBusinessFilterActive, $reportFilters, $warehouseIds),
         ];
 
         $recentAudits = collect();
         if (Schema::hasTable('aleefshop_audit_events')) {
-            $auditQuery = DB::table('aleefshop_audit_events');
-            if ($storeIds && Schema::hasColumn('aleefshop_audit_events', 'store_id')) {
-                $auditQuery->whereIn('store_id', $storeIds);
-            } elseif ($geographyOrBusinessFilterActive && Schema::hasColumn('aleefshop_audit_events', 'store_id')) {
+            $auditTable = 'aleefshop_audit_events';
+            $auditQuery = DB::table($auditTable);
+
+            if (Schema::hasColumn($auditTable, 'store_id')) {
+                if ($storeIds) {
+                    $auditQuery->whereIn('store_id', $storeIds);
+                } elseif ($geographyOrBusinessFilterActive) {
+                    $auditQuery->whereRaw('1 = 0');
+                }
+            } elseif ($geographyOrBusinessFilterActive) {
                 $auditQuery->whereRaw('1 = 0');
             }
+
+            // Audit rows without Branch/Warehouse columns are not treated as
+            // branch-level evidence. Never show broader Store events as if they
+            // were scoped to the selected physical location.
+            if ($effectiveBranchId > 0) {
+                if (Schema::hasColumn($auditTable, 'branch_id')) {
+                    $auditQuery->where('branch_id', $effectiveBranchId);
+                } elseif (Schema::hasColumn($auditTable, 'warehouse_id') && $warehouseIds) {
+                    $auditQuery->whereIn('warehouse_id', $warehouseIds);
+                } else {
+                    $auditQuery->whereRaw('1 = 0');
+                }
+            }
+
+            if ($filters['warehouse_id']) {
+                if (Schema::hasColumn($auditTable, 'warehouse_id')) {
+                    $auditQuery->where('warehouse_id', $filters['warehouse_id']);
+                } elseif ($effectiveBranchId <= 0) {
+                    $auditQuery->whereRaw('1 = 0');
+                }
+            }
+
             $recentAudits = $auditQuery->orderByDesc('occurred_at')->limit(8)->get();
         }
 
@@ -317,14 +361,19 @@ class PlatformWorkspaceController extends Controller
             return 0;
         }
 
+        $hasStore = Schema::hasColumn($table, 'store_id');
+        $hasBranch = Schema::hasColumn($table, 'branch_id');
+        $hasWarehouse = Schema::hasColumn($table, 'warehouse_id');
+
         $query = DB::table($table);
-        if (Schema::hasColumn($table, 'store_id')) {
+
+        if ($hasStore) {
             if ($storeIds) {
                 $query->whereIn('store_id', $storeIds);
             } elseif ($filtered) {
                 return 0;
             }
-        } elseif (Schema::hasColumn($table, 'warehouse_id')) {
+        } elseif ($hasWarehouse) {
             if ($warehouseIds) {
                 $query->whereIn('warehouse_id', $warehouseIds);
             } elseif ($filtered) {
@@ -334,13 +383,38 @@ class PlatformWorkspaceController extends Controller
             return 0;
         }
 
-        if ($filters['branch_id'] && Schema::hasColumn($table, 'branch_id')) {
-            $query->where('branch_id', $filters['branch_id']);
+        $branchId = (int) ($filters['branch_id'] ?? 0);
+        $warehouseId = (int) ($filters['warehouse_id'] ?? 0);
+
+        if ($branchId > 0) {
+            if ($hasBranch) {
+                $query->where('branch_id', $branchId);
+            } elseif ($hasWarehouse && $warehouseIds) {
+                $query->whereIn('warehouse_id', $warehouseIds);
+            } else {
+                // This source table cannot prove that its rows belong to the
+                // requested physical branch, so do not expose broader totals.
+                return 0;
+            }
         }
-        if ($filters['warehouse_id'] && Schema::hasColumn($table, 'warehouse_id')) {
-            $query->where('warehouse_id', $filters['warehouse_id']);
+
+        if ($warehouseId > 0) {
+            if ($hasWarehouse) {
+                $query->where('warehouse_id', $warehouseId);
+            } elseif ($hasBranch && $branchId > 0) {
+                $query->where('branch_id', $branchId);
+            } else {
+                return 0;
+            }
+        } elseif ($branchId > 0 && $hasWarehouse && ! $hasBranch) {
+            if ($warehouseIds) {
+                $query->whereIn('warehouse_id', $warehouseIds);
+            } else {
+                return 0;
+            }
+        } elseif ($hasWarehouse && $filtered && $warehouseIds) {
+            $query->whereIn('warehouse_id', $warehouseIds);
         }
 
         return (int) $query->count();
-    }
-}
+    }}
