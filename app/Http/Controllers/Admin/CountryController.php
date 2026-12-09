@@ -84,7 +84,9 @@ class CountryController extends Controller
         $currency = Currency::where('currency_code', $country->currency_code)->first();
 
         // Get stores/shops for this country (you can modify this query based on your store structure)
-        $stores = Store::where('country_code', $countryCode)
+        abort_unless($country, 404, 'No active default Country is configured.');
+
+        $stores = Store::where('country_code', $country->iso2)
                       ->orWhere('currency_code', $country->currency_code)
                       ->active()
                       ->take(10)
@@ -110,7 +112,7 @@ class CountryController extends Controller
         $countryCode = $request->country_code;
         
         if ($countryCode !== 'all') {
-            $country = Country::where('iso2', $countryCode)->first();
+            $country = Country::where('iso2', $countryCode)->where('is_active', true)->first();
             if (!$country) {
                 return response()->json(['success' => false, 'message' => 'Country not found']);
             }
@@ -150,7 +152,7 @@ class CountryController extends Controller
         if (!$country) {
             \Log::warning('Country not found for code: ' . $countryCode);
             // If selected country not found, get default
-            $country = Country::where('is_default', true)->first();
+            $country = Country::where('is_default', true)->where('is_active', true)->first();
             if (!$country) {
                 // Final fallback to UAE
                 $country = Country::where('iso2', 'AE')->where('is_active', true)->first();
