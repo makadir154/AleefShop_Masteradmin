@@ -9,6 +9,8 @@ use App\Models\Zone;
 use App\Models\Admin;
 use App\Models\Order;
 use App\Models\Store;
+use App\Models\StorePanel\StoreConfig;
+use App\Services\CountryTaxPolicyResolver;
 use App\Models\Coupon;
 use App\Models\Refund;
 use App\Mail\PlaceOrder;
@@ -46,6 +48,44 @@ use Illuminate\Support\Facades\Schema;
 
 class OrderController extends Controller
 {
+
+    /**
+     * Use the published Country VAT policy for online ordering when one exists.
+     * Otherwise preserve the legacy Store.tax + global tax_included behaviour.
+     */
+    private function resolveOrderVatSettings(Store $store, CountryTaxPolicyResolver $taxPolicies): array
+    {
+        $storeConfig = StoreConfig::withoutGlobalScopes()
+            ->where('store_id', (int) $store->id)
+            ->first();
+
+        $profile = $taxPolicies->effectiveForStore(
+            (int) $store->id,
+            $storeConfig,
+            $store
+        );
+
+        if ($profile['country_policy_configured']) {
+            return [
+                'rate' => $profile['vat_enabled'] ? (float) $profile['vat_rate'] : 0.0,
+                'price_mode' => $profile['vat_price_mode'],
+                'registration_missing' => (bool) (
+                    $profile['vat_enabled']
+                    && $profile['registration_required']
+                    && trim((string) ($profile['vat_registration_no'] ?? '')) === ''
+                ),
+            ];
+        }
+
+        $taxIncluded = BusinessSetting::where('key', 'tax_included')->value('value');
+
+        return [
+            'rate' => max(0, (float) ($store->tax ?? 0)),
+            'price_mode' => (string) $taxIncluded === '1' ? 'inclusive' : 'exclusive',
+            'registration_missing' => false,
+        ];
+    }
+
     public function track_order(Request $request)
     {
         $validator = Validator::make($request->all(), [
@@ -93,7 +133,7 @@ class OrderController extends Controller
         return response()->json($order, 200);
     }
 
-    public function place_order(Request $request)
+    public function place_order(Request $request, CountryTaxPolicyResolver $taxPolicies)
     {
         $validator = Validator::make($request->all(), [
             'order_amount' => 'required',
@@ -1146,7 +1186,7 @@ class OrderController extends Controller
             ]
         ], 403);
     }
-    public function prescription_place_order(Request $request)
+    public function prescription_place_order(Request $request, CountryTaxPolicyResolver $taxPolicies)
     {
         $validator = Validator::make($request->all(), [
             'store_id' => 'required_unless:order_type,parcel',
