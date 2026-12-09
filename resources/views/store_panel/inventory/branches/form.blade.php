@@ -11,7 +11,7 @@
                 <div><label class="sp-label">Branch Name *</label><input name="name" required maxlength="160" value="{{ old('name',$branch->name) }}" class="sp-input"></div>
                 <div><label class="sp-label">Branch Code</label><input name="code" maxlength="64" value="{{ old('code',$branch->code) }}" class="sp-input" placeholder="Auto code if blank"></div>
                 <div><label class="sp-label">Branch Type *</label><select name="branch_type" class="sp-input">
-                    @foreach(['retail'=>'Retail','warehouse'=>'Warehouse','pickup'=>'Pickup Point','service'=>'Service','office'=>'Office'] as $value=>$label)
+                    @foreach(['main'=>'Main / Default','retail'=>'Retail','warehouse'=>'Warehouse','pickup'=>'Pickup Point','service'=>'Service','office'=>'Office'] as $value=>$label)
                         <option value="{{ $value }}" @selected(old('branch_type',$branch->branch_type)===$value)>{{ $label }}</option>
                     @endforeach
                 </select></div>
