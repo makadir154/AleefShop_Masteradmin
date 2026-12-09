@@ -103,6 +103,22 @@ class EffectiveCapabilityResolverTest extends TestCase
     }
 
 
+
+    public function test_subscription_store_without_a_current_subscription_cannot_fall_back_to_stale_store_package_id(): void
+    {
+        $storeId = $this->createStoreFixture();
+        DB::table('stores')->where('id', $storeId)->update([
+            'store_business_model' => 'subscription',
+            'package_id' => 777777,
+        ]);
+
+        $decision = app(\App\Services\SubscriptionEntitlementResolver::class)
+            ->resolveBase($storeId, 'workflow.grn');
+
+        $this->assertFalse($decision['allowed']);
+        $this->assertSame('subscription_missing_expired_or_package_unavailable', $decision['reason']);
+    }
+
     public function test_existing_module_master_status_is_resolved_by_dynamic_module_capability_key(): void
     {
         $storeId = $this->createStoreFixture();
