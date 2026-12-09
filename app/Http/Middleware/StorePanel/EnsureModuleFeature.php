@@ -3,6 +3,8 @@
 namespace App\Http\Middleware\StorePanel;
 
 use App\StorePanel\Helpers\storeConfigHelper;
+use App\Models\Country;
+use App\Services\PlatformCapabilityService;
 use Closure;
 use Illuminate\Http\Request;
 
@@ -37,6 +39,23 @@ class EnsureModuleFeature
             abort(403, 'Delivery is disabled for this store. Enable Home Delivery or Online Delivery in Store Settings.');
         }
 
+        $platformCapability = $this->platformCapabilityForRoute($name);
+        if ($platformCapability) {
+            $store = storeConfigHelper::store();
+            $countryId = $store?->country_code
+                ? Country::query()->where('iso2', strtoupper((string) $store->country_code))->value('id')
+                : null;
+            $zoneId = $store?->zone_id ? (int) $store->zone_id : null;
+
+            if (! PlatformCapabilityService::isEnabled(
+                $platformCapability,
+                $countryId ? (int) $countryId : null,
+                $zoneId
+            )) {
+                abort(403, 'This workflow is disabled by the AleefShop Global Admin for this scope.');
+            }
+        }
+
         $feature = $this->featureForRoute($name);
         if ($feature && !storeConfigHelper::supports($feature)) {
             abort(403, sprintf(
@@ -47,6 +66,27 @@ class EnsureModuleFeature
         }
 
         return $next($request);
+    }
+
+    private function platformCapabilityForRoute(string $route): ?string
+    {
+        if ($this->startsWithAny($route, ['grn.'])) {
+            return 'workflow.grn';
+        }
+        if ($this->startsWithAny($route, ['stock_adjustments.'])) {
+            return 'inventory.stock_adjustment';
+        }
+        if ($this->startsWithAny($route, ['inventory.stock-transfers.'])) {
+            return 'inventory.stock_transfer';
+        }
+        if ($this->startsWithAny($route, ['batch-expiry-products.'])) {
+            return 'inventory.batch_expiry';
+        }
+        if ($this->startsWithAny($route, ['pos-settings.negative-stock-policy.'])) {
+            return 'inventory.negative_stock_sale';
+        }
+
+        return null;
     }
 
     private function featureForRoute(string $route): ?string
