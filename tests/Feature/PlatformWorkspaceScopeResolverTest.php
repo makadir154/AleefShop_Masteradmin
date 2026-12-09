@@ -7,6 +7,7 @@ namespace Tests\Feature;
 use App\Models\Store;
 use App\Scopes\ZoneScope;
 use App\Services\PlatformWorkspaceScopeResolver;
+use App\Services\ScopePolicyResolver;
 use Illuminate\Foundation\Testing\DatabaseTransactions;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -80,6 +81,20 @@ class PlatformWorkspaceScopeResolverTest extends TestCase
                 Store::query()->withoutGlobalScope(ZoneScope::class)
             );
         });
+    }
+
+
+    public function test_deactivated_branch_blocks_branch_scoped_capabilities(): void
+    {
+        [$storeId] = $this->createStoreFixture();
+        $branchId = $this->createBranch($storeId);
+        DB::table('branches')->where('id', $branchId)->update(['is_active' => false]);
+
+        $scopes = app(ScopePolicyResolver::class)->scopesForEntity('branch', $branchId);
+        $decision = app(ScopePolicyResolver::class)->resolve('inventory.multi_warehouse', $scopes);
+
+        $this->assertFalse($decision['allowed']);
+        $this->assertSame('branch_disabled_in_existing_master', $decision['reason']);
     }
 
     private function createStoreFixture(): array
