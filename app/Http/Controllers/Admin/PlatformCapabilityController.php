@@ -71,8 +71,13 @@ class PlatformCapabilityController extends Controller
             if (! collect($moduleScopes)->contains(fn ($scope) => $scope['type'] === 'module' && (int) $scope['id'] === (int) $module->id)) {
                 $moduleScopes[] = ['type' => 'module', 'id' => (int) $module->id];
             }
-            $module->effective_enabled = (string) $module->status === '1'
-                && $policies->resolve($key, $moduleScopes)['allowed'];
+            $moduleDecision = $policies->resolve($key, $moduleScopes);
+            $parentScopes = $scopeType === 'module'
+                ? $moduleScopes
+                : array_values(array_filter($moduleScopes, fn ($scope) => $scope['type'] !== $scopeType));
+            $parentDecision = $policies->resolve($key, $parentScopes);
+            $module->effective_enabled = (string) $module->status === '1' && $moduleDecision['allowed'];
+            $module->parent_allowed = (string) $module->status === '1' && $parentDecision['allowed'];
             $module->local_override = $this->localOverride($scopeType, $scopeId, $key);
             return $module;
         });
@@ -81,7 +86,12 @@ class PlatformCapabilityController extends Controller
         foreach (\App\Services\PlatformCapabilityService::catalog() as $group => $items) {
             $featureGroups[$group] = array_map(function (array $item) use ($scopeChain, $policies, $scopeType, $scopeId) {
                 $decision = $policies->resolve($item['key'], $scopeChain);
+                $parentScopes = $scopeType === 'module'
+                    ? $scopeChain
+                    : array_values(array_filter($scopeChain, fn ($scope) => $scope['type'] !== $scopeType));
+                $parentDecision = $policies->resolve($item['key'], $parentScopes);
                 $item['enabled'] = (bool) $decision['allowed'];
+                $item['parent_allowed'] = (bool) $parentDecision['allowed'];
                 $item['reason'] = $decision['reason'];
                 $item['local_override'] = $this->localOverride($scopeType, $scopeId, $item['key']);
                 $item['inherited'] = $item['local_override'] === null;
@@ -152,7 +162,7 @@ class PlatformCapabilityController extends Controller
                             ['enabled' => $enabled, 'module_type' => $module->module_type],
                             $data['reason'] ?? 'Global module availability changed.');
                     }
-                } else {
+                } elseif ($scopeType !== 'module') {
                     $policies->set(
                         $scopeType,
                         $scopeId,
