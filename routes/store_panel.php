@@ -523,6 +523,9 @@ Route::middleware(['store-panel.auth', 'store-panel.context', 'store-panel.modul
         });
 
     Route::prefix('pos-settings')->name('pos-settings.')->group(function () {
+        Route::get('/negative-stock-policy/manage', [PosNegativeStockPolicyController::class, 'index'])
+            ->middleware(CheckPermission::class . ':pos.settings.view')
+            ->name('negative-stock-policy.manage');
         Route::get('/negative-stock-policy', [PosNegativeStockPolicyController::class, 'show'])
             ->middleware(CheckPermission::class . ':pos.settings.view')
             ->name('negative-stock-policy.show');
