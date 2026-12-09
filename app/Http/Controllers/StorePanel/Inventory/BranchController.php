@@ -50,11 +50,15 @@ class BranchController extends Controller
     public function store(Request $request)
     {
         $storeId = (int) storeConfigHelper::storeId();
-        $this->assertCanAddBranch($storeId);
         $data = $this->validated($request);
-        $data['code'] = $data['code'] ?: $this->nextCode($storeId);
 
         return DB::transaction(function () use ($data, $storeId) {
+            // Serialize usage/limit checks by the Store row to prevent
+            // concurrent requests from exceeding subscription capacity.
+            DB::table('stores')->where('id', $storeId)->lockForUpdate()->first();
+            $this->assertCanAddBranch($storeId);
+            $data['code'] = $data['code'] ?: $this->nextCode($storeId);
+
             if (! empty($data['is_default'])) {
                 Branch::query()->where('store_id', $storeId)->update(['is_default' => false]);
             }
@@ -80,6 +84,8 @@ class BranchController extends Controller
         $data = $this->validated($request, $branch->id);
 
         return DB::transaction(function () use ($data, $branch) {
+            // Lock in Store -> Branch order consistently with branch creation.
+            DB::table('stores')->where('id', $branch->store_id)->lockForUpdate()->first();
             $locked = Branch::query()->lockForUpdate()->findOrFail($branch->id);
             $before = $locked->only([
                 'code', 'name', 'branch_type', 'country_id', 'state_id', 'city_id', 'zone_id', 'is_default', 'is_active',
