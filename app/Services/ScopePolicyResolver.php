@@ -301,28 +301,51 @@ class ScopePolicyResolver
             'state' => 'states',
             'city' => 'cities',
             'zone' => 'zones',
+            'store' => 'stores',
+            'branch' => 'branches',
+            'warehouse' => 'warehouses',
+            'cash_counter' => 'cash_counters',
+            'pos_register' => 'pos_registers',
         ];
         $table = $tables[$scopeType] ?? null;
         if (! $table || $scopeId < 1 || ! Schema::hasTable($table)) {
             return null;
         }
 
-        $column = null;
-        if (Schema::hasColumn($table, 'is_active')) {
-            $column = 'is_active';
-        } elseif (Schema::hasColumn($table, 'status')) {
-            $column = 'status';
-        }
-        if (! $column) {
-            return null;
-        }
-
-        $value = DB::table($table)->where('id', $scopeId)->value($column);
-        if ($value === null) {
+        $row = DB::table($table)->where('id', $scopeId)->first();
+        if (! $row) {
             return false;
         }
 
-        return in_array(strtolower((string) $value), ['1', 'true', 'yes'], true);
+        // A soft-deleted or deactivated physical location cannot grant a
+        // capability merely because an older policy row remains enabled.
+        if (Schema::hasColumn($table, 'deleted_at') && ! empty($row->deleted_at)) {
+            return false;
+        }
+
+        $columns = match ($scopeType) {
+            'country' => ['is_active', 'status'],
+            'state', 'city' => ['is_active', 'status'],
+            'zone' => ['status', 'is_active'],
+            'store' => ['status'],
+            'branch', 'warehouse', 'cash_counter' => ['is_active'],
+            'pos_register' => ['status'],
+            default => [],
+        };
+
+        $foundStatusColumn = false;
+        foreach ($columns as $column) {
+            if (! Schema::hasColumn($table, $column)) {
+                continue;
+            }
+            $foundStatusColumn = true;
+            $value = $row->{$column};
+            if ($value === null || ! in_array(strtolower((string) $value), ['1', 'true', 'yes', 'active'], true)) {
+                return false;
+            }
+        }
+
+        return $foundStatusColumn ? true : null;
     }
 
     private function orderScopes(array $scopes): array
