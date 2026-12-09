@@ -13,6 +13,10 @@ class AleefShopPosSchemaTest extends TestCase
         $this->assertTrue(Schema::hasTable('cash_counters'));
         $this->assertTrue(Schema::hasTable('pos_session_reconciliations'));
         $this->assertTrue(Schema::hasTable('aleefshop_audit_events'));
+        $this->assertTrue(Schema::hasTable('pos_negative_stock_policies'));
+        $this->assertTrue(Schema::hasTable('pos_negative_stock_access'));
+        $this->assertTrue(Schema::hasColumn('pos_registers', 'allow_negative_stock'));
+        $this->assertTrue(Schema::hasColumn('stock_adjustments', 'warehouse_id'));
 
         $this->assertTrue(Schema::hasColumn('pos_register_sessions', 'branch_id'));
         $this->assertTrue(Schema::hasColumn('pos_register_sessions', 'cash_counter_id'));
