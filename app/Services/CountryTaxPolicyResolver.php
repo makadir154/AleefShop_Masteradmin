@@ -98,6 +98,8 @@ class CountryTaxPolicyResolver
             return [
                 'country_policy_configured' => false,
                 'country_policy' => null,
+                'country_tax_revision_id' => null,
+                'country_tax_policy_version' => null,
                 'vat_enabled' => $enabled,
                 'vat_mandatory' => false,
                 'vat_name' => (string) ($storeConfig->vat_name ?? 'VAT'),
@@ -148,6 +150,8 @@ class CountryTaxPolicyResolver
         return [
             'country_policy_configured' => true,
             'country_policy' => $countryPolicy,
+            'country_tax_revision_id' => (int) $countryPolicy['revision_id'],
+            'country_tax_policy_version' => (int) $countryPolicy['version'],
             'vat_enabled' => $enabled,
             'vat_mandatory' => $mandatory,
             'vat_name' => $overrideAllowed
