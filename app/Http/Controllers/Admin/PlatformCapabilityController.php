@@ -3,8 +3,15 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
+use App\Models\City;
+use App\Models\Country;
 use App\Models\Module;
-use App\Services\PlatformCapabilityService;
+use App\Models\State;
+use App\Models\Store;
+use App\Models\Zone;
+use App\Scopes\ZoneScope;
+use App\Services\MasterCapabilityRegistry;
+use App\Services\ScopePolicyResolver;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
@@ -12,6 +19,8 @@ use Illuminate\Validation\ValidationException;
 
 class PlatformCapabilityController extends Controller
 {
+    private const CONFIGURABLE_SCOPES = ['global', 'country', 'state', 'city', 'zone', 'module', 'store'];
+
     private function authorizeSuperAdmin(): void
     {
         abort_unless(
@@ -21,36 +30,80 @@ class PlatformCapabilityController extends Controller
         );
     }
 
-    public function index()
-    {
+    public function index(
+        Request $request,
+        MasterCapabilityRegistry $registry,
+        ScopePolicyResolver $policies
+    ) {
         $this->authorizeSuperAdmin();
 
+        // Register code-owned capabilities without changing any administrator
+        // enable/disable state already saved in the registry.
+        if (Schema::hasTable('platform_capabilities')) {
+            $registry->synchronize();
+        }
+
+        $scopeType = (string) $request->query('scope_type', 'global');
+        if (! in_array($scopeType, self::CONFIGURABLE_SCOPES, true)) {
+            $scopeType = 'global';
+        }
+        $scopeId = $scopeType === 'global' ? 0 : (int) $request->query('scope_id', 0);
+        if ($scopeType !== 'global' && $scopeId < 1) {
+            $scopeType = 'global';
+            $scopeId = 0;
+        }
+
+        $scopeOptions = $this->scopeOptions($request);
+        $scopeChain = $scopeType === 'global'
+            ? [['type' => 'global', 'id' => 0]]
+            : $policies->scopesForEntity($scopeType, $scopeId);
+        $scopeLabel = $this->scopeLabel($scopeType, $scopeId);
+
         $modules = Module::query()->orderBy('module_name')->get();
-        $saved = Schema::hasTable('platform_feature_controls')
-            ? DB::table('platform_feature_controls')
-                ->where('scope_type', 'global')
-                ->where('scope_id', 0)
-                ->pluck('is_enabled', 'capability_key')
-            : collect();
+        $modules = $modules->map(function ($module) use ($scopeChain, $policies, $scopeType) {
+            $key = 'module.available.'.(int) $module->id;
+            $moduleScopes = $scopeChain;
+            if (! collect($moduleScopes)->contains(fn ($scope) => $scope['type'] === 'module' && (int) $scope['id'] === (int) $module->id)) {
+                $moduleScopes[] = ['type' => 'module', 'id' => (int) $module->id];
+            }
+            $module->effective_enabled = (string) $module->status === '1'
+                && $policies->resolve($key, $moduleScopes)['allowed'];
+            $module->local_override = $this->localOverride($scopeType, $scopeId, $key);
+            return $module;
+        });
 
         $featureGroups = [];
-        foreach (PlatformCapabilityService::catalog() as $group => $items) {
-            $featureGroups[$group] = array_map(function (array $item) use ($saved) {
-                $item['enabled'] = array_key_exists($item['key'], $saved->all())
-                    ? (bool) $saved[$item['key']]
-                    : true;
+        foreach (\App\Services\PlatformCapabilityService::catalog() as $group => $items) {
+            $featureGroups[$group] = array_map(function (array $item) use ($scopeChain, $policies, $scopeType, $scopeId) {
+                $decision = $policies->resolve($item['key'], $scopeChain);
+                $item['enabled'] = (bool) $decision['allowed'];
+                $item['reason'] = $decision['reason'];
+                $item['local_override'] = $this->localOverride($scopeType, $scopeId, $item['key']);
+                $item['inherited'] = $item['local_override'] === null;
                 return $item;
             }, $items);
         }
 
-        return view('admin-views.platform-capabilities.index', compact('modules', 'featureGroups'));
+        return view('admin-views.platform-capabilities.index', compact(
+            'modules',
+            'featureGroups',
+            'scopeType',
+            'scopeId',
+            'scopeLabel',
+            'scopeOptions'
+        ));
     }
 
-    public function update(Request $request)
-    {
+    public function update(
+        Request $request,
+        ScopePolicyResolver $policies
+    ) {
         $this->authorizeSuperAdmin();
 
         $data = $request->validate([
+            'scope_type' => ['required', 'in:'.implode(',', self::CONFIGURABLE_SCOPES)],
+            'scope_id' => ['required', 'integer', 'min:0'],
+            'reason' => ['nullable', 'string', 'max:1000'],
             'modules' => ['nullable', 'array'],
             'modules.*.id' => ['required', 'integer', 'distinct', 'exists:modules,id'],
             'modules.*.enabled' => ['required', 'boolean'],
@@ -59,87 +112,165 @@ class PlatformCapabilityController extends Controller
             'features.*.enabled' => ['required', 'boolean'],
         ]);
 
-        $knownKeys = collect(PlatformCapabilityService::catalog())
-            ->flatten(1)
-            ->pluck('key')
-            ->all();
+        $scopeType = $data['scope_type'];
+        $scopeId = (int) $data['scope_id'];
+        if (($scopeType === 'global' && $scopeId !== 0) || ($scopeType !== 'global' && $scopeId < 1)) {
+            throw ValidationException::withMessages(['scope_id' => 'Select a valid scope record.']);
+        }
 
+        if ($scopeType !== 'global') {
+            // Confirms that the requested record exists in its authoritative
+            // existing master before any policy rows are written.
+            $policies->scopesForEntity($scopeType, $scopeId);
+        }
+
+        $knownKeys = collect(\App\Services\PlatformCapabilityService::catalog())
+            ->flatten(1)->pluck('key')->all();
         foreach (($data['features'] ?? []) as $feature) {
             if (! in_array($feature['key'], $knownKeys, true)) {
-                throw ValidationException::withMessages([
-                    'features' => 'Unknown platform feature key: '.$feature['key'],
-                ]);
+                throw ValidationException::withMessages(['features' => 'Unknown platform feature key: '.$feature['key']]);
             }
         }
 
-        DB::transaction(function () use ($data) {
-            foreach (($data['modules'] ?? []) as $moduleInput) {
-                $module = Module::query()->lockForUpdate()->findOrFail((int) $moduleInput['id']);
-                $before = (int) $module->status === 1;
-                $after = (bool) $moduleInput['enabled'];
+        DB::transaction(function () use ($data, $scopeType, $scopeId, $policies) {
+            foreach (($data['modules'] ?? []) as $input) {
+                $module = Module::query()->lockForUpdate()->findOrFail((int) $input['id']);
+                $enabled = (bool) $input['enabled'];
 
-                if ($before === $after) {
-                    continue;
+                if ($scopeType === 'global') {
+                    $before = (string) $module->status === '1';
+                    if ($before !== $enabled) {
+                        $module->status = $enabled ? '1' : '0';
+                        $module->save();
+                        $this->audit('platform.module.global_toggled', Module::class, (int) $module->id,
+                            ['enabled' => $before],
+                            ['enabled' => $enabled, 'module_type' => $module->module_type],
+                            $data['reason'] ?? 'Global module availability changed.');
+                    }
+                } else {
+                    $policies->set(
+                        $scopeType,
+                        $scopeId,
+                        'module.available.'.(int) $module->id,
+                        $enabled,
+                        auth('admin')->id(),
+                        $data['reason'] ?? 'Module availability changed at '.$scopeType.' scope.'
+                    );
                 }
-
-                $module->status = $after ? '1' : '0';
-                $module->save();
-
-                $this->audit('platform.module.global_toggled', Module::class, (int) $module->id, [
-                    'enabled' => $before,
-                ], [
-                    'enabled' => $after,
-                    'module_type' => $module->module_type,
-                ]);
             }
 
             foreach (($data['features'] ?? []) as $feature) {
-                $key = $feature['key'];
-                $before = PlatformCapabilityService::isEnabled($key);
-                $after = (bool) $feature['enabled'];
-
-                if ($before === $after) {
-                    continue;
-                }
-
-                PlatformCapabilityService::setGlobalEnabled(
-                    $key,
-                    $after,
-                    auth('admin')->id()
+                $policies->set(
+                    $scopeType,
+                    $scopeId,
+                    $feature['key'],
+                    (bool) $feature['enabled'],
+                    auth('admin')->id(),
+                    $data['reason'] ?? 'Capability setting changed at '.$scopeType.' scope.'
                 );
-
-                $this->audit('platform.feature.global_toggled', 'platform_feature_controls', null, [
-                    'capability_key' => $key,
-                    'enabled' => $before,
-                ], [
-                    'capability_key' => $key,
-                    'enabled' => $after,
-                    'scope' => 'global',
-                ]);
             }
         });
 
         return redirect()
-            ->route('admin.business-settings.platform-capabilities.index')
-            ->with('success', 'Global platform module and feature controls saved.');
+            ->route('admin.business-settings.platform-capabilities.index', [
+                'scope_type' => $scopeType,
+                'scope_id' => $scopeId,
+            ])
+            ->with('success', 'The selected workspace configuration was saved with an audit history.');
     }
 
-    private function audit(string $eventKey, string $subjectType, ?int $subjectId, array $before, array $after): void
+    private function scopeOptions(Request $request): array
+    {
+        $countryId = (int) $request->query('country_id', 0);
+        $stateId = (int) $request->query('state_id', 0);
+        $cityId = (int) $request->query('city_id', 0);
+
+        $countries = Country::query()->orderBy('name')->get(['id', 'name', 'iso2']);
+        $states = State::query()->when($countryId, fn ($q) => $q->where('country_id', $countryId))
+            ->orderBy('name')->get(['id', 'name', 'country_id']);
+        $cities = City::query()->when($stateId, fn ($q) => $q->where('state_id', $stateId))
+            ->when($countryId, fn ($q) => $q->where('country_id', $countryId))
+            ->orderBy('name')->get(['id', 'name', 'state_id', 'country_id']);
+        $zones = Zone::withoutGlobalScope(ZoneScope::class)
+            ->when($countryId, fn ($q) => $q->where('country', $countryId))
+            ->when($stateId, fn ($q) => $q->where('state', $stateId))
+            ->when($cityId, fn ($q) => $q->where('city', $cityId))
+            ->orderBy('name')->get(['id', 'name', 'country', 'state', 'city']);
+        $modules = Module::query()->orderBy('module_name')->get(['id', 'module_name']);
+        $stores = Store::query()
+            ->when($countryId, function ($q) use ($countryId) {
+                $iso2 = Country::query()->whereKey($countryId)->value('iso2');
+                if ($iso2) {
+                    $q->where('country_code', strtoupper($iso2));
+                }
+            })
+            ->when($stateId, fn ($q) => $q->whereHas('zone', fn ($z) => $z->where('state', $stateId)))
+            ->when($cityId, fn ($q) => $q->whereHas('zone', fn ($z) => $z->where('city', $cityId)))
+            ->when((int) $request->query('zone_id', 0), fn ($q, $id) => $q->where('zone_id', $id))
+            ->orderBy('name')->get(['id', 'name', 'country_code', 'zone_id', 'module_id']);
+
+        return compact('countries', 'states', 'cities', 'zones', 'modules', 'stores');
+    }
+
+    private function scopeLabel(string $scopeType, int $scopeId): string
+    {
+        if ($scopeType === 'global') {
+            return 'Global · All Countries';
+        }
+
+        $table = [
+            'country' => 'countries', 'state' => 'states', 'city' => 'cities',
+            'zone' => 'zones', 'module' => 'modules', 'store' => 'stores',
+        ][$scopeType] ?? null;
+        if (! $table || ! Schema::hasTable($table)) {
+            return strtoupper($scopeType).' #'.$scopeId;
+        }
+
+        $column = $scopeType === 'module' ? 'module_name' : 'name';
+        return (string) (DB::table($table)->where('id', $scopeId)->value($column) ?: (strtoupper($scopeType).' #'.$scopeId));
+    }
+
+    private function localOverride(string $scopeType, int $scopeId, string $key): ?bool
+    {
+        if ($scopeType === 'global') {
+            $id = 0;
+        } else {
+            $id = $scopeId;
+        }
+
+        if (Schema::hasTable('platform_scope_policies')) {
+            $row = DB::table('platform_scope_policies')
+                ->where('scope_type', $scopeType)->where('scope_id', $id)->where('capability_key', $key)
+                ->where(function ($q) { $q->whereNull('effective_at')->orWhere('effective_at', '<=', now()); })
+                ->orderByDesc('version')->orderByDesc('id')->first();
+            if ($row) {
+                return (bool) $row->is_enabled;
+            }
+        }
+
+        if (Schema::hasTable('platform_feature_controls')) {
+            $value = DB::table('platform_feature_controls')
+                ->where('scope_type', $scopeType)->where('scope_id', $id)->where('capability_key', $key)
+                ->value('is_enabled');
+            if ($value !== null) {
+                return (bool) $value;
+            }
+        }
+
+        return null;
+    }
+
+    private function audit(string $eventKey, string $subjectType, ?int $subjectId, array $before, array $after, string $reason): void
     {
         if (! Schema::hasTable('aleefshop_audit_events')) {
             return;
         }
 
         DB::table('aleefshop_audit_events')->insert([
-            'event_key' => $eventKey,
-            'subject_type' => $subjectType,
-            'subject_id' => $subjectId,
-            'actor_id' => auth('admin')->id(),
-            'actor_type' => 'admin',
-            'before_data' => json_encode($before),
-            'after_data' => json_encode($after),
-            'reason' => 'Global Super Admin capability configuration change.',
-            'occurred_at' => now(),
+            'event_key' => $eventKey, 'subject_type' => $subjectType, 'subject_id' => $subjectId,
+            'actor_id' => auth('admin')->id(), 'actor_type' => 'admin',
+            'before_data' => json_encode($before), 'after_data' => json_encode($after),
+            'reason' => $reason, 'occurred_at' => now(),
         ]);
     }
 }
