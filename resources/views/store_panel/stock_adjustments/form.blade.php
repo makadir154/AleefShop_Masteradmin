@@ -173,7 +173,21 @@
                         <div class="text-xs text-red-600 mt-1 hidden" data-err="type"></div>
                     </div>
 
-                    <div class="md:col-span-2">
+                    <div>
+                        <div class="text-sm font-bold mb-1">Warehouse <span class="text-red-600">*</span></div>
+                        <select name="warehouse_id" required data-no-search
+                            class="w-full h-10 border-2 border-gray-200 bg-white px-3 focus:outline-none focus:border-gray-900">
+                            <option value="">Select warehouse</option>
+                            @foreach (($warehouses ?? collect()) as $warehouse)
+                                <option value="{{ $warehouse->id }}" @selected((string)($adj->warehouse_id ?? '') === (string)$warehouse->id)>
+                                    {{ $warehouse->name }}{{ $warehouse->code ? ' · '.$warehouse->code : '' }}
+                                </option>
+                            @endforeach
+                        </select>
+                        <div class="text-xs text-red-600 mt-1 hidden" data-err="warehouse_id"></div>
+                    </div>
+
+                    <div class="md:col-span-1">
                         <div class="text-sm font-bold mb-1">Note</div>
                         <input name="note" type="text" value="{{ $adj->note ?? '' }}" placeholder="Optional note..."
                             class="w-full h-10 border-2 border-gray-200 px-3 focus:outline-none focus:border-gray-900">
