@@ -74,7 +74,7 @@ class StoreWorkspaceController extends Controller
                 'usage' => $usage,
                 'limit' => $limit,
                 'unlimited' => $limit === null,
-                'can_add' => $entitlements->canCreateResource($store, $key),
+                'plan_capacity_available' => $entitlements->canCreateResource($store, $key),
                 'remaining' => $limit === null ? null : max(0, $limit - $usage),
             ];
         }
@@ -83,6 +83,7 @@ class StoreWorkspaceController extends Controller
             'store.multi_branch' => 'Multiple Branches',
             'inventory.multi_warehouse' => 'Multiple Warehouses',
             'store.cash_counters' => 'Additional Cash Counters',
+            'shared.staff_roles' => 'Additional Staff Seats & Role Permissions',
         ];
         $capabilities = [];
         foreach ($capabilityKeys as $key => $label) {
