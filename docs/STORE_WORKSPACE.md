@@ -31,3 +31,12 @@
 - Subscription package capability/limit editing remains in the existing Package Master. No new billing, package or invoice screen is duplicated here.
 - Staff role/scope assignment and per-user permission screens remain a separate permission-integration phase.
 - No live staging database migration or production rollout has been performed.
+
+
+## Store VAT settings
+- Store VAT configuration reuses existing `store_configs` fields and existing `stores.tax` / `stores.gst` compatibility fields.
+- Store VAT setting screen displays the effective published Country policy.
+- Country restrictions lock Store enable/disable or rate/mode settings where required; Store rate overrides are bounded by Country standard/ceiling rules.
+- A Country-required VAT registration number must be saved before taxable POS, online or prescription orders can be accepted.
+- POS displays a read-only VAT preview; the server recalculates VAT on every sale create/edit and ignores the client-submitted VAT amount.
+- Online checkout uses the Country profile when published. Without one, legacy Store.tax and global tax-included settings remain in force.
