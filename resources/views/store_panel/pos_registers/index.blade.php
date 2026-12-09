@@ -17,6 +17,7 @@
                 </div>
 
                 <div class="flex gap-2">
+                    <a href="{{ route('store-panel.pos-settings.negative-stock-policy.manage') }}" class="h-10 px-4 border border-amber-300 bg-amber-50 hover:bg-amber-100 text-amber-900 font-black text-sm inline-flex items-center justify-center">Negative Stock Settings</a>
                     <a href="{{ route('store-panel.pos-registers.sessions') }}"
                        class="h-10 px-4 border border-gray-200 bg-white hover:bg-gray-50 text-gray-900 font-black text-sm inline-flex items-center justify-center">
                         Register Sessions
