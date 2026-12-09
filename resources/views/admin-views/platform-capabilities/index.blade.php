@@ -133,12 +133,13 @@
                         <div>
                             <div class="control-title">{{ $module->module_name }}</div>
                             <div class="control-desc">{{ $module->module_type }} · {{ number_format($module->stores_count ?? 0) }} stores · {{ $module->local_override === null ? 'Inherited at this scope' : 'Local scope override' }}</div>
+                            @if(!$module->parent_allowed)<div class="inherit-label text-danger">Locked by a higher-level rule or disabled in the Global Module Master.</div>@endif
                         </div>
                         <div class="text-nowrap">
                             <input type="hidden" name="modules[{{ $index }}][id]" value="{{ $module->id }}">
                             <input type="hidden" name="modules[{{ $index }}][enabled]" value="0">
                             <label class="mb-0 d-inline-flex align-items-center">
-                                <input class="form-check-input" type="checkbox" role="switch" name="modules[{{ $index }}][enabled]" value="1" {{ $module->effective_enabled ? 'checked' : '' }}>
+                                <input class="form-check-input" type="checkbox" role="switch" name="modules[{{ $index }}][enabled]" value="1" {{ $module->effective_enabled ? 'checked' : '' }} {{ (!$module->parent_allowed || $scopeType === 'module') ? 'disabled' : '' }}>
                                 <span class="ml-2 small font-weight-bold">{{ $module->effective_enabled ? 'Available' : 'Restricted' }}</span>
                             </label>
                         </div>
@@ -162,13 +163,14 @@
                                 <div class="inherit-label">
                                     {{ $feature['inherited'] ? 'Inherited from higher scope' : 'Explicit local override' }}
                                     · {{ $feature['enabled'] ? 'Effectively enabled' : 'Effectively disabled' }}
+                                    @if(!$feature['parent_allowed']) · <span class="text-danger">Locked by parent policy</span> @endif
                                 </div>
                             </div>
                             <div class="text-nowrap">
                                 <input type="hidden" name="features[{{ $group }}_{{ $index }}][key]" value="{{ $feature['key'] }}">
                                 <input type="hidden" name="features[{{ $group }}_{{ $index }}][enabled]" value="0">
                                 <label class="mb-0 d-inline-flex align-items-center">
-                                    <input class="form-check-input" type="checkbox" role="switch" name="features[{{ $group }}_{{ $index }}][enabled]" value="1" {{ $feature['enabled'] ? 'checked' : '' }}>
+                                    <input class="form-check-input" type="checkbox" role="switch" name="features[{{ $group }}_{{ $index }}][enabled]" value="1" {{ $feature['enabled'] ? 'checked' : '' }} {{ !$feature['parent_allowed'] ? 'disabled' : '' }}>
                                     <span class="ml-2 small font-weight-bold">{{ $feature['enabled'] ? 'Enabled' : 'Disabled' }}</span>
                                 </label>
                             </div>
