@@ -168,6 +168,9 @@ class PlatformWorkspaceController extends Controller
 
         $branchQuery = Schema::hasTable('branches') ? DB::table('branches') : null;
         if ($branchQuery) {
+            if (Schema::hasColumn('branches', 'deleted_at')) {
+                $branchQuery->whereNull('deleted_at');
+            }
             if ($storeIds) {
                 $branchQuery->whereIn('store_id', $storeIds);
             } elseif ($geographyOrBusinessFilterActive) {
@@ -181,6 +184,9 @@ class PlatformWorkspaceController extends Controller
         $branchIds = $branchQuery ? (clone $branchQuery)->pluck('id')->all() : [];
         $warehouseQuery = Schema::hasTable('warehouses') ? DB::table('warehouses') : null;
         if ($warehouseQuery) {
+            if (Schema::hasColumn('warehouses', 'deleted_at')) {
+                $warehouseQuery->whereNull('deleted_at');
+            }
             if ($storeIds) {
                 $warehouseQuery->whereIn('store_id', $storeIds);
             } elseif ($geographyOrBusinessFilterActive) {
@@ -202,6 +208,9 @@ class PlatformWorkspaceController extends Controller
         $warehouseIds = $warehouseQuery ? (clone $warehouseQuery)->pluck('id')->all() : [];
         $counterQuery = Schema::hasTable('cash_counters') ? DB::table('cash_counters') : null;
         if ($counterQuery) {
+            if (Schema::hasColumn('cash_counters', 'deleted_at')) {
+                $counterQuery->whereNull('deleted_at');
+            }
             if ($storeIds) {
                 $counterQuery->whereIn('store_id', $storeIds);
             } elseif ($geographyOrBusinessFilterActive) {
@@ -417,4 +426,5 @@ class PlatformWorkspaceController extends Controller
         }
 
         return (int) $query->count();
-    }}
+    }
+}
