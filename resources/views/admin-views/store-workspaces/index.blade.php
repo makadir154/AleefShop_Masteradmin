@@ -117,17 +117,17 @@
 
     <div class="row">
         @foreach ([
-            ['title' => 'Branches', 'items' => $branches, 'name' => 'name', 'code' => 'code', 'status' => 'is_active', 'default' => 'is_default'],
-            ['title' => 'Warehouses', 'items' => $warehouses, 'name' => 'name', 'code' => 'code', 'status' => 'is_active', 'default' => 'is_default'],
-            ['title' => 'Cash Counters', 'items' => $counters, 'name' => 'name', 'code' => 'code', 'status' => 'is_active', 'default' => 'is_default'],
-            ['title' => 'POS Registers', 'items' => $registers, 'name' => 'name', 'code' => 'location', 'status' => 'status', 'default' => null],
+            ['title' => 'Branches', 'scope' => 'branch', 'items' => $branches, 'name' => 'name', 'code' => 'code', 'status' => 'is_active', 'default' => 'is_default'],
+            ['title' => 'Warehouses', 'scope' => 'warehouse', 'items' => $warehouses, 'name' => 'name', 'code' => 'code', 'status' => 'is_active', 'default' => 'is_default'],
+            ['title' => 'Cash Counters', 'scope' => 'cash_counter', 'items' => $counters, 'name' => 'name', 'code' => 'code', 'status' => 'is_active', 'default' => 'is_default'],
+            ['title' => 'POS Registers', 'scope' => 'pos_register', 'items' => $registers, 'name' => 'name', 'code' => 'location', 'status' => 'status', 'default' => null],
         ] as $section)
             <div class="col-xl-6 mb-3">
                 <div class="card h-100">
                     <div class="card-header"><h5 class="mb-0">{{ $section['title'] }}</h5></div>
                     <div class="table-responsive">
                         <table class="table table-sm mb-0">
-                            <thead><tr><th>Name</th><th>Code / Location</th><th>Status</th><th>Main</th></tr></thead>
+                            <thead><tr><th>Name</th><th>Code / Location</th><th>Status</th><th>Main</th><th>Controls</th></tr></thead>
                             <tbody>
                             @forelse ($section['items'] as $item)
                                 <tr>
@@ -135,9 +135,10 @@
                                     <td>{{ data_get($item, $section['code']) ?: '—' }}</td>
                                     <td>{{ (string) data_get($item, $section['status']) === '1' || (string) data_get($item, $section['status']) === 'active' ? 'Active' : 'Disabled' }}</td>
                                     <td>{{ $section['default'] && data_get($item, $section['default']) ? 'Yes' : '—' }}</td>
+                                    <td><a href="{{ route('admin.business-settings.platform-capabilities.index', ['scope_type' => $section['scope'], 'scope_id' => $item->id]) }}">Feature controls</a></td>
                                 </tr>
                             @empty
-                                <tr><td colspan="4" class="text-center text-muted">No records in this Store.</td></tr>
+                                <tr><td colspan="5" class="text-center text-muted">No records in this Store.</td></tr>
                             @endforelse
                             </tbody>
                         </table>
