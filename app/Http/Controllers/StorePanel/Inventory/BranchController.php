@@ -51,6 +51,7 @@ class BranchController extends Controller
         $storeId = (int) storeConfigHelper::storeId();
         $this->assertCanAddBranch($storeId);
         $data = $this->validated($request);
+        $data['code'] = $data['code'] ?: $this->nextCode($storeId);
 
         return DB::transaction(function () use ($data, $storeId) {
             if (! empty($data['is_default'])) {
@@ -175,6 +176,16 @@ class BranchController extends Controller
         }
 
         return $data;
+    }
+
+    private function nextCode(int $storeId): string
+    {
+        $next = (int) DB::table('branches')->where('store_id', $storeId)->max('id') + 1;
+        do {
+            $code = 'BR-'.$storeId.'-'.str_pad((string) $next++, 4, '0', STR_PAD_LEFT);
+        } while (DB::table('branches')->where('store_id', $storeId)->where('code', $code)->exists());
+
+        return $code;
     }
 
     private function baseQuery()
