@@ -1,4 +1,4 @@
-@extends('layouts.admin.app')
+@extends('store-panel::layouts.app')
 
 @section('title', 'Store Business Features')
 
