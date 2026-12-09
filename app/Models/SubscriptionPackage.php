@@ -28,6 +28,8 @@ class SubscriptionPackage extends Model
         'is_trial'=>'integer',
         'max_order'=>'string',
         'max_product'=>'string',
+        'capabilities' => 'array',
+        'resource_limits' => 'array',
     ];
     public function transactions()
     {
