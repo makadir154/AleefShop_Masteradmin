@@ -15,6 +15,13 @@ class EnsureModuleFeature
         $name = (string) optional($request->route())->getName();
         $name = str_starts_with($name, 'store-panel.') ? substr($name, 12) : $name;
 
+        // The existing modules.status field is the Global Super Admin's
+        // authoritative business-module switch for all StorePanel routes.
+        $module = storeConfigHelper::module();
+        if (! $module || (int) $module->status !== 1) {
+            abort(403, 'This business module is disabled by the AleefShop Global Admin.');
+        }
+
         if ($this->isPosRoute($name) && ! storeConfigHelper::posEnabled()) {
             abort(403, 'POS is disabled for this store by the administrator.');
         }
