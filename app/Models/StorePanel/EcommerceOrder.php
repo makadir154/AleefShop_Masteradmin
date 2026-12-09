@@ -18,6 +18,8 @@ class EcommerceOrder extends StoreScopedModel
         'coupon_discount_amount' => 'decimal:2',
         'store_discount_amount' => 'decimal:2',
         'total_tax_amount' => 'decimal:2',
+        'country_tax_revision_id' => 'integer',
+        'country_tax_policy_version' => 'integer',
         'delivery_charge' => 'decimal:2',
         'partially_paid_amount' => 'decimal:2',
         'point_redeemed' => 'decimal:3',
