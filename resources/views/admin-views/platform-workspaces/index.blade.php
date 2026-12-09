@@ -189,6 +189,41 @@
         @endforeach
     </div>
 
+    <div class="card section-card mb-3">
+        <div class="card-header d-flex flex-wrap justify-content-between align-items-center">
+            <div><h5 class="mb-0">Country Business Directory & Workspace</h5><small class="muted-note">Country master, operational counts and independent country configuration.</small></div>
+            <span class="badge badge-soft-secondary">{{ $countryDirectory->count() }} country master records</span>
+        </div>
+        <div class="table-responsive">
+            <table class="table table-hover mb-0">
+                <thead><tr><th>Country</th><th>ISO2</th><th>Currency</th><th>States</th><th>Zones</th><th>Stores</th><th>Status</th><th>Workspace</th></tr></thead>
+                <tbody>
+                @forelse ($countryDirectory->take(20) as $item)
+                    <tr>
+                        <td><strong>{{ $item->name }}</strong></td>
+                        <td>{{ strtoupper($item->iso2) }}</td>
+                        <td>{{ $item->currency_code ?: '—' }}</td>
+                        <td>{{ number_format($item->states_count) }}</td>
+                        <td>{{ number_format($item->zones_count) }}</td>
+                        <td>{{ number_format($item->stores_count) }}</td>
+                        <td><span class="status-pill {{ $item->is_active ? 'status-on' : 'status-off' }}">{{ $item->is_active ? 'Active' : 'Inactive' }}</span></td>
+                        <td>
+                            <a class="config-link" href="{{ route('admin.business-settings.platform-workspaces.index', ['country_id' => $item->id]) }}">Open Overview</a>
+                            <span class="text-muted"> · </span>
+                            <a class="config-link" href="{{ route('admin.business-settings.platform-capabilities.index', ['scope_type' => 'country', 'scope_id' => $item->id]) }}">Business Settings</a>
+                        </td>
+                    </tr>
+                @empty
+                    <tr><td colspan="8" class="text-center text-muted py-4">No country records found in the existing Country Master.</td></tr>
+                @endforelse
+                </tbody>
+            </table>
+        </div>
+        @if ($countryDirectory->count() > 20)
+            <div class="card-footer muted-note">Showing first 20 countries. Use the Country filter above to open any country workspace.</div>
+        @endif
+    </div>
+
     <div class="row g-3 mb-3">
         <div class="col-xl-6">
             <div class="card section-card">
