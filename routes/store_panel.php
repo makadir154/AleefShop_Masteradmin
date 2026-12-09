@@ -88,6 +88,7 @@ use App\Http\Controllers\StorePanel\PosReconciliationController;
 use App\Http\Controllers\StorePanel\CourierCargoController;
 use App\Http\Controllers\StorePanel\CourierDeliveryController;
 use App\Http\Controllers\StorePanel\Inventory\WarehouseController as InventoryWarehouseController;
+use App\Http\Controllers\StorePanel\Inventory\BranchController as InventoryBranchController;
 use App\Http\Controllers\StorePanel\Inventory\InventoryController;
 use App\Http\Controllers\StorePanel\Inventory\StockTransferController as InventoryStockTransferController;
 use App\Http\Controllers\StorePanel\Vendor\StoreContextController;
@@ -1007,6 +1008,7 @@ Route::middleware(['store-panel.auth', 'store-panel.context', 'store-panel.modul
         Route::post('/alerts/{alert}/resolve', [InventoryController::class, 'resolveAlert'])->middleware(CheckPermission::class . ':inventory_alerts.view')->name('alerts.resolve');
         Route::post('/alerts/scan-expiry', [InventoryController::class, 'scanExpiry'])->middleware(CheckPermission::class . ':inventory_alerts.view')->name('alerts.scan-expiry');
         Route::resource('warehouses', InventoryWarehouseController::class)->middleware(CheckPermission::class . ':warehouses.manage');
+        Route::resource('branches', InventoryBranchController::class)->except(['show'])->middleware(CheckPermission::class . ':warehouses.manage');
         Route::get('/stock-receives', [InventoryStockTransferController::class, 'receivingIndex'])->middleware(CheckPermission::class . ':stock_transfers.view')->name('stock-receives.index');
         Route::get('/stock-receives/{stockTransfer}', [InventoryStockTransferController::class, 'receivingShow'])->middleware(CheckPermission::class . ':stock_transfers.view')->name('stock-receives.show');
         Route::get('/stock-transfers', [InventoryStockTransferController::class, 'index'])->middleware(CheckPermission::class . ':stock_transfers.view')->name('stock-transfers.index');
