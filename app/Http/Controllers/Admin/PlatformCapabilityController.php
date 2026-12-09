@@ -43,11 +43,16 @@ class PlatformCapabilityController extends Controller
             $registry->synchronize();
         }
 
-        $scopeType = (string) $request->query('scope_type', 'global');
+        $selection = explode(':', (string) $request->query('scope_selection', ''), 2);
+        $selectionType = count($selection) === 2 ? $selection[0] : null;
+        $selectionId = count($selection) === 2 ? (int) $selection[1] : null;
+        $scopeType = (string) $request->query('scope_type', $selectionType ?: 'global');
         if (! in_array($scopeType, self::CONFIGURABLE_SCOPES, true)) {
             $scopeType = 'global';
         }
-        $scopeId = $scopeType === 'global' ? 0 : (int) $request->query('scope_id', 0);
+        $scopeId = $scopeType === 'global'
+            ? 0
+            : (int) ($request->query('scope_id', $selectionType === $scopeType ? $selectionId : 0));
         if ($scopeType !== 'global' && $scopeId < 1) {
             $scopeType = 'global';
             $scopeId = 0;
