@@ -307,6 +307,109 @@ class AleefShopPosWorkflowTest extends TestCase
         InventoryService::move(array_merge($movement, ['qty' => 50, 'source_id' => 90003, 'reference_id' => 90004]));
     }
 
+    public function test_negative_pos_stock_is_reconciled_by_later_grn_and_adjustment_movements(): void
+    {
+        [$store, $vendor, $moduleId] = $this->createStoreFixture();
+        $locations = app(StoreDefaultSetupService::class)->provision($store, $vendor, true, true);
+
+        Auth::guard('vendor')->login($vendor);
+        storeConfigHelper::setStore($store);
+
+        $productId = DB::table('items')->insertGetId([
+            'name' => 'CI Negative Stock Replenishment Product',
+            'price' => 10,
+            'tax' => 0,
+            'tax_type' => 'percent',
+            'discount' => 0,
+            'discount_type' => 'percent',
+            'status' => 1,
+            'store_id' => $store->id,
+            'module_id' => $moduleId,
+            'stock' => 0,
+            'track_stock' => 1,
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+
+        $warehouseId = (int) $locations['warehouse']->id;
+
+        // POS completes the physical sale while the purchase receipt is delayed.
+        $saleMovement = InventoryService::move([
+            'store_id' => (int) $store->id,
+            'warehouse_id' => $warehouseId,
+            'product_id' => (int) $productId,
+            'movement_type' => 'sale',
+            'qty' => 5,
+            'allow_negative' => true,
+            'source' => 'sale',
+            'source_id' => 91001,
+            'reference_type' => 'App\\Models\\StorePanel\\SaleItem',
+            'reference_id' => 91001,
+            'user_id' => (int) $vendor->id,
+            'note' => 'CI negative stock test [allow-negative]',
+        ]);
+
+        $this->assertSame(-5.0, (float) DB::table('warehouse_stocks')
+            ->where('warehouse_id', $warehouseId)
+            ->where('product_id', $productId)
+            ->value('qty'));
+
+        // A posted GRN adds a separate inbound movement to the same PO warehouse.
+        $grnMovement = InventoryService::move([
+            'store_id' => (int) $store->id,
+            'warehouse_id' => $warehouseId,
+            'product_id' => (int) $productId,
+            'movement_type' => 'purchase',
+            'qty' => 8,
+            'cost' => 2.50,
+            'source' => 'grn',
+            'source_id' => 91002,
+            'reference_type' => 'App\\Models\\StorePanel\\GoodsReceivedNoteItem',
+            'reference_id' => 91002,
+            'user_id' => (int) $vendor->id,
+            'note' => 'CI GRN receipt after negative stock',
+        ]);
+
+        $this->assertSame(3.0, (float) DB::table('warehouse_stocks')
+            ->where('warehouse_id', $warehouseId)
+            ->where('product_id', $productId)
+            ->value('qty'));
+        $this->assertSame(2.5, (float) DB::table('warehouse_stocks')
+            ->where('warehouse_id', $warehouseId)
+            ->where('product_id', $productId)
+            ->value('avg_cost'));
+
+        // An approved stock-in adjustment is another append-only movement.
+        $adjustmentMovement = InventoryService::move([
+            'store_id' => (int) $store->id,
+            'warehouse_id' => $warehouseId,
+            'product_id' => (int) $productId,
+            'movement_type' => 'adjustment_in',
+            'qty' => 2,
+            'cost' => 2.50,
+            'source' => 'adjustment',
+            'source_id' => 91003,
+            'reference_type' => 'App\\Models\\StorePanel\\StockAdjustment',
+            'reference_id' => 91003,
+            'user_id' => (int) $vendor->id,
+            'note' => 'CI approved adjustment after GRN',
+        ]);
+
+        $this->assertSame(5.0, (float) DB::table('warehouse_stocks')
+            ->where('warehouse_id', $warehouseId)
+            ->where('product_id', $productId)
+            ->value('qty'));
+        $this->assertSame(5.0, (float) DB::table('items')->where('id', $productId)->value('stock'));
+
+        $this->assertSame(-5.0, (float) $saleMovement->fresh()->signed_qty);
+        $this->assertSame(8.0, (float) $grnMovement->fresh()->signed_qty);
+        $this->assertSame(2.0, (float) $adjustmentMovement->fresh()->signed_qty);
+        $this->assertSame(3, StockMovement::query()
+            ->where('store_id', $store->id)
+            ->where('product_id', $productId)
+            ->count());
+    }
+
     /**
      * @return array{0: CoreStore, 1: Vendor, 2: int}
      */
