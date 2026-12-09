@@ -1572,17 +1572,34 @@ class POSController extends Controller
             $discount = (float) ($v['discount'] ?? 0);
             $shippingCharge = (float) ($v['shipping_charge'] ?? 0);
 
-            // Client-submitted VAT is deliberately ignored. Country/Store VAT
-            // configuration is resolved again inside the transaction and
-            // determines both the VAT amount and the amount payable.
-            $vatCalculation = $this->calculateStoreVat($storeId, $sub + $addOnTotal, $discount);
-            $vat = (float) $vatCalculation['vat_amount'];
-            $total = round(max(
-                0,
-                (float) $vatCalculation['taxable_base']
-                    + (float) $vatCalculation['vat_addition']
-                    + $shippingCharge
-            ), 2);
+            if ($onlineOrder) {
+                // A placed storefront order already has an authoritative
+                // server-calculated tax/discount/shipping breakdown. Preserve
+                // that final amount during POS conversion; never tax it again
+                // or let the cashier/browser change its VAT.
+                $discount = round(
+                    (float) ($onlineOrder->coupon_discount_amount ?? 0)
+                    + (float) ($onlineOrder->store_discount_amount ?? 0)
+                    + (float) ($onlineOrder->flash_admin_discount_amount ?? 0)
+                    + (float) ($onlineOrder->flash_store_discount_amount ?? 0),
+                    2
+                );
+                $vat = round((float) ($onlineOrder->total_tax_amount ?? 0), 2);
+                $shippingCharge = round((float) ($onlineOrder->delivery_charge ?? 0), 2);
+                $total = round((float) $onlineOrder->order_amount, 2);
+            } else {
+                // Client-submitted VAT is deliberately ignored. Country/Store
+                // VAT is resolved inside the transaction and determines the
+                // final amount due.
+                $vatCalculation = $this->calculateStoreVat($storeId, $sub + $addOnTotal, $discount);
+                $vat = (float) $vatCalculation['vat_amount'];
+                $total = round(max(
+                    0,
+                    (float) $vatCalculation['taxable_base']
+                        + (float) $vatCalculation['vat_addition']
+                        + $shippingCharge
+                ), 2);
+            }
             $eligibleMerchandise = max(0, $sub + $addOnTotal);
             $earnedPointFactor = $eligibleMerchandise > 0
                 ? max(0, ($eligibleMerchandise - min($discount, $eligibleMerchandise)) / $eligibleMerchandise)
