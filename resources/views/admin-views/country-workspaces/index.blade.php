@@ -28,7 +28,7 @@
     </div>
 
     <div class="alert alert-info">
-        **Governance:** Save Draft → Submit for Review → Approve by a different Super Admin → Publish. Draft and approved changes do not alter live country settings. Currency conversion rates are not changed by this profile workflow.
+        <strong>Governance:</strong> Save Draft → Submit for Review → Approve by a different Super Admin → Publish. Draft and approved changes do not alter live country settings. Currency conversion rates are not changed by this profile workflow.
     </div>
 
     <div class="card mb-3">
