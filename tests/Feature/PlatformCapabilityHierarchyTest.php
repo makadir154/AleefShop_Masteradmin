@@ -9,6 +9,7 @@ use App\Services\PlatformCapabilityService;
 use App\Services\ScopePolicyResolver;
 use Illuminate\Foundation\Testing\DatabaseTransactions;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 use Tests\TestCase;
 
 class PlatformCapabilityHierarchyTest extends TestCase
@@ -61,13 +62,14 @@ class PlatformCapabilityHierarchyTest extends TestCase
     {
         $key = 'inventory.direct_stock_update';
         $now = now();
+        $countryId = $this->createCountryFixture(true);
 
         DB::table('platform_feature_controls')->insert([
             'scope_type' => 'global', 'scope_id' => 0, 'capability_key' => $key,
             'is_enabled' => true, 'version' => 1, 'created_at' => $now, 'updated_at' => $now,
         ]);
 
-        $this->assertTrue(PlatformCapabilityService::isEnabled($key, 987656, 876544));
+        $this->assertTrue(PlatformCapabilityService::isEnabled($key, $countryId));
         $this->assertFalse(PlatformCapabilityService::isEnabled('unknown.feature.key'));
     }
 
@@ -140,39 +142,9 @@ class PlatformCapabilityHierarchyTest extends TestCase
         $this->assertTrue($resolver->resolve($key, [['type' => 'global', 'id' => 0]])['allowed']);
     }
 
-
     public function test_inactive_country_master_blocks_descendant_capability_access(): void
     {
-        $suffix = \\Illuminate\\Support\\Str::upper(\\Illuminate\\Support\\Str::random(2));
-        $countryId = DB::table('countries')->insertGetId([
-            'name' => 'Inactive Test Country '.$suffix,
-            'iso2' => $suffix,
-            'iso3' => $suffix.'X',
-            'phone_code' => '+999',
-            'region' => 'Test',
-            'subregion' => 'Test',
-            'status' => 0,
-            'currency_code' => 'USD',
-            'currency_symbol' => '    {
-        $registry = app(MasterCapabilityRegistry::class);
-
-        $this->assertCount(20, $registry->canonicalModules());
-        $this->assertSame([
-            'grocery', 'food', 'pharmacy', 'fish_seafood', 'meat',
-            'vegetables_fruits', 'ecommerce', 'parcel_courier', 'delivery_rider',
-            'personal_shopper', 'passenger_rider', 'car_rental', 'services_provider',
-            'b2b', 'buy_sell', 'auction', 'appointment', 'booking',
-            'digital_products', 'library_bookshop',
-        ], array_keys($registry->canonicalModules()));
-    }
-}
-,
-            'flag_url' => 'test.svg',
-            'is_active' => false,
-            'is_default' => false,
-            'created_at' => now(),
-            'updated_at' => now(),
-        ]);
+        $countryId = $this->createCountryFixture(false);
 
         $decision = app(ScopePolicyResolver::class)->resolve('workflow.grn', [
             ['type' => 'global', 'id' => 0],
@@ -195,5 +167,26 @@ class PlatformCapabilityHierarchyTest extends TestCase
             'b2b', 'buy_sell', 'auction', 'appointment', 'booking',
             'digital_products', 'library_bookshop',
         ], array_keys($registry->canonicalModules()));
+    }
+
+    private function createCountryFixture(bool $active): int
+    {
+        $iso2 = Str::upper(Str::random(2));
+        return (int) DB::table('countries')->insertGetId([
+            'name' => 'Resolver Country '.$iso2,
+            'iso2' => $iso2,
+            'iso3' => $iso2.'X',
+            'phone_code' => '+999',
+            'region' => 'Test',
+            'subregion' => 'Test',
+            'status' => $active,
+            'currency_code' => 'USD',
+            'currency_symbol' => 'USD',
+            'flag_url' => 'test.svg',
+            'is_active' => $active,
+            'is_default' => false,
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
     }
 }
