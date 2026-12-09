@@ -157,6 +157,7 @@ class ScopePolicyResolver
                         'enabled' => 'A globally disabled module cannot be re-enabled from its own lower-level workspace.',
                     ]);
                 }
+                $parents[] = ['type' => 'module', 'id' => $scopeId];
             }
             $parent = $this->resolve($capabilityKey, $parents);
             if (! $parent['allowed']) {
