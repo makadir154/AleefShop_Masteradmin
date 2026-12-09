@@ -150,6 +150,14 @@ class ScopePolicyResolver
             if (preg_match('/^module\\.available\\.([1-9][0-9]*)$/', $capabilityKey, $matches)) {
                 $parents[] = ['type' => 'module', 'id' => (int) $matches[1]];
             }
+            if ($scopeType === 'module' && Schema::hasTable('modules')) {
+                $moduleStatus = DB::table('modules')->where('id', $scopeId)->value('status');
+                if ($moduleStatus === null || (string) $moduleStatus !== '1') {
+                    throw ValidationException::withMessages([
+                        'enabled' => 'A globally disabled module cannot be re-enabled from its own lower-level workspace.',
+                    ]);
+                }
+            }
             $parent = $this->resolve($capabilityKey, $parents);
             if (! $parent['allowed']) {
                 throw ValidationException::withMessages(['enabled' => 'A higher-level rule disabled this capability. A lower administrator cannot override it.']);
