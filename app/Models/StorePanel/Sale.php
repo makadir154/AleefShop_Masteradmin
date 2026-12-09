@@ -26,6 +26,9 @@ class Sale extends StoreScopedModel
         'payment_type',
         'pos_register_id',
         'pos_register_session_id',
+        'branch_id',
+        'cash_counter_id',
+        'warehouse_id',
         'user_id',
 
         'subtotal',
