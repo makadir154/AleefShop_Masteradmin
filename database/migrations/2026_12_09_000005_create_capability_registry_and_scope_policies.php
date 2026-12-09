@@ -34,7 +34,14 @@ return new class extends Migration
                 $table->text('reason')->nullable();
                 $table->timestamp('effective_at')->nullable();
                 $table->timestamps();
-                $table->index(['scope_type', 'scope_id', 'capability_key', 'version'], 'platform_scope_policy_lookup_idx');
+                $table->unique(
+                    ['scope_type', 'scope_id', 'capability_key', 'version'],
+                    'platform_scope_policy_version_unique'
+                );
+                $table->index(
+                    ['scope_type', 'scope_id', 'capability_key', 'effective_at'],
+                    'platform_scope_policy_lookup_idx'
+                );
                 $table->index(['capability_key', 'is_enabled', 'effective_at'], 'platform_scope_policy_effective_idx');
             });
         }
