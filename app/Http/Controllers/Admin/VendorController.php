@@ -118,12 +118,13 @@ class VendorController extends Controller
         }
 
         $zone = Zone::query()->with('countryRelation')->findOrFail((int) $validated['zone_id']);
-        $createDefaultWarehouse = $request->boolean('create_default_warehouse');
+        // AleefShop baseline requires one Main Warehouse for every Store.
+        $createDefaultWarehouse = true;
         $createDefaultCashAccount = $request->boolean('create_default_cash_account');
         $defaultSetupService = app(StoreDefaultSetupService::class);
 
         try {
-            $defaultSetupService->assertAvailable($createDefaultWarehouse, $createDefaultCashAccount);
+            $defaultSetupService->assertAvailable(true, $createDefaultCashAccount);
         } catch (\RuntimeException $exception) {
             Toastr::error(translate($exception->getMessage()));
             return back()->withInput();
