@@ -57,10 +57,10 @@ class StoreServiceCoverageResolver
             return ['allowed' => false, 'reason' => 'higher_scope_policy_denied', 'scope' => $scopeDecision];
         }
 
-        // Zone mode preserves the original 6amMart Zone contract. Nearby / Global
-        // are expansion services and require an explicit Master Admin plan grant.
-        if ($mode === 'zone') {
-            return ['allowed' => true, 'reason' => 'legacy_zone_mode_and_scope_allow', 'scope' => $scopeDecision];
+        if (! Schema::hasTable('store_subscriptions')) {
+            return $mode === 'zone'
+                ? ['allowed' => true, 'reason' => 'legacy_zone_mode_and_scope_allow', 'scope' => $scopeDecision]
+                : ['allowed' => false, 'reason' => 'active_platform_subscription_required'];
         }
 
         $subscription = DB::table('store_subscriptions')
@@ -68,6 +68,25 @@ class StoreServiceCoverageResolver
             ->where('status', 1)
             ->orderByDesc('id')
             ->first();
+
+        // Zone remains compatible with legacy commission Stores. Where a package
+        // has an explicit Zone row, Master Admin's decision is still respected.
+        if ($mode === 'zone') {
+            if ($subscription && ! empty($subscription->package_id)) {
+                $zoneGrant = DB::table('aleefshop_subscription_service_mode_entitlements')
+                    ->where('subscription_package_id', (int) $subscription->package_id)
+                    ->where('service_mode', 'zone')
+                    ->where(function ($query) {
+                        $query->whereNull('effective_at')->orWhere('effective_at', '<=', now());
+                    })->orderByDesc('id')->first();
+
+                if ($zoneGrant && ! (bool) $zoneGrant->is_enabled) {
+                    return ['allowed' => false, 'reason' => 'zone_mode_disabled_in_subscription_package'];
+                }
+            }
+
+            return ['allowed' => true, 'reason' => 'legacy_zone_mode_and_scope_allow', 'scope' => $scopeDecision];
+        }
 
         if (! $subscription || empty($subscription->package_id)) {
             return ['allowed' => false, 'reason' => 'active_platform_subscription_required'];
@@ -80,6 +99,14 @@ class StoreServiceCoverageResolver
         $package = DB::table('subscription_packages')->where('id', $subscription->package_id)->first();
         if (! $package || (property_exists($package, 'status') && (string) $package->status !== '1')) {
             return ['allowed' => false, 'reason' => 'subscription_package_unavailable'];
+        }
+
+        $planTerm = DB::table('aleefshop_subscription_plan_terms')
+            ->where('subscription_package_id', (int) $package->id)
+            ->where('is_active', 1)
+            ->first();
+        if (! $planTerm) {
+            return ['allowed' => false, 'reason' => 'aleefshop_platform_plan_term_not_configured'];
         }
 
         $grant = DB::table('aleefshop_subscription_service_mode_entitlements')
