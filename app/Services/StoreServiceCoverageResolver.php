@@ -43,13 +43,71 @@ class StoreServiceCoverageResolver
             return ['allowed' => false, 'reason' => 'invalid_service_mode'];
         }
 
-        $scopes = app(ScopePolicyResolver::class)->scopesForEntity('store', $storeId);
+        if (! Schema::hasTable('store_service_modes')
+            || ! Schema::hasTable('aleefshop_subscription_service_mode_entitlements')) {
+            return ['allowed' => false, 'reason' => 'service_mode_entitlement_schema_unavailable'];
+        }
 
-        return app(EffectiveCapabilityResolver::class)->resolve(
+        $scopes = app(ScopePolicyResolver::class)->scopesForEntity('store', $storeId);
+        $scopeDecision = app(ScopePolicyResolver::class)->resolve(
             'commerce.service_mode.'.$mode,
-            $scopes,
-            $storeId
+            $scopes
         );
+        if (! ($scopeDecision['allowed'] ?? false)) {
+            return ['allowed' => false, 'reason' => 'higher_scope_policy_denied', 'scope' => $scopeDecision];
+        }
+
+        // Zone mode preserves the original 6amMart Zone contract. Nearby / Global
+        // are expansion services and require an explicit Master Admin plan grant.
+        if ($mode === 'zone') {
+            return ['allowed' => true, 'reason' => 'legacy_zone_mode_and_scope_allow', 'scope' => $scopeDecision];
+        }
+
+        $subscription = DB::table('store_subscriptions')
+            ->where('store_id', $storeId)
+            ->where('status', 1)
+            ->orderByDesc('id')
+            ->first();
+
+        if (! $subscription || empty($subscription->package_id)) {
+            return ['allowed' => false, 'reason' => 'active_platform_subscription_required'];
+        }
+        if (! empty($subscription->expiry_date)
+            && now()->greaterThan(\Illuminate\Support\Carbon::parse($subscription->expiry_date)->endOfDay())) {
+            return ['allowed' => false, 'reason' => 'platform_subscription_expired'];
+        }
+
+        $package = DB::table('subscription_packages')->where('id', $subscription->package_id)->first();
+        if (! $package || (property_exists($package, 'status') && (string) $package->status !== '1')) {
+            return ['allowed' => false, 'reason' => 'subscription_package_unavailable'];
+        }
+
+        $grant = DB::table('aleefshop_subscription_service_mode_entitlements')
+            ->where('subscription_package_id', (int) $package->id)
+            ->where('service_mode', $mode)
+            ->where('is_enabled', 1)
+            ->where(function ($query) {
+                $query->whereNull('effective_at')->orWhere('effective_at', '<=', now());
+            })
+            ->orderByDesc('id')
+            ->first();
+
+        if (! $grant) {
+            return [
+                'allowed' => false,
+                'reason' => 'service_mode_not_granted_by_subscription_package',
+                'package_id' => (int) $package->id,
+            ];
+        }
+
+        return [
+            'allowed' => true,
+            'reason' => 'master_admin_plan_entitlement_and_scope_allow',
+            'package_id' => (int) $package->id,
+            'subscription_id' => (int) $subscription->id,
+            'grant_id' => (int) $grant->id,
+            'scope' => $scopeDecision,
+        ];
     }
 
     public function evaluate(
