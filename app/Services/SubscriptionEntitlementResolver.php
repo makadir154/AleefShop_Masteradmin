@@ -434,6 +434,13 @@ class SubscriptionEntitlementResolver
             return ['managed' => false, 'valid' => false, 'entitlements' => []];
         }
 
+        // A Store-specific contract is the narrowest commercial scope. If one
+        // exists but is expired, suspended or pending payment, it blocks access
+        // instead of silently inheriting an otherwise active Vendor contract.
+        if ($storeSubscription && ! $this->independentSubscriptionIsValid($storeSubscription)) {
+            return ['managed' => true, 'valid' => false, 'entitlements' => []];
+        }
+
         $merged = [];
         $validCount = 0;
         foreach ([$vendorSubscription, $storeSubscription] as $subscription) {
