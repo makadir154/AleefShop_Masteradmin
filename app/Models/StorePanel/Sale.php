@@ -6,6 +6,43 @@ use Illuminate\Database\Eloquent\Model;
 
 class Sale extends StoreScopedModel
 {
+    protected static function booted(): void
+    {
+        parent::booted();
+
+        // Every Store Front POS Sale, including Restaurant/Pharmacy POS flows,
+        // enters the shared seven-day protection engine. Existing explicit POS
+        // controller calls remain safe because the settlement is idempotent.
+        static::created(function (Sale $sale) {
+            app(OrderRewardSettlementService::class)->openPosSale(
+                $sale,
+                (int) ($sale->customer_id ?? 0) ?: null,
+                (float) ($sale->point_earned ?? 0)
+            );
+        });
+
+        static::updated(function (Sale $sale) {
+            if ($sale->wasChanged('status') && strtolower((string) $sale->status) === 'cancelled') {
+                app(OrderRewardSettlementService::class)->reverse(
+                    'pos_sale',
+                    (int) $sale->id,
+                    'system',
+                    0,
+                    'Automatic POS reward reversal: sale was cancelled.'
+                );
+                return;
+            }
+
+            if ($sale->wasChanged(['due_amount', 'paid_amount', 'point_earned', 'customer_id', 'status'])) {
+                app(OrderRewardSettlementService::class)->openPosSale(
+                    $sale,
+                    (int) ($sale->customer_id ?? 0) ?: null,
+                    (float) ($sale->point_earned ?? 0)
+                );
+            }
+        });
+    }
+
     protected $fillable = [
         'invoice_no',
         'sale_date',
