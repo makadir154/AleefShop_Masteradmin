@@ -32,6 +32,7 @@ use App\Http\Controllers\StorePanel\PharmacyPosController;
 use App\Http\Controllers\StorePanel\POSController;
 use App\Http\Controllers\StorePanel\OnlineOrderController;
 use App\Http\Controllers\StorePanel\SubscriptionController;
+use App\Http\Controllers\StorePanel\OrderRewardSettlementController;
 use App\Http\Controllers\StorePanel\PosReturnController;
 use App\Http\Controllers\StorePanel\ProductController;
 use App\Http\Controllers\StorePanel\ProductionReportController;
