@@ -90,6 +90,33 @@ class OrderRewardSettlementServiceTest extends TestCase
         ]);
     }
 
+    public function test_admin_or_vendor_can_queue_an_audited_manual_customer_notification(): void
+    {
+        $settlementId = $this->createSettlement('order', 880006, now()->addDays(7));
+        DB::table('aleefshop_order_reward_settlements')->where('id', $settlementId)->update(['customer_id' => 70006]);
+
+        app(OrderRewardSettlementService::class)->notifyCustomer(
+            'order',
+            880006,
+            'vendor',
+            81,
+            'We are reviewing the replacement request and will update you shortly.'
+        );
+
+        $this->assertDatabaseHas('aleefshop_order_reward_notifications', [
+            'settlement_id' => $settlementId,
+            'recipient_id' => 70006,
+            'event_key' => 'reward_settlement_manual_notice',
+            'status' => 'pending',
+        ]);
+        $this->assertDatabaseHas('aleefshop_order_reward_events', [
+            'settlement_id' => $settlementId,
+            'event_key' => 'manual_customer_notice',
+            'actor_type' => 'vendor',
+            'actor_id' => 81,
+        ]);
+    }
+
     public function test_pending_entries_are_reversed_without_becoming_wallet_credits(): void
     {
         $settlementId = $this->createSettlement('pos_sale', 880003, now()->addDays(7));
