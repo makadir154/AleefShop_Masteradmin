@@ -589,103 +589,93 @@ class OrderLogic
 
     public static function refund_order($order)
     {
-        $order_transaction = $order->transaction;
-        if($order_transaction == null || $order->store == null)
-        {
-            return false;
-        }
-        $received_by = $order_transaction->received_by;
+        try {
+            return DB::transaction(function () use ($order) {
+                $order_transaction = OrderTransaction::where('order_id', (int) $order->id)
+                    ->lockForUpdate()->first();
 
-        $adminWallet = AdminWallet::firstOrNew(
-            ['admin_id' => Admin::where('role_id', 1)->first()->id]
-        );
-
-        $vendorWallet = StoreWallet::firstOrNew(
-            ['vendor_id' => $order->store->vendor->id]
-        );
-
-        $financialHold = DB::table('aleefshop_order_financial_settlements')
-            ->where('order_id', (int) $order->id)
-            ->lockForUpdate()
-            ->first();
-        $commissionAlreadyReleased = ! $financialHold || $financialHold->status === 'released';
-
-        // Pending wallet earnings were never credited; do not debit them on refund.
-        // Actual cash/digital receipt reversals below still run normally.
-        if ($commissionAlreadyReleased) {
-            $adminWallet->total_commission_earning = $adminWallet->total_commission_earning - $order_transaction->admin_commission + $order_transaction->delivery_fee_comission;
-            $vendorWallet->total_earning = $vendorWallet->total_earning - $order_transaction->store_amount;
-        }
-
-        $refund_amount = $order->order_amount - $order->additional_charge - $order->extra_packaging_amount;
-
-        $status = 'refunded_with_delivery_charge';
-        if($order->order_status == 'delivered' || $order->order_status == 'refund_requested')
-        {
-            $refund_amount = $order->order_amount - $order->additional_charge - $order->extra_packaging_amount - $order->delivery_charge -$order->dm_tips;
-            $status = 'refunded_without_delivery_charge';
-        }
-        else
-        {
-            $adminWallet->delivery_charge = $adminWallet->delivery_charge - $order_transaction->delivery_charge;
-        }
-        try
-        {
-            DB::beginTransaction();
-            $partially_paid = OrderPayment::where('payment_method','cash_on_delivery')->where('order_id',$order->id)->exists() ?? false;
-
-            if($partially_paid){
-                $refund_amount = $refund_amount - $order->partially_paid_amount;
-            }
-            if($received_by=='admin')
-            {
-                if($order->delivery_man_id && $order->payment_method != "cash_on_delivery")
-                {
-                    $adminWallet->digital_received = $adminWallet->digital_received - $refund_amount;
-                }
-                else
-                {
-                    $adminWallet->manual_received = $adminWallet->manual_received - $refund_amount;
+                if ($order_transaction == null || $order->store == null || $order->store->vendor == null) {
+                    return false;
                 }
 
-            }
-            else if($received_by=='store')
-            {
-                $vendorWallet->collected_cash = $vendorWallet->collected_cash - $refund_amount;
-            }
+                $received_by = $order_transaction->received_by;
+                $adminId = Admin::where('role_id', 1)->value('id');
+                if (! $adminId) {
+                    throw new \\RuntimeException('Global Admin wallet owner was not found.');
+                }
 
-            // else if($received_by=='deliveryman')
-            // {
-            //     $dmWallet = DeliveryManWallet::firstOrNew(
-            //         ['delivery_man_id' => $order->delivery_man_id]
-            //     );
-            //     $dmWallet->collected_cash=$dmWallet->collected_cash - $refund_amount;
-            //     $dmWallet->save();
-            // }
-            $order_transaction->status = $status;
-            $order_transaction->save();
+                $adminWallet = AdminWallet::where('admin_id', $adminId)->lockForUpdate()->first();
+                if (! $adminWallet) {
+                    $adminWallet = new AdminWallet(['admin_id' => $adminId]);
+                }
 
-            if ($financialHold && $financialHold->status === 'pending') {
-                DB::table('aleefshop_order_financial_settlements')->where('id', $financialHold->id)->update([
-                    'status' => 'reversed',
-                    'reversed_at' => now(),
-                    'reversal_reason' => 'Order refunded before seven-day financial settlement release.',
-                    'updated_at' => now(),
-                ]);
-            }
+                $vendorWallet = StoreWallet::where('vendor_id', $order->store->vendor->id)->lockForUpdate()->first();
+                if (! $vendorWallet) {
+                    $vendorWallet = new StoreWallet(['vendor_id' => $order->store->vendor->id]);
+                }
 
-            $adminWallet->save();
-            $vendorWallet->save();
-            DB::commit();
-        }
-        catch(\Exception $e)
-        {
-            DB::rollBack();
+                $financialHold = DB::table('aleefshop_order_financial_settlements')
+                    ->where('order_id', (int) $order->id)
+                    ->lockForUpdate()
+                    ->first();
+                $commissionAlreadyReleased = ! $financialHold || $financialHold->status === 'released';
+
+                // Pending wallet earnings were never credited; do not debit them on refund.
+                // Actual cash/digital receipt reversals below still run normally.
+                if ($commissionAlreadyReleased) {
+                    $adminWallet->total_commission_earning = $adminWallet->total_commission_earning - $order_transaction->admin_commission + $order_transaction->delivery_fee_comission;
+                    $vendorWallet->total_earning = $vendorWallet->total_earning - $order_transaction->store_amount;
+                }
+
+                $refund_amount = $order->order_amount - $order->additional_charge - $order->extra_packaging_amount;
+                $status = 'refunded_with_delivery_charge';
+                if ($order->order_status == 'delivered' || $order->order_status == 'refund_requested') {
+                    $refund_amount = $order->order_amount - $order->additional_charge - $order->extra_packaging_amount - $order->delivery_charge - $order->dm_tips;
+                    $status = 'refunded_without_delivery_charge';
+                } else {
+                    if ($commissionAlreadyReleased) {
+                        $adminWallet->delivery_charge = $adminWallet->delivery_charge - $order_transaction->delivery_charge;
+                    }
+                }
+
+                $partially_paid = OrderPayment::where('payment_method', 'cash_on_delivery')
+                    ->where('order_id', $order->id)->exists();
+
+                if ($partially_paid) {
+                    $refund_amount = $refund_amount - $order->partially_paid_amount;
+                }
+
+                if ($received_by == 'admin') {
+                    if ($order->delivery_man_id && $order->payment_method != 'cash_on_delivery') {
+                        $adminWallet->digital_received = $adminWallet->digital_received - $refund_amount;
+                    } else {
+                        $adminWallet->manual_received = $adminWallet->manual_received - $refund_amount;
+                    }
+                } elseif ($received_by == 'store') {
+                    $vendorWallet->collected_cash = $vendorWallet->collected_cash - $refund_amount;
+                }
+
+                $order_transaction->status = $status;
+                $order_transaction->save();
+
+                if ($financialHold && $financialHold->status === 'pending') {
+                    DB::table('aleefshop_order_financial_settlements')->where('id', $financialHold->id)->update([
+                        'status' => 'reversed',
+                        'reversed_at' => now(),
+                        'reversal_reason' => 'Order refunded before seven-day financial settlement release.',
+                        'updated_at' => now(),
+                    ]);
+                }
+
+                $adminWallet->save();
+                $vendorWallet->save();
+
+                return true;
+            });
+        } catch (\\Throwable $e) {
             info($e->getMessage());
             return false;
         }
-        return true;
-
     }
 
     public static function format_export_data($orders, $type='order')
