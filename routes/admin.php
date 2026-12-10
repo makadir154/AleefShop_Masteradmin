@@ -94,6 +94,24 @@ Route::group(['namespace' => 'Admin', 'as' => 'admin.'], function () {
         Route::put('business-settings/platform-capabilities', 'PlatformCapabilityController@update')
             ->middleware('module:settings')
             ->name('business-settings.platform-capabilities.update');
+        
+        // AleefShop subscription tiers, service-mode grants and multi-stream platform revenue.
+        Route::get('business-settings/platform-revenue', 'PlatformRevenueController@index')
+            ->middleware('module:settings')
+            ->name('business-settings.platform-revenue.index');
+        Route::put('business-settings/platform-revenue/packages/{package}/term', 'PlatformRevenueController@savePlanTerm')
+            ->whereNumber('package')->middleware('module:settings')
+            ->name('business-settings.platform-revenue.packages.term');
+        Route::put('business-settings/platform-revenue/packages/{package}/service-modes', 'PlatformRevenueController@saveServiceModes')
+            ->whereNumber('package')->middleware('module:settings')
+            ->name('business-settings.platform-revenue.packages.service-modes');
+        Route::post('business-settings/platform-revenue/packages/{package}/components', 'PlatformRevenueController@saveComponent')
+            ->whereNumber('package')->middleware('module:settings')
+            ->name('business-settings.platform-revenue.packages.components');
+        Route::post('business-settings/platform-revenue/rules', 'PlatformRevenueController@saveRevenueRule')
+            ->middleware('module:settings')
+            ->name('business-settings.platform-revenue.rules');
+
 
         // Country management routes
         Route::group(['prefix' => 'country', 'as' => 'country.'], function () {
