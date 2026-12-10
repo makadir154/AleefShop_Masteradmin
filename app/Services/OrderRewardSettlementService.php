@@ -111,7 +111,7 @@ class OrderRewardSettlementService
                 'customer_id' => $customerId ?: null,
                 'source_reference' => (string) ($sale->invoice_no ?: $sale->id),
                 'currency_code' => strtoupper(substr((string) (DB::table('warehouses')->where('id', $sale->warehouse_id)->value('currency_code') ?: config('currency.default', 'BDT')), 0, 3)),
-                'status' => $row && $row->status === 'held' ? 'held' : 'pending',
+                'status' => $row && in_array($row->status, ['held', 'review_required'], true) ? $row->status : 'pending',
                 'completed_at' => $fullyPaid ? $soldAt : null,
                 'eligible_at' => $eligibleAt,
                 'source_snapshot' => json_encode([
@@ -187,8 +187,10 @@ class OrderRewardSettlementService
 
     public function hold(string $sourceType, int $sourceId, string $actorType, int $actorId, string $reason): object
     {
-        if (! in_array($actorType, ['admin', 'vendor'], true) || $actorId <= 0 || trim($reason) === '') {
-            throw new RuntimeException('A valid Admin/Vendor actor and hold reason are required.');
+        $validActor = in_array($actorType, ['admin', 'vendor'], true) && $actorId > 0;
+        $validSystem = $actorType === 'system' && $actorId === 0;
+        if (! ($validActor || $validSystem) || trim($reason) === '') {
+            throw new RuntimeException('A valid Admin/Vendor actor or System lifecycle event and hold reason are required.');
         }
 
         return DB::transaction(function () use ($sourceType, $sourceId, $actorType, $actorId, $reason) {
@@ -308,6 +310,97 @@ class OrderRewardSettlementService
             }
 
             return $fresh;
+        });
+    }
+
+    /**
+     * Order status changes are monitored during the seven-day window.
+     * Refund/return/replacement requests create a System hold; rejected/cancelled
+     * requests clear only System holds; final cancellation/refund reverses all
+     * unreleased claims. Already released finance needs a separate reversal case.
+     */
+    public function monitorOrderLifecycle(Order $order): void
+    {
+        $sourceId = (int) $order->id;
+        $status = strtolower((string) $order->order_status);
+        $exists = DB::table('aleefshop_order_reward_settlements')
+            ->where('source_type', 'order')->where('source_id', $sourceId)->exists();
+
+        if (! $exists) {
+            return;
+        }
+
+        if (in_array($status, [
+            'refund_requested', 'return_requested', 'returned',
+            'replacement_requested', 'replacement_pending',
+            'replacement_in_progress', 'return_approved',
+        ], true)) {
+            $this->hold('order', $sourceId, 'system', 0, 'Automatic review hold: order status changed to ' . $status . '.');
+            return;
+        }
+
+        if (in_array($status, ['refund_request_canceled', 'return_rejected', 'replacement_rejected'], true)) {
+            $this->clearSystemHolds('order', $sourceId, 'Automatic review completed: ' . $status . '.');
+            return;
+        }
+
+        if (in_array($status, ['canceled', 'cancelled', 'failed', 'refunded'], true)) {
+            $settlement = DB::table('aleefshop_order_reward_settlements')
+                ->where('source_type', 'order')->where('source_id', $sourceId)->first();
+
+            if ($settlement && $settlement->released_at !== null) {
+                DB::table('aleefshop_order_reward_settlements')->where('id', $settlement->id)->update([
+                    'status' => 'review_required',
+                    'last_event_key' => 'released_order_reversal_required',
+                    'updated_at' => now(),
+                ]);
+                $this->event((int) $settlement->id, 'released_order_reversal_required', 'released', 'review_required', 'system', 0, 'The order was ' . $status . ' after the reward hold had already released. Finance reversal approval is required.');
+                $this->queueCustomerNotice($settlement, 'reward_settlement_reversal_review', [
+                    'message' => 'Your order was updated after reward release. The reward adjustment is under review.',
+                ]);
+                return;
+            }
+
+            $this->reverse('order', $sourceId, 'system', 0, 'Automatic reward reversal: order status changed to ' . $status . '.');
+        }
+    }
+
+    private function clearSystemHolds(string $sourceType, int $sourceId, string $reason): void
+    {
+        DB::transaction(function () use ($sourceType, $sourceId, $reason) {
+            $settlement = DB::table('aleefshop_order_reward_settlements')
+                ->where('source_type', $sourceType)->where('source_id', $sourceId)
+                ->lockForUpdate()->first();
+            if (! $settlement) {
+                return;
+            }
+
+            DB::table('aleefshop_order_reward_holds')
+                ->where('settlement_id', $settlement->id)
+                ->where('held_by_type', 'system')
+                ->where('is_active', 1)
+                ->update([
+                    'is_active' => 0,
+                    'released_by_type' => 'system',
+                    'released_by_id' => 0,
+                    'released_at' => now(),
+                    'release_reason' => $reason,
+                    'updated_at' => now(),
+                ]);
+
+            $remaining = DB::table('aleefshop_order_reward_holds')
+                ->where('settlement_id', $settlement->id)->where('is_active', 1)->exists();
+            $nextStatus = $remaining ? 'held' : 'pending';
+            DB::table('aleefshop_order_reward_settlements')->where('id', $settlement->id)->update([
+                'status' => $nextStatus, 'last_event_key' => 'system_hold_cleared', 'updated_at' => now(),
+            ]);
+            $this->event((int) $settlement->id, 'system_hold_cleared', 'held', $nextStatus, 'system', 0, $reason);
+            $this->queueCustomerNotice($settlement, 'reward_settlement_hold_released', ['message' => 'The automated order review hold was removed.']);
+
+            $fresh = DB::table('aleefshop_order_reward_settlements')->where('id', $settlement->id)->first();
+            if (! $remaining && $fresh->eligible_at && Carbon::parse($fresh->eligible_at)->lte(now())) {
+                $this->dispatchAt($sourceType, $sourceId, now());
+            }
         });
     }
 
