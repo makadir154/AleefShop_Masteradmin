@@ -9,6 +9,7 @@
                 <p class="mt-1 text-sm text-gray-500">Configure only the capabilities included in this Store subscription and permitted by higher-level administration.</p>
             </div>
             <a href="{{ route('store-panel.inventory.branches.index') }}" class="inline-flex h-10 items-center border border-gray-200 bg-white px-4 text-sm font-bold text-gray-700">Branches & Warehouses</a>
+            <a href="{{ route('store-panel.store-settings.service-coverage.index') }}" class="inline-flex h-10 items-center border border-indigo-200 bg-indigo-50 px-4 text-sm font-bold text-indigo-800">Service Coverage</a>
         </div>
 
         <section class="border border-gray-200 bg-white p-4">
