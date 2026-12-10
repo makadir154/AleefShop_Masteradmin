@@ -9,7 +9,8 @@ active
 
 @section('content')
 <div class="content container-fluid">
-    <div class="d-flex justify-content-end mb-3">
+    <div class="d-flex justify-content-end gap-2 mb-3 flex-wrap">
+        <a href="{{ route('vendor.order-reward-settlements.index') }}" class="btn btn-outline-warning">Order Commission & Reward Holds</a>
         <a href="{{ route('vendor.subscriptionackage.commercial-agreements') }}" class="btn btn-outline-primary">AleefShop Commercial Agreements</a>
     </div>
 
