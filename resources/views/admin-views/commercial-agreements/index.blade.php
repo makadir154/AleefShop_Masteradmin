@@ -123,6 +123,9 @@
                     <div class="mt-3">
                         <small class="agreement-muted">Trial waiver is configured charge-by-charge below. Default commercial policy: waive recurring subscription charges only; Order Commission continues unless explicitly waived.</small>
                     </div>
+                    <div class="agreement-grid mt-2 mb-3">
+                        <label class="agreement-toggle"><input type="checkbox" name="waive_recurring_during_trial" value="1" checked><span><strong>Free Subscription during Trial</strong><br><small class="agreement-muted">Waive recurring Subscription / Platform Usage fee by default. Per-order commission remains payable unless separately waived.</small></span></label>
+                    </div>
                     <div class="agreement-grid mt-2">
                         <label class="agreement-toggle"><input type="checkbox" name="allow_auto_renew" value="1"><span>Allow Auto Renewal</span></label>
                         <label class="agreement-toggle"><input type="checkbox" name="auto_downgrade_enabled" value="1"><span>Allow configured expiry downgrade</span></label>
