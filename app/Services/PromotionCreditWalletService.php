@@ -57,7 +57,7 @@ class PromotionCreditWalletService
         array $metadata = []
     ): object {
         $this->validateOwnerAndCredits($ownerType, $ownerId, $credits);
-        if (trim($sourceKey) === '' || trim($campaignType) === '') {
+        if (trim($sourceKey) === '' || strlen($sourceKey) > 160 || trim($campaignType) === '') {
             throw ValidationException::withMessages([
                 'source_key' => 'A stable source key and promotion campaign type are required.',
             ]);
@@ -70,13 +70,13 @@ class PromotionCreditWalletService
             $referenceType, $referenceId, $actorId, $metadata
         ) {
             $ledgerKey = 'spend:'.$sourceKey;
+            // Serialize all entries for this wallet before checking the idempotency key.
+            $wallet = $this->lockWallet($ownerType, $ownerId);
             $existing = DB::table('aleefshop_promotion_credit_ledger')
                 ->where('source_key', $ledgerKey)->first();
             if ($existing) {
                 return $existing;
             }
-
-            $wallet = $this->lockWallet($ownerType, $ownerId);
             $available = (float) $wallet->available_credits;
             if ($available + 0.0000001 < $credits) {
                 throw ValidationException::withMessages([
@@ -171,13 +171,13 @@ class PromotionCreditWalletService
             $revenueStream, $referenceType, $referenceId, $paymentReference,
             $actorId, $expiresAt, $metadata
         ) {
+            // Serialize all entries for this wallet before checking the idempotency key.
+            $wallet = $this->lockWallet($ownerType, $ownerId);
             $existing = DB::table('aleefshop_promotion_credit_ledger')
                 ->where('source_key', $sourceKey)->first();
             if ($existing) {
                 return $existing;
             }
-
-            $wallet = $this->lockWallet($ownerType, $ownerId);
             $newBalance = round((float) $wallet->available_credits + abs($credits), 4);
             DB::table('aleefshop_promotion_credit_wallets')->where('id', $wallet->id)->update([
                 'available_credits' => $newBalance,
@@ -219,11 +219,17 @@ class PromotionCreditWalletService
             'updated_at' => now(),
         ]);
 
-        return DB::table('aleefshop_promotion_credit_wallets')
+        $wallet = DB::table('aleefshop_promotion_credit_wallets')
             ->where('owner_type', $ownerType)
             ->where('owner_id', $ownerId)
             ->lockForUpdate()
-            ->firstOrFail();
+            ->first();
+
+        if (! $wallet) {
+            throw new \RuntimeException('Unable to create or lock the Promotion Credit wallet.');
+        }
+
+        return $wallet;
     }
 
     private function validateOwnerAndCredits(string $ownerType, int $ownerId, float $credits): void
