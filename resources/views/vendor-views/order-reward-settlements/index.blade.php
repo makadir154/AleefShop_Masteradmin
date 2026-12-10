@@ -38,16 +38,17 @@
                 @if(!in_array($item->status,['released','reversed']))
                     <div class="row">
                         <div class="col-lg-6">
-                            <form method="POST" action="{{ route('store-panel.order-reward-settlements.hold',[$item->source_type,$item->source_id]) }}">
+                            <form method="POST" action="{{ route('vendor.order-reward-settlements.hold',[$item->source_type,$item->source_id]) }}">
                                 @csrf
                                 <label>Place Manual Hold</label>
                                 <input name="reason" class="form-control mb-2" minlength="5" maxlength="2000" required placeholder="Order issue / refund / replacement reason">
+                                <label class="d-block mb-2"><input type="checkbox" name="notify_customer" value="1" checked> Notify customer</label>
                                 <button class="btn btn-warning btn-sm">Hold Settlement</button>
                             </form>
                         </div>
                         @if($active->isNotEmpty())
                         <div class="col-lg-6">
-                            <form method="POST" action="{{ route('store-panel.order-reward-settlements.release-hold',[$item->source_type,$item->source_id]) }}">
+                            <form method="POST" action="{{ route('vendor.order-reward-settlements.release-hold',[$item->source_type,$item->source_id]) }}">
                                 @csrf
                                 <label>Release Your Hold</label>
                                 <input name="reason" class="form-control mb-2" minlength="5" maxlength="2000" required placeholder="Resolution / release reason">
