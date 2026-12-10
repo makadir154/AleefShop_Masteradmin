@@ -44,6 +44,14 @@ class CommercialAgreementController extends Controller
             ? DB::table('vendors')->orderBy('f_name')->orderBy('l_name')->get(['id', 'f_name', 'l_name', 'email'])
             : collect();
 
+        $agreementIds = $agreements->pluck('id')->map(fn ($id) => (int) $id)->all();
+        $chargeCounts = $agreementIds === [] ? collect() : DB::table('aleefshop_commercial_agreement_charges')
+            ->selectRaw('agreement_id, COUNT(*) as aggregate')->whereIn('agreement_id', $agreementIds)
+            ->groupBy('agreement_id')->pluck('aggregate', 'agreement_id');
+        $entitlementCounts = $agreementIds === [] ? collect() : DB::table('aleefshop_commercial_agreement_entitlements')
+            ->selectRaw('agreement_id, COUNT(*) as aggregate')->whereIn('agreement_id', $agreementIds)
+            ->groupBy('agreement_id')->pluck('aggregate', 'agreement_id');
+
         $stores = DB::table('stores as s')
             ->leftJoin('modules as m', 'm.id', '=', 's.module_id')
             ->select('s.id', 's.name', 's.vendor_id', 's.country_code', 'm.module_name', 'm.module_type')
@@ -61,7 +69,7 @@ class CommercialAgreementController extends Controller
             ->values();
 
         return view('admin-views.commercial-agreements.index', compact(
-            'agreements', 'vendors', 'stores', 'packages', 'chargeTypes', 'currencies', 'modules', 'registry'
+            'agreements', 'vendors', 'stores', 'packages', 'chargeTypes', 'currencies', 'modules', 'registry', 'chargeCounts', 'entitlementCounts'
         ));
     }
 
@@ -90,6 +98,10 @@ class CommercialAgreementController extends Controller
             'ends_at' => ['nullable', 'date', 'after_or_equal:starts_at'],
             'change_reason' => ['required', 'string', 'max:2000'],
             'charges' => ['nullable', 'array', 'max:40'],
+            'trial_waived_charge_keys' => ['nullable', 'array', 'max:40'],
+            'trial_waived_charge_keys.*' => ['string', 'max:80'],
+            'allow_auto_renew' => ['nullable', 'boolean'],
+            'auto_downgrade_enabled' => ['nullable', 'boolean'],
             'charges.*.charge_key' => ['required', 'string', 'max:80'],
             'charges.*.calculation_type' => ['required', 'in:percentage,flat,credits'],
             'charges.*.amount' => ['required', 'numeric', 'min:0', 'max:999999999999'],
@@ -101,6 +113,7 @@ class CommercialAgreementController extends Controller
             'charges.*.target_id' => ['nullable', 'integer', 'min:0'],
             'charges.*.priority' => ['nullable', 'integer', 'min:1', 'max:9999'],
             'charges.*.stackable' => ['nullable', 'boolean'],
+            'charges.*.waive_during_trial' => ['nullable', 'boolean'],
             'charges.*.waive_during_trial' => ['nullable', 'boolean'],
             'charges.*.minimum_amount' => ['nullable', 'numeric', 'min:0'],
             'charges.*.maximum_amount' => ['nullable', 'numeric', 'min:0'],
@@ -232,7 +245,10 @@ class CommercialAgreementController extends Controller
         }
 
         $trialDuration = (int) ($data['trial_duration_value'] ?? 0);
-        $trialWaivers = array_values(array_unique(array_filter($request->input('trial_waived_charge_keys', []))));
+        $trialWaivers = array_values(array_unique(array_filter(array_merge(
+            $request->input('trial_waived_charge_keys', []),
+            collect($charges)->filter(fn ($charge) => ! empty($charge['waive_during_trial']))->pluck('charge_key')->all()
+        ))));
         foreach ($trialWaivers as $waivedKey) {
             if (! in_array($waivedKey, $chargeKeys, true)) {
                 throw ValidationException::withMessages([
@@ -284,8 +300,8 @@ class CommercialAgreementController extends Controller
                 'trial_ends_at' => $trialEndsAt,
                 'trial_waived_charge_keys' => json_encode($trialWaivers),
                 'grace_period_days' => (int) ($data['grace_period_days'] ?? 0),
-                'allow_auto_renew' => $requestAutoRenew = false,
-                'auto_downgrade_enabled' => false,
+                'allow_auto_renew' => (bool) ($data['allow_auto_renew'] ?? false),
+                'auto_downgrade_enabled' => (bool) ($data['auto_downgrade_enabled'] ?? false),
                 'starts_at' => isset($data['starts_at']) ? $startsAt : null,
                 'ends_at' => isset($data['ends_at']) ? Carbon::parse($data['ends_at']) : null,
                 'created_by' => auth('admin')->id(),
