@@ -438,11 +438,7 @@ class SubscriptionEntitlementResolver
     {
         $candidates = [['feature', $featureKey]];
 
-        if (str_starts_with($featureKey, 'module.')) {
-            $candidates[] = ['module', substr($featureKey, 7)];
-        } elseif (str_starts_with($featureKey, 'module:')) {
-            $candidates[] = ['module', substr($featureKey, 7)];
-        } elseif (preg_match('/^module\\.available\\.([1-9][0-9]*)$/', $featureKey, $matches)
+        if (preg_match('/^module\\.available\\.([1-9][0-9]*)$/', $featureKey, $matches)
             && Schema::hasTable('modules')) {
             $module = DB::table('modules')->where('id', (int) $matches[1])->first(['module_type', 'module_name']);
             if ($module) {
@@ -481,6 +477,10 @@ class SubscriptionEntitlementResolver
                     $candidates[] = ['module', $moduleNameKey];
                 }
             }
+        } elseif (str_starts_with($featureKey, 'module.')) {
+            $candidates[] = ['module', substr($featureKey, 7)];
+        } elseif (str_starts_with($featureKey, 'module:')) {
+            $candidates[] = ['module', substr($featureKey, 7)];
         }
 
         if (str_starts_with($featureKey, 'commerce.service_mode.')) {
