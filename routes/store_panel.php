@@ -63,6 +63,7 @@ use App\Http\Controllers\StorePanel\StockAdjustmentController;
 use App\Http\Controllers\StorePanel\StockReportController;
 use App\Http\Controllers\StorePanel\StoreSettingController;
 use App\Http\Controllers\StorePanel\StoreBusinessFeatureController;
+use App\Http\Controllers\StorePanel\StoreServiceCoverageController;
 use App\Http\Controllers\StorePanel\StorePointWalletController;
 use App\Http\Controllers\StorePanel\SupplierController;
 use App\Http\Controllers\StorePanel\SupplierPaymentController;
@@ -748,6 +749,8 @@ Route::middleware(['store-panel.auth', 'store-panel.context', 'store-panel.modul
         Route::put('/', [StoreSettingController::class, 'update'])->name('update');
         Route::get('/business-features', [StoreBusinessFeatureController::class, 'index'])->name('business-features.index');
         Route::put('/business-features', [StoreBusinessFeatureController::class, 'update'])->name('business-features.update');
+        Route::get('/service-coverage', [StoreServiceCoverageController::class, 'index'])->name('service-coverage.index');
+        Route::put('/service-coverage', [StoreServiceCoverageController::class, 'update'])->name('service-coverage.update');
     });
 
 
