@@ -81,4 +81,18 @@ class OrderRewardSettlementController extends Controller
     {
         abort_unless(in_array($sourceType, ['order', 'pos_sale'], true), 404);
     }
+
+    public function notifyCustomer(Request $request, string $sourceType, int $sourceId, OrderRewardSettlementService $settlements)
+    {
+        $this->authorizeMasterAdmin();
+        $this->assertSource($sourceType);
+        $data = $request->validate(['message' => ['required', 'string', 'min:5', 'max:1000']]);
+        try {
+            $settlements->notifyCustomer($sourceType, $sourceId, 'admin', (int) auth('admin')->id(), $data['message']);
+        } catch (RuntimeException $exception) {
+            return back()->withErrors(['settlement' => $exception->getMessage()]);
+        }
+        return back()->with('success', 'Customer notification has been queued.');
+    }
+
 }
