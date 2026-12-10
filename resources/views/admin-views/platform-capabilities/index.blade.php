@@ -28,6 +28,7 @@
             <p class="text-muted mb-0">Configure module availability, common business features and editable Store Admin entry points.</p>
         </div>
         <a href="{{ route('admin.business-settings.platform-workspaces.index') }}" class="btn btn-outline-secondary mt-2">Back to Global Overview</a>
+        <a href="{{ route('admin.business-settings.platform-revenue.index') }}" class="btn btn-primary mt-2 ml-2">Subscription & Revenue</a>
     </div>
 
     <div class="intro mb-3">
