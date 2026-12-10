@@ -152,7 +152,7 @@ class CommercialAgreementController extends Controller
 
         $charges = array_values($data['charges'] ?? []);
         $entitlements = array_values($data['entitlements'] ?? []);
-        if (count($charges) === 0 && count($entitlements) === 0 && empty($data['subscription_package_id'])) {
+        if (count($charges) === 0 && count($entitlements) === 0) {
             throw ValidationException::withMessages([
                 'charges' => 'Add at least one commercial charge or one subscription entitlement before saving the agreement.',
             ]);
@@ -391,7 +391,7 @@ class CommercialAgreementController extends Controller
 
             $charges = DB::table('aleefshop_commercial_agreement_charges')->where('agreement_id', $agreement)->orderBy('id')->get();
             $entitlements = DB::table('aleefshop_commercial_agreement_entitlements')->where('agreement_id', $agreement)->orderBy('id')->get();
-            abort_if($charges->isEmpty() && $entitlements->isEmpty() && empty($record->subscription_package_id), 422, 'An agreement must contain a package, charges or entitlements before offering.');
+            abort_if($charges->isEmpty() && $entitlements->isEmpty(), 422, 'An agreement must contain at least one charge or entitlement before offering.');
 
             $snapshot = [
                 'agreement' => $record,
