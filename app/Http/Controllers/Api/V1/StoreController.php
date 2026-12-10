@@ -100,6 +100,7 @@ class StoreController extends Controller
 
         $candidates = $query->get();
         $eligible = [];
+        $distanceByStore = [];
 
         foreach ($candidates as $store) {
             $decision = $coverage->evaluate(
@@ -117,6 +118,7 @@ class StoreController extends Controller
 
             $store->setAttribute('service_mode', $mode);
             $store->setAttribute('service_distance_km', $decision['distance_km'] ?? null);
+            $distanceByStore[(int) $store->id] = $decision['distance_km'] ?? null;
             $eligible[] = $store;
         }
 
@@ -134,7 +136,7 @@ class StoreController extends Controller
 
         foreach ($formatted as &$formattedStore) {
             $formattedStore['service_mode'] = $mode;
-            $formattedStore['service_distance_km'] = $formattedStore['service_distance_km'] ?? null;
+            $formattedStore['service_distance_km'] = $distanceByStore[(int) ($formattedStore['id'] ?? 0)] ?? null;
         }
         unset($formattedStore);
 
