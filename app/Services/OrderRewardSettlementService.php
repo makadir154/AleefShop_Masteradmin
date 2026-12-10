@@ -339,7 +339,7 @@ class OrderRewardSettlementService
         }
 
         if (in_array($status, [
-            'refund_requested', 'return_requested', 'returned',
+            'refund_requested', 'return_requested',
             'replacement_requested', 'replacement_pending',
             'replacement_in_progress', 'return_approved',
         ], true)) {
@@ -352,7 +352,7 @@ class OrderRewardSettlementService
             return;
         }
 
-        if (in_array($status, ['canceled', 'cancelled', 'failed', 'refunded'], true)) {
+        if (in_array($status, ['canceled', 'cancelled', 'failed', 'refunded', 'returned'], true)) {
             $settlement = DB::table('aleefshop_order_reward_settlements')
                 ->where('source_type', 'order')->where('source_id', $sourceId)->first();
 
