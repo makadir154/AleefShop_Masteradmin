@@ -286,4 +286,100 @@ class SubscriptionController extends Controller
         return view('vendor-views.subscription.subscriber.wallet-transaction',compact('transactions','store'));
 
     }
+
+    /**
+     * Vendor review inbox for AleefShop negotiated commercial agreements.
+     * The Vendor may accept/reject only agreements assigned to their account.
+     */
+    public function commercialAgreements()
+    {
+        abort_unless(auth('vendor')->check(), 403);
+        abort_unless(Schema::hasTable('aleefshop_commercial_agreements'), 409, 'Commercial agreement service is not installed.');
+
+        $vendorId = (int) auth('vendor')->id();
+        $agreements = DB::table('aleefshop_commercial_agreements')
+            ->where(function ($query) use ($vendorId) {
+                $query->where(function ($q) use ($vendorId) {
+                    $q->where('party_type', 'vendor')->where('vendor_id', $vendorId);
+                })->orWhere(function ($q) use ($vendorId) {
+                    $q->where('party_type', 'store')->where('vendor_id', $vendorId);
+                });
+            })
+            ->whereIn('status', ['offered', 'accepted', 'active', 'rejected', 'expired', 'cancelled'])
+            ->orderByDesc('offered_at')->orderByDesc('id')->limit(100)->get();
+
+        $ids = $agreements->pluck('id')->all();
+        $charges = $ids ? DB::table('aleefshop_commercial_agreement_charges')->whereIn('agreement_id', $ids)->orderBy('id')->get()->groupBy('agreement_id') : collect();
+        $entitlements = $ids ? DB::table('aleefshop_commercial_agreement_entitlements')->whereIn('agreement_id', $ids)->orderBy('entitlement_type')->get()->groupBy('agreement_id') : collect();
+
+        return view('vendor-views.subscription.commercial-agreements', compact('agreements', 'charges', 'entitlements'));
+    }
+
+    public function respondCommercialAgreement(Request $request, int $agreement)
+    {
+        abort_unless(auth('vendor')->check(), 403);
+        $data = $request->validate([
+            'decision' => ['required', 'in:accept,reject'],
+            'reason' => ['nullable', 'string', 'max:2000'],
+        ]);
+
+        $vendorId = (int) auth('vendor')->id();
+        DB::transaction(function () use ($agreement, $vendorId, $data, $request) {
+            $record = DB::table('aleefshop_commercial_agreements')
+                ->where('id', $agreement)->lockForUpdate()->first();
+            abort_unless($record, 404, 'Commercial agreement not found.');
+            abort_unless((int) $record->vendor_id === $vendorId, 403, 'This agreement does not belong to your Vendor account.');
+            abort_unless($record->status === 'offered', 409, 'Only an offered agreement can be accepted or rejected.');
+            abort_unless(!empty($record->terms_snapshot), 409, 'The offered terms snapshot is missing; contact Master Admin.');
+
+            $next = $data['decision'] === 'accept' ? 'accepted' : 'rejected';
+            $now = now();
+            DB::table('aleefshop_commercial_agreements')->where('id', $agreement)->update([
+                'status' => $next,
+                'accepted_at' => $data['decision'] === 'accept' ? $now : null,
+                'accepted_by_type' => 'vendor',
+                'accepted_by_id' => $vendorId,
+                'updated_at' => $now,
+            ]);
+
+            $snapshot = [
+                'decision' => $data['decision'],
+                'reason' => $data['reason'] ?? null,
+                'terms_snapshot_hash' => hash('sha256', (string) $record->terms_snapshot),
+                'ip_address' => $request->ip(),
+                'user_agent' => substr((string) $request->userAgent(), 0, 500),
+            ];
+
+            DB::table('aleefshop_commercial_agreement_events')->insert([
+                'agreement_id' => $agreement,
+                'event_key' => $data['decision'] === 'accept' ? 'accepted' : 'rejected',
+                'status_from' => 'offered',
+                'status_to' => $next,
+                'actor_type' => 'vendor',
+                'actor_id' => $vendorId,
+                'reason' => $data['reason'] ?? null,
+                'event_snapshot' => json_encode($snapshot),
+                'occurred_at' => $now,
+            ]);
+
+            if (Schema::hasTable('aleefshop_audit_events')) {
+                DB::table('aleefshop_audit_events')->insert([
+                    'event_key' => 'commercial_agreement.'.$data['decision'],
+                    'subject_type' => 'aleefshop_commercial_agreements',
+                    'subject_id' => $agreement,
+                    'actor_id' => $vendorId,
+                    'actor_type' => 'vendor',
+                    'before_data' => json_encode(['status' => 'offered']),
+                    'after_data' => json_encode(['status' => $next, 'terms_snapshot_hash' => $snapshot['terms_snapshot_hash']]),
+                    'reason' => $data['reason'] ?? null,
+                    'occurred_at' => $now,
+                ]);
+            }
+        });
+
+        return back()->with('success', $data['decision'] === 'accept'
+            ? 'Agreement accepted. It will become active only after Master Admin activation and the agreed start date.'
+            : 'Agreement rejected. The offered terms remain preserved in your agreement history.');
+    }
+
 }
