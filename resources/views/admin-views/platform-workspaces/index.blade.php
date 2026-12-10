@@ -29,7 +29,10 @@
             <h1 class="page-header-title">AleefShop Global Overview & Workspaces</h1>
             <p class="text-muted mb-0">Global, country and operational business visibility using the existing Mostofa-Adnan database masters.</p>
         </div>
-        <a class="btn btn-primary mt-2" href="{{ route('admin.business-settings.platform-capabilities.index') }}">Capability & Workspace Configuration</a>
+        <div class="d-flex flex-wrap gap-2 mt-2">
+            <a class="btn btn-primary mt-2" href="{{ route('admin.business-settings.platform-capabilities.index') }}">Capability & Workspace Configuration</a>
+            <a class="btn btn-outline-primary" href="{{ route('admin.business-settings.platform-revenue.index') }}">Subscription & Revenue</a>
+        </div>
     </div>
 
     <div class="scope-banner mb-3">
