@@ -161,10 +161,10 @@ class OrderService
             ->where('status', 0)
             ->first();
 
-        // IMPROVEMENT: Skip if loyalty points already added (status=1 means already processed)
-        // This prevents duplicate points when points are added immediately on order placement
+        // The seven-day settlement calls this method only after the observation window.
+        // A missing pending loyalty/store ledger is not recreated or silently credited here.
         if (!$loyalty || !$storeCoin) {
-            logs()->info('Loyalty points already added for order: ' . $this->order->id . ' (status=1) or store coin not found. Skipping final calculation.');
+            logs()->warning('Pending loyalty/store coin ledger is missing for order: ' . $this->order->id . '. Reward settlement must remain under review.');
             return;
         }
 
