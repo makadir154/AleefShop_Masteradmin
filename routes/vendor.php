@@ -50,6 +50,8 @@ Route::group(['namespace' => 'Vendor', 'as' => 'vendor.'], function () {
 
         Route::group(['prefix' => 'subscription' , 'as' => 'subscriptionackage.'], function () {
             Route::get('/subscriber-detail',  [SubscriptionController::class, 'subscriberDetail'])->name('subscriberDetail');
+            Route::get('/commercial-agreements', [SubscriptionController::class, 'commercialAgreements'])->name('commercial-agreements');
+            Route::post('/commercial-agreements/{agreement}/respond', [SubscriptionController::class, 'respondCommercialAgreement'])->whereNumber('agreement')->name('commercial-agreements.respond');
 
             Route::get('/invoice/{id}',  [SubscriptionController::class, 'invoice'])->name('invoice');
             Route::post('/cancel-subscription/{id}',  [SubscriptionController::class, 'cancelSubscription'])->name('cancelSubscription');
