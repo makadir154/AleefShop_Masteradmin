@@ -120,6 +120,85 @@ class OrderRewardSettlementServiceTest extends TestCase
         ]);
     }
 
+    public function test_all_current_order_linked_legacy_reward_types_are_captured_as_separate_pending_entries(): void
+    {
+        $orderId = 880007;
+        $settlementId = $this->createSettlement('order', $orderId, now()->addDays(7));
+
+        $types = [
+            'shopping_rewards' => 101,
+            'cashback_reward' => 102,
+            'product_affiliate' => 103,
+            'purchase_refer' => 104,
+            'store_refer_earn' => 105,
+        ];
+
+        foreach ($types as $type => $userId) {
+            DB::table('loyalty_point_transactions')->insert([
+                'user_id' => $userId,
+                'transaction_id' => (string) \Illuminate\Support\Str::uuid(),
+                'credit' => 20,
+                'debit' => 0,
+                'balance' => 0,
+                'reference' => $type,
+                'transaction_type' => $type,
+                'currency_code' => 'AED',
+                'exchange_rate' => 1,
+                'status' => 0,
+                'payload' => json_encode(['order_id' => $orderId, 'store_id' => 1]),
+                'created_at' => now(),
+                'updated_at' => now(),
+            ]);
+        }
+
+        $service = app(OrderRewardSettlementService::class);
+        $capture = new \ReflectionMethod($service, 'captureLegacyOrderEntries');
+        $capture->setAccessible(true);
+        $capture->invoke($service, $settlementId, $orderId);
+
+        $this->assertDatabaseHas('aleefshop_order_reward_entries', [
+            'settlement_id' => $settlementId,
+            'reward_key' => 'customer_loyalty_points',
+            'beneficiary_type' => 'customer',
+            'beneficiary_id' => 101,
+            'status' => 'pending',
+        ]);
+        $this->assertDatabaseHas('aleefshop_order_reward_entries', [
+            'settlement_id' => $settlementId,
+            'reward_key' => 'pro_progression_points',
+            'beneficiary_type' => 'customer',
+            'beneficiary_id' => 101,
+            'status' => 'pending',
+        ]);
+        $this->assertDatabaseHas('aleefshop_order_reward_entries', [
+            'settlement_id' => $settlementId,
+            'reward_key' => 'cashback_reward_points',
+            'beneficiary_id' => 102,
+            'status' => 'pending',
+        ]);
+        $this->assertDatabaseHas('aleefshop_order_reward_entries', [
+            'settlement_id' => $settlementId,
+            'reward_key' => 'affiliate_commission_points',
+            'beneficiary_type' => 'affiliate',
+            'beneficiary_id' => 103,
+            'status' => 'pending',
+        ]);
+        $this->assertDatabaseHas('aleefshop_order_reward_entries', [
+            'settlement_id' => $settlementId,
+            'reward_key' => 'reseller_referral_points',
+            'beneficiary_type' => 'reseller',
+            'beneficiary_id' => 104,
+            'status' => 'pending',
+        ]);
+        $this->assertDatabaseHas('aleefshop_order_reward_entries', [
+            'settlement_id' => $settlementId,
+            'reward_key' => 'store_referral_incentive_points',
+            'beneficiary_type' => 'store_referrer',
+            'beneficiary_id' => 105,
+            'status' => 'pending',
+        ]);
+    }
+
     public function test_pending_entries_are_reversed_without_becoming_wallet_credits(): void
     {
         $settlementId = $this->createSettlement('pos_sale', 880003, now()->addDays(7));
