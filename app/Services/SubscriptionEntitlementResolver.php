@@ -93,7 +93,11 @@ class SubscriptionEntitlementResolver
         $package = $context['package'];
         $hasPlanConfig = $package && isset($package->capabilities) && $package->capabilities !== null;
         $capabilities = $this->decodeJson($package->capabilities ?? null);
-        $planAllows = $this->capabilityDecision($capabilities, $featureKey, ! $hasPlanConfig);
+        // Keep existing Zone stores backward compatible, but require explicit
+        // package entitlement for the new Nearby and Global expansion modes.
+        $legacyDefault = ! $hasPlanConfig
+            && ! in_array($featureKey, ['commerce.service_mode.nearby', 'commerce.service_mode.global'], true);
+        $planAllows = $this->capabilityDecision($capabilities, $featureKey, $legacyDefault);
         if (! $planAllows) {
             return [
                 'allowed' => false,
