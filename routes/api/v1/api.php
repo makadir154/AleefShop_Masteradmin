@@ -444,6 +444,7 @@ Route::group(['namespace' => 'Api\V1', 'middleware'=>'localization'], function (
 
         });
 
+        Route::get('items/discover', 'ItemController@discover_serviceable_products');
         Route::group(['prefix' => 'items'], function () {
             Route::get('latest', 'ItemController@get_latest_products');
             Route::get('new-arrival', 'ItemController@get_new_products');
