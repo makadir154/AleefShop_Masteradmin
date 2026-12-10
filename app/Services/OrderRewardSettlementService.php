@@ -71,13 +71,44 @@ class OrderRewardSettlementService
             app(OrderCommissionAssessmentService::class)->assess('order', $order, $settlementId);
 
             if (Schema::hasTable('aleefshop_order_financial_settlements')) {
-                DB::table('aleefshop_order_financial_settlements')
+                $financialHold = DB::table('aleefshop_order_financial_settlements')
                     ->where('order_id', (int) $order->id)
                     ->where('status', 'pending')
-                    ->update([
-                        'eligible_at' => $completedAt->copy()->addDays(self::HOLD_WINDOW_DAYS),
-                        'updated_at' => now(),
-                    ]);
+                    ->lockForUpdate()
+                    ->first();
+
+                if ($financialHold) {
+                    $snapshot = json_decode((string) $financialHold->snapshot, true) ?: [];
+                    $standardCommission = (float) ($snapshot['standard_admin_commission_component'] ?? 0);
+                    $agreementCommission = (float) DB::table('aleefshop_order_reward_entries')
+                        ->where('settlement_id', $settlementId)
+                        ->where('ledger_table', 'aleefshop_commercial_agreement_charges')
+                        ->where('entry_kind', 'money')
+                        ->where('status', 'pending')
+                        ->sum('amount');
+
+                    // Negotiated Master Admin agreement commission replaces the
+                    // default 6amMart commission component, while rider/other
+                    // non-store commission items captured in the snapshot remain.
+                    if ($agreementCommission > 0) {
+                        DB::table('aleefshop_order_financial_settlements')
+                            ->where('id', $financialHold->id)
+                            ->update([
+                                'admin_commission_delta' => round(
+                                    (float) $financialHold->admin_commission_delta - $standardCommission + $agreementCommission,
+                                    4
+                                ),
+                                'updated_at' => now(),
+                            ]);
+                    }
+
+                    DB::table('aleefshop_order_financial_settlements')
+                        ->where('id', $financialHold->id)
+                        ->update([
+                            'eligible_at' => $completedAt->copy()->addDays(self::HOLD_WINDOW_DAYS),
+                            'updated_at' => now(),
+                        ]);
+                }
             }
 
             return DB::table('aleefshop_order_reward_settlements')->where('id', $settlementId)->first();
