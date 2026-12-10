@@ -53,6 +53,43 @@ class OrderRewardSettlementServiceTest extends TestCase
         $this->assertNull(DB::table('aleefshop_order_reward_settlements')->where('id', $settlementId)->value('released_at'));
     }
 
+    public function test_manual_hold_can_skip_automatic_customer_notification(): void
+    {
+        $settlementId = $this->createSettlement('order', 880004, now()->addDays(7));
+        DB::table('aleefshop_order_reward_settlements')->where('id', $settlementId)->update(['customer_id' => 70004]);
+
+        app(OrderRewardSettlementService::class)->hold(
+            'order',
+            880004,
+            'vendor',
+            80,
+            'Manual customer contact will be made by support',
+            false
+        );
+
+        $this->assertDatabaseMissing('aleefshop_order_reward_notifications', [
+            'settlement_id' => $settlementId,
+            'recipient_id' => 70004,
+            'event_key' => 'reward_settlement_held',
+        ]);
+        $this->assertSame('held', DB::table('aleefshop_order_reward_settlements')->where('id', $settlementId)->value('status'));
+    }
+
+    public function test_manual_hold_queues_customer_notification_by_default(): void
+    {
+        $settlementId = $this->createSettlement('order', 880005, now()->addDays(7));
+        DB::table('aleefshop_order_reward_settlements')->where('id', $settlementId)->update(['customer_id' => 70005]);
+
+        app(OrderRewardSettlementService::class)->hold('order', 880005, 'admin', 1, 'Order requires manual quality review');
+
+        $this->assertDatabaseHas('aleefshop_order_reward_notifications', [
+            'settlement_id' => $settlementId,
+            'recipient_id' => 70005,
+            'event_key' => 'reward_settlement_held',
+            'status' => 'pending',
+        ]);
+    }
+
     public function test_pending_entries_are_reversed_without_becoming_wallet_credits(): void
     {
         $settlementId = $this->createSettlement('pos_sale', 880003, now()->addDays(7));
