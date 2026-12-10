@@ -53,6 +53,7 @@ Route::group(['namespace' => 'Vendor', 'as' => 'vendor.'], function () {
             Route::get('/', [OrderRewardSettlementController::class, 'index'])->name('index');
             Route::post('/{sourceType}/{sourceId}/hold', [OrderRewardSettlementController::class, 'hold'])->whereNumber('sourceId')->name('hold');
             Route::post('/{sourceType}/{sourceId}/release-hold', [OrderRewardSettlementController::class, 'releaseHold'])->whereNumber('sourceId')->name('release-hold');
+            Route::post('/{sourceType}/{sourceId}/notify-customer', [OrderRewardSettlementController::class, 'notifyCustomer'])->whereNumber('sourceId')->name('notify-customer');
         });
 
         Route::group(['prefix' => 'subscription' , 'as' => 'subscriptionackage.'], function () {
