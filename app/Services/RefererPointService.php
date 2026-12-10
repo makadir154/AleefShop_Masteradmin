@@ -119,8 +119,12 @@ class RefererPointService
 
     public function finalCalculationPurchaseReferPointAfterDelivered(Order $order)
     {
-        if ($order->order_status !== 'delivered' || $order->payment_status !== 'paid') {
-            logs()->error("Job(Purchase Refer Point) Failed to Point Distribute After Purchase ,  Order Status {$order->order_status} and payment : {$order->payment_status}");
+        // The order can still be eligible for release after a refund/return/
+        // replacement request is rejected or canceled, provided the original
+        // delivered order remains fully paid and no active settlement hold exists.
+        $eligibleStatuses = ['delivered', 'refund_request_canceled', 'return_rejected', 'replacement_rejected'];
+        if (! in_array((string) $order->order_status, $eligibleStatuses, true) || $order->payment_status !== 'paid') {
+            logs()->error("Purchase referral reward not released: order status {$order->order_status}, payment {$order->payment_status}");
             return false;
         }
 
