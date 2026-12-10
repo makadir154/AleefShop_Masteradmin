@@ -444,6 +444,176 @@ class OrderRewardSettlementService
         });
     }
 
+    public function hasSettlement(string $sourceType, int $sourceId): bool
+    {
+        return DB::table('aleefshop_order_reward_settlements')
+            ->where('source_type', $sourceType)->where('source_id', $sourceId)->exists();
+    }
+
+    /**
+     * Apply a confirmed POS return to entries that have not been released.
+     * Returns true when legacy wallet reversals should be skipped because
+     * the original reward was still pending at the time of the return.
+     */
+    public function applyPosSaleReturn(Sale $sale, object $saleReturn, float $earnedPointsReverse): bool
+    {
+        return DB::transaction(function () use ($sale, $saleReturn, $earnedPointsReverse) {
+            $settlement = DB::table('aleefshop_order_reward_settlements')
+                ->where('source_type', 'pos_sale')->where('source_id', (int) $sale->id)
+                ->lockForUpdate()->first();
+
+            if (! $settlement) {
+                return false;
+            }
+
+            if ($settlement->released_at !== null || $settlement->status === 'released') {
+                if ($settlement->status === 'released') {
+                    $this->event((int) $settlement->id, 'pos_return_after_release', 'released', 'released', 'system', 0, 'POS return recorded after original reward release.');
+                }
+                return false;
+            }
+
+            if (in_array($settlement->status, ['reversed', 'review_required'], true)) {
+                return $settlement->status === 'reversed';
+            }
+
+            $activeSystemHold = DB::table('aleefshop_order_reward_holds')
+                ->where('settlement_id', $settlement->id)->where('held_by_type', 'system')->where('is_active', 1)->exists();
+            if (! $activeSystemHold) {
+                DB::table('aleefshop_order_reward_holds')->insert([
+                    'settlement_id' => $settlement->id,
+                    'held_by_type' => 'system',
+                    'held_by_id' => 0,
+                    'reason' => 'POS return / refund / exchange is being reconciled.',
+                    'is_active' => 1,
+                    'held_at' => now(),
+                    'created_at' => now(),
+                    'updated_at' => now(),
+                ]);
+            }
+            DB::table('aleefshop_order_reward_settlements')->where('id', $settlement->id)->update([
+                'status' => 'held', 'last_event_key' => 'pos_return_review_hold', 'updated_at' => now(),
+            ]);
+            $this->event((int) $settlement->id, 'pos_return_review_hold', $settlement->status, 'held', 'system', 0, 'A confirmed POS return is being applied to pending rewards.');
+
+            $entries = DB::table('aleefshop_order_reward_entries')
+                ->where('settlement_id', $settlement->id)
+                ->whereIn('status', ['pending', 'held'])
+                ->lockForUpdate()->get();
+
+            $saleTotal = max(0.01, (float) ($sale->total ?? 0));
+            $returnRatio = min(1, max(0, (float) $saleReturn->total / $saleTotal));
+            $adjustments = [];
+
+            foreach ($entries as $entry) {
+                $oldAmount = (float) $entry->amount;
+                $oldPoints = (float) $entry->points;
+                if ($entry->reward_key === 'customer_loyalty_points') {
+                    $reductionPoints = min($oldPoints, max(0, $earnedPointsReverse));
+                } else {
+                    $reductionPoints = round($oldPoints * $returnRatio, 4);
+                }
+                $reductionAmount = round($oldAmount * $returnRatio, 4);
+                $newAmount = round(max(0, $oldAmount - $reductionAmount), 4);
+                $newPoints = round(max(0, $oldPoints - $reductionPoints), 4);
+                $newStatus = ($newAmount <= 0.0001 && $newPoints <= 0.0001) ? 'reversed' : 'pending';
+
+                $adjustments[] = [
+                    'entry_id' => (int) $entry->id,
+                    'amount_delta' => round($oldAmount - $newAmount, 4),
+                    'points_delta' => round($oldPoints - $newPoints, 4),
+                ];
+                DB::table('aleefshop_order_reward_entries')->where('id', $entry->id)->update([
+                    'amount' => $newAmount,
+                    'points' => $newPoints,
+                    'status' => $newStatus,
+                    'reversed_at' => $newStatus === 'reversed' ? now() : null,
+                    'updated_at' => now(),
+                ]);
+            }
+
+            DB::table('aleefshop_order_reward_events')->insert([
+                'settlement_id' => $settlement->id,
+                'event_key' => 'pos_return_applied',
+                'status_from' => 'held',
+                'status_to' => 'pending',
+                'actor_type' => 'system',
+                'actor_id' => 0,
+                'reason' => 'Pending reward and commission values were proportionally adjusted for POS return ' . ($saleReturn->return_no ?? $saleReturn->id) . '.',
+                'event_snapshot' => json_encode([
+                    'sale_return_id' => (int) $saleReturn->id,
+                    'sale_id' => (int) $sale->id,
+                    'return_total' => (float) $saleReturn->total,
+                    'sale_total' => $saleTotal,
+                    'return_ratio' => $returnRatio,
+                    'adjustments' => $adjustments,
+                ]),
+                'occurred_at' => now(),
+            ]);
+
+            // The return itself is now confirmed and valued. Remove only this
+            // automatic System hold; independent Vendor/Admin holds remain active.
+            $this->clearSystemHolds('pos_sale', (int) $sale->id, 'POS return values reconciled.');
+
+            return true;
+        });
+    }
+
+    public function reversePosSaleReturn(int $saleId, int $saleReturnId): void
+    {
+        DB::transaction(function () use ($saleId, $saleReturnId) {
+            $settlement = DB::table('aleefshop_order_reward_settlements')
+                ->where('source_type', 'pos_sale')->where('source_id', $saleId)
+                ->lockForUpdate()->first();
+            if (! $settlement) {
+                return;
+            }
+
+            $event = DB::table('aleefshop_order_reward_events')
+                ->where('settlement_id', $settlement->id)
+                ->where('event_key', 'pos_return_applied')
+                ->whereJsonContains('event_snapshot->sale_return_id', $saleReturnId)
+                ->orderByDesc('id')->first();
+            if (! $event) {
+                return;
+            }
+
+            if ($settlement->released_at !== null || $settlement->status === 'released') {
+                DB::table('aleefshop_order_reward_settlements')->where('id', $settlement->id)->update([
+                    'status' => 'review_required',
+                    'last_event_key' => 'released_pos_return_void_requires_finance',
+                    'updated_at' => now(),
+                ]);
+                $this->event((int) $settlement->id, 'released_pos_return_void_requires_finance', 'released', 'review_required', 'system', 0, 'A POS return was voided after reward release. Finance must reconcile the released amount.');
+                $this->queueCustomerNotice($settlement, 'reward_settlement_reversal_review', [
+                    'message' => 'A returned item was restored after reward release. The reward balance adjustment is under review.',
+                ]);
+                return;
+            }
+
+            $snapshot = json_decode((string) $event->event_snapshot, true) ?: [];
+            foreach ((array) ($snapshot['adjustments'] ?? []) as $adjustment) {
+                $entry = DB::table('aleefshop_order_reward_entries')->where('id', (int) ($adjustment['entry_id'] ?? 0))->lockForUpdate()->first();
+                if (! $entry) {
+                    continue;
+                }
+
+                $amount = round((float) $entry->amount + (float) ($adjustment['amount_delta'] ?? 0), 4);
+                $points = round((float) $entry->points + (float) ($adjustment['points_delta'] ?? 0), 4);
+                DB::table('aleefshop_order_reward_entries')->where('id', $entry->id)->update([
+                    'amount' => $amount,
+                    'points' => $points,
+                    'status' => ($amount > 0.0001 || $points > 0.0001) ? 'pending' : $entry->status,
+                    'reversed_at' => null,
+                    'updated_at' => now(),
+                ]);
+            }
+
+            $this->event((int) $settlement->id, 'pos_return_adjustment_reversed', 'pending', 'pending', 'system', 0, 'Pending reward adjustments were restored because POS return #' . $saleReturnId . ' was voided.');
+            $this->clearSystemHolds('pos_sale', $saleId, 'POS return voided; pending reward values restored.');
+        });
+    }
+
     public function isReleased(string $sourceType, int $sourceId): bool
     {
         return DB::table('aleefshop_order_reward_settlements')
