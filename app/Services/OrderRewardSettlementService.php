@@ -853,7 +853,12 @@ class OrderRewardSettlementService
                 DB::table('aleefshop_order_reward_entries')->insertOrIgnore([
                     'settlement_id' => $settlementId,
                     'reward_key' => $rewardKey,
-                    'beneficiary_type' => 'customer',
+                    'beneficiary_type' => match ($rewardKey) {
+                        'affiliate_commission_points' => 'affiliate',
+                        'reseller_referral_points' => 'reseller',
+                        'store_referral_incentive_points' => 'store_referrer',
+                        default => 'customer',
+                    },
                     'beneficiary_id' => (int) ($row->user_id ?? 0) ?: null,
                     'entry_kind' => 'points',
                     'amount' => 0,
