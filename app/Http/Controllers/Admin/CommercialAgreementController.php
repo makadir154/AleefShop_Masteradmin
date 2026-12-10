@@ -63,13 +63,14 @@ class CommercialAgreementController extends Controller
             ? DB::table('currencies')->where('is_active', 1)->orderBy('currency_code')->get(['currency_code'])
             : collect();
         $modules = DB::table('modules')->where('status', 1)->orderBy('module_name')->get(['id', 'module_name', 'module_type']);
+        $capacities = DB::table('aleefshop_capacity_resource_registry')->where('is_active', 1)->orderBy('sort_order')->get();
 
         $registry = collect(app(MasterCapabilityRegistry::class)->all())
             ->filter(fn ($item) => ! empty($item['registered']) && ! empty($item['is_active']))
             ->values();
 
         return view('admin-views.commercial-agreements.index', compact(
-            'agreements', 'vendors', 'stores', 'packages', 'chargeTypes', 'currencies', 'modules', 'registry', 'chargeCounts', 'entitlementCounts'
+            'agreements', 'vendors', 'stores', 'packages', 'chargeTypes', 'currencies', 'modules', 'capacities', 'registry', 'chargeCounts', 'entitlementCounts'
         ));
     }
 
@@ -211,9 +212,11 @@ class CommercialAgreementController extends Controller
             $uniqueEntitlements[$uniqueKey] = true;
 
             if ($type === 'capacity') {
-                if (! in_array($key, ['branches', 'warehouses', 'cash_counters', 'staff_users'], true)) {
+                $capacityExists = DB::table('aleefshop_capacity_resource_registry')
+                    ->where('resource_key', $key)->where('is_active', 1)->exists();
+                if (! $capacityExists) {
                     throw ValidationException::withMessages([
-                        "entitlements.$index.entitlement_key" => 'Unknown capacity key. Select a registered capacity resource.',
+                        "entitlements.$index.entitlement_key" => 'Unknown or inactive capacity resource. Select an active Master Admin registry item.',
                     ]);
                 }
                 continue;
