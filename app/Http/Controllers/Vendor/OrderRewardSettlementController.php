@@ -96,4 +96,18 @@ class OrderRewardSettlementController extends Controller
         }
         return back()->with('success', 'Your own manual hold has been removed. The seven-day timer and any other active holds still apply.');
     }
+
+    public function notifyCustomer(Request $request, string $sourceType, int $sourceId, OrderRewardSettlementService $settlements)
+    {
+        $store = $this->currentStore();
+        abort_unless(in_array($sourceType, ['order', 'pos_sale'], true), 404);
+        abort_unless(DB::table('aleefshop_order_reward_settlements')->where('source_type', $sourceType)->where('source_id', $sourceId)->where('store_id', $store->id)->exists(), 404);
+        $data = $request->validate(['message' => ['required', 'string', 'min:5', 'max:1000']]);
+        try {
+            $settlements->notifyCustomer($sourceType, $sourceId, 'vendor', (int) auth('vendor')->id(), $data['message']);
+        } catch (RuntimeException $exception) {
+            return back()->withErrors(['settlement' => $exception->getMessage()]);
+        }
+        return back()->with('success', 'Customer notification has been queued.');
+    }
 }
