@@ -33,15 +33,18 @@ return new class extends Migration
             ['module.booking', 'Booking ERP', 'module_addon', 'booking'],
             ['module.digital_products', 'Digital Products ERP', 'module_addon', 'digital_products'],
             ['module.library_book_shop', 'Library / Book Shop ERP', 'module_addon', 'library_book_shop'],
-            ['feature.po_grn', 'PO / GRN Workflow', 'feature_pack', 'workflow.po_grn'],
-            ['feature.multi_branch', 'Multi-Branch Management', 'feature_pack', 'location.multi_branch'],
+            ['feature.po_grn', 'PO / GRN Workflow', 'feature_pack', 'workflow.grn'],
+            ['feature.multi_branch', 'Multi-Branch Management', 'feature_pack', 'store.multi_branch'],
             ['feature.multi_warehouse', 'Multi-Warehouse Management', 'feature_pack', 'inventory.multi_warehouse'],
             ['feature.offline_pos', 'Offline-First POS', 'feature_pack', 'pos.offline_first'],
-            ['feature.advanced_reports', 'Advanced Reports', 'feature_pack', 'reports.advanced'],
+            ['feature.advanced_reports', 'Advanced Reports', 'feature_pack', 'shared.reports'],
             ['feature.staff_seat', 'Additional Staff Seats', 'capacity_upgrade', 'capacity.staff_users'],
             ['feature.extra_cash_counter', 'Additional Cash Counters', 'capacity_upgrade', 'capacity.cash_counters'],
             ['feature.extra_warehouse', 'Additional Warehouses', 'capacity_upgrade', 'capacity.warehouses'],
             ['feature.extra_branch', 'Additional Branches', 'capacity_upgrade', 'capacity.branches'],
+            ['service.zone', 'Zone Service Coverage', 'service_mode', 'commerce.service_mode.zone'],
+            ['service.nearby_zone', 'Nearby Zone Service Coverage', 'service_mode', 'commerce.service_mode.nearby'],
+            ['service.global', 'Global Storefront & Shipping', 'service_mode', 'commerce.service_mode.global'],
         ];
 
         foreach ($components as $index => [$key, $label, $type, $referenceKey]) {
