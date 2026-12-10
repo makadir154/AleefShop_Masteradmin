@@ -2,6 +2,7 @@
 
 use Illuminate\Support\Facades\Route;
 use App\Http\Controllers\Vendor\SubscriptionController;
+use App\Http\Controllers\Vendor\OrderRewardSettlementController;
 
 
 Route::group(['namespace' => 'Vendor', 'as' => 'vendor.'], function () {
@@ -47,6 +48,12 @@ Route::group(['namespace' => 'Vendor', 'as' => 'vendor.'], function () {
             });
         });
 
+
+        Route::group(['prefix' => 'order-reward-settlements', 'as' => 'order-reward-settlements.'], function () {
+            Route::get('/', [OrderRewardSettlementController::class, 'index'])->name('index');
+            Route::post('/{sourceType}/{sourceId}/hold', [OrderRewardSettlementController::class, 'hold'])->whereNumber('sourceId')->name('hold');
+            Route::post('/{sourceType}/{sourceId}/release-hold', [OrderRewardSettlementController::class, 'releaseHold'])->whereNumber('sourceId')->name('release-hold');
+        });
 
         Route::group(['prefix' => 'subscription' , 'as' => 'subscriptionackage.'], function () {
             Route::get('/subscriber-detail',  [SubscriptionController::class, 'subscriberDetail'])->name('subscriberDetail');
