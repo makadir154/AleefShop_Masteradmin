@@ -4,6 +4,7 @@ namespace App\Http\Controllers\StorePanel;
 
 use App\StorePanel\Helpers\storeConfigHelper;
 use App\Services\CountryTaxPolicyResolver;
+use App\Services\OrderRewardSettlementService;
 use App\Models\StorePanel\Product;
 use App\Models\StorePanel\AddOn;
 use App\Models\StorePanel\ProductBundle;
@@ -1872,7 +1873,7 @@ class POSController extends Controller
                 'point_discount_amount' => $point['amount'],
                 'point_exchange_rate'   => $point['exchange_rate'],
                 'point_minimum_redeem'  => $point['minimum_point'],
-                'points_awarded_at'      => $earnedPoints > 0 ? now() : null,
+                'points_awarded_at'      => null,
             ]);
 
             foreach ($payments as $paymentIndex => $pm) {
@@ -1891,6 +1892,9 @@ class POSController extends Controller
 
             if ($customer && ! $onlineOrder) {
                 $this->applyCustomerPoints($customer, $sale, $earnedPoints, $point['points'], 'sale');
+            }
+            if (! $onlineOrder) {
+                app(OrderRewardSettlementService::class)->openPosSale($sale, $customer?->id, $earnedPoints);
             }
             if ($sale->delivery_man_id) {
                 $this->syncDeliveryManCurrentOrders((int) $sale->delivery_man_id, $storeId);
@@ -2395,6 +2399,7 @@ class POSController extends Controller
             if ($customer) {
                 $this->applyCustomerPoints($customer, $sale, $earnedPoints, $point['points'], 'sale_update');
             }
+            app(OrderRewardSettlementService::class)->openPosSale($sale, $customer?->id, $earnedPoints);
 
             $sale->refresh();
             $newDeliveryManId = $sale->delivery_man_id ? (int) $sale->delivery_man_id : null;
@@ -2801,29 +2806,9 @@ class POSController extends Controller
             );
         }
 
-        if ($earned > 0) {
-            $result = LoyaltyPointService::creditFromStore(
-                $customer,
-                $earned,
-                $sale->invoice_no,
-                $source . '_earn',
-                [
-                    'sale_id' => $sale->id,
-                    'invoice_no' => $sale->invoice_no,
-                    'sale_total' => (float) $sale->total,
-                    'customer_name' => $customer->name,
-                    'customer_phone' => $customer->phone,
-                ],
-                'order_place'
-            );
-
-            if (abs((float) $result['granted'] - $earned) > 0.0005) {
-                $this->forceFillIfColumns($sale, [
-                    'point_earned' => (float) $result['granted'],
-                    'points_awarded_at' => (float) $result['granted'] > 0 ? now() : null,
-                ]);
-            }
-        }
+        // Earned POS points stay in the settlement ledger as Pending.
+        // The settlement service credits the customer's usable point wallet only
+        // after seven days, full payment, and the absence of any active hold.
     }
 
     private function reverseCustomerPoints(User $customer, Sale $sale, float $oldEarned, float $oldRedeemed, string $source): void
