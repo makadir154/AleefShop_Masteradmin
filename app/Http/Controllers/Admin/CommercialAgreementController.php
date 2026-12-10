@@ -431,6 +431,7 @@ class CommercialAgreementController extends Controller
             'aleefshop_commercial_agreement_entitlements',
             'aleefshop_commercial_agreement_events',
             'aleefshop_commercial_charge_types',
+            'aleefshop_capacity_resource_registry',
         ] as $table) {
             abort_unless(Schema::hasTable($table), 409, 'Run the commercial agreement migration first.');
         }
