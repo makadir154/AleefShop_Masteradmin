@@ -98,3 +98,16 @@ Before production activation:
 - run duplicate-event, concurrent order, refund and chargeback tests;
 - reconcile assessed fees, seller payable and platform receivable with Finance;
 - keep legacy subscription data readable and provide a tested cutover/rollback plan.
+
+
+## 10. First operational UI and resolution layer added (development branch)
+
+- Master Admin Agreement Builder is exposed under `admin.business-settings.commercial-agreements.index` and linked from the Subscription & Platform Revenue workspace.
+- The Builder creates a Draft for a Vendor-wide agreement (all current/future Stores explicitly selected) or one Store-specific agreement. It supports multiple charge lines in one agreement, negotiated terms, trial duration/waiver, service-mode/module/feature/button entitlements and capacity quotas.
+- Capacity resources are now sourced from `aleefshop_capacity_resource_registry`, not hard-coded in the form. Default registry rows include branches, warehouses, cash counters and staff seats; Master Admin registry management UI remains a follow-on task.
+- Master Admin can issue an Offer from a Draft. Issuing the Offer stores a terms snapshot. The Vendor Panel has an Agreement Inbox and can accept/reject only an offer belonging to the authenticated Vendor account. Acceptance records the terms snapshot hash, actor, IP and user-agent; Master Admin activation is a separate step.
+- `CommercialAgreementResolver` resolves active Vendor-wide and Store-specific terms. Vendor-wide charges/entitlements are inherited; a Store-specific matching charge overrides the inherited line unless both lines explicitly allow stacking. Store-specific entitlement values override the Vendor-wide value for the same typed key.
+- Feature and module toggles are generated from active registered capability/module catalogue entries. Unknown/unregistered feature or button keys are rejected; a UI checkbox alone cannot create a new executable feature.
+- Feature tests cover Vendor-wide inheritance, Store-specific commission override and Store-specific entitlement denial.
+
+These additions do not yet wire the resolver into live order fee assessment, subscription billing scheduler, entitlement enforcement middleware or finance posting. Those are explicit next integration steps. Vendor agreement UI currently supports Vendor and Store counterparties; service providers are represented through their existing Store business record until a dedicated provider principal is confirmed in the domain model.
