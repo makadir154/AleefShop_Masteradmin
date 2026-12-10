@@ -5,6 +5,7 @@ namespace App\Services;
 use App\Jobs\SettleOrderRewardsAfterSevenDays;
 use App\Jobs\DeliverOrderRewardNotification;
 use App\Models\Order;
+use App\Models\AdminWallet;
 use App\Models\StorePanel\Sale;
 use App\Models\StorePanel\User as StorePanelUser;
 use App\StorePanel\Services\LoyaltyPointService;
@@ -816,6 +817,7 @@ class OrderRewardSettlementService
                 // saved after the Sale header event, and scoped product/category/brand
                 // commission must use the final persisted sale lines.
                 app(OrderCommissionAssessmentService::class)->assess('pos_sale', (object) $sale, (int) $settlement->id);
+                $this->releasePosPlatformCommissions((int) $settlement->id);
 
                 $entry = DB::table('aleefshop_order_reward_entries')
                     ->where('settlement_id', $settlement->id)
@@ -893,6 +895,46 @@ class OrderRewardSettlementService
 
             return true;
         });
+    }
+
+    /**
+     * POS has no legacy OrderTransaction wallet snapshot. Post its assessed
+     * platform commission to AdminWallet only after the central seven-day
+     * settlement gate succeeds. The pending entry idempotency keys are the
+     * source of truth and are locked before the wallet credit.
+     */
+    private function releasePosPlatformCommissions(int $settlementId): void
+    {
+        $entries = DB::table('aleefshop_order_reward_entries')
+            ->where('settlement_id', $settlementId)
+            ->where('ledger_table', 'aleefshop_commercial_agreement_charges')
+            ->where('beneficiary_type', 'platform')
+            ->where('entry_kind', 'money')
+            ->where('status', 'pending')
+            ->lockForUpdate()
+            ->get();
+
+        $amount = round((float) $entries->sum('amount'), 4);
+        if ($amount <= 0) {
+            return;
+        }
+
+        $adminId = DB::table('admins')->where('role_id', 1)->value('id');
+        if (! $adminId) {
+            throw new RuntimeException('Global Admin wallet owner was not found for POS commission settlement.');
+        }
+
+        $wallet = AdminWallet::where('admin_id', (int) $adminId)->lockForUpdate()->first();
+        if (! $wallet) {
+            $wallet = new AdminWallet(['admin_id' => (int) $adminId]);
+        }
+        $wallet->total_commission_earning = (float) $wallet->total_commission_earning + $amount;
+        $wallet->save();
+
+        DB::table('aleefshop_order_reward_entries')
+            ->whereIn('id', $entries->pluck('id'))
+            ->where('status', 'pending')
+            ->update(['status' => 'released', 'released_at' => now(), 'updated_at' => now()]);
     }
 
     private function captureLegacyOrderEntries(int $settlementId, int $orderId): void
