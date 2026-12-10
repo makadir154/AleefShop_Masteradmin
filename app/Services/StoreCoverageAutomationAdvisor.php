@@ -19,6 +19,8 @@ class StoreCoverageAutomationAdvisor
         $hasShippingSetup = ! empty($settings['shipping_provider_key'])
             && ! empty($settings['serviceable_countries'])
             && ! empty($settings['international_shipping_enabled']);
+        $hasLiveShippingAdapter = app(GlobalShippingQuoteResolver::class)
+            ->available($settings['shipping_provider_key'] ?? null);
 
         $readiness = [
             'zone' => [
@@ -34,10 +36,12 @@ class StoreCoverageAutomationAdvisor
                     : 'Add accurate Store GPS coordinates and enable local delivery before offering Nearby Zones.',
             ],
             'global' => [
-                'ready' => $hasCoordinates && $hasShippingSetup,
-                'suggestion' => $hasShippingSetup
-                    ? 'Global discovery can be exposed only for configured destination countries; validate carrier serviceability at checkout.'
-                    : 'Connect an international shipping provider and configure destination-country coverage before enabling Global orders.',
+                'ready' => $hasCoordinates && $hasShippingSetup && $hasLiveShippingAdapter,
+                'suggestion' => ! $hasShippingSetup
+                    ? 'Connect an international shipping provider and configure destination-country coverage before enabling Global orders.'
+                    : (! $hasLiveShippingAdapter
+                        ? 'The provider identifier is saved, but no live quote adapter is connected. Register and test a ShippingProviderAdapter before accepting Global checkout.'
+                        : 'Global discovery is enabled only for configured destination countries; checkout will require a fresh carrier quote.'),
             ],
         ];
 
