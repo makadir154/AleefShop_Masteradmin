@@ -461,7 +461,7 @@ class SaleReturnService
             'user_id' => $userId, 'subtotal' => $total, 'discount' => 0, 'vat' => 0, 'rounding' => 0,
             'total' => $total, 'paid_amount' => $total, 'due_amount' => 0, 'change_amount' => 0,
             'point_earned' => $earnedPoints, 'point_redeemed' => 0, 'point_discount_amount' => 0,
-            'points_awarded_at' => $earnedPoints > 0 ? now() : null, 'status' => 'confirmed',
+            'points_awarded_at' => null, 'status' => 'confirmed',
             'remark' => 'Exchange against return ' . $sr->return_no, 'source' => 'sale_return_exchange',
         ]));
         $sale->save();
@@ -487,10 +487,13 @@ class SaleReturnService
             if ($r['batch']) $r['batch']->update(['qty' => max(0, (float)$r['batch']->qty - $r['qty'])]);
         }
 
-        if ($sr->customer_id && $earnedPoints > 0) {
-            $result = LoyaltyPointService::creditFromStore((int)$sr->customer_id, $earnedPoints, $sale->invoice_no, 'sale_return_exchange_earn', ['sale_id'=>$sale->id,'sale_return_id'=>$sr->id], 'order_place', (int)$sr->store_id);
-            $sale->forceFill(['point_earned' => (float)$result['granted'], 'points_awarded_at' => (float)$result['granted'] > 0 ? now() : null])->save();
-        }
+        // An exchange is a new POS sale and receives its own seven-day hold.
+        // Do not credit earned points at exchange creation time.
+        app(OrderRewardSettlementService::class)->openPosSale(
+            $sale,
+            $sr->customer_id ? (int) $sr->customer_id : null,
+            $earnedPoints
+        );
 
         return $sale;
     }
