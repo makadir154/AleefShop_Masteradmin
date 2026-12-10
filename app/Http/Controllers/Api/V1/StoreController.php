@@ -13,9 +13,141 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Validator;
 use App\Models\Review;
 use Illuminate\Support\Facades\DB;
+use App\Services\StoreServiceCoverageResolver;
+use App\Scopes\ZoneScope;
+use App\Models\Zone;
+use MatanYadaev\EloquentSpatial\Objects\Point;
 
 class StoreController extends Controller
 {
+
+    /**
+     * AleefShop 3-mode discovery endpoint.
+     * Legacy get_stores remains Zone-based for backwards compatibility.
+     */
+    public function discover_serviceable_stores(Request $request, StoreServiceCoverageResolver $coverage)
+    {
+        $data = $request->validate([
+            'service_mode' => ['required', 'in:zone,nearby,global'],
+            'fulfillment' => ['nullable', 'in:delivery,shipping,pickup'],
+            'latitude' => ['required', 'numeric', 'between:-90,90'],
+            'longitude' => ['required', 'numeric', 'between:-180,180'],
+            'country_code' => ['required', 'string', 'size:2', 'exists:countries,iso2'],
+            'module_id' => ['nullable', 'integer', 'exists:modules,id'],
+            'search' => ['nullable', 'string', 'max:120'],
+            'limit' => ['nullable', 'integer', 'min:1', 'max:100'],
+            'offset' => ['nullable', 'integer', 'min:0'],
+        ]);
+
+        $mode = $data['service_mode'];
+        $fulfillment = $data['fulfillment'] ?? ($mode === 'global' ? 'shipping' : 'delivery');
+        $countryCode = strtoupper($data['country_code']);
+        $latitude = (float) $data['latitude'];
+        $longitude = (float) $data['longitude'];
+
+        if ($mode === 'global' && $fulfillment !== 'shipping') {
+            return response()->json([
+                'errors' => [['code' => 'fulfillment', 'message' => 'Global orders require a shipping fulfilment method.']],
+            ], 422);
+        }
+
+        $query = Store::withoutGlobalScope(ZoneScope::class)
+            ->with(['discount', 'store_sub'])
+            ->where('stores.status', 1)
+            ->where('stores.active', 1)
+            ->whereExists(function ($subQuery) use ($mode, $countryCode) {
+                $subQuery->select(DB::raw(1))
+                    ->from('store_service_modes as service_modes')
+                    ->whereColumn('service_modes.store_id', 'stores.id')
+                    ->where('service_modes.'.$mode.'_enabled', 1);
+
+                if ($mode === 'nearby') {
+                    $subQuery->where('service_modes.store_id', '>', 0);
+                }
+
+                if ($mode === 'global') {
+                    $subQuery->where('service_modes.international_shipping_enabled', 1)
+                        ->whereNotNull('service_modes.shipping_provider_key')
+                        ->whereJsonContains('service_modes.serviceable_countries', $countryCode);
+                }
+            });
+
+        if ($mode !== 'global') {
+            $query->where('stores.country_code', $countryCode);
+        }
+        if (! empty($data['module_id'])) {
+            $query->where('stores.module_id', (int) $data['module_id']);
+        }
+        if (! empty($data['search'])) {
+            $query->where('stores.name', 'like', '%'.$data['search'].'%');
+        }
+
+        if ($mode === 'zone') {
+            $point = new Point($latitude, $longitude, defined('POINT_SRID') ? POINT_SRID : 4326);
+            $matchingZoneIds = Zone::withoutGlobalScope(ZoneScope::class)
+                ->where('status', 1)
+                ->whereContains('coordinates', $point)
+                ->pluck('id')
+                ->map(fn ($id) => (int) $id)
+                ->all();
+
+            if ($matchingZoneIds === []) {
+                return response()->json(['stores' => [], 'total' => 0, 'service_mode' => $mode], 200);
+            }
+
+            $query->whereIn('stores.zone_id', $matchingZoneIds);
+        }
+
+        $candidates = $query->get();
+        $eligible = [];
+
+        foreach ($candidates as $store) {
+            $decision = $coverage->evaluate(
+                (int) $store->id,
+                $mode,
+                $latitude,
+                $longitude,
+                $countryCode,
+                $fulfillment
+            );
+
+            if (! ($decision['allowed'] ?? false)) {
+                continue;
+            }
+
+            $store->setAttribute('service_mode', $mode);
+            $store->setAttribute('service_distance_km', $decision['distance_km'] ?? null);
+            $eligible[] = $store;
+        }
+
+        usort($eligible, function ($left, $right) use ($mode) {
+            $leftDistance = (float) ($left->service_distance_km ?? 0);
+            $rightDistance = (float) ($right->service_distance_km ?? 0);
+            return $mode === 'zone' ? 0 : ($leftDistance <=> $rightDistance);
+        });
+
+        $total = count($eligible);
+        $offset = (int) ($data['offset'] ?? 0);
+        $limit = (int) ($data['limit'] ?? 20);
+        $pageStores = collect(array_slice($eligible, $offset, $limit));
+        $formatted = Helpers::store_data_formatting($pageStores, true);
+
+        foreach ($formatted as &$formattedStore) {
+            $formattedStore['service_mode'] = $mode;
+            $formattedStore['service_distance_km'] = $formattedStore['service_distance_km'] ?? null;
+        }
+        unset($formattedStore);
+
+        return response()->json([
+            'stores' => $formatted,
+            'total' => $total,
+            'limit' => $limit,
+            'offset' => $offset,
+            'service_mode' => $mode,
+            'sort' => $mode === 'zone' ? 'store_default_order' : 'nearest_first',
+        ], 200);
+    }
+
     public function get_stores(Request $request, $filter_data="all")
     {
         if (!$request->hasHeader('zoneId')) {
