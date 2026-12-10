@@ -55,6 +55,7 @@ class SubscriptionManagementService
             $lines[] = [
                 'component_key' => $key,
                 'component_type' => $component->component_type,
+                'reference_key' => $component->reference_key,
                 'description' => $component->label,
                 'quantity' => $quantity,
                 'unit_price' => $unitPrice,
@@ -149,27 +150,55 @@ class SubscriptionManagementService
                 'updated_at' => now(),
             ]);
 
+            $entitlementRows = [];
             foreach ($quote['lines'] as $line) {
-                DB::table('aleefshop_subscription_items')->insert($line + [
+                $item = $line;
+                unset($item['reference_key']);
+                $item['configuration'] = json_encode(array_filter([
+                    'requested_configuration' => $line['configuration'] ?? null,
+                    'reference_key' => $line['reference_key'] ?? null,
+                ], fn ($value) => $value !== null));
+
+                DB::table('aleefshop_subscription_items')->insert($item + [
                     'subscription_id' => $subscriptionId,
                     'created_at' => now(),
                     'updated_at' => now(),
                 ]);
+
+                foreach ($this->entitlementsForComponent($line) as $autoEntitlement) {
+                    $identity = $autoEntitlement['entitlement_type'].':'.$autoEntitlement['entitlement_key'];
+                    if ($autoEntitlement['entitlement_type'] === 'capacity' && isset($entitlementRows[$identity])) {
+                        $entitlementRows[$identity]['quantity'] += (float) $autoEntitlement['quantity'];
+                    } else {
+                        $entitlementRows[$identity] = $autoEntitlement;
+                    }
+                }
             }
 
+            // Explicit contract terms take precedence over component defaults.
             foreach ((array) ($data['entitlements'] ?? []) as $index => $entitlement) {
                 $type = trim((string) ($entitlement['entitlement_type'] ?? ''));
                 $key = trim((string) ($entitlement['entitlement_key'] ?? ''));
                 if ($type === '' || $key === '') {
                     throw ValidationException::withMessages(["entitlements.{$index}" => 'Entitlements require a type and key.']);
                 }
-
-                DB::table('aleefshop_subscription_entitlements')->insert([
-                    'subscription_id' => $subscriptionId,
+                $entitlementRows[$type.':'.$key] = [
                     'entitlement_type' => $type,
                     'entitlement_key' => $key,
                     'is_enabled' => (bool) ($entitlement['is_enabled'] ?? true),
                     'quantity' => isset($entitlement['quantity']) ? (float) $entitlement['quantity'] : null,
+                    'quantity_unit' => $entitlement['quantity_unit'] ?? null,
+                    'configuration' => $entitlement['configuration'] ?? null,
+                ];
+            }
+
+            foreach ($entitlementRows as $entitlement) {
+                DB::table('aleefshop_subscription_entitlements')->insert([
+                    'subscription_id' => $subscriptionId,
+                    'entitlement_type' => $entitlement['entitlement_type'],
+                    'entitlement_key' => $entitlement['entitlement_key'],
+                    'is_enabled' => (bool) ($entitlement['is_enabled'] ?? true),
+                    'quantity' => $entitlement['quantity'] ?? null,
                     'quantity_unit' => $entitlement['quantity_unit'] ?? null,
                     'configuration' => isset($entitlement['configuration']) ? json_encode($entitlement['configuration']) : null,
                     'effective_at' => $now,
@@ -216,6 +245,80 @@ class SubscriptionManagementService
 
             return DB::table('aleefshop_subscriptions')->where('id', $subscriptionId)->first();
         });
+    }
+
+    /**
+     * Purchased add-ons grant their mapped module/feature/service-mode
+     * entitlement automatically. Capacity line quantities represent extra
+     * resources beyond the mandatory Main Branch/Warehouse/Cash Counter.
+     */
+    private function entitlementsForComponent(array $line): array
+    {
+        $type = (string) ($line['component_type'] ?? '');
+        $reference = trim((string) ($line['reference_key'] ?? ''));
+        if ($reference === '') {
+            return [];
+        }
+
+        if ($type === 'module_addon') {
+            return [[
+                'entitlement_type' => 'module',
+                'entitlement_key' => $reference,
+                'is_enabled' => true,
+                'quantity' => null,
+                'configuration' => ['source_component' => $line['component_key']],
+            ]];
+        }
+
+        if ($type === 'feature_pack') {
+            $keys = $line['component_key'] === 'feature.po_grn'
+                ? ['workflow.purchase_orders', 'workflow.grn']
+                : [$reference];
+
+            return array_map(fn ($key) => [
+                'entitlement_type' => 'feature',
+                'entitlement_key' => $key,
+                'is_enabled' => true,
+                'quantity' => null,
+                'configuration' => ['source_component' => $line['component_key']],
+            ], $keys);
+        }
+
+        if ($type === 'capacity_upgrade') {
+            $resource = str_starts_with($reference, 'capacity.')
+                ? substr($reference, strlen('capacity.'))
+                : $reference;
+            $included = in_array($resource, ['branches', 'warehouses', 'cash_counters'], true) ? 1 : 0;
+
+            return [[
+                'entitlement_type' => 'capacity',
+                'entitlement_key' => $resource,
+                'is_enabled' => true,
+                'quantity' => $included + (float) $line['quantity'],
+                'quantity_unit' => 'resources',
+                'configuration' => [
+                    'source_component' => $line['component_key'],
+                    'additional_quantity' => (float) $line['quantity'],
+                    'main_resource_included' => $included,
+                ],
+            ]];
+        }
+
+        if ($type === 'service_mode') {
+            $key = str_starts_with($reference, 'commerce.service_mode.')
+                ? substr($reference, strlen('commerce.service_mode.'))
+                : $reference;
+
+            return [[
+                'entitlement_type' => 'service_mode',
+                'entitlement_key' => $key,
+                'is_enabled' => true,
+                'quantity' => null,
+                'configuration' => ['source_component' => $line['component_key']],
+            ]];
+        }
+
+        return [];
     }
 
     public function effectiveEntitlements(int $subscriptionId): array
