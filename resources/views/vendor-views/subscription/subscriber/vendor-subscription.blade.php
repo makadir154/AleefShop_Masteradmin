@@ -9,6 +9,9 @@ active
 
 @section('content')
 <div class="content container-fluid">
+    <div class="d-flex justify-content-end mb-3">
+        <a href="{{ route('vendor.subscriptionackage.commercial-agreements') }}" class="btn btn-outline-primary">AleefShop Commercial Agreements</a>
+    </div>
 
 
 
