@@ -1,0 +1,573 @@
+<?php
+
+namespace App\Services;
+
+use App\Jobs\SettleOrderRewardsAfterSevenDays;
+use App\Models\Order;
+use App\Models\StorePanel\Sale;
+use App\Models\StorePanel\User as StorePanelUser;
+use App\StorePanel\Services\LoyaltyPointService;
+use Carbon\Carbon;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
+use RuntimeException;
+
+class OrderRewardSettlementService
+{
+    public const HOLD_WINDOW_DAYS = 7;
+
+    public function openCompletedOrder(Order $order): ?object
+    {
+        if ((string) $order->order_status !== 'delivered' || (string) $order->payment_status !== 'paid') {
+            return null;
+        }
+
+        $completedAt = Carbon::parse($order->delivered_at ?: $order->updated_at ?: now());
+        $store = DB::table('stores')->where('id', (int) $order->store_id)->first();
+
+        $settlement = DB::transaction(function () use ($order, $completedAt, $store) {
+            $row = DB::table('aleefshop_order_reward_settlements')
+                ->where('source_type', 'order')
+                ->where('source_id', (int) $order->id)
+                ->lockForUpdate()
+                ->first();
+
+            if ($row && in_array($row->status, ['released', 'reversed'], true)) {
+                return $row;
+            }
+
+            $payload = [
+                'source_type' => 'order',
+                'source_id' => (int) $order->id,
+                'store_id' => (int) ($order->store_id ?: 0) ?: null,
+                'vendor_id' => (int) ($store->vendor_id ?? 0) ?: null,
+                'customer_id' => (int) ($order->user_id ?: 0) ?: null,
+                'source_reference' => (string) ($order->order_code ?: $order->id),
+                'currency_code' => strtoupper(substr((string) ($order->currency_code ?? ''), 0, 3)) ?: null,
+                'status' => $row && $row->status === 'held' ? 'held' : 'pending',
+                'completed_at' => $completedAt,
+                'eligible_at' => $completedAt->copy()->addDays(self::HOLD_WINDOW_DAYS),
+                'source_snapshot' => json_encode([
+                    'order_id' => (int) $order->id,
+                    'order_status' => $order->order_status,
+                    'payment_status' => $order->payment_status,
+                    'order_amount' => (float) $order->order_amount,
+                    'delivered_at' => $completedAt->toISOString(),
+                ]),
+                'updated_at' => now(),
+            ];
+
+            if ($row) {
+                DB::table('aleefshop_order_reward_settlements')->where('id', $row->id)->update($payload);
+                $settlementId = (int) $row->id;
+            } else {
+                $payload['created_at'] = now();
+                $settlementId = (int) DB::table('aleefshop_order_reward_settlements')->insertGetId($payload);
+                $this->event($settlementId, 'settlement_opened', null, 'pending', 'system', null, 'Seven-day order reward observation started.');
+            }
+
+            $this->captureLegacyOrderEntries($settlementId, (int) $order->id);
+
+            return DB::table('aleefshop_order_reward_settlements')->where('id', $settlementId)->first();
+        });
+
+        if ($settlement && $settlement->eligible_at) {
+            $this->dispatchAt('order', (int) $order->id, Carbon::parse($settlement->eligible_at));
+        }
+
+        return $settlement;
+    }
+
+    public function openPosSale(Sale $sale, ?int $customerId, float $earnedPoints): ?object
+    {
+        $storeId = (int) $sale->store_id;
+        if (! $storeId || (string) $sale->status === 'cancelled') {
+            return null;
+        }
+
+        $soldAt = Carbon::parse($sale->sold_at ?: $sale->created_at ?: now());
+        $fullyPaid = (float) ($sale->due_amount ?? 0) <= 0.009;
+        $store = DB::table('stores')->where('id', $storeId)->first();
+
+        $settlement = DB::transaction(function () use ($sale, $customerId, $earnedPoints, $soldAt, $fullyPaid, $store, $storeId) {
+            $row = DB::table('aleefshop_order_reward_settlements')
+                ->where('source_type', 'pos_sale')
+                ->where('source_id', (int) $sale->id)
+                ->lockForUpdate()
+                ->first();
+
+            if ($row && in_array($row->status, ['released', 'reversed'], true)) {
+                return $row;
+            }
+
+            $eligibleAt = $fullyPaid ? $soldAt->copy()->addDays(self::HOLD_WINDOW_DAYS) : null;
+            $payload = [
+                'source_type' => 'pos_sale',
+                'source_id' => (int) $sale->id,
+                'store_id' => $storeId,
+                'vendor_id' => (int) ($store->vendor_id ?? 0) ?: null,
+                'customer_id' => $customerId ?: null,
+                'source_reference' => (string) ($sale->invoice_no ?: $sale->id),
+                'currency_code' => strtoupper(substr((string) (DB::table('warehouses')->where('id', $sale->warehouse_id)->value('currency_code') ?: config('currency.default', 'BDT')), 0, 3)),
+                'status' => $row && $row->status === 'held' ? 'held' : 'pending',
+                'completed_at' => $fullyPaid ? $soldAt : null,
+                'eligible_at' => $eligibleAt,
+                'source_snapshot' => json_encode([
+                    'sale_id' => (int) $sale->id,
+                    'invoice_no' => $sale->invoice_no,
+                    'total' => (float) $sale->total,
+                    'paid_amount' => (float) $sale->paid_amount,
+                    'due_amount' => (float) $sale->due_amount,
+                ]),
+                'updated_at' => now(),
+            ];
+
+            if ($row) {
+                DB::table('aleefshop_order_reward_settlements')->where('id', $row->id)->update($payload);
+                $settlementId = (int) $row->id;
+            } else {
+                $payload['created_at'] = now();
+                $settlementId = (int) DB::table('aleefshop_order_reward_settlements')->insertGetId($payload);
+                $this->event($settlementId, 'settlement_opened', null, 'pending', 'system', null, $fullyPaid
+                    ? 'Seven-day POS reward observation started.'
+                    : 'POS rewards remain pending until the sale is fully paid.');
+            }
+
+            $entryKey = 'pos-sale:' . (int) $sale->id . ':customer-loyalty';
+            $existingEntry = DB::table('aleefshop_order_reward_entries')
+                ->where('idempotency_key', $entryKey)
+                ->lockForUpdate()
+                ->first();
+
+            if (! $existingEntry || $existingEntry->status === 'pending') {
+                $entryPayload = [
+                    'settlement_id' => $settlementId,
+                    'reward_key' => 'customer_loyalty_points',
+                    'beneficiary_type' => $customerId ? 'customer' : null,
+                    'beneficiary_id' => $customerId ?: null,
+                    'entry_kind' => 'points',
+                    'amount' => 0,
+                    'points' => round(max(0, $earnedPoints), 3),
+                    'currency_code' => $payload['currency_code'],
+                    'status' => 'pending',
+                    'ledger_table' => null,
+                    'ledger_id' => null,
+                    'idempotency_key' => $entryKey,
+                    'payload' => json_encode([
+                        'source' => 'store_front_pos',
+                        'sale_id' => (int) $sale->id,
+                        'invoice_no' => $sale->invoice_no,
+                        'store_id' => $storeId,
+                        'reserved_for_release' => true,
+                    ]),
+                    'updated_at' => now(),
+                ];
+
+                if ($existingEntry) {
+                    DB::table('aleefshop_order_reward_entries')->where('id', $existingEntry->id)->update($entryPayload);
+                } elseif ($earnedPoints > 0 && $customerId) {
+                    $entryPayload['created_at'] = now();
+                    DB::table('aleefshop_order_reward_entries')->insert($entryPayload);
+                }
+            }
+
+            return DB::table('aleefshop_order_reward_settlements')->where('id', $settlementId)->first();
+        });
+
+        if ($settlement && $settlement->eligible_at && $settlement->status !== 'held') {
+            $this->dispatchAt('pos_sale', (int) $sale->id, Carbon::parse($settlement->eligible_at));
+        }
+
+        return $settlement;
+    }
+
+    public function hold(string $sourceType, int $sourceId, string $actorType, int $actorId, string $reason): object
+    {
+        if (! in_array($actorType, ['admin', 'vendor'], true) || $actorId <= 0 || trim($reason) === '') {
+            throw new RuntimeException('A valid Admin/Vendor actor and hold reason are required.');
+        }
+
+        return DB::transaction(function () use ($sourceType, $sourceId, $actorType, $actorId, $reason) {
+            $settlement = DB::table('aleefshop_order_reward_settlements')
+                ->where('source_type', $sourceType)
+                ->where('source_id', $sourceId)
+                ->lockForUpdate()
+                ->first();
+
+            if (! $settlement) {
+                throw new RuntimeException('Reward settlement record not found.');
+            }
+            if (in_array($settlement->status, ['released', 'reversed'], true)) {
+                throw new RuntimeException('A released or reversed settlement cannot be held. Create a reversal/adjustment case instead.');
+            }
+
+            $existing = DB::table('aleefshop_order_reward_holds')
+                ->where('settlement_id', $settlement->id)
+                ->where('held_by_type', $actorType)
+                ->where('held_by_id', $actorId)
+                ->where('is_active', 1)
+                ->first();
+
+            if (! $existing) {
+                DB::table('aleefshop_order_reward_holds')->insert([
+                    'settlement_id' => $settlement->id,
+                    'held_by_type' => $actorType,
+                    'held_by_id' => $actorId,
+                    'reason' => trim($reason),
+                    'is_active' => 1,
+                    'held_at' => now(),
+                    'created_at' => now(),
+                    'updated_at' => now(),
+                ]);
+            }
+
+            DB::table('aleefshop_order_reward_settlements')->where('id', $settlement->id)->update([
+                'status' => 'held',
+                'last_event_key' => 'manual_hold',
+                'updated_at' => now(),
+            ]);
+
+            $this->event((int) $settlement->id, 'manual_hold', $settlement->status, 'held', $actorType, $actorId, trim($reason));
+            $this->queueCustomerNotice($settlement, 'reward_settlement_held', [
+                'message' => 'Your order rewards are temporarily on hold while the order is being reviewed.',
+                'reason' => trim($reason),
+            ]);
+
+            return DB::table('aleefshop_order_reward_settlements')->where('id', $settlement->id)->first();
+        });
+    }
+
+    public function releaseHold(string $sourceType, int $sourceId, string $actorType, int $actorId, string $reason): object
+    {
+        return DB::transaction(function () use ($sourceType, $sourceId, $actorType, $actorId, $reason) {
+            $settlement = DB::table('aleefshop_order_reward_settlements')
+                ->where('source_type', $sourceType)
+                ->where('source_id', $sourceId)
+                ->lockForUpdate()
+                ->first();
+
+            if (! $settlement) {
+                throw new RuntimeException('Reward settlement record not found.');
+            }
+
+            $holds = DB::table('aleefshop_order_reward_holds')
+                ->where('settlement_id', $settlement->id)
+                ->where('is_active', 1)
+                ->lockForUpdate()
+                ->get();
+
+            $releasedAny = false;
+            foreach ($holds as $hold) {
+                $canRelease = ($hold->held_by_type === $actorType && (int) $hold->held_by_id === $actorId)
+                    || ($actorType === 'admin');
+                if (! $canRelease) {
+                    continue;
+                }
+
+                DB::table('aleefshop_order_reward_holds')->where('id', $hold->id)->update([
+                    'is_active' => 0,
+                    'released_by_type' => $actorType,
+                    'released_by_id' => $actorId,
+                    'released_at' => now(),
+                    'release_reason' => trim($reason),
+                    'updated_at' => now(),
+                ]);
+                $releasedAny = true;
+            }
+
+            if (! $releasedAny) {
+                throw new RuntimeException('No active hold can be released by this actor.');
+            }
+
+            $remaining = DB::table('aleefshop_order_reward_holds')
+                ->where('settlement_id', $settlement->id)
+                ->where('is_active', 1)
+                ->exists();
+
+            $newStatus = $remaining ? 'held' : 'pending';
+            DB::table('aleefshop_order_reward_settlements')->where('id', $settlement->id)->update([
+                'status' => $newStatus,
+                'last_event_key' => 'hold_released',
+                'updated_at' => now(),
+            ]);
+
+            $this->event((int) $settlement->id, 'hold_released', 'held', $newStatus, $actorType, $actorId, trim($reason));
+            $this->queueCustomerNotice($settlement, 'reward_settlement_hold_released', [
+                'message' => $remaining
+                    ? 'One review hold was removed. Another review hold is still active.'
+                    : 'The review hold on your order rewards has been removed.',
+            ]);
+
+            $fresh = DB::table('aleefshop_order_reward_settlements')->where('id', $settlement->id)->first();
+            if (! $remaining && $fresh->eligible_at && Carbon::parse($fresh->eligible_at)->lte(now())) {
+                $this->dispatchAt($sourceType, $sourceId, now());
+            }
+
+            return $fresh;
+        });
+    }
+
+    public function reverse(string $sourceType, int $sourceId, string $actorType, ?int $actorId, string $reason): void
+    {
+        DB::transaction(function () use ($sourceType, $sourceId, $actorType, $actorId, $reason) {
+            $settlement = DB::table('aleefshop_order_reward_settlements')
+                ->where('source_type', $sourceType)
+                ->where('source_id', $sourceId)
+                ->lockForUpdate()
+                ->first();
+
+            if (! $settlement || $settlement->status === 'reversed') {
+                return;
+            }
+
+            if ($settlement->status === 'released') {
+                throw new RuntimeException('Released rewards require financial reversal entries, not a pending-settlement cancellation.');
+            }
+
+            DB::table('aleefshop_order_reward_entries')
+                ->where('settlement_id', $settlement->id)
+                ->whereIn('status', ['pending', 'held'])
+                ->update(['status' => 'reversed', 'reversed_at' => now(), 'updated_at' => now()]);
+
+            DB::table('aleefshop_order_reward_settlements')->where('id', $settlement->id)->update([
+                'status' => 'reversed',
+                'reversed_at' => now(),
+                'last_event_key' => 'settlement_reversed',
+                'updated_at' => now(),
+            ]);
+
+            DB::table('aleefshop_order_reward_holds')->where('settlement_id', $settlement->id)->where('is_active', 1)
+                ->update(['is_active' => 0, 'released_by_type' => $actorType, 'released_by_id' => $actorId, 'released_at' => now(), 'release_reason' => $reason, 'updated_at' => now()]);
+
+            $this->event((int) $settlement->id, 'settlement_reversed', $settlement->status, 'reversed', $actorType, $actorId, $reason);
+            $this->queueCustomerNotice($settlement, 'reward_settlement_reversed', [
+                'message' => 'Rewards linked to this order were canceled as part of the order reversal.',
+                'reason' => $reason,
+            ]);
+        });
+    }
+
+    public function isReleased(string $sourceType, int $sourceId): bool
+    {
+        return DB::table('aleefshop_order_reward_settlements')
+            ->where('source_type', $sourceType)->where('source_id', $sourceId)
+            ->where('status', 'released')->exists();
+    }
+
+    public function wasNeverReleased(string $sourceType, int $sourceId): bool
+    {
+        $row = DB::table('aleefshop_order_reward_settlements')
+            ->where('source_type', $sourceType)->where('source_id', $sourceId)
+            ->first(['released_at', 'status']);
+
+        return $row !== null && $row->released_at === null;
+    }
+
+    public function settle(string $sourceType, int $sourceId): bool
+    {
+        return DB::transaction(function () use ($sourceType, $sourceId) {
+            $settlement = DB::table('aleefshop_order_reward_settlements')
+                ->where('source_type', $sourceType)
+                ->where('source_id', $sourceId)
+                ->lockForUpdate()
+                ->first();
+
+            if (! $settlement || in_array($settlement->status, ['released', 'reversed', 'review_required'], true)) {
+                return false;
+            }
+
+            $activeHold = DB::table('aleefshop_order_reward_holds')
+                ->where('settlement_id', $settlement->id)
+                ->where('is_active', 1)
+                ->exists();
+
+            if ($activeHold || $settlement->status === 'held') {
+                DB::table('aleefshop_order_reward_settlements')->where('id', $settlement->id)->update(['status' => 'held', 'updated_at' => now()]);
+                return false;
+            }
+
+            if (! $settlement->eligible_at || Carbon::parse($settlement->eligible_at)->gt(now())) {
+                return false;
+            }
+
+            if ($sourceType === 'order') {
+                $order = Order::withoutGlobalScopes()->whereKey($sourceId)->lockForUpdate()->first();
+                if (! $order || $order->order_status !== 'delivered' || $order->payment_status !== 'paid') {
+                    return false;
+                }
+
+                if ($order->customer) {
+                    $orderService = new OrderService($order);
+                    $orderService->finalCalculationLoyaltyPointAfterDelivered();
+                    $orderService->finalCalculationCashBackRewardAfterDelivered();
+                    $orderService->finalCalculationStoreRefererPointAfterDelivered();
+
+                    (new AffiliateService())->finalCalculationAffiliatePointAfterDelivered($order);
+                    (new RefererPointService())->finalCalculationPurchaseReferPointAfterDelivered($order);
+                }
+            } elseif ($sourceType === 'pos_sale') {
+                $sale = DB::table('sales')->where('id', $sourceId)->lockForUpdate()->first();
+                if (! $sale || (string) $sale->status === 'cancelled' || (float) $sale->due_amount > 0.009) {
+                    return false;
+                }
+
+                $entry = DB::table('aleefshop_order_reward_entries')
+                    ->where('settlement_id', $settlement->id)
+                    ->where('reward_key', 'customer_loyalty_points')
+                    ->where('status', 'pending')
+                    ->lockForUpdate()
+                    ->first();
+
+                if ($entry && (float) $entry->points > 0 && $entry->beneficiary_id) {
+                    $customer = StorePanelUser::query()->whereKey((int) $entry->beneficiary_id)->first();
+                    if (! $customer) {
+                        DB::table('aleefshop_order_reward_settlements')->where('id', $settlement->id)->update([
+                            'status' => 'review_required', 'last_event_key' => 'customer_missing', 'updated_at' => now(),
+                        ]);
+                        $this->event((int) $settlement->id, 'settlement_review_required', 'pending', 'review_required', 'system', null, 'POS customer no longer exists.');
+                        return false;
+                    }
+
+                    $result = LoyaltyPointService::creditFromStore(
+                        $customer,
+                        (float) $entry->points,
+                        (string) $sale->invoice_no,
+                        'sale_earn',
+                        [
+                            'sale_id' => (int) $sale->id,
+                            'invoice_no' => $sale->invoice_no,
+                            'sale_total' => (float) $sale->total,
+                            'settlement_id' => (int) $settlement->id,
+                            'released_after_days' => self::HOLD_WINDOW_DAYS,
+                        ],
+                        'order_place',
+                        (int) $sale->store_id
+                    );
+
+                    $granted = round((float) ($result['granted'] ?? 0), 3);
+                    if ($granted <= 0) {
+                        DB::table('aleefshop_order_reward_settlements')->where('id', $settlement->id)->update([
+                            'status' => 'review_required', 'last_event_key' => 'store_reward_wallet_insufficient', 'updated_at' => now(),
+                        ]);
+                        $this->event((int) $settlement->id, 'settlement_review_required', 'pending', 'review_required', 'system', null, 'Store reward wallet could not fund the pending POS loyalty points.');
+                        return false;
+                    }
+
+                    DB::table('sales')->where('id', $sale->id)->update([
+                        'point_earned' => $granted,
+                        'points_awarded_at' => now(),
+                        'updated_at' => now(),
+                    ]);
+                    DB::table('aleefshop_order_reward_entries')->where('id', $entry->id)->update([
+                        'points' => $granted,
+                        'status' => 'released',
+                        'released_at' => now(),
+                        'updated_at' => now(),
+                    ]);
+                }
+            } else {
+                throw new RuntimeException('Unsupported reward settlement source type.');
+            }
+
+            DB::table('aleefshop_order_reward_entries')->where('settlement_id', $settlement->id)
+                ->where('status', 'pending')
+                ->update(['status' => 'released', 'released_at' => now(), 'updated_at' => now()]);
+
+            DB::table('aleefshop_order_reward_settlements')->where('id', $settlement->id)->update([
+                'status' => 'released',
+                'released_at' => now(),
+                'last_event_key' => 'settlement_released',
+                'updated_at' => now(),
+            ]);
+
+            $this->event((int) $settlement->id, 'settlement_released', $settlement->status, 'released', 'system', null, 'Seven-day observation period completed and all release checks passed.');
+            $this->queueCustomerNotice($settlement, 'reward_settlement_released', [
+                'message' => 'Your eligible order rewards have been released.',
+            ]);
+
+            return true;
+        });
+    }
+
+    private function captureLegacyOrderEntries(int $settlementId, int $orderId): void
+    {
+        if (! Schema::hasTable('loyalty_point_transactions')) {
+            return;
+        }
+
+        $rows = DB::table('loyalty_point_transactions')
+            ->where('status', 0)
+            ->whereJsonContains('payload->order_id', $orderId)
+            ->get();
+
+        foreach ($rows as $row) {
+            $rewardKey = match ((string) ($row->transaction_type ?? '')) {
+                'order_place' => 'customer_loyalty_points',
+                'cashback_reward' => 'cashback_reward_points',
+                'product_affiliate' => 'affiliate_commission_points',
+                'purchase_refer' => 'reseller_referral_points',
+                default => 'other_reward_points',
+            };
+
+            DB::table('aleefshop_order_reward_entries')->insertOrIgnore([
+                'settlement_id' => $settlementId,
+                'reward_key' => $rewardKey,
+                'beneficiary_type' => 'customer',
+                'beneficiary_id' => (int) ($row->user_id ?? 0) ?: null,
+                'entry_kind' => 'points',
+                'amount' => 0,
+                'points' => (float) ($row->credit ?? 0),
+                'currency_code' => $row->currency_code ?? null,
+                'status' => 'pending',
+                'ledger_table' => 'loyalty_point_transactions',
+                'ledger_id' => (int) $row->id,
+                'idempotency_key' => 'order:' . $orderId . ':legacy-loyalty:' . (int) $row->id,
+                'payload' => json_encode(['transaction_type' => $row->transaction_type ?? null, 'reference' => $row->reference ?? null]),
+                'created_at' => now(),
+                'updated_at' => now(),
+            ]);
+        }
+    }
+
+    private function event(int $settlementId, string $key, ?string $from, ?string $to, string $actorType, ?int $actorId, ?string $reason): void
+    {
+        DB::table('aleefshop_order_reward_events')->insert([
+            'settlement_id' => $settlementId,
+            'event_key' => $key,
+            'status_from' => $from,
+            'status_to' => $to,
+            'actor_type' => $actorType,
+            'actor_id' => $actorId,
+            'reason' => $reason,
+            'event_snapshot' => json_encode(['occurred_at' => now()->toISOString()]),
+            'occurred_at' => now(),
+        ]);
+    }
+
+    private function queueCustomerNotice(object $settlement, string $eventKey, array $payload): void
+    {
+        if (! $settlement->customer_id) {
+            return;
+        }
+
+        DB::table('aleefshop_order_reward_notifications')->insert([
+            'settlement_id' => $settlement->id,
+            'recipient_type' => 'customer',
+            'recipient_id' => $settlement->customer_id,
+            'event_key' => $eventKey,
+            'channel' => 'in_app',
+            'payload' => json_encode($payload),
+            'status' => 'pending',
+            'attempts' => 0,
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+    }
+
+    private function dispatchAt(string $sourceType, int $sourceId, Carbon $when): void
+    {
+        SettleOrderRewardsAfterSevenDays::dispatch($sourceType, $sourceId)
+            ->delay($when)
+            ->afterCommit();
+    }
+}
