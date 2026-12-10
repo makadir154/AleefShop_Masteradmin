@@ -136,6 +136,9 @@ Route::group(['namespace' => 'Admin', 'as' => 'admin.'], function () {
         Route::post('business-settings/order-reward-settlements/{sourceType}/{sourceId}/release-hold', 'OrderRewardSettlementController@releaseHold')
             ->whereNumber('sourceId')->middleware('module:settings')
             ->name('business-settings.order-reward-settlements.release-hold');
+        Route::post('business-settings/order-reward-settlements/{sourceType}/{sourceId}/notify-customer', 'OrderRewardSettlementController@notifyCustomer')
+            ->whereNumber('sourceId')->middleware('module:settings')
+            ->name('business-settings.order-reward-settlements.notify-customer');
 
         // Independent, module-agnostic subscription catalogue, contracts and entitlement assignment.
         Route::get('business-settings/subscription-engine', 'SubscriptionManagementController@index')
