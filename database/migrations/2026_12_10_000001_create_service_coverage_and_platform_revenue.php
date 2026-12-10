@@ -66,6 +66,21 @@ return new class extends Migration
             });
         }
 
+        if (! Schema::hasTable('aleefshop_subscription_service_mode_entitlements')) {
+            Schema::create('aleefshop_subscription_service_mode_entitlements', function (Blueprint $table) {
+                $table->id();
+                $table->unsignedBigInteger('subscription_package_id');
+                $table->string('service_mode', 16); // zone | nearby | global
+                $table->boolean('is_enabled')->default(false);
+                $table->timestamp('effective_at')->nullable();
+                $table->unsignedBigInteger('changed_by')->nullable();
+                $table->text('reason')->nullable();
+                $table->timestamps();
+                $table->unique(['subscription_package_id', 'service_mode'], 'aleefshop_plan_service_mode_unique');
+                $table->index(['service_mode', 'is_enabled', 'effective_at'], 'aleefshop_plan_service_mode_lookup_idx');
+            });
+        }
+
         if (! Schema::hasTable('aleefshop_subscription_plan_components')) {
             Schema::create('aleefshop_subscription_plan_components', function (Blueprint $table) {
                 $table->id();
@@ -129,6 +144,22 @@ return new class extends Migration
                 $table->index(['order_id', 'revenue_stream', 'status'], 'aleefshop_revenue_assessment_order_idx');
                 $table->index(['source_type', 'source_id'], 'aleefshop_revenue_assessment_source_idx');
             });
+        }
+
+        if (Schema::hasTable('platform_capabilities')) {
+            foreach (\\App\\Services\\PlatformCapabilityService::catalog() as $group => $items) {
+                foreach ($items as $item) {
+                    DB::table('platform_capabilities')->insertOrIgnore([
+                        'capability_key' => $item['key'],
+                        'group_name' => $group,
+                        'label' => $item['label'],
+                        'description' => $item['description'] ?? null,
+                        'is_active' => true,
+                        'created_at' => now(),
+                        'updated_at' => now(),
+                    ]);
+                }
+            }
         }
 
         if (Schema::hasTable('orders')) {
