@@ -73,7 +73,8 @@ class SubscriptionManagementController extends Controller
     public function updatePlan(Request $request, int $id)
     {
         $this->master();
-        abort_unless(DB::table('aleefshop_subscription_plan_catalog')->where('id', $id)->exists(), 404);
+        $existingPlan = DB::table('aleefshop_subscription_plan_catalog')->where('id', $id)->first();
+        abort_unless($existingPlan, 404);
         $d = $request->validate([
             'name' => ['required', 'string', 'max:150'],
             'description' => ['nullable', 'string', 'max:2000'],
@@ -88,7 +89,7 @@ class SubscriptionManagementController extends Controller
 
         DB::table('aleefshop_subscription_plan_catalog')->where('id', $id)->update([
             'name' => $d['name'],
-            'description' => $d['description'] ?? null,
+            'description' => array_key_exists('description', $d) ? $d['description'] : $existingPlan->description,
             'currency_code' => strtoupper($d['currency_code']),
             'base_price' => $d['base_price'],
             'billing_interval_count' => $d['billing_interval_count'],
