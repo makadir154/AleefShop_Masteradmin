@@ -40,3 +40,43 @@
 - A Country-required VAT registration number must be saved before taxable POS, online or prescription orders can be accepted.
 - POS displays a read-only VAT preview; the server recalculates VAT on every sale create/edit and ignores the client-submitted VAT amount.
 - Online checkout uses the Country profile when published. Without one, legacy Store.tax and global tax-included settings remain in force.
+
+ 
+## Three-mode service coverage and order reach
+
+AleefShop must not treat the old 6amMart Zone polygon as the only platform-wide service boundary. Zone remains the legacy same-Zone service, while subscription-entitled Stores may opt into Nearby Zones and Global reach.
+
+| Mode | Discovery / checkout rule | Important guard |
+|---|---|---|
+| Zone | Customer point must be inside the Store's assigned Zone polygon. | Pickup and delivery both use the assigned Zone; delivery/pickup must be enabled by Store. |
+| Nearby Zones | Discover Stores across Zones in the same country; order nearest-first from customer coordinates. | Store GPS required; same-country local delivery or configured domestic shipping; optional Store/carrier maximum distance. A null platform radius means no hard-coded AleefShop radius cap. |
+| Global | Global discovery; order checkout uses international shipping only. | Destination country is mandatory and must be in the Store's explicit serviceable-country allow-list. International shipping flag and provider adapter key must be configured. |
+
+### Effective service mode algorithm
+
+1. Read customer latitude/longitude from the request or saved delivery address; validate ranges on the server.
+2. Resolve requested mode (zone, nearby, global) and destination ISO2 country.
+3. Apply Global/Country/State/City/Zone/Module/Store capability policy. A parent denial is final.
+4. Verify the Store subscription package and the explicit plan entitlement grant for Nearby / Global. Zone remains backward-compatible; if a package explicitly stores a Zone grant, that grant is respected.
+5. Verify the Store Admin's service-mode preference for the selected mode.
+6. Zone: spatially test the customer point against the assigned Zone polygon. Nearby: calculate Haversine distance, apply an optional Store radius, require same-country and enabled local service. Global: require shipping fulfilment, a non-empty provider key and a destination country configured in the serviceable-country list.
+7. Sort Nearby and Global search results by calculated distance, nearest first. Checkout re-runs the same coverage rule; list visibility alone never authorizes order placement.
+8. Store Admin may enable any combination of entitled modes. Master Admin plan entitlement and upper-scope policy remain authoritative.
+
+### Service mode data
+
+- store_service_modes: per-Store preferences, optional Nearby radius, international shipping flag, provider identifier and supported destination-country list.
+- aleefshop_subscription_service_mode_entitlements: package-level Master Admin grants for Zone / Nearby / Global.
+- orders.service_mode and orders.destination_country_code: record the chosen order reach mode and destination.
+- Existing Stores are seeded as Zone enabled, Nearby disabled and Global disabled. No global reach is silently granted.
+
+### Geolocation and automation
+
+StoreCoverageAutomationAdvisor provides rule-based readiness suggestions using Store coordinates, Zone assignment, delivery setting, plan entitlement and shipping destination configuration. It does not auto-enable services; Seller Admin must save the selected settings. This is a deterministic automation assistant, not a connected generative AI provider.
+
+### Current integration boundaries
+
+- GET /api/v1/stores/discover is the new 3-mode Store discovery endpoint. Existing legacy Zone-list endpoints remain for older client compatibility; Next.js and Flutter clients must call the new discovery endpoint and pass service_mode, customer coordinates and destination country for Nearby / Global.
+- Store details, popular Store items and direct product details now re-check service coverage.
+- Order checkout now re-checks service eligibility and records the selected mode.
+- The provider key and destination-country allow-list are configuration identifiers, not proof of a live carrier integration. Live carrier rates, labels, tracking webhooks and customs/tax quotes still require provider adapters and credentials.
