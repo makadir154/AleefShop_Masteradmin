@@ -126,6 +126,16 @@ Route::group(['namespace' => 'Admin', 'as' => 'admin.'], function () {
             ->whereNumber('agreement')->middleware('module:settings')
             ->name('business-settings.commercial-agreements.activate');
 
+        // Seven-day order reward and platform commission hold control.
+        Route::get('business-settings/order-reward-settlements', 'OrderRewardSettlementController@index')
+            ->middleware('module:settings')
+            ->name('business-settings.order-reward-settlements.index');
+        Route::post('business-settings/order-reward-settlements/{sourceType}/{sourceId}/hold', 'OrderRewardSettlementController@hold')
+            ->whereNumber('sourceId')->middleware('module:settings')
+            ->name('business-settings.order-reward-settlements.hold');
+        Route::post('business-settings/order-reward-settlements/{sourceType}/{sourceId}/release-hold', 'OrderRewardSettlementController@releaseHold')
+            ->whereNumber('sourceId')->middleware('module:settings')
+            ->name('business-settings.order-reward-settlements.release-hold');
 
         // Country management routes
         Route::group(['prefix' => 'country', 'as' => 'country.'], function () {
