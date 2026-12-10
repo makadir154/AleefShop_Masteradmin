@@ -246,8 +246,13 @@ class StoreServiceCoverageResolver
             if ($fulfillment === 'delivery' && ! (bool) $store->delivery) {
                 return ['allowed' => false, 'reason' => 'store_delivery_disabled'];
             }
-            if ($fulfillment === 'shipping' && ! $this->countryIsServiceable($settings, $destination)) {
-                return ['allowed' => false, 'reason' => 'destination_not_in_store_shipping_coverage'];
+            if ($fulfillment === 'shipping') {
+                if (! $this->countryIsServiceable($settings, $destination)) {
+                    return ['allowed' => false, 'reason' => 'destination_not_in_store_shipping_coverage'];
+                }
+                if (! app(GlobalShippingQuoteResolver::class)->available($settings['shipping_provider_key'] ?? null)) {
+                    return ['allowed' => false, 'reason' => 'domestic_shipping_provider_adapter_not_connected'];
+                }
             }
             if ($settings['nearby_radius_km'] !== null && $distanceKm > $settings['nearby_radius_km']) {
                 return ['allowed' => false, 'reason' => 'outside_store_nearby_radius', 'distance_km' => $distanceKm];
@@ -263,6 +268,9 @@ class StoreServiceCoverageResolver
         }
         if (! $settings['international_shipping_enabled'] || empty($settings['shipping_provider_key'])) {
             return ['allowed' => false, 'reason' => 'international_shipping_provider_not_configured'];
+        }
+        if (! app(GlobalShippingQuoteResolver::class)->available($settings['shipping_provider_key'])) {
+            return ['allowed' => false, 'reason' => 'global_shipping_provider_adapter_not_connected'];
         }
         if (! $this->countryIsServiceable($settings, $destination)) {
             return ['allowed' => false, 'reason' => 'destination_not_in_global_shipping_coverage'];
