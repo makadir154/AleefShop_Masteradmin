@@ -79,7 +79,11 @@ class StoreServiceCoverageResolver
             return ['allowed' => false, 'reason' => 'disabled_by_store_admin'];
         }
 
-        $destination = strtoupper(substr(trim((string) ($destinationCountryCode ?: $store->country_code ?: '')), 0, 2));
+        $providedDestination = strtoupper(substr(trim((string) $destinationCountryCode), 0, 2));
+        if ($mode === 'global' && $providedDestination === '') {
+            return ['allowed' => false, 'reason' => 'global_destination_country_required'];
+        }
+        $destination = $providedDestination !== '' ? $providedDestination : strtoupper(substr(trim((string) ($store->country_code ?: '')), 0, 2));
         $storeCountry = strtoupper(substr(trim((string) ($store->country_code ?: $this->countryCodeFromZone($store->zone_id))), 0, 2));
         $distanceKm = null;
 
