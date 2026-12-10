@@ -112,6 +112,20 @@ Route::group(['namespace' => 'Admin', 'as' => 'admin.'], function () {
             ->middleware('module:settings')
             ->name('business-settings.platform-revenue.rules');
 
+        // Master Admin commercial agreement builder: per Vendor or Store, with independent charge lines.
+        Route::get('business-settings/commercial-agreements', 'CommercialAgreementController@index')
+            ->middleware('module:settings')
+            ->name('business-settings.commercial-agreements.index');
+        Route::post('business-settings/commercial-agreements', 'CommercialAgreementController@store')
+            ->middleware('module:settings')
+            ->name('business-settings.commercial-agreements.store');
+        Route::post('business-settings/commercial-agreements/{agreement}/offer', 'CommercialAgreementController@offer')
+            ->whereNumber('agreement')->middleware('module:settings')
+            ->name('business-settings.commercial-agreements.offer');
+        Route::post('business-settings/commercial-agreements/{agreement}/activate', 'CommercialAgreementController@activate')
+            ->whereNumber('agreement')->middleware('module:settings')
+            ->name('business-settings.commercial-agreements.activate');
+
 
         // Country management routes
         Route::group(['prefix' => 'country', 'as' => 'country.'], function () {
