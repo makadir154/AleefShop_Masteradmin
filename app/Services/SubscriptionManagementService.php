@@ -346,12 +346,16 @@ class SubscriptionManagementService
     public function effectiveEntitlements(int $subscriptionId): array
     {
         $subscription = DB::table('aleefshop_subscriptions')->where('id', $subscriptionId)->first();
-        if (! $subscription || ! in_array($subscription->status, ['trialing', 'active'], true)) {
+        if (! $subscription || ! in_array($subscription->status, ['trialing', 'active', 'past_due'], true)) {
             return [];
         }
 
         $now = now();
-        if ($subscription->current_period_end && Carbon::parse($subscription->current_period_end)->lt($now)) {
+        if ($subscription->status === 'past_due') {
+            if (! $subscription->grace_ends_at || Carbon::parse($subscription->grace_ends_at)->lt($now)) {
+                return [];
+            }
+        } elseif ($subscription->current_period_end && Carbon::parse($subscription->current_period_end)->lt($now)) {
             return [];
         }
 
@@ -412,6 +416,13 @@ class SubscriptionManagementService
                     'suspended_at' => null,
                     'updated_at' => now(),
                 ]);
+                DB::table('aleefshop_subscription_entitlements')
+                    ->where('subscription_id', $subscription->id)
+                    ->update([
+                        'effective_at' => $invoice->period_start ?: $subscription->current_period_start,
+                        'expires_at' => $invoice->period_end ?: $subscription->current_period_end,
+                        'updated_at' => now(),
+                    ]);
                 $this->event((int) $subscription->id, 'subscription_payment_received', $subscription->status, 'active', 'system', null, 'Subscription invoice was paid; the invoiced period is now active.');
             }
         });
@@ -590,6 +601,11 @@ class SubscriptionManagementService
                 'next_billing_at' => now(),
                 'updated_at' => now(),
             ]);
+            if ($graceEndsAt) {
+                DB::table('aleefshop_subscription_entitlements')
+                    ->where('subscription_id', $subscriptionId)
+                    ->update(['expires_at' => $graceEndsAt, 'updated_at' => now()]);
+            }
 
             $this->event($subscriptionId, $trialConversion ? 'trial_conversion_invoice_created' : 'renewal_invoice_created', $subscription->status, $nextStatus, 'system', null, 'A subscription invoice was generated; access is limited by payment/grace rules until payment is confirmed.');
             return true;
