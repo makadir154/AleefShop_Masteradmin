@@ -402,14 +402,259 @@ class SubscriptionManagementService
             ]);
 
             $subscription = DB::table('aleefshop_subscriptions')->where('id', $invoice->subscription_id)->lockForUpdate()->first();
-            if ($subscription && in_array($subscription->status, ['pending_payment', 'past_due'], true)) {
+            if ($subscription && in_array($subscription->status, ['pending_payment', 'past_due', 'trialing', 'expired'], true)) {
                 DB::table('aleefshop_subscriptions')->where('id', $subscription->id)->update([
                     'status' => 'active',
+                    'current_period_start' => $invoice->period_start ?: $subscription->current_period_start,
+                    'current_period_end' => $invoice->period_end ?: $subscription->current_period_end,
+                    'next_billing_at' => $invoice->period_end ?: $subscription->next_billing_at,
                     'grace_ends_at' => null,
+                    'suspended_at' => null,
                     'updated_at' => now(),
                 ]);
-                $this->event((int) $subscription->id, 'subscription_payment_received', $subscription->status, 'active', 'system', null, 'Subscription invoice was paid.');
+                $this->event((int) $subscription->id, 'subscription_payment_received', $subscription->status, 'active', 'system', null, 'Subscription invoice was paid; the invoiced period is now active.');
             }
+        });
+    }
+
+    /**
+     * Create due trial-conversion and recurring invoices. The method never
+     * marks invoices paid and therefore never fakes a payment-provider result.
+     */
+    public function processDueBilling(int $limit = 200): array
+    {
+        $limit = max(1, min(1000, $limit));
+        $created = 0;
+        $expired = 0;
+
+        $trialIds = DB::table('aleefshop_subscriptions')
+            ->where('status', 'trialing')
+            ->whereNotNull('trial_ends_at')
+            ->where('trial_ends_at', '<=', now())
+            ->orderBy('trial_ends_at')->limit($limit)->pluck('id');
+
+        foreach ($trialIds as $id) {
+            if ($this->createDueInvoice((int) $id, true)) {
+                $created++;
+            }
+        }
+
+        $dueIds = DB::table('aleefshop_subscriptions')
+            ->where('status', 'active')
+            ->whereNotNull('next_billing_at')
+            ->where('next_billing_at', '<=', now())
+            ->orderBy('next_billing_at')->limit($limit)->pluck('id');
+
+        foreach ($dueIds as $id) {
+            $subscription = DB::table('aleefshop_subscriptions')->where('id', $id)->first();
+            if (! $subscription) {
+                continue;
+            }
+
+            if (! (bool) $subscription->auto_renew) {
+                DB::table('aleefshop_subscriptions')->where('id', $id)->where('status', 'active')->update([
+                    'status' => 'expired',
+                    'updated_at' => now(),
+                ]);
+                $this->event((int) $id, 'subscription_period_expired', 'active', 'expired', 'system', null, 'Auto-renew is disabled; the paid period ended.');
+                $expired++;
+                continue;
+            }
+
+            if ($this->createDueInvoice((int) $id, false)) {
+                $created++;
+            }
+        }
+
+        $pastDueIds = DB::table('aleefshop_subscriptions')
+            ->where('status', 'past_due')
+            ->whereNotNull('grace_ends_at')
+            ->where('grace_ends_at', '<', now())
+            ->orderBy('grace_ends_at')->limit($limit)->pluck('id');
+
+        foreach ($pastDueIds as $id) {
+            $updated = DB::table('aleefshop_subscriptions')
+                ->where('id', $id)->where('status', 'past_due')
+                ->where('grace_ends_at', '<', now())
+                ->update(['status' => 'expired', 'updated_at' => now()]);
+            if ($updated) {
+                $this->event((int) $id, 'subscription_grace_expired', 'past_due', 'expired', 'system', null, 'Configured grace period ended without an accepted payment.');
+                $expired++;
+            }
+        }
+
+        return ['invoices_created' => $created, 'subscriptions_expired' => $expired];
+    }
+
+    private function createDueInvoice(int $subscriptionId, bool $trialConversion): bool
+    {
+        return DB::transaction(function () use ($subscriptionId, $trialConversion) {
+            $subscription = DB::table('aleefshop_subscriptions')->where('id', $subscriptionId)->lockForUpdate()->first();
+            if (! $subscription) {
+                return false;
+            }
+
+            if ($trialConversion && $subscription->status !== 'trialing') {
+                return false;
+            }
+            if (! $trialConversion && $subscription->status !== 'active') {
+                return false;
+            }
+
+            $periodStart = $trialConversion
+                ? Carbon::parse($subscription->current_period_start ?: $subscription->trial_ends_at)
+                : Carbon::parse($subscription->current_period_end ?: $subscription->next_billing_at);
+            $periodEnd = $trialConversion
+                ? Carbon::parse($subscription->current_period_end ?: $this->addInterval($periodStart, (int) $subscription->billing_interval_count, (string) $subscription->billing_interval_unit))
+                : $this->addInterval($periodStart, (int) $subscription->billing_interval_count, (string) $subscription->billing_interval_unit);
+
+            $periodKey = $trialConversion
+                ? 'subscription:' . $subscriptionId . ':trial-conversion'
+                : 'subscription:' . $subscriptionId . ':period:' . $periodStart->format('YmdHis');
+
+            $existing = DB::table('aleefshop_subscription_invoices')->where('idempotency_key', $periodKey)->first();
+            if ($existing) {
+                return false;
+            }
+
+            $plan = $subscription->plan_id
+                ? DB::table('aleefshop_subscription_plan_catalog')->where('id', $subscription->plan_id)->first()
+                : null;
+            $graceDays = max(0, (int) ($plan->grace_period_days ?? 0));
+
+            $lines = DB::table('aleefshop_subscription_items')
+                ->where('subscription_id', $subscriptionId)->orderBy('id')->get();
+
+            $subtotal = round((float) $subscription->base_price + (float) $subscription->components_total, 4);
+            $invoiceId = DB::table('aleefshop_subscription_invoices')->insertGetId([
+                'subscription_id' => $subscriptionId,
+                'invoice_no' => 'SIN-' . strtoupper(Str::random(14)),
+                'status' => 'pending',
+                'currency_code' => $subscription->currency_code,
+                'subtotal' => $subtotal,
+                'discount_total' => (float) $subscription->discount_total,
+                'tax_total' => (float) $subscription->tax_total,
+                'grand_total' => (float) $subscription->grand_total,
+                'period_start' => $periodStart,
+                'period_end' => $periodEnd,
+                'due_at' => now(),
+                'idempotency_key' => $periodKey,
+                'snapshot' => json_encode([
+                    'subscription_id' => $subscriptionId,
+                    'subscription_code' => $subscription->subscription_code,
+                    'period_start' => $periodStart->toISOString(),
+                    'period_end' => $periodEnd->toISOString(),
+                    'trial_conversion' => $trialConversion,
+                    'base_price' => (float) $subscription->base_price,
+                    'components_total' => (float) $subscription->components_total,
+                    'grand_total' => (float) $subscription->grand_total,
+                    'lines' => $lines,
+                ]),
+                'created_at' => now(),
+                'updated_at' => now(),
+            ]);
+
+            if ($lines->isEmpty()) {
+                DB::table('aleefshop_subscription_invoice_lines')->insert([
+                    'invoice_id' => $invoiceId,
+                    'component_key' => null,
+                    'description' => 'Base Subscription',
+                    'quantity' => 1,
+                    'unit_price' => (float) $subscription->grand_total,
+                    'line_total' => (float) $subscription->grand_total,
+                    'metadata' => json_encode(['base_plan_id' => $subscription->plan_id]),
+                    'created_at' => now(),
+                    'updated_at' => now(),
+                ]);
+            } else {
+                foreach ($lines as $line) {
+                    DB::table('aleefshop_subscription_invoice_lines')->insert([
+                        'invoice_id' => $invoiceId,
+                        'component_key' => $line->component_key,
+                        'description' => $line->description,
+                        'quantity' => (float) $line->quantity,
+                        'unit_price' => (float) $line->unit_price,
+                        'line_total' => (float) $line->line_total,
+                        'metadata' => $line->configuration,
+                        'created_at' => now(),
+                        'updated_at' => now(),
+                    ]);
+                }
+            }
+
+            $nextStatus = $graceDays > 0 ? 'past_due' : 'pending_payment';
+            $graceEndsAt = $graceDays > 0 ? now()->addDays($graceDays) : null;
+            DB::table('aleefshop_subscriptions')->where('id', $subscriptionId)->update([
+                'status' => $nextStatus,
+                'grace_ends_at' => $graceEndsAt,
+                'next_billing_at' => now(),
+                'updated_at' => now(),
+            ]);
+
+            $this->event($subscriptionId, $trialConversion ? 'trial_conversion_invoice_created' : 'renewal_invoice_created', $subscription->status, $nextStatus, 'system', null, 'A subscription invoice was generated; access is limited by payment/grace rules until payment is confirmed.');
+            return true;
+        });
+    }
+
+    public function recordFailedPayment(int $invoiceId, string $provider, ?string $externalReference, array $response = []): void
+    {
+        DB::transaction(function () use ($invoiceId, $provider, $externalReference, $response) {
+            $invoice = DB::table('aleefshop_subscription_invoices')->where('id', $invoiceId)->lockForUpdate()->first();
+            if (! $invoice || $invoice->status === 'paid') {
+                return;
+            }
+
+            $attemptNo = (int) DB::table('aleefshop_subscription_billing_attempts')->where('invoice_id', $invoiceId)->max('attempt_no') + 1;
+            DB::table('aleefshop_subscription_billing_attempts')->insert([
+                'invoice_id' => $invoiceId,
+                'attempt_no' => $attemptNo,
+                'provider' => $provider,
+                'external_reference' => $externalReference,
+                'status' => 'failed',
+                'request_snapshot' => json_encode(['invoice_id' => $invoiceId]),
+                'response_snapshot' => json_encode($response),
+                'attempted_at' => now(),
+                'created_at' => now(),
+                'updated_at' => now(),
+            ]);
+            DB::table('aleefshop_subscription_invoices')->where('id', $invoiceId)->update([
+                'status' => 'failed',
+                'updated_at' => now(),
+            ]);
+
+            $subscription = DB::table('aleefshop_subscriptions')->where('id', $invoice->subscription_id)->lockForUpdate()->first();
+            if ($subscription) {
+                $plan = $subscription->plan_id
+                    ? DB::table('aleefshop_subscription_plan_catalog')->where('id', $subscription->plan_id)->first()
+                    : null;
+                $graceDays = max(0, (int) ($plan->grace_period_days ?? 0));
+                DB::table('aleefshop_subscriptions')->where('id', $subscription->id)->update([
+                    'status' => $graceDays > 0 ? 'past_due' : 'pending_payment',
+                    'grace_ends_at' => $graceDays > 0 ? now()->addDays($graceDays) : null,
+                    'updated_at' => now(),
+                ]);
+                $this->event((int) $subscription->id, 'subscription_payment_failed', $subscription->status, $graceDays > 0 ? 'past_due' : 'pending_payment', 'system', null, 'Payment provider reported a failed payment attempt.');
+            }
+        });
+    }
+
+    public function cancel(int $subscriptionId, string $reason, string $actorType = 'admin', ?int $actorId = null): void
+    {
+        DB::transaction(function () use ($subscriptionId, $reason, $actorType, $actorId) {
+            $subscription = DB::table('aleefshop_subscriptions')->where('id', $subscriptionId)->lockForUpdate()->first();
+            if (! $subscription) {
+                throw ValidationException::withMessages(['subscription_id' => 'Subscription not found.']);
+            }
+            if ($subscription->status === 'cancelled') {
+                return;
+            }
+            DB::table('aleefshop_subscriptions')->where('id', $subscriptionId)->update([
+                'status' => 'cancelled',
+                'auto_renew' => false,
+                'cancelled_at' => now(),
+                'updated_at' => now(),
+            ]);
+            $this->event($subscriptionId, 'subscription_cancelled', $subscription->status, 'cancelled', $actorType, $actorId, $reason);
         });
     }
 
