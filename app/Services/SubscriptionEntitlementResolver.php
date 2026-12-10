@@ -101,12 +101,45 @@ class SubscriptionEntitlementResolver
                 return ['allowed' => false, 'base_allowed' => false, 'reason' => 'independent_subscription_quantity_limit_exceeded', 'limit' => (float) $entry->quantity];
             }
 
+            // Store-level seller controls may narrow purchased entitlements,
+            // but may never create access missing from the subscription.
+            if (Schema::hasTable('store_feature_entitlements')) {
+                $storeOverride = DB::table('store_feature_entitlements')
+                    ->where('store_id', $storeId)
+                    ->where('feature_key', $featureKey)
+                    ->orderByDesc('id')
+                    ->first();
+
+                if ($storeOverride) {
+                    $active = (bool) $storeOverride->is_active
+                        && (empty($storeOverride->starts_at) || now()->greaterThanOrEqualTo($storeOverride->starts_at))
+                        && (empty($storeOverride->ends_at) || now()->lessThan($storeOverride->ends_at));
+                    if (! $active) {
+                        return ['allowed' => false, 'base_allowed' => true, 'reason' => 'disabled_by_store_feature_toggle', 'limit' => null];
+                    }
+                    if ($requestedQuantity !== null && $storeOverride->quantity_limit !== null
+                        && $requestedQuantity > (float) $storeOverride->quantity_limit) {
+                        return ['allowed' => false, 'base_allowed' => true, 'reason' => 'store_feature_quantity_limit_exceeded', 'limit' => (float) $storeOverride->quantity_limit];
+                    }
+                }
+            }
+
             $configuration = $entry->configuration ? $this->decodeJson($entry->configuration) : [];
+            $limit = $entry->quantity !== null ? (float) $entry->quantity : null;
+            if (Schema::hasTable('store_feature_entitlements')) {
+                $override = DB::table('store_feature_entitlements')
+                    ->where('store_id', $storeId)->where('feature_key', $featureKey)
+                    ->orderByDesc('id')->first();
+                if ($override && $override->quantity_limit !== null) {
+                    $limit = $limit === null ? (float) $override->quantity_limit : min($limit, (float) $override->quantity_limit);
+                }
+            }
+
             return [
                 'allowed' => true,
                 'base_allowed' => true,
                 'reason' => 'independent_subscription_allows',
-                'limit' => $entry->quantity !== null ? (float) $entry->quantity : null,
+                'limit' => $limit,
                 'source_type' => 'aleefshop_subscription',
                 'source_id' => (int) $entry->subscription_id,
                 'configuration' => $configuration,
@@ -253,7 +286,27 @@ class SubscriptionEntitlementResolver
             if (! $entry || ! (bool) $entry->is_enabled) {
                 return 0;
             }
-            return $this->normalizeIndependentLimit($entry->quantity);
+
+            $limit = $this->normalizeIndependentLimit($entry->quantity);
+            if (Schema::hasTable('store_feature_entitlements')) {
+                $override = DB::table('store_feature_entitlements')
+                    ->where('store_id', $storeId)
+                    ->where('feature_key', 'limit.'.$resource)
+                    ->orderByDesc('id')->first();
+                if ($override) {
+                    $active = (bool) $override->is_active
+                        && (empty($override->starts_at) || now()->greaterThanOrEqualTo($override->starts_at))
+                        && (empty($override->ends_at) || now()->lessThan($override->ends_at));
+                    if (! $active) {
+                        return 0;
+                    }
+                    if ($override->quantity_limit !== null) {
+                        $storeLimit = max(0, (int) $override->quantity_limit);
+                        $limit = $limit === null ? $storeLimit : min($limit, $storeLimit);
+                    }
+                }
+            }
+            return $limit;
         }
 
         if ($context['requires_subscription'] && ! $context['subscription_valid']) {
