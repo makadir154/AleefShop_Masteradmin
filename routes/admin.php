@@ -137,6 +137,26 @@ Route::group(['namespace' => 'Admin', 'as' => 'admin.'], function () {
             ->whereNumber('sourceId')->middleware('module:settings')
             ->name('business-settings.order-reward-settlements.release-hold');
 
+        // Independent, module-agnostic subscription catalogue, contracts and entitlement assignment.
+        Route::get('business-settings/subscription-engine', 'SubscriptionManagementController@index')
+            ->middleware('module:settings')
+            ->name('business-settings.subscription-engine.index');
+        Route::post('business-settings/subscription-engine/plans', 'SubscriptionManagementController@storePlan')
+            ->middleware('module:settings')
+            ->name('business-settings.subscription-engine.plan.store');
+        Route::post('business-settings/subscription-engine/components', 'SubscriptionManagementController@storeComponent')
+            ->middleware('module:settings')
+            ->name('business-settings.subscription-engine.component.store');
+        Route::post('business-settings/subscription-engine/plans/{id}/toggle', 'SubscriptionManagementController@togglePlan')
+            ->whereNumber('id')->middleware('module:settings')
+            ->name('business-settings.subscription-engine.plan.toggle');
+        Route::post('business-settings/subscription-engine/components/{id}/toggle', 'SubscriptionManagementController@toggleComponent')
+            ->whereNumber('id')->middleware('module:settings')
+            ->name('business-settings.subscription-engine.component.toggle');
+        Route::post('business-settings/subscription-engine/assign', 'SubscriptionManagementController@assign')
+            ->middleware('module:settings')
+            ->name('business-settings.subscription-engine.assign');
+
         // Country management routes
         Route::group(['prefix' => 'country', 'as' => 'country.'], function () {
             Route::get('/', 'CountryController@getCountries')->name('list');
