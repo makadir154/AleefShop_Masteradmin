@@ -448,6 +448,120 @@ class OrderLogic
         return true;
     }
 
+    /**
+     * Release the legacy 6amMart wallet values captured at delivery.
+     * Called only by the central seven-day settlement after payment, lifecycle
+     * and manual-hold checks have passed. The locked snapshot makes this
+     * idempotent and leaves collection receipts untouched.
+     */
+    public static function release_pending_financial_settlement(int $orderId): bool
+    {
+        return DB::transaction(function () use ($orderId) {
+            $hold = DB::table('aleefshop_order_financial_settlements')
+                ->where('order_id', $orderId)
+                ->lockForUpdate()
+                ->first();
+
+            if (! $hold || $hold->status === 'released') {
+                return (bool) ($hold && $hold->status === 'released');
+            }
+            if ($hold->status !== 'pending') {
+                return false;
+            }
+
+            $order = Order::with(['store.vendor', 'delivery_man', 'cashback_history', 'customer'])
+                ->whereKey($orderId)->lockForUpdate()->first();
+            if (! $order || $order->order_status !== 'delivered' || $order->payment_status !== 'paid') {
+                return false;
+            }
+
+            $transaction = OrderTransaction::where('order_id', $orderId)->lockForUpdate()->first();
+            if (! $transaction || $transaction->status !== 'pending_reward_hold') {
+                return false;
+            }
+
+            $adminId = Admin::where('role_id', 1)->value('id');
+            if (! $adminId) {
+                throw new \RuntimeException('Global Admin wallet owner was not found.');
+            }
+
+            $adminWallet = AdminWallet::where('admin_id', $adminId)->lockForUpdate()->first();
+            if (! $adminWallet) {
+                $adminWallet = new AdminWallet(['admin_id' => $adminId]);
+            }
+            $adminWallet->total_commission_earning = (float) $adminWallet->total_commission_earning + (float) $hold->admin_commission_delta;
+            $adminWallet->delivery_charge = (float) $adminWallet->delivery_charge + (float) $hold->admin_delivery_charge_delta;
+            $adminWallet->save();
+
+            if ((int) ($hold->vendor_id ?? 0) > 0) {
+                $vendorWallet = StoreWallet::where('vendor_id', (int) $hold->vendor_id)->lockForUpdate()->first();
+                if (! $vendorWallet) {
+                    $vendorWallet = new StoreWallet(['vendor_id' => (int) $hold->vendor_id]);
+                }
+                $vendorWallet->total_earning = (float) $vendorWallet->total_earning + (float) $hold->store_earning_delta;
+                $vendorWallet->save();
+            }
+
+            if ((int) ($hold->delivery_man_id ?? 0) > 0 && (float) $hold->delivery_man_earning_delta !== 0.0) {
+                $dmWallet = DeliveryManWallet::where('delivery_man_id', (int) $hold->delivery_man_id)->lockForUpdate()->first();
+                if (! $dmWallet) {
+                    $dmWallet = new DeliveryManWallet(['delivery_man_id' => (int) $hold->delivery_man_id]);
+                }
+                $dmWallet->total_earning = (float) $dmWallet->total_earning + (float) $hold->delivery_man_earning_delta;
+                $dmWallet->save();
+            }
+
+            $snapshot = json_decode((string) $hold->snapshot, true) ?: [];
+            $cashback = $snapshot['cashback'] ?? null;
+            if (is_array($cashback) && (int) ($cashback['user_id'] ?? 0) > 0 && (float) ($cashback['amount'] ?? 0) > 0) {
+                self::cashbackToWallet($order);
+            }
+
+            $referrerId = (int) ($snapshot['referrer_user_id'] ?? 0);
+            $referrerAmount = (float) ($snapshot['referrer_bonus_amount'] ?? 0);
+            if ($referrerId > 0 && $referrerAmount > 0) {
+                $referarUser = User::find($referrerId);
+                if ($referarUser) {
+                    $walletTransaction = CustomerLogic::create_wallet_transaction(
+                        $referarUser->id,
+                        $referrerAmount,
+                        'referrer',
+                        $order->customer?->phone
+                    );
+
+                    if ($walletTransaction && Helpers::getNotificationStatusData('customer', 'customer_referral_bonus_earning', 'push_notification_status') && $referarUser->cm_firebase_token) {
+                        $notification = [
+                            'title' => translate('messages.Congratulation'),
+                            'description' => translate('You have received') . ' ' . Helpers::format_currency($referrerAmount) . ' ' . translate('in your wallet as') . ' ' . $order->customer?->f_name . ' ' . $order->customer?->l_name . ' ' . translate('you referred completed their first order'),
+                            'order_id' => $orderId,
+                            'image' => '',
+                            'type' => 'referral_code',
+                        ];
+                        Helpers::send_push_notif_to_device($referarUser->cm_firebase_token, $notification);
+                        DB::table('user_notifications')->insert([
+                            'data' => json_encode($notification),
+                            'user_id' => $referarUser->id,
+                            'created_at' => now(),
+                            'updated_at' => now(),
+                        ]);
+                    }
+                }
+            }
+
+            $transaction->status = 'released';
+            $transaction->save();
+
+            DB::table('aleefshop_order_financial_settlements')->where('id', $hold->id)->update([
+                'status' => 'released',
+                'eligible_at' => now(),
+                'released_at' => now(),
+                'updated_at' => now(),
+            ]);
+
+            return true;
+        });
+    }
+
     public static function refund_before_delivered($order){
         $adminWallet = AdminWallet::firstOrNew(
             ['admin_id' => Admin::where('role_id', 1)->first()->id]
@@ -490,9 +604,18 @@ class OrderLogic
             ['vendor_id' => $order->store->vendor->id]
         );
 
-        $adminWallet->total_commission_earning = $adminWallet->total_commission_earning - $order_transaction->admin_commission + $order_transaction->delivery_fee_comission;
+        $financialHold = DB::table('aleefshop_order_financial_settlements')
+            ->where('order_id', (int) $order->id)
+            ->lockForUpdate()
+            ->first();
+        $commissionAlreadyReleased = ! $financialHold || $financialHold->status === 'released';
 
-        $vendorWallet->total_earning = $vendorWallet->total_earning - $order_transaction->store_amount;
+        // Pending wallet earnings were never credited; do not debit them on refund.
+        // Actual cash/digital receipt reversals below still run normally.
+        if ($commissionAlreadyReleased) {
+            $adminWallet->total_commission_earning = $adminWallet->total_commission_earning - $order_transaction->admin_commission + $order_transaction->delivery_fee_comission;
+            $vendorWallet->total_earning = $vendorWallet->total_earning - $order_transaction->store_amount;
+        }
 
         $refund_amount = $order->order_amount - $order->additional_charge - $order->extra_packaging_amount;
 
@@ -541,6 +664,16 @@ class OrderLogic
             // }
             $order_transaction->status = $status;
             $order_transaction->save();
+
+            if ($financialHold && $financialHold->status === 'pending') {
+                DB::table('aleefshop_order_financial_settlements')->where('id', $financialHold->id)->update([
+                    'status' => 'reversed',
+                    'reversed_at' => now(),
+                    'reversal_reason' => 'Order refunded before seven-day financial settlement release.',
+                    'updated_at' => now(),
+                ]);
+            }
+
             $adminWallet->save();
             $vendorWallet->save();
             DB::commit();
