@@ -53,7 +53,7 @@ class OrderRewardSettlementController extends Controller
         ]);
         $this->assertSource($sourceType);
         try {
-            $settlements->hold($sourceType, $sourceId, 'admin', (int) auth('admin')->id(), $data['reason']);
+            $settlements->hold($sourceType, $sourceId, 'admin', (int) auth('admin')->id(), $data['reason'], (bool) ($data['notify_customer'] ?? true));
         } catch (RuntimeException $e) {
             return back()->withErrors(['settlement' => $e->getMessage()]);
         }
