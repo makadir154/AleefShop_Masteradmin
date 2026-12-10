@@ -92,6 +92,7 @@ class CommercialAgreementController extends Controller
             'billing_interval_unit' => ['required', 'in:day,week,month,year'],
             'trial_duration_value' => ['nullable', 'integer', 'min:0', 'max:3650'],
             'trial_duration_unit' => ['required', 'in:day,week,month,year'],
+            'waive_recurring_during_trial' => ['nullable', 'boolean'],
             'grace_period_days' => ['nullable', 'integer', 'min:0', 'max:365'],
             'allow_auto_renew' => ['nullable', 'boolean'],
             'auto_downgrade_enabled' => ['nullable', 'boolean'],
@@ -151,7 +152,7 @@ class CommercialAgreementController extends Controller
 
         $charges = array_values($data['charges'] ?? []);
         $entitlements = array_values($data['entitlements'] ?? []);
-        if (count($charges) === 0 && count($entitlements) === 0) {
+        if (count($charges) === 0 && count($entitlements) === 0 && empty($data['subscription_package_id'])) {
             throw ValidationException::withMessages([
                 'charges' => 'Add at least one commercial charge or one subscription entitlement before saving the agreement.',
             ]);
@@ -248,7 +249,14 @@ class CommercialAgreementController extends Controller
         }
 
         $trialDuration = (int) ($data['trial_duration_value'] ?? 0);
+        $defaultRecurringWaivers = ! empty($data['waive_recurring_during_trial'])
+            ? collect($charges)->filter(fn ($charge) =>
+                in_array($charge['charge_key'], ['store_subscription', 'platform_usage_fee'], true)
+                && in_array($charge['charge_basis'], ['per_billing_period', 'per_month', 'per_year'], true)
+            )->pluck('charge_key')->all()
+            : [];
         $trialWaivers = array_values(array_unique(array_filter(array_merge(
+            $defaultRecurringWaivers,
             $request->input('trial_waived_charge_keys', []),
             collect($charges)->filter(fn ($charge) => ! empty($charge['waive_during_trial']))->pluck('charge_key')->all()
         ))));
@@ -383,7 +391,7 @@ class CommercialAgreementController extends Controller
 
             $charges = DB::table('aleefshop_commercial_agreement_charges')->where('agreement_id', $agreement)->orderBy('id')->get();
             $entitlements = DB::table('aleefshop_commercial_agreement_entitlements')->where('agreement_id', $agreement)->orderBy('id')->get();
-            abort_if($charges->isEmpty() && $entitlements->isEmpty(), 422, 'An agreement must contain charges or entitlements before offering.');
+            abort_if($charges->isEmpty() && $entitlements->isEmpty() && empty($record->subscription_package_id), 422, 'An agreement must contain a package, charges or entitlements before offering.');
 
             $snapshot = [
                 'agreement' => $record,
@@ -409,7 +417,7 @@ class CommercialAgreementController extends Controller
         DB::transaction(function () use ($agreement) {
             $record = DB::table('aleefshop_commercial_agreements')->where('id', $agreement)->lockForUpdate()->first();
             abort_unless($record, 404, 'Agreement not found.');
-            abort_unless($record->status === 'accepted', 409, 'Only an accepted agreement can be activated.');
+            abort_unless($record->status === 'accepted' && $record->accepted_by_type === 'vendor' && ! empty($record->accepted_by_id), 409, 'Only an agreement accepted by its Vendor can be activated.');
             abort_if($record->starts_at && Carbon::parse($record->starts_at)->isFuture(), 409, 'Agreement start date has not arrived.');
 
             DB::table('aleefshop_commercial_agreements')->where('id', $agreement)->update([
