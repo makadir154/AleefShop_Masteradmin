@@ -29,6 +29,151 @@ use Illuminate\Support\Facades\Validator;
 class ItemController extends Controller
 {
 
+    /**
+     * Global storefront product discovery across Zone / Nearby / Global reach.
+     * This endpoint filters each Store through the same server-side service
+     * coverage resolver used by checkout.
+     */
+    public function discover_serviceable_products(Request $request, StoreServiceCoverageResolver $coverage)
+    {
+        $data = $request->validate([
+            'service_mode' => ['required', 'in:zone,nearby,global'],
+            'fulfillment' => ['nullable', 'in:delivery,shipping,pickup'],
+            'latitude' => ['required', 'numeric', 'between:-90,90'],
+            'longitude' => ['required', 'numeric', 'between:-180,180'],
+            'country_code' => ['required', 'string', 'size:2', 'exists:countries,iso2'],
+            'module_id' => ['nullable', 'integer', 'exists:modules,id'],
+            'store_id' => ['nullable', 'integer', 'exists:stores,id'],
+            'category_id' => ['nullable', 'integer', 'exists:categories,id'],
+            'search' => ['nullable', 'string', 'max:120'],
+            'limit' => ['nullable', 'integer', 'min:1', 'max:100'],
+            'offset' => ['nullable', 'integer', 'min:0'],
+        ]);
+
+        $mode = $data['service_mode'];
+        $fulfillment = $data['fulfillment'] ?? ($mode === 'global' ? 'shipping' : 'delivery');
+        $latitude = (float) $data['latitude'];
+        $longitude = (float) $data['longitude'];
+        $countryCode = strtoupper($data['country_code']);
+
+        $storesQuery = Store::withoutGlobalScope(ZoneScope::class)
+            ->where('stores.status', 1)
+            ->where('stores.active', 1)
+            ->whereExists(function ($subQuery) use ($mode, $countryCode) {
+                $subQuery->select(DB::raw(1))
+                    ->from('store_service_modes as service_modes')
+                    ->whereColumn('service_modes.store_id', 'stores.id')
+                    ->where('service_modes.'.$mode.'_enabled', 1);
+
+                if ($mode === 'global') {
+                    $subQuery->where('service_modes.international_shipping_enabled', 1)
+                        ->whereNotNull('service_modes.shipping_provider_key')
+                        ->whereJsonContains('service_modes.serviceable_countries', $countryCode);
+                }
+            });
+
+        if ($mode !== 'global') {
+            $storesQuery->where('stores.country_code', $countryCode);
+        }
+        if (! empty($data['module_id'])) {
+            $storesQuery->where('stores.module_id', (int) $data['module_id']);
+        }
+        if (! empty($data['store_id'])) {
+            $storesQuery->where('stores.id', (int) $data['store_id']);
+        }
+
+        if ($mode === 'zone') {
+            $point = new \MatanYadaev\EloquentSpatial\Objects\Point(
+                $latitude,
+                $longitude,
+                defined('POINT_SRID') ? POINT_SRID : 4326
+            );
+            $matchingZones = \App\Models\Zone::withoutGlobalScope(ZoneScope::class)
+                ->where('status', 1)
+                ->whereContains('coordinates', $point)
+                ->pluck('id')->map(fn ($id) => (int) $id)->all();
+
+            if ($matchingZones === []) {
+                return response()->json([
+                    'products' => [], 'total' => 0, 'service_mode' => $mode,
+                    'limit' => (int) ($data['limit'] ?? 20), 'offset' => (int) ($data['offset'] ?? 0),
+                ]);
+            }
+            $storesQuery->whereIn('stores.zone_id', $matchingZones);
+        }
+
+        $eligibleStores = [];
+        foreach ($storesQuery->get() as $store) {
+            $decision = $coverage->evaluate(
+                (int) $store->id,
+                $mode,
+                $latitude,
+                $longitude,
+                $countryCode,
+                $fulfillment
+            );
+            if ($decision['allowed'] ?? false) {
+                $eligibleStores[(int) $store->id] = (float) ($decision['distance_km'] ?? 0);
+            }
+        }
+
+        if ($eligibleStores === []) {
+            return response()->json([
+                'products' => [], 'total' => 0, 'service_mode' => $mode,
+                'limit' => (int) ($data['limit'] ?? 20), 'offset' => (int) ($data['offset'] ?? 0),
+            ]);
+        }
+
+        if ($mode !== 'zone') {
+            asort($eligibleStores, SORT_NUMERIC);
+        }
+        $storeIds = array_slice(array_keys($eligibleStores), 0, 3000);
+        $itemsQuery = Item::query()->active()->whereIn('store_id', $storeIds);
+
+        if (! empty($data['module_id'])) {
+            $itemsQuery->where('module_id', (int) $data['module_id']);
+        }
+        if (! empty($data['category_id'])) {
+            $itemsQuery->where('category_id', (int) $data['category_id']);
+        }
+        if (! empty($data['search'])) {
+            $search = trim($data['search']);
+            $itemsQuery->where(function ($query) use ($search) {
+                $query->where('name', 'like', '%'.$search.'%')
+                    ->orWhere('description', 'like', '%'.$search.'%');
+            });
+        }
+
+        $total = (clone $itemsQuery)->count();
+        $limit = (int) ($data['limit'] ?? 20);
+        $offset = (int) ($data['offset'] ?? 0);
+        $order = implode(',', array_map('intval', $storeIds));
+        $items = $itemsQuery
+            ->orderByRaw('FIELD(store_id, '.$order.')')
+            ->orderBy('id')
+            ->skip($offset)
+            ->take($limit)
+            ->get();
+
+        $products = Helpers::product_data_formatting($items, true, false, app()->getLocale());
+        foreach ($products as &$product) {
+            $storeId = (int) ($product['store_id'] ?? 0);
+            $product['service_mode'] = $mode;
+            $product['service_distance_km'] = $eligibleStores[$storeId] ?? null;
+        }
+        unset($product);
+
+        return response()->json([
+            'products' => $products,
+            'total' => $total,
+            'limit' => $limit,
+            'offset' => $offset,
+            'service_mode' => $mode,
+            'sort' => $mode === 'zone' ? 'store_default_order' : 'nearest_first',
+        ], 200);
+    }
+
+
     public function get_latest_products(Request $request)
     {
         $validator = Validator::make($request->all(), [
