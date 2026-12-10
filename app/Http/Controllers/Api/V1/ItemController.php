@@ -425,9 +425,39 @@ class ItemController extends Controller
         return response()->json($items, 200);
     }
 
-    public function get_product($id)
+    public function get_product(Request $request, $id, StoreServiceCoverageResolver $coverage)
     {
         try {
+            $candidateQuery = Item::withoutGlobalScopes();
+            $candidate = is_numeric($id)
+                ? $candidateQuery->whereKey((int) $id)->first()
+                : $candidateQuery->where('slug', $id)->first();
+
+            if (! $candidate) {
+                return response()->json([
+                    'errors' => ['code' => 'product-001', 'message' => translate('messages.not_found')]
+                ], 404);
+            }
+
+            $mode = $request->query('service_mode', 'zone');
+            $latitude = $request->header('latitude') ?? $request->query('latitude');
+            $longitude = $request->header('longitude') ?? $request->query('longitude');
+            $countryCode = $request->query('country_code') ?? $request->header('countryCode');
+            $fulfillment = $request->query('fulfillment', $mode === 'global' ? 'shipping' : 'delivery');
+            $coverageDecision = $coverage->evaluate(
+                (int) $candidate->store_id,
+                $mode,
+                is_numeric($latitude) ? (float) $latitude : null,
+                is_numeric($longitude) ? (float) $longitude : null,
+                $countryCode,
+                $fulfillment
+            );
+
+            if (! ($coverageDecision['allowed'] ?? false)) {
+                return response()->json([
+                    'errors' => ['code' => 'product-coverage', 'message' => 'This product is not available in the selected service area.']
+                ], 404);
+            }
 
             $item = Item::withCount('whislists')->with(['tags','nutritions','allergies','reviews','reviews.customer'])->active()
             ->when(config('module.current_module_data'), function($query){
@@ -440,7 +470,7 @@ class ItemController extends Controller
                 $qurey-> where('slug', $id);
             })
             ->first();
-            $store = StoreLogic::get_store_details($item->store_id);
+            $store = StoreLogic::get_store_details($item->store_id, $longitude, $latitude);
             if($store)
             {
                 $category_ids = DB::table('items')
