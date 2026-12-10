@@ -1,0 +1,97 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Tests\Feature;
+
+use App\Services\OrderRewardSettlementService;
+use Illuminate\Foundation\Testing\DatabaseTransactions;
+use Illuminate\Support\Facades\DB;
+use Tests\TestCase;
+
+class OrderRewardSettlementServiceTest extends TestCase
+{
+    use DatabaseTransactions;
+
+    public function test_vendor_hold_blocks_release_after_the_seven_day_window(): void
+    {
+        $settlementId = $this->createSettlement('order', 880001, now()->subDay());
+
+        $service = app(OrderRewardSettlementService::class);
+        $service->hold('order', 880001, 'vendor', 77, 'Customer refund investigation');
+
+        $row = DB::table('aleefshop_order_reward_settlements')->where('id', $settlementId)->first();
+        $this->assertSame('held', $row->status);
+        $this->assertFalse($service->settle('order', 880001));
+        $this->assertNull(DB::table('aleefshop_order_reward_settlements')->where('id', $settlementId)->value('released_at'));
+        $this->assertDatabaseHas('aleefshop_order_reward_holds', [
+            'settlement_id' => $settlementId,
+            'held_by_type' => 'vendor',
+            'held_by_id' => 77,
+            'is_active' => 1,
+        ]);
+    }
+
+    public function test_master_admin_can_release_vendor_hold_but_timer_is_still_checked(): void
+    {
+        $settlementId = $this->createSettlement('pos_sale', 880002, now()->addDay());
+        $service = app(OrderRewardSettlementService::class);
+        $service->hold('pos_sale', 880002, 'vendor', 78, 'Check replacement product');
+        $service->releaseHold('pos_sale', 880002, 'admin', 1, 'Replacement investigation closed');
+
+        $this->assertSame('pending', DB::table('aleefshop_order_reward_settlements')->where('id', $settlementId)->value('status'));
+        $this->assertDatabaseHas('aleefshop_order_reward_holds', [
+            'settlement_id' => $settlementId,
+            'held_by_type' => 'vendor',
+            'is_active' => 0,
+            'released_by_type' => 'admin',
+            'released_by_id' => 1,
+        ]);
+
+        // The seven-day eligibility date is still in the future.
+        $this->assertFalse($service->settle('pos_sale', 880002));
+        $this->assertNull(DB::table('aleefshop_order_reward_settlements')->where('id', $settlementId)->value('released_at'));
+    }
+
+    public function test_pending_entries_are_reversed_without_becoming_wallet_credits(): void
+    {
+        $settlementId = $this->createSettlement('pos_sale', 880003, now()->addDays(7));
+        DB::table('aleefshop_order_reward_entries')->insert([
+            'settlement_id' => $settlementId,
+            'reward_key' => 'customer_loyalty_points',
+            'beneficiary_type' => 'customer',
+            'beneficiary_id' => 9999,
+            'entry_kind' => 'points',
+            'amount' => 0,
+            'points' => 125,
+            'status' => 'pending',
+            'idempotency_key' => 'test:pos-sale:880003:loyalty',
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+
+        app(OrderRewardSettlementService::class)->reverse('pos_sale', 880003, 'vendor', 79, 'POS sale voided');
+
+        $this->assertSame('reversed', DB::table('aleefshop_order_reward_settlements')->where('id', $settlementId)->value('status'));
+        $this->assertSame('reversed', DB::table('aleefshop_order_reward_entries')->where('settlement_id', $settlementId)->value('status'));
+        $this->assertDatabaseHas('aleefshop_order_reward_events', [
+            'settlement_id' => $settlementId,
+            'event_key' => 'settlement_reversed',
+        ]);
+    }
+
+    private function createSettlement(string $sourceType, int $sourceId, $eligibleAt): int
+    {
+        return (int) DB::table('aleefshop_order_reward_settlements')->insertGetId([
+            'source_type' => $sourceType,
+            'source_id' => $sourceId,
+            'store_id' => 1,
+            'status' => 'pending',
+            'completed_at' => now()->subDays(8),
+            'eligible_at' => $eligibleAt,
+            'source_snapshot' => json_encode(['test' => true]),
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+    }
+}
