@@ -60,6 +60,41 @@ return new class extends Migration
             ]);
         }
 
+        if (! Schema::hasTable('aleefshop_capacity_resource_registry')) {
+            Schema::create('aleefshop_capacity_resource_registry', function (Blueprint $table) {
+                $table->id();
+                $table->string('resource_key', 80)->unique();
+                $table->string('label', 120);
+                $table->string('unit', 32)->default('count');
+                $table->unsignedInteger('default_quantity')->nullable();
+                $table->boolean('is_system')->default(false);
+                $table->boolean('is_active')->default(true);
+                $table->unsignedSmallInteger('sort_order')->default(100);
+                $table->unsignedBigInteger('created_by')->nullable();
+                $table->timestamps();
+            });
+        }
+
+        $capacityResources = [
+            ['branches', 'Branches', 'count', 1],
+            ['warehouses', 'Warehouses', 'count', 1],
+            ['cash_counters', 'Cash Counters', 'count', 1],
+            ['staff_users', 'Staff Seats', 'users', null],
+        ];
+        foreach ($capacityResources as $index => [$key, $label, $unit, $quantity]) {
+            DB::table('aleefshop_capacity_resource_registry')->insertOrIgnore([
+                'resource_key' => $key,
+                'label' => $label,
+                'unit' => $unit,
+                'default_quantity' => $quantity,
+                'is_system' => true,
+                'is_active' => true,
+                'sort_order' => ($index + 1) * 10,
+                'created_at' => now(),
+                'updated_at' => now(),
+            ]);
+        }
+
         if (! Schema::hasTable('aleefshop_commercial_agreements')) {
             Schema::create('aleefshop_commercial_agreements', function (Blueprint $table) {
                 $table->id();
