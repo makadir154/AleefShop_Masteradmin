@@ -717,6 +717,11 @@ class OrderRewardSettlementService
                     return false;
                 }
 
+                // Reassess only at the release boundary as well: POS line items may be
+                // saved after the Sale header event, and scoped product/category/brand
+                // commission must use the final persisted sale lines.
+                app(OrderCommissionAssessmentService::class)->assess('pos_sale', (object) $sale, (int) $settlement->id);
+
                 $entry = DB::table('aleefshop_order_reward_entries')
                     ->where('settlement_id', $settlement->id)
                     ->where('reward_key', 'customer_loyalty_points')
