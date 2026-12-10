@@ -32,6 +32,8 @@ Route::group(['namespace' => 'Api\V1', 'middleware'=>'localization'], function (
 
     Route::get('zone/list', 'ZoneController@get_zones');
     Route::get('zone/check', 'ZoneController@zonesCheck');
+    // Three-mode AleefShop global storefront discovery (Zone / Nearby / Global).
+    Route::get('stores/discover', 'StoreController@discover_serviceable_stores');
 
     // Currency routes
     Route::group(['prefix' => 'currencies'], function () {
