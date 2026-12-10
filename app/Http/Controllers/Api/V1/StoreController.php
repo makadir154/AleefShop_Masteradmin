@@ -254,28 +254,73 @@ class StoreController extends Controller
         return response()->json($stores, 200);
     }
 
-    public function get_popular_store_items($id)
+    public function get_popular_store_items(Request $request, $id, StoreServiceCoverageResolver $coverage)
     {
-        $items = Item::
-        when(is_numeric($id),function ($qurey) use($id){
-            $qurey->where('store_id', $id);
-        })
-        ->when(!is_numeric($id), function ($query) use ($id) {
-            $query->whereHas('store', function ($q) use ($id) {
-                $q->where('slug', $id);
-            });
-        })
-        ->active()->popular()->limit(10)->get();
+        $storeQuery = Store::withoutGlobalScope(ZoneScope::class);
+        $store = is_numeric($id)
+            ? $storeQuery->whereKey((int) $id)->first()
+            : $storeQuery->where('slug', $id)->first();
+
+        if (! $store) {
+            return response()->json(['errors' => [['code' => 'store', 'message' => translate('messages.store_not_found')]]], 404);
+        }
+
+        $mode = $request->query('service_mode', 'zone');
+        $latitude = $request->header('latitude') ?? $request->query('latitude');
+        $longitude = $request->header('longitude') ?? $request->query('longitude');
+        $countryCode = $request->query('country_code') ?? $request->header('countryCode');
+        $fulfillment = $request->query('fulfillment', $mode === 'global' ? 'shipping' : 'delivery');
+        $decision = $coverage->evaluate(
+            (int) $store->id,
+            $mode,
+            is_numeric($latitude) ? (float) $latitude : null,
+            is_numeric($longitude) ? (float) $longitude : null,
+            $countryCode,
+            $fulfillment
+        );
+
+        if (! ($decision['allowed'] ?? false)) {
+            return response()->json(['errors' => [['code' => 'service_coverage', 'message' => 'This Store is not available for your selected service area.']]], 404);
+        }
+
+        $items = Item::where('store_id', $store->id)
+            ->active()->popular()->limit(10)->get();
         $items = Helpers::product_data_formatting($items, true, true, app()->getLocale());
 
         return response()->json($items, 200);
     }
 
-    public function get_details(Request $request,$id)
+    public function get_details(Request $request, $id, StoreServiceCoverageResolver $coverage)
     {
-        $longitude= $request->header('longitude');
-        $latitude= $request->header('latitude');
-        $store = StoreLogic::get_store_details($id,$longitude,$latitude);
+        $longitude = $request->header('longitude') ?? $request->query('longitude');
+        $latitude = $request->header('latitude') ?? $request->query('latitude');
+        $countryCode = $request->query('country_code') ?? $request->header('countryCode');
+        $mode = $request->query('service_mode', 'zone');
+        $fulfillment = $request->query('fulfillment', $mode === 'global' ? 'shipping' : 'delivery');
+
+        $candidateQuery = Store::withoutGlobalScope(ZoneScope::class);
+        $candidate = is_numeric($id)
+            ? $candidateQuery->whereKey((int) $id)->first()
+            : $candidateQuery->where('slug', $id)->first();
+
+        if (! $candidate) {
+            return response()->json(['errors' => [['code' => 'store', 'message' => translate('messages.store_not_found')]]], 404);
+        }
+
+        $decision = $coverage->evaluate(
+            (int) $candidate->id,
+            $mode,
+            is_numeric($latitude) ? (float) $latitude : null,
+            is_numeric($longitude) ? (float) $longitude : null,
+            $countryCode,
+            $fulfillment
+        );
+
+        if (! ($decision['allowed'] ?? false)) {
+            return response()->json(['errors' => [['code' => 'service_coverage', 'message' => 'This Store is not available for your selected service area.']]], 404);
+        }
+
+        $store = StoreLogic::get_store_details($id, $longitude, $latitude);
         if($store)
         {
             $category_ids = DB::table('items')
