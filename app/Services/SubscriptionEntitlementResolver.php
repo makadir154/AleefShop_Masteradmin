@@ -81,6 +81,38 @@ class SubscriptionEntitlementResolver
             return ['allowed' => false, 'base_allowed' => false, 'reason' => 'store_not_found', 'limit' => null];
         }
 
+        // Prefer the independent AleefShop contract engine when a Store or its
+        // Vendor has a contract. This keeps all 20 modules on one entitlement
+        // model while preserving legacy packages for stores not migrated yet.
+        $independent = $this->independentSubscriptionEnvelope($storeId);
+        if ($independent['managed']) {
+            if (! $independent['valid']) {
+                return ['allowed' => false, 'base_allowed' => false, 'reason' => 'independent_subscription_inactive_or_expired', 'limit' => null];
+            }
+
+            $entry = $this->findIndependentEntitlement($independent['entitlements'], $featureKey);
+            if (! $entry) {
+                return ['allowed' => false, 'base_allowed' => false, 'reason' => 'not_in_independent_subscription_entitlements', 'limit' => null];
+            }
+            if (! (bool) $entry->is_enabled) {
+                return ['allowed' => false, 'base_allowed' => false, 'reason' => 'disabled_by_independent_subscription', 'limit' => $entry->quantity !== null ? (float) $entry->quantity : null];
+            }
+            if ($requestedQuantity !== null && $entry->quantity !== null && $requestedQuantity > (float) $entry->quantity) {
+                return ['allowed' => false, 'base_allowed' => false, 'reason' => 'independent_subscription_quantity_limit_exceeded', 'limit' => (float) $entry->quantity];
+            }
+
+            $configuration = $entry->configuration ? $this->decodeJson($entry->configuration) : [];
+            return [
+                'allowed' => true,
+                'base_allowed' => true,
+                'reason' => 'independent_subscription_allows',
+                'limit' => $entry->quantity !== null ? (float) $entry->quantity : null,
+                'source_type' => 'aleefshop_subscription',
+                'source_id' => (int) $entry->subscription_id,
+                'configuration' => $configuration,
+            ];
+        }
+
         if ($context['requires_subscription'] && ! $context['subscription_valid']) {
             return [
                 'allowed' => false,
@@ -212,6 +244,18 @@ class SubscriptionEntitlementResolver
             return 0;
         }
 
+        $independent = $this->independentSubscriptionEnvelope($storeId);
+        if ($independent['managed']) {
+            if (! $independent['valid']) {
+                return 0;
+            }
+            $entry = $independent['entitlements']['capacity:'.$resource] ?? null;
+            if (! $entry || ! (bool) $entry->is_enabled) {
+                return 0;
+            }
+            return $this->normalizeIndependentLimit($entry->quantity);
+        }
+
         if ($context['requires_subscription'] && ! $context['subscription_valid']) {
             return 0;
         }
@@ -303,6 +347,127 @@ class SubscriptionEntitlementResolver
                 $resource => 'Your current subscription allows '.$limit.' '.$resource.'. Upgrade the plan to add another resource. Existing records are retained and are never deleted on downgrade.',
             ]);
         }
+    }
+
+    /**
+     * Resolve the newest Store-specific and Vendor-wide AleefShop subscriptions.
+     * Vendor entitlements are inherited; matching Store entitlements override.
+     * A detected new-engine contract is authoritative and does not fall back
+     * to an old package when it is expired or pending payment.
+     */
+    private function independentSubscriptionEnvelope(int $storeId): array
+    {
+        if (! Schema::hasTable('aleefshop_subscriptions')
+            || ! Schema::hasTable('aleefshop_subscription_entitlements')
+            || ! Schema::hasTable('stores')) {
+            return ['managed' => false, 'valid' => false, 'entitlements' => []];
+        }
+
+        $store = DB::table('stores')->where('id', $storeId)->first(['id', 'vendor_id']);
+        if (! $store) {
+            return ['managed' => false, 'valid' => false, 'entitlements' => []];
+        }
+
+        $vendorSubscription = (int) ($store->vendor_id ?? 0) > 0
+            ? DB::table('aleefshop_subscriptions')
+                ->where('subject_type', 'vendor')->where('subject_id', (int) $store->vendor_id)
+                ->orderByDesc('id')->first()
+            : null;
+        $storeSubscription = DB::table('aleefshop_subscriptions')
+            ->where('subject_type', 'store')->where('subject_id', $storeId)
+            ->orderByDesc('id')->first();
+
+        if (! $vendorSubscription && ! $storeSubscription) {
+            return ['managed' => false, 'valid' => false, 'entitlements' => []];
+        }
+
+        $merged = [];
+        $validCount = 0;
+        foreach ([$vendorSubscription, $storeSubscription] as $subscription) {
+            if (! $subscription || ! $this->independentSubscriptionIsValid($subscription)) {
+                continue;
+            }
+
+            $validCount++;
+            $now = now();
+            $rows = DB::table('aleefshop_subscription_entitlements')
+                ->where('subscription_id', (int) $subscription->id)
+                ->where(function ($q) use ($now) {
+                    $q->whereNull('effective_at')->orWhere('effective_at', '<=', $now);
+                })
+                ->where(function ($q) use ($now) {
+                    $q->whereNull('expires_at')->orWhere('expires_at', '>=', $now);
+                })
+                ->orderBy('id')->get();
+
+            foreach ($rows as $row) {
+                $merged[$row->entitlement_type.':'.$row->entitlement_key] = $row;
+            }
+        }
+
+        return [
+            'managed' => true,
+            'valid' => $validCount > 0,
+            'entitlements' => $merged,
+        ];
+    }
+
+    private function independentSubscriptionIsValid(object $subscription): bool
+    {
+        $now = now();
+        if (! empty($subscription->starts_at) && $now->lt(\Illuminate\Support\Carbon::parse($subscription->starts_at))) {
+            return false;
+        }
+
+        $status = (string) $subscription->status;
+        if ($status === 'trialing') {
+            return empty($subscription->trial_ends_at) || $now->lte(\Illuminate\Support\Carbon::parse($subscription->trial_ends_at));
+        }
+        if ($status === 'active') {
+            return empty($subscription->current_period_end) || $now->lte(\Illuminate\Support\Carbon::parse($subscription->current_period_end));
+        }
+        if ($status === 'past_due') {
+            return ! empty($subscription->grace_ends_at)
+                && $now->lte(\Illuminate\Support\Carbon::parse($subscription->grace_ends_at));
+        }
+
+        return false;
+    }
+
+    private function findIndependentEntitlement(array $entitlements, string $featureKey): ?object
+    {
+        $candidates = [['feature', $featureKey]];
+
+        if (str_starts_with($featureKey, 'module.')) {
+            $candidates[] = ['module', substr($featureKey, 7)];
+        } elseif (str_starts_with($featureKey, 'module:')) {
+            $candidates[] = ['module', substr($featureKey, 7)];
+        }
+
+        if (str_starts_with($featureKey, 'commerce.service_mode.')) {
+            $candidates[] = ['service_mode', substr($featureKey, strlen('commerce.service_mode.'))];
+        }
+        if (str_starts_with($featureKey, 'limit.')) {
+            $candidates[] = ['capacity', substr($featureKey, 6)];
+        }
+
+        foreach ($candidates as [$type, $key]) {
+            $entry = $entitlements[$type.':'.$key] ?? null;
+            if ($entry) {
+                return $entry;
+            }
+        }
+
+        return null;
+    }
+
+    private function normalizeIndependentLimit(mixed $value): ?int
+    {
+        if ($value === null || $value === 'unlimited' || $value === -1 || $value === '-1') {
+            return null;
+        }
+
+        return max(0, (int) $value);
     }
 
     private function capabilityDecision(array $capabilities, string $featureKey, bool $legacyDefault): bool
