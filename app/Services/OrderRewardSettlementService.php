@@ -102,7 +102,13 @@ class OrderRewardSettlementService
                 return $row;
             }
 
-            $eligibleAt = $fullyPaid ? $soldAt->copy()->addDays(self::HOLD_WINDOW_DAYS) : null;
+            $completedAt = null;
+            if ($fullyPaid) {
+                $completedAt = $row && $row->completed_at
+                    ? Carbon::parse($row->completed_at)
+                    : ($row ? now() : $soldAt->copy());
+            }
+            $eligibleAt = $completedAt ? $completedAt->copy()->addDays(self::HOLD_WINDOW_DAYS) : null;
             $payload = [
                 'source_type' => 'pos_sale',
                 'source_id' => (int) $sale->id,
@@ -112,7 +118,7 @@ class OrderRewardSettlementService
                 'source_reference' => (string) ($sale->invoice_no ?: $sale->id),
                 'currency_code' => strtoupper(substr((string) (DB::table('warehouses')->where('id', $sale->warehouse_id)->value('currency_code') ?: config('currency.default', 'BDT')), 0, 3)),
                 'status' => $row && in_array($row->status, ['held', 'review_required'], true) ? $row->status : 'pending',
-                'completed_at' => $fullyPaid ? $soldAt : null,
+                'completed_at' => $completedAt,
                 'eligible_at' => $eligibleAt,
                 'source_snapshot' => json_encode([
                     'sale_id' => (int) $sale->id,
