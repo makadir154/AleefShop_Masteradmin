@@ -9,7 +9,7 @@ The same seven-day protection policy applies to:
 - Store Front POS sales, after the sale is fully paid.
 - Every enabled business module. The settlement engine is source-type based, not module-specific.
 
-The POS Sale model now opens or refreshes the shared settlement record, so the common POS flow and module-specific POS flows using the Sale model enter the same protection engine. The standard StorePanel POS controller may also call the service explicitly; the unique source key makes this safe and idempotent.
+The POS Sale model now opens or refreshes the shared settlement record, so the common POS flow and module-specific POS flows using the Sale model enter the same protection engine. POS commissions are reassessed at the release boundary from persisted sale lines, so product/category/brand scopes are not lost when the sale header is saved before its line items. The standard StorePanel POS controller may also call the service explicitly; the unique source key makes this safe and idempotent.
 
 ## 2. Pending ledger entries
 
@@ -41,7 +41,7 @@ Automatic review holds are created for refund, return, replacement and similar r
 
 Seller/Vendor Admin can place a manual hold only on a settlement belonging to the authenticated Vendor's current Store. Global Super Admin can place or remove holds across stores. Holds require a reason and are audit logged with actor, timestamp and release reason. A Vendor can remove only their own Vendor hold; Master Admin can remove Vendor or Admin holds. Removing a hold never bypasses the original seven-day due time, order status checks, or any other active hold.
 
-Customer notification is queued by default. The holding Admin/Vendor may uncheck the notification option when Support will contact the customer manually. Notification delivery is handled by the notification queue/outbox, not by the browser.
+Customer notification is queued by default. The holding Admin/Vendor may uncheck the notification option when Support will contact the customer manually. Both Admin and Vendor workspaces also provide a separate audited manual-notification form; each message is recorded as an event and queued in the notification outbox. Notification delivery is handled by the notification queue/outbox, not by the browser.
 
 ## 5. Subscription Management is a separate shared engine
 
