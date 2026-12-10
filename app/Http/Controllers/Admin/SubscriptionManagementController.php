@@ -70,6 +70,62 @@ class SubscriptionManagementController extends Controller
         return back()->with('success','Component saved as inactive. Set price/reference and enable it after review.');
     }
 
+    public function updatePlan(Request $request, int $id)
+    {
+        $this->master();
+        abort_unless(DB::table('aleefshop_subscription_plan_catalog')->where('id', $id)->exists(), 404);
+        $d = $request->validate([
+            'name' => ['required', 'string', 'max:150'],
+            'description' => ['nullable', 'string', 'max:2000'],
+            'currency_code' => ['required', 'string', 'size:3'],
+            'base_price' => ['required', 'numeric', 'min:0'],
+            'billing_interval_count' => ['required', 'integer', 'min:1', 'max:120'],
+            'billing_interval_unit' => ['required', Rule::in(['day','week','month','year'])],
+            'trial_duration_value' => ['nullable', 'integer', 'min:0', 'max:3650'],
+            'trial_duration_unit' => ['nullable', Rule::in(['day','week','month','year'])],
+            'grace_period_days' => ['nullable', 'integer', 'min:0', 'max:365'],
+        ]);
+
+        DB::table('aleefshop_subscription_plan_catalog')->where('id', $id)->update([
+            'name' => $d['name'],
+            'description' => $d['description'] ?? null,
+            'currency_code' => strtoupper($d['currency_code']),
+            'base_price' => $d['base_price'],
+            'billing_interval_count' => $d['billing_interval_count'],
+            'billing_interval_unit' => $d['billing_interval_unit'],
+            'trial_duration_value' => $d['trial_duration_value'] ?? 0,
+            'trial_duration_unit' => $d['trial_duration_unit'] ?? 'day',
+            'grace_period_days' => $d['grace_period_days'] ?? 0,
+            'updated_at' => now(),
+        ]);
+
+        return back()->with('success', 'Plan catalogue updated. Existing contracts keep their immutable terms snapshot.');
+    }
+
+    public function updateComponent(Request $request, int $id)
+    {
+        $this->master();
+        abort_unless(DB::table('aleefshop_subscription_component_catalog')->where('id', $id)->exists(), 404);
+        $d = $request->validate([
+            'label' => ['required', 'string', 'max:160'],
+            'default_price' => ['required', 'numeric', 'min:0'],
+            'currency_code' => ['nullable', 'string', 'size:3'],
+            'billing_unit' => ['required', Rule::in(['per_period','per_month','per_year','one_time','per_day','per_order'])],
+            'reference_key' => ['nullable', 'string', 'max:120'],
+        ]);
+
+        DB::table('aleefshop_subscription_component_catalog')->where('id', $id)->update([
+            'label' => $d['label'],
+            'default_price' => $d['default_price'],
+            'currency_code' => isset($d['currency_code']) ? strtoupper($d['currency_code']) : null,
+            'billing_unit' => $d['billing_unit'],
+            'reference_key' => $d['reference_key'] ?? null,
+            'updated_at' => now(),
+        ]);
+
+        return back()->with('success', 'Component catalogue updated. Existing contracts keep their immutable terms snapshot.');
+    }
+
     public function togglePlan(int $id)
     {
         $this->master();
