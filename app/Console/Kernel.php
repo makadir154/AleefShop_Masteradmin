@@ -26,7 +26,13 @@ class Kernel extends ConsoleKernel
     {
         // Update exchange rates every 6 hours
         $schedule->command('currency:update-rates')->everySixHours();
-        
+
+        // Recover due Live Order / Store POS reward settlements and paid POS
+        // sales whose observation period could not be scheduled by a queue worker.
+        $schedule->command('aleefshop:dispatch-due-order-reward-settlements --limit=200')
+            ->everyMinute()
+            ->withoutOverlapping(5);
+
         // $schedule->command('inspire')->hourly();
     }
 
