@@ -16,6 +16,7 @@ use App\Models\StorePanel\SaleReturnItem;
 use App\Models\StorePanel\SaleReturnPayment;
 use App\Models\StorePanel\User;
 use App\StorePanel\Helpers\storeConfigHelper;
+use App\Services\OrderRewardSettlementService;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
@@ -172,8 +173,26 @@ class SaleReturnService
                 }
             }
 
+            $pendingSourceRewards = false;
+            if ($sale) {
+                $pendingSourceRewards = app(OrderRewardSettlementService::class)->applyPosSaleReturn(
+                    $sale,
+                    $sr,
+                    (float) $loyaltyEarnedReverse
+                );
+            }
+
             if ($sale && $sr->customer_id) {
-                $this->applyReturnLoyalty($sr, $sale, (float) $loyaltyEarnedReverse, (float) $loyaltyRedeemedRestore);
+                // A pending earned-point entry was never credited to the customer,
+                // so only restore redeemed points. Legacy/released sales retain
+                // the existing wallet reversal behavior.
+                $this->applyReturnLoyalty(
+                    $sr,
+                    $sale,
+                    (float) $loyaltyEarnedReverse,
+                    (float) $loyaltyRedeemedRestore,
+                    ! $pendingSourceRewards
+                );
             }
 
             if ($creditAmount > 0) {
@@ -245,8 +264,17 @@ class SaleReturnService
                 $this->debitCustomerWallet((int) $sr->customer_id, (float) $sr->customer_credit_amount, $sr->return_no, 'sale_return_credit_void');
             }
 
+            $settlements = app(OrderRewardSettlementService::class);
+            $sourceRewardsReleased = ! $sr->sale_id
+                || ! $settlements->hasSettlement('pos_sale', (int) $sr->sale_id)
+                || $settlements->isReleased('pos_sale', (int) $sr->sale_id);
+
+            if ($sr->sale_id && ! $sourceRewardsReleased) {
+                $settlements->reversePosSaleReturn((int) $sr->sale_id, (int) $sr->id);
+            }
+
             if ($sr->customer_id) {
-                $this->reverseReturnLoyalty($sr);
+                $this->reverseReturnLoyalty($sr, $sourceRewardsReleased);
             }
 
             if ($sr->exchangeSale) {
@@ -259,7 +287,12 @@ class SaleReturnService
                             if ($batch) $batch->update(['qty' => (float) $batch->qty + (float) $item->qty]);
                         }
                     }
-                    $this->reverseExchangeLoyalty($exchange, $sr->customer_id);
+                    $exchangeRewardsReleased = ! $settlements->hasSettlement('pos_sale', (int) $exchange->id)
+                        || $settlements->isReleased('pos_sale', (int) $exchange->id);
+                    if (! $exchangeRewardsReleased) {
+                        $settlements->reverse('pos_sale', (int) $exchange->id, 'vendor', (int) ($userId ?: storeConfigHelper::actorId()), 'Exchange sale voided with parent return ' . $sr->return_no);
+                    }
+                    $this->reverseExchangeLoyalty($exchange, $sr->customer_id, $exchangeRewardsReleased);
                     $exchange->forceFill(['status' => 'cancelled', 'remark' => trim(($exchange->remark ?? '') . ' | Voided with return ' . $sr->return_no)])->save();
                 }
             }
@@ -503,23 +536,23 @@ class SaleReturnService
         }
     }
 
-    private function applyReturnLoyalty(SaleReturn $sr, Sale $sale, float $earnedReverse, float $redeemedRestore): void
+    private function applyReturnLoyalty(SaleReturn $sr, Sale $sale, float $earnedReverse, float $redeemedRestore, bool $reverseEarnedFromWallet = true): void
     {
         $customer = User::forStore((int)$sr->store_id)->whereKey((int)$sr->customer_id)->lockForUpdate()->first();
         if (! $customer) return;
         if ($redeemedRestore > 0) LoyaltyPointService::credit($customer, $redeemedRestore, $sr->return_no, 'sale_return_redeem_restore', ['sale_id'=>$sale->id,'sale_return_id'=>$sr->id], 'admin_adjustment');
-        if ($earnedReverse > 0) {
+        if ($earnedReverse > 0 && $reverseEarnedFromWallet) {
             if (LoyaltyPointService::balance($customer) + 0.0005 < $earnedReverse) throw ValidationException::withMessages(['customer_id' => 'Return cannot be completed because the customer has already spent points earned from this sale.']);
             LoyaltyPointService::debit($customer, $earnedReverse, $sr->return_no, 'sale_return_earned_reverse', ['sale_id'=>$sale->id,'sale_return_id'=>$sr->id], 'admin_adjustment');
             LoyaltyPointService::refundToStore($earnedReverse, $sr->return_no, 'sale_return_store_refund', ['sale_id'=>$sale->id,'sale_return_id'=>$sr->id], (int)$sr->store_id, (int)$customer->id);
         }
     }
 
-    private function reverseReturnLoyalty(SaleReturn $sr): void
+    private function reverseReturnLoyalty(SaleReturn $sr, bool $sourceRewardsReleased = true): void
     {
         $customer = User::forStore((int)$sr->store_id)->whereKey((int)$sr->customer_id)->lockForUpdate()->first(); if (! $customer) return;
         $earned = (float)($sr->loyalty_earned_reversed ?? 0); $redeemed = (float)($sr->loyalty_redeemed_restored ?? 0);
-        if ($earned > 0) {
+        if ($earned > 0 && $sourceRewardsReleased) {
             $result = LoyaltyPointService::creditFromStore($customer, $earned, $sr->return_no, 'sale_return_void_earned_restore', ['sale_return_id'=>$sr->id], 'order_place', (int)$sr->store_id);
             if (abs((float)$result['granted'] - $earned) > 0.0005) throw ValidationException::withMessages(['return'=>'Unable to restore loyalty points because the store point wallet is insufficient.']);
         }
@@ -529,9 +562,9 @@ class SaleReturnService
         }
     }
 
-    private function reverseExchangeLoyalty(Sale $sale, ?int $customerId): void
+    private function reverseExchangeLoyalty(Sale $sale, ?int $customerId, bool $sourceRewardsReleased = true): void
     {
-        $earned = (float)($sale->point_earned ?? 0); if (! $customerId || $earned <= 0) return;
+        $earned = (float)($sale->point_earned ?? 0); if (! $customerId || $earned <= 0 || ! $sourceRewardsReleased) return;
         $customer = User::forStore((int)$sale->store_id)->whereKey((int)$customerId)->lockForUpdate()->first(); if (! $customer) return;
         if (LoyaltyPointService::balance($customer) + 0.0005 < $earned) throw ValidationException::withMessages(['return'=>'Exchange sale points have already been spent; return cannot be voided.']);
         LoyaltyPointService::debit($customer, $earned, $sale->invoice_no, 'sale_return_exchange_void', ['sale_id'=>$sale->id], 'admin_adjustment');
