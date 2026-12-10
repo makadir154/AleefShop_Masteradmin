@@ -150,7 +150,26 @@ class SubscriptionManagementService
                 'updated_at' => now(),
             ]);
 
+            // Every newly provisioned Store receives the mandatory Main
+            // Branch, Main Warehouse and Main Cash Counter capacity from its
+            // base subscription. Additional purchased resources increase them.
             $entitlementRows = [];
+            foreach ([
+                ['branches', 1],
+                ['warehouses', 1],
+                ['cash_counters', 1],
+                ['staff_users', null],
+            ] as [$resource, $included]) {
+                $entitlementRows['capacity:'.$resource] = [
+                    'entitlement_type' => 'capacity',
+                    'entitlement_key' => $resource,
+                    'is_enabled' => true,
+                    'quantity' => $included,
+                    'quantity_unit' => 'resources',
+                    'configuration' => ['source_component' => 'base_store_plan', 'main_resource_included' => $included],
+                ];
+            }
+
             foreach ($quote['lines'] as $line) {
                 $item = $line;
                 unset($item['reference_key']);
@@ -168,7 +187,12 @@ class SubscriptionManagementService
                 foreach ($this->entitlementsForComponent($line) as $autoEntitlement) {
                     $identity = $autoEntitlement['entitlement_type'].':'.$autoEntitlement['entitlement_key'];
                     if ($autoEntitlement['entitlement_type'] === 'capacity' && isset($entitlementRows[$identity])) {
-                        $entitlementRows[$identity]['quantity'] += (float) $autoEntitlement['quantity'];
+                        if ($entitlementRows[$identity]['quantity'] !== null) {
+                            $entitlementRows[$identity]['quantity'] += (float) $autoEntitlement['quantity'];
+                        }
+                        $entitlementRows[$identity]['configuration']['additional_quantity'] =
+                            (float) ($entitlementRows[$identity]['configuration']['additional_quantity'] ?? 0)
+                            + (float) $autoEntitlement['quantity'];
                     } else {
                         $entitlementRows[$identity] = $autoEntitlement;
                     }
@@ -288,18 +312,16 @@ class SubscriptionManagementService
             $resource = str_starts_with($reference, 'capacity.')
                 ? substr($reference, strlen('capacity.'))
                 : $reference;
-            $included = in_array($resource, ['branches', 'warehouses', 'cash_counters'], true) ? 1 : 0;
-
             return [[
                 'entitlement_type' => 'capacity',
                 'entitlement_key' => $resource,
                 'is_enabled' => true,
-                'quantity' => $included + (float) $line['quantity'],
-                'quantity_unit' => 'resources',
+                'quantity' => (float) $line['quantity'],
+                'quantity_unit' => 'additional_resources',
                 'configuration' => [
                     'source_component' => $line['component_key'],
                     'additional_quantity' => (float) $line['quantity'],
-                    'main_resource_included' => $included,
+                    'main_resource_included_by_base_plan' => in_array($resource, ['branches', 'warehouses', 'cash_counters'], true),
                 ],
             ]];
         }
