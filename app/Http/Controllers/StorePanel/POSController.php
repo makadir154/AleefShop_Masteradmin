@@ -1940,6 +1940,13 @@ class POSController extends Controller
             ], 422);
         }
 
+        if (app(OrderRewardSettlementService::class)->isReleased('pos_sale', (int) $sale->id)) {
+            return response()->json([
+                'ok' => false,
+                'message' => 'This POS sale has already passed the reward hold period. Use the Sale Return / credit-note workflow; do not edit the released source sale.'
+            ], 422);
+        }
+
         $v = $request->validate([
             'session_id'   => ['required', 'integer'],
             'sale_type'    => ['required', Rule::in(['cash', 'credit'])],
@@ -2442,6 +2449,16 @@ class POSController extends Controller
         return DB::transaction(function () use ($sale) {
             $sale->load('items');
 
+            // A void before release reverses the pending claim and prevents the
+            // delayed worker from ever crediting the customer's wallet.
+            app(OrderRewardSettlementService::class)->reverse(
+                'pos_sale',
+                (int) $sale->id,
+                'vendor',
+                (int) storeConfigHelper::actorId(),
+                'POS sale voided'
+            );
+
             if (! $sale->online_order_id) {
                 InventoryService::reverseSource('sale', (int) $sale->id, $this->currentStoreId());
             }
@@ -2813,6 +2830,15 @@ class POSController extends Controller
 
     private function reverseCustomerPoints(User $customer, Sale $sale, float $oldEarned, float $oldRedeemed, string $source): void
     {
+        // Pending earned points never entered the customer's wallet or the Store
+        // reward wallet. Reversing those balances before settlement would create
+        // a false debit; only redeemed points need immediate restoration.
+        $pendingWasNeverReleased = app(OrderRewardSettlementService::class)
+            ->wasNeverReleased('pos_sale', (int) $sale->id);
+        if ($pendingWasNeverReleased) {
+            $oldEarned = 0.0;
+        }
+
         $availableAfterRedeemRefund = LoyaltyPointService::balance($customer) + max(0, $oldRedeemed);
 
         if ($oldEarned > $availableAfterRedeemRefund + 0.0005) {
