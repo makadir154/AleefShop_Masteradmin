@@ -146,10 +146,9 @@ class StoreServiceCoverageResolver
         $distanceKm = null;
 
         if ($mode === 'zone') {
-            if ($fulfillment === 'pickup') {
-                return ['allowed' => (bool) ($store->take_away ?? false), 'reason' => 'pickup_availability'];
-            }
-
+            // Zone means the customer point must be inside the Store's assigned
+            // service polygon, including pickup; the Store cannot be discovered
+            // from an unrelated Zone just because take-away is enabled.
             if (! $store->zone_id || $latitude === null || $longitude === null) {
                 return ['allowed' => false, 'reason' => 'zone_and_customer_coordinates_required'];
             }
@@ -169,11 +168,18 @@ class StoreServiceCoverageResolver
             if (! $zone) {
                 return ['allowed' => false, 'reason' => 'outside_store_zone'];
             }
+            if ($fulfillment === 'pickup' && ! (bool) $store->take_away) {
+                return ['allowed' => false, 'reason' => 'store_pickup_disabled'];
+            }
             if ($fulfillment === 'delivery' && ! (bool) $store->delivery) {
                 return ['allowed' => false, 'reason' => 'store_delivery_disabled'];
             }
 
-            return ['allowed' => true, 'reason' => 'inside_store_zone', 'zone_id' => (int) $zone->id];
+            return [
+                'allowed' => true,
+                'reason' => $fulfillment === 'pickup' ? 'inside_store_zone_pickup_available' : 'inside_store_zone',
+                'zone_id' => (int) $zone->id,
+            ];
         }
 
         if ($latitude === null || $longitude === null) {
@@ -192,6 +198,9 @@ class StoreServiceCoverageResolver
         );
 
         if ($mode === 'nearby') {
+            if ($fulfillment === 'pickup' && ! (bool) $store->take_away) {
+                return ['allowed' => false, 'reason' => 'store_pickup_disabled'];
+            }
             // Nearby Zones is cross-Zone discovery, not cross-country shipping.
             // The store/carrier may set a radius; null means no AleefShop radius cap.
             if ($storeCountry !== '' && $destination !== '' && $storeCountry !== $destination) {
