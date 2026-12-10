@@ -33,6 +33,12 @@ class Kernel extends ConsoleKernel
             ->everyMinute()
             ->withoutOverlapping(5);
 
+        // Independent Subscription Engine: trial conversion, recurring invoices
+        // and grace-period expiry; no payment is recorded without a provider result.
+        $schedule->command('aleefshop:process-subscription-billing --limit=200')
+            ->everyFiveMinutes()
+            ->withoutOverlapping(10);
+
         // $schedule->command('inspire')->hourly();
     }
 
