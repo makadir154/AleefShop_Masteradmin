@@ -21,7 +21,13 @@ class OrderCommissionAssessmentService
             return 0;
         }
 
-        $resolved = app(CommercialAgreementResolver::class)->resolveForStore($storeId);
+        try {
+            $resolved = app(CommercialAgreementResolver::class)->resolveForStore($storeId);
+        } catch (\RuntimeException $exception) {
+            // An order without a configured commercial agreement is valid.
+            // The order settlement must not be blocked by the optional fee engine.
+            return 0;
+        }
         $agreements = $resolved['agreements']->keyBy('id');
         $charges = $resolved['charges'];
         $details = $this->lineItems($sourceType, (int) $source->id);
@@ -52,7 +58,7 @@ class OrderCommissionAssessmentService
                 continue;
             }
 
-            $matching = $this->matchingLines($details, $charge);
+            $matching = $this->matchingLines($details, $charge, $storeId);
             if ($matching === null) {
                 continue;
             }
@@ -214,11 +220,16 @@ class OrderCommissionAssessmentService
      * Null means this charge target is not resolvable from the available source
      * lines. We skip it rather than calculate a speculative commission.
      */
-    private function matchingLines(array $details, object $charge): ?array
+    private function matchingLines(array $details, object $charge, int $storeId): ?array
     {
         $targetType = strtolower((string) ($charge->target_type ?: 'global'));
         $targetId = (int) ($charge->target_id ?? 0);
-        if (in_array($targetType, ['global', 'store'], true)) {
+        if ($targetType === 'global') {
+            $rows = $details;
+        } elseif ($targetType === 'store') {
+            if ($targetId > 0 && $targetId !== $storeId) {
+                return ['amount' => 0.0, 'quantity' => 0.0];
+            }
             $rows = $details;
         } elseif (in_array($targetType, ['product', 'item'], true)) {
             $rows = array_values(array_filter($details, fn ($row) => (int) $row['product_id'] === $targetId));
