@@ -137,7 +137,7 @@ class OrderController extends Controller
         return response()->json($order, 200);
     }
 
-    public function place_order(Request $request, CountryTaxPolicyResolver $taxPolicies)
+    public function place_order(Request $request, CountryTaxPolicyResolver $taxPolicies, StoreServiceCoverageResolver $serviceCoverage)
     {
         $validator = Validator::make($request->all(), [
             'order_amount' => 'required',
@@ -158,6 +158,9 @@ class OrderController extends Controller
             'contact_person_email' => $request->user ? 'nullable' : 'required',
             'password' => $request->create_new_user ? ['required', Password::min(8)] : 'nullable',
             'currency_code' => 'nullable|string|size:3|exists:currencies,currency_code',
+            'service_mode' => 'nullable|in:zone,nearby,global',
+            'country_code' => 'nullable|string|size:2|exists:countries,iso2',
+            'fulfillment' => 'nullable|in:delivery,shipping',
         ]);
 
         if ($validator->fails()) {
@@ -334,39 +337,69 @@ class OrderController extends Controller
 
 
         $zone = null;
-        if ($request->latitude && $request->longitude) {
-            $point = new Point($request->latitude, $request->longitude);
-            if ($request->order_type == 'parcel') {
-            // if(isset($request->sender_zone_id) ){
-                // $zone_id = $request->sender_zone_id;
-                $zone_ids = $request->header('zoneId') ? json_decode($request->header('zoneId'), true) :[];
-                $zone = Zone::whereIn('id', $zone_ids)->whereContains('coordinates', new Point($request->latitude, $request->longitude, POINT_SRID))->wherehas('modules',function($q){
-                    $q->where('module_type','parcel');
-                })->first();
-            } else{
-                $store = Store::with(['discount', 'store_sub'])->selectRaw('*, IF(((select count(*) from `store_schedule` where `stores`.`id` = `store_schedule`.`store_id` and `store_schedule`.`day` = ' . $schedule_at->format('w') . ' and `store_schedule`.`opening_time` < "' . $schedule_at->format('H:i:s') . '" and `store_schedule`.`closing_time` >"' . $schedule_at->format('H:i:s') . '") > 0), true, false) as open')->where('id', $request->store_id)->first();
+        $serviceMode = $request->input('service_mode', 'zone');
 
-                if (!$store) {
-                    return response()->json([
-                        'errors' => [
-                            ['code' => 'order_time', 'message' => translate('messages.store_not_found')]
-                        ]
-                    ], 404);
-                }
-                $zone_id = isset($store) ? [$store->zone_id] : json_decode($request->header('zoneId'), true);
-                $zone = Zone::where('id', $zone_id)->whereContains('coordinates', new Point($request->latitude, $request->longitude, POINT_SRID))->first();
+        if ($request->order_type === 'parcel') {
+            if ($request->latitude && $request->longitude) {
+                $zoneIds = $request->header('zoneId') ? json_decode($request->header('zoneId'), true) : [];
+                $zone = Zone::whereIn('id', is_array($zoneIds) ? $zoneIds : [])
+                    ->whereContains('coordinates', new Point($request->latitude, $request->longitude, POINT_SRID))
+                    ->whereHas('modules', function ($query) {
+                        $query->where('module_type', 'parcel');
+                    })->first();
+            }
+            if (! $zone) {
+                return response()->json([
+                    'errors' => [['code' => 'coordinates', 'message' => translate('messages.out_of_coverage')]],
+                ], 403);
+            }
+        } else {
+            $store = Store::with(['discount', 'store_sub'])
+                ->selectRaw('*, IF(((select count(*) from `store_schedule` where `stores`.`id` = `store_schedule`.`store_id` and `store_schedule`.`day` = ' . $schedule_at->format('w') . ' and `store_schedule`.`opening_time` < "' . $schedule_at->format('H:i:s') . '" and `store_schedule`.`closing_time` >"' . $schedule_at->format('H:i:s') . '") > 0), true, false) as open')
+                ->where('id', $request->store_id)
+                ->first();
+
+            if (! $store) {
+                return response()->json([
+                    'errors' => [['code' => 'order_time', 'message' => translate('messages.store_not_found')]],
+                ], 404);
             }
 
+            if ($request->order_type === 'delivery') {
+                $fulfillment = $serviceMode === 'global'
+                    ? 'shipping'
+                    : $request->input('fulfillment', 'delivery');
+
+                $coverageDecision = $serviceCoverage->evaluate(
+                    (int) $store->id,
+                    $serviceMode,
+                    (float) $request->latitude,
+                    (float) $request->longitude,
+                    $request->input('country_code'),
+                    $fulfillment
+                );
+
+                if (! ($coverageDecision['allowed'] ?? false)) {
+                    return response()->json([
+                        'errors' => [[
+                            'code' => 'service_coverage',
+                            'message' => 'This Store cannot accept the order for the selected service mode and destination.',
+                            'reason' => $coverageDecision['reason'] ?? 'not_serviceable',
+                        ]],
+                    ], 403);
+                }
+            } elseif (! (bool) $store->take_away) {
+                return response()->json([
+                    'errors' => [['code' => 'order_type', 'message' => 'This Store does not accept pickup / take-away orders.']],
+                ], 403);
+            }
+
+            // Keep the Store's home Zone as the order's operational owner for
+            // Nearby / Global fulfilment; only Zone mode applies Zone surcharge.
+            $zone = $store->zone_id ? Zone::whereKey((int) $store->zone_id)->first() : null;
         }
 
-        if (!$zone) {
-            $errors = [];
-            array_push($errors, ['code' => 'coordinates', 'message' => translate('messages.out_of_coverage')]);
-            return response()->json([
-                'errors' => $errors
-            ], 403);
-        }
-        if( $zone && $zone->increased_delivery_fee_status == 1){
+        if ($serviceMode === 'zone' && $zone && $zone->increased_delivery_fee_status == 1) {
             $increased=$zone->increased_delivery_fee ?? 0;
         }
 
@@ -616,7 +649,13 @@ class OrderController extends Controller
         $order->cutlery = $request->cutlery ? 1 : 0;
         $order->is_guest = $request->user ? 0 : 1;
         $order->otp = rand(1000, 9999);
-        $order->zone_id = isset($zone) ? $zone->id : end(json_decode($request->header('zoneId'), true));
+        $order->zone_id = isset($zone) ? $zone->id : ($store?->zone_id ?: null);
+        if (Schema::hasColumn('orders', 'service_mode')) {
+            $order->service_mode = $request->order_type === 'parcel' ? 'zone' : $serviceMode;
+        }
+        if (Schema::hasColumn('orders', 'destination_country_code')) {
+            $order->destination_country_code = strtoupper((string) ($request->input('country_code') ?: ($store?->country_code ?? '')));
+        }
         $order->module_id = $request->header('moduleId');
         $order->parcel_category_id = $request->parcel_category_id;
         $order->receiver_details = json_decode($request->receiver_details);
