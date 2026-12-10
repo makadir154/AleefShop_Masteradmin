@@ -48,6 +48,11 @@
                                     <button class="btn btn-sm btn-outline-success">Release Admin / Vendor Holds</button>
                                 </form>
                                 @endif
+                                <form method="POST" action="{{ route('admin.business-settings.order-reward-settlements.notify-customer',[$item->source_type,$item->source_id]) }}" class="mt-2">
+                                    @csrf
+                                    <textarea name="message" class="form-control form-control-sm mb-1" minlength="5" maxlength="1000" rows="2" required placeholder="Manual customer notification"></textarea>
+                                    <button class="btn btn-sm btn-outline-primary">Queue Customer Notice</button>
+                                </form>
                             @endif
                         </td>
                     </tr>
