@@ -73,7 +73,7 @@ class OrderRewardSettlementService
             return DB::table('aleefshop_order_reward_settlements')->where('id', $settlementId)->first();
         });
 
-        if ($settlement && $settlement->eligible_at) {
+        if ($settlement && $settlement->eligible_at && ! in_array($settlement->status, ['held', 'review_required'], true)) {
             $this->dispatchAt('order', (int) $order->id, Carbon::parse($settlement->eligible_at));
         }
 
@@ -178,7 +178,7 @@ class OrderRewardSettlementService
             return DB::table('aleefshop_order_reward_settlements')->where('id', $settlementId)->first();
         });
 
-        if ($settlement && $settlement->eligible_at && $settlement->status !== 'held') {
+        if ($settlement && $settlement->eligible_at && ! in_array($settlement->status, ['held', 'review_required'], true)) {
             $this->dispatchAt('pos_sale', (int) $sale->id, Carbon::parse($settlement->eligible_at));
         }
 
@@ -489,7 +489,7 @@ class OrderRewardSettlementService
 
             if ($sourceType === 'order') {
                 $order = Order::withoutGlobalScopes()->whereKey($sourceId)->lockForUpdate()->first();
-                if (! $order || $order->order_status !== 'delivered' || $order->payment_status !== 'paid') {
+                if (! $order || ! in_array((string) $order->order_status, ['delivered', 'refund_request_canceled', 'return_rejected', 'replacement_rejected'], true) || $order->payment_status !== 'paid') {
                     return false;
                 }
 
