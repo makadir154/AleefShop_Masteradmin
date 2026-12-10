@@ -107,7 +107,7 @@ class SubscriptionManagementService
         $periodEnd = $this->addInterval($periodStart, $intervalCount, $intervalUnit);
         $isTrial = $trialEnd !== null && $trialEnd->gt(now());
 
-        return DB::transaction(function () use ($data, $quote, $subjectType, $subjectId, $now, $trialEnd, $periodStart, $periodEnd, $isTrial, $intervalCount, $intervalUnit) {
+        return DB::transaction(function () use ($data, $quote, $subjectType, $subjectId, $now, $trialValue, $trialUnit, $trialEnd, $periodStart, $periodEnd, $isTrial, $intervalCount, $intervalUnit) {
             $code = 'SUB-' . strtoupper(Str::random(12));
             $subscriptionId = DB::table('aleefshop_subscriptions')->insertGetId([
                 'subscription_code' => $code,
