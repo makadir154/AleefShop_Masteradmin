@@ -442,6 +442,45 @@ class SubscriptionEntitlementResolver
             $candidates[] = ['module', substr($featureKey, 7)];
         } elseif (str_starts_with($featureKey, 'module:')) {
             $candidates[] = ['module', substr($featureKey, 7)];
+        } elseif (preg_match('/^module\\.available\\.([1-9][0-9]*)$/', $featureKey, $matches)
+            && Schema::hasTable('modules')) {
+            $module = DB::table('modules')->where('id', (int) $matches[1])->first(['module_type', 'module_name']);
+            if ($module) {
+                $type = strtolower(trim((string) ($module->module_type ?? '')));
+                $reference = [
+                    'grocery' => 'grocery_supermarket',
+                    'food' => 'food_restaurant',
+                    'pharmacy' => 'pharmacy',
+                    'fish_seafood' => 'fish_seafood_marination',
+                    'meat' => 'meat_marination',
+                    'vegetables_fruits' => 'vegetables_fruits',
+                    'ecommerce' => 'ecommerce_shopping',
+                    'parcel_courier' => 'parcel_courier',
+                    'delivery_rider' => 'delivery_rider',
+                    'personal_shopper' => 'personal_shopper',
+                    'passenger_rider' => 'passenger_rider',
+                    'car_rental' => 'car_rental',
+                    'services_provider' => 'services_provider',
+                    'b2b' => 'b2b',
+                    'buy_sell' => 'buy_sell',
+                    'auction' => 'auction',
+                    'appointment' => 'appointment',
+                    'booking' => 'booking',
+                    'digital_products' => 'digital_products',
+                    'library_bookshop' => 'library_book_shop',
+                ][$type] ?? null;
+
+                if ($reference) {
+                    $candidates[] = ['module', $reference];
+                }
+                if ($type !== '') {
+                    $candidates[] = ['module', $type];
+                }
+                $moduleNameKey = strtolower(trim((string) ($module->module_name ?? '')));
+                if ($moduleNameKey !== '') {
+                    $candidates[] = ['module', $moduleNameKey];
+                }
+            }
         }
 
         if (str_starts_with($featureKey, 'commerce.service_mode.')) {
