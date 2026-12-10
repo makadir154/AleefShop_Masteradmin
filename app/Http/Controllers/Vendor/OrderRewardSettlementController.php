@@ -1,13 +1,13 @@
 <?php
 
-namespace App\\Http\\Controllers\\Vendor;
+namespace App\Http\Controllers\Vendor;
 
-use App\\CentralLogics\\Helpers;
-use App\\Http\\Controllers\\Controller;
-use App\\Models\\Store;
-use App\\Services\\OrderRewardSettlementService;
-use Illuminate\\Http\\Request;
-use Illuminate\\Support\\Facades\\DB;
+use App\CentralLogics\Helpers;
+use App\Http\Controllers\Controller;
+use App\Models\Store;
+use App\Services\OrderRewardSettlementService;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use RuntimeException;
 
 class OrderRewardSettlementController extends Controller
@@ -43,7 +43,9 @@ class OrderRewardSettlementController extends Controller
             ->where('is_active', 1)
             ->orderByDesc('held_at')->get()->groupBy('settlement_id');
 
-        return view('vendor-views.order-reward-settlements.index', compact('store', 'settlements', 'entryTotals', 'activeHolds'));
+        $entries = DB::table('aleefshop_order_reward_entries')->whereIn('settlement_id', $settlements->pluck('id'))->orderBy('id')->get()->groupBy('settlement_id');
+
+        return view('vendor-views.order-reward-settlements.index', ['store' => $store, 'settlements' => $settlements, 'entries' => $entries, 'holds' => $activeHolds]);
     }
 
     public function hold(Request $request, string $sourceType, int $sourceId, OrderRewardSettlementService $settlements)
@@ -78,5 +80,20 @@ class OrderRewardSettlementController extends Controller
         }
 
         return back()->with('success', 'This order commission and reward settlement is now on manual hold.');
+    }
+
+    public function releaseHold(Request $request, string $sourceType, int $sourceId, OrderRewardSettlementService $settlements)
+    {
+        $store = $this->currentStore();
+        abort_unless(in_array($sourceType, ['order', 'pos_sale'], true), 404);
+        $settlement = DB::table('aleefshop_order_reward_settlements')->where('source_type', $sourceType)->where('source_id', $sourceId)->where('store_id', $store->id)->first();
+        abort_unless($settlement, 404);
+        $data = $request->validate(['reason' => ['required', 'string', 'min:5', 'max:2000']]);
+        try {
+            $settlements->releaseHold($sourceType, $sourceId, 'vendor', (int) auth('vendor')->id(), $data['reason']);
+        } catch (RuntimeException $exception) {
+            return back()->withErrors(['settlement' => $exception->getMessage()]);
+        }
+        return back()->with('success', 'Your own manual hold has been removed. The seven-day timer and any other active holds still apply.');
     }
 }
