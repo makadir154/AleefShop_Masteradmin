@@ -70,7 +70,8 @@ class StoreServiceCoverageController extends Controller
         $coverage->saveVendorSettings(
             (int) $store->id,
             $data,
-            storeConfigHelper::actorId()
+            storeConfigHelper::actorId(),
+            storeConfigHelper::authType() === 'admin' ? 'admin' : 'store_user'
         );
 
         return redirect()
