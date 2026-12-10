@@ -1,13 +1,13 @@
 <?php
 
-namespace App\\Services;
+namespace App\Services;
 
-use App\\Models\\Zone;
-use App\\Scopes\\ZoneScope;
-use Illuminate\\Support\\Facades\\DB;
-use Illuminate\\Support\\Facades\\Schema;
-use Illuminate\\Validation\\ValidationException;
-use MatanYadaev\\EloquentSpatial\\Objects\\Point;
+use App\Models\Zone;
+use App\Scopes\ZoneScope;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
+use Illuminate\Validation\ValidationException;
+use MatanYadaev\EloquentSpatial\Objects\Point;
 
 class StoreServiceCoverageResolver
 {
@@ -103,7 +103,7 @@ class StoreServiceCoverageResolver
                     ->where('status', 1)
                     ->whereContains('coordinates', $point)
                     ->first();
-            } catch (\\Throwable $exception) {
+            } catch (\Throwable $exception) {
                 report($exception);
                 $zone = null;
             }
@@ -170,7 +170,7 @@ class StoreServiceCoverageResolver
     public function saveVendorSettings(int $storeId, array $data, ?int $actorId = null, string $actorType = 'vendor'): void
     {
         if (! Schema::hasTable('store_service_modes')) {
-            throw new \\RuntimeException('Run the AleefShop service coverage migration first.');
+            throw new \RuntimeException('Run the AleefShop service coverage migration first.');
         }
 
         foreach (self::MODES as $mode) {
