@@ -211,22 +211,28 @@ class CoinService
             $loyalty_point_transaction->reference = $reference;
             $loyalty_point_transaction->transaction_type = $this->transactionTypeEnum->value;
 
-            // IMPROVEMENT: Add points immediately for order placement (better UX)
-            // For ORDER_PLACE transactions, add points immediately instead of waiting 7 days
-            $shouldAddImmediately = $this->transactionTypeEnum->value === TransactionTypeEnum::ORDER_PLACE->value;
-            
+            // Order-linked earning events are provisional until the shared
+            // seven-day order/POS settlement engine finalizes the source sale.
+            // Never credit customer balance or debit Store coin immediately.
+            $requiresSevenDaySettlement = in_array($this->transactionTypeEnum, [
+                TransactionTypeEnum::ORDER_PLACE,
+                TransactionTypeEnum::CASHBACK_REWARD,
+                TransactionTypeEnum::PRODUCT_AFFILIATE,
+                TransactionTypeEnum::PURCHASE_REFER,
+                TransactionTypeEnum::STORE_REFER_EARN,
+            ], true);
+            $accountHit = $requiresSevenDaySettlement ? false : $this->isAccountHit;
+
             $current_balance = $user->loyalty_point + $this->creditPoint - $this->debitPoint;
-            $loyalty_point_transaction->balance = ($shouldAddImmediately || $this->isAccountHit) ? $current_balance : $user->loyalty_point;
+            $loyalty_point_transaction->balance = $accountHit ? $current_balance : $user->loyalty_point;
             $loyalty_point_transaction->credit = $this->creditPoint;
             $loyalty_point_transaction->debit = $this->debitPoint;
             $loyalty_point_transaction->created_at = now();
             $loyalty_point_transaction->updated_at = now();
             $loyalty_point_transaction->payload = $this->payload;
-            // Set status to 1 (active) for immediate addition, otherwise use isAccountHit
-            $loyalty_point_transaction->status = $shouldAddImmediately ? 1 : $this->isAccountHit;
+            $loyalty_point_transaction->status = $accountHit;
 
-            // Add points to user balance immediately for ORDER_PLACE or when isAccountHit is true
-            if ($shouldAddImmediately || $this->isAccountHit) {
+            if ($accountHit) {
                 $user->loyalty_point = $current_balance;
                 $user->save();
             }
