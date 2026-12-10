@@ -251,6 +251,31 @@ class OrderRewardSettlementService
         });
     }
 
+    public function notifyCustomer(string $sourceType, int $sourceId, string $actorType, int $actorId, string $message): void
+    {
+        if (! in_array($actorType, ['admin', 'vendor'], true) || $actorId < 1 || trim($message) === '') {
+            throw new RuntimeException('A valid Admin/Vendor actor and customer message are required.');
+        }
+
+        DB::transaction(function () use ($sourceType, $sourceId, $actorType, $actorId, $message) {
+            $settlement = DB::table('aleefshop_order_reward_settlements')
+                ->where('source_type', $sourceType)
+                ->where('source_id', $sourceId)
+                ->lockForUpdate()
+                ->first();
+
+            if (! $settlement || ! $settlement->customer_id) {
+                throw new RuntimeException('A customer-linked reward settlement was not found.');
+            }
+
+            $this->event((int) $settlement->id, 'manual_customer_notice', $settlement->status, $settlement->status, $actorType, $actorId, trim($message));
+            $this->queueCustomerNotice($settlement, 'reward_settlement_manual_notice', [
+                'message' => trim($message),
+                'sent_by' => $actorType,
+            ]);
+        });
+    }
+
     public function releaseHold(string $sourceType, int $sourceId, string $actorType, int $actorId, string $reason): object
     {
         return DB::transaction(function () use ($sourceType, $sourceId, $actorType, $actorId, $reason) {
