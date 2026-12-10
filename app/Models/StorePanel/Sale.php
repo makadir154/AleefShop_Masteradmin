@@ -2,6 +2,7 @@
 
 namespace App\Models\StorePanel;
 
+use App\Services\OrderRewardSettlementService;
 use Illuminate\Database\Eloquent\Model;
 
 class Sale extends StoreScopedModel
