@@ -104,6 +104,12 @@ Route::middleware(['store-panel.auth', 'store-panel.context', 'store-panel.modul
     Route::get('/subscription/manage', [SubscriptionController::class, 'manage'])->name('subscription.manage');
     Route::post('/subscription/request', [SubscriptionController::class, 'requestPlan'])->name('subscription.request');
     Route::delete('/subscription/request/{subscriptionRequest}', [SubscriptionController::class, 'cancelRequest'])->name('subscription.request.cancel');
+
+    Route::prefix('order-reward-settlements')->name('order-reward-settlements.')->middleware(CheckPermission::class . ':sales.view')->group(function () {
+        Route::get('/', [OrderRewardSettlementController::class, 'index'])->name('index');
+        Route::post('/{sourceType}/{sourceId}/hold', [OrderRewardSettlementController::class, 'hold'])->whereNumber('sourceId')->name('hold');
+        Route::post('/{sourceType}/{sourceId}/release-hold', [OrderRewardSettlementController::class, 'releaseHold'])->whereNumber('sourceId')->name('release-hold');
+    });
     Route::prefix('activity-logs')->name('activity-logs.')->middleware(CheckPermission::class . ':accounts.view')->group(function () {
         Route::get('/', [ActivityLogController::class, 'index'])->name('index');
         Route::get('/fetch', [ActivityLogController::class, 'fetch'])->name('fetch');
