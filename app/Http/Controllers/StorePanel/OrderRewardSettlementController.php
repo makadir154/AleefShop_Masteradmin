@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\StorePanel;
 
+use App\Http\Controllers\Controller;
 use App\Services\OrderRewardSettlementService;
 use App\StorePanel\Helpers\storeConfigHelper;
 use Illuminate\Http\Request;
