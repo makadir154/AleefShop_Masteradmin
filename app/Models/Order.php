@@ -71,6 +71,10 @@ class Order extends Model
         });
 
         static::updated(function ($order) {
+            if ($order->wasChanged('order_status')) {
+                app(OrderRewardSettlementService::class)->monitorOrderLifecycle($order);
+            }
+
             if (
                 ($order->wasChanged('order_status') || $order->wasChanged('payment_status'))
                 && $order->order_status === 'delivered'
