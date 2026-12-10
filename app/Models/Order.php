@@ -3,11 +3,9 @@
 namespace App\Models;
 
 use App\CentralLogics\Helpers;
-use App\Jobs\ReleaseOrderPointNextSevenDays;
+use App\Services\OrderRewardSettlementService;
 use Carbon\Carbon;
 use App\Scopes\ZoneScope;
-use App\Services\AffiliateService;
-use App\Services\OrderService;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use App\Traits\ReportFilter;
@@ -63,20 +61,22 @@ class Order extends Model
             $order->guest_token = request()->cookie('guest_token');
         });
 
+        // Start the seven-day observation only after delivery AND full payment.
+        // Created orders that are already delivered/paid (imports/manual flows) are
+        // handled too; repeated model events are safe because the settlement is unique.
         static::created(function ($order) {
-
-            ReleaseOrderPointNextSevenDays::dispatch($order)->delay(now()->addDays(7));
-            
+            if ($order->order_status === 'delivered' && $order->payment_status === 'paid') {
+                app(OrderRewardSettlementService::class)->openCompletedOrder($order);
+            }
         });
 
         static::updated(function ($order) {
-
-            if ($order->wasChanged('order_status') && $order->order_status == 'delivered') {
-
-                $customer = $order->customer;
-                if (!$customer->isProAccount() && $customer->affiliate_request_approved_at) {
-                    ReleaseOrderPointNextSevenDays::dispatch($order, true);
-                }
+            if (
+                ($order->wasChanged('order_status') || $order->wasChanged('payment_status'))
+                && $order->order_status === 'delivered'
+                && $order->payment_status === 'paid'
+            ) {
+                app(OrderRewardSettlementService::class)->openCompletedOrder($order);
             }
         });
     }
