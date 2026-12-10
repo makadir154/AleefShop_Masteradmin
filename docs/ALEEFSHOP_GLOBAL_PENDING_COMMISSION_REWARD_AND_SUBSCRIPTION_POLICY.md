@@ -21,9 +21,9 @@ The engine creates a settlement envelope and stores individual pending entries f
 - Reseller referral commission / points.
 - Store referral incentives, cashback and other registered reward incentives.
 
-The individual reward/commission ledger entries can be recorded during the observation period, but their status remains `pending`. A pending entry is not a Wallet credit, available balance, withdrawal, or Finance settlement. Money and points retain their own units, beneficiary and currency; they are never combined into one balance.
+The individual reward/commission ledger entries can be recorded during the observation period, but their status remains `pending`. The legacy `shopping_rewards` path was also corrected: it no longer credits the customer or debits the Store coin balance immediately, even if an older caller requests immediate account posting. The Store coin transaction is provisional too. A pending entry is not a Wallet credit, available balance, withdrawal, or Finance settlement. Money and points retain their own units, beneficiary and currency; they are never combined into one balance.
 
-Existing legacy reward rows are captured by source reference and idempotency key. Release processing rechecks legacy order reward calculation functions and refuses to mark the umbrella settlement released while a legacy order reward transaction remains pending.
+Existing legacy reward rows are captured by source reference and idempotency key, including the actual `shopping_rewards` enum plus cashback, affiliate, purchase-referral/reseller and store-referral incentive transaction types. Pro progression is tracked separately from customer loyalty; affiliate, reseller and store-referrer beneficiary types remain distinct. Release processing rechecks legacy order reward calculation functions and refuses to mark the umbrella settlement released while a legacy order reward transaction remains pending.
 
 ## 3. Seven-day observation and automatic finalization
 
