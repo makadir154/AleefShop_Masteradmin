@@ -140,11 +140,11 @@
                     <div id="charge-rows">
                         <div class="charge-row">
                             <div class="charge-grid">
-                                <div><label>Charge Type</label><select class="form-control" name="charges[0][charge_key]" required>@foreach($chargeTypes as $charge)<option value="{{ $charge->charge_key }}">{{ $charge->label }} ({{ $charge->charge_key }})</option>@endforeach</select></div>
-                                <div><label>Calculation</label><select class="form-control" name="charges[0][calculation_type]"><option value="percentage">Percentage</option><option value="flat">Flat Amount</option><option value="credits">Credits</option></select></div>
+                                <div><label>Charge Type</label><select class="form-control charge-type-select" name="charges[0][charge_key]" required>@foreach($chargeTypes as $charge)<option value="{{ $charge->charge_key }}" data-calculations='@json(json_decode($charge->allowed_calculation_types, true) ?? [])' data-bases='@json(json_decode($charge->allowed_charge_bases, true) ?? [])'>{{ $charge->label }} ({{ $charge->charge_key }})</option>@endforeach</select></div>
+                                <div><label>Calculation</label><select class="form-control charge-calculation-select" name="charges[0][calculation_type]" required></select></div>
                                 <div><label>Rate / Amount</label><input class="form-control" type="number" min="0" max="999999999999" step="0.0001" name="charges[0][amount]" value="0" required></div>
                                 <div><label>Charge Currency</label><select class="form-control" name="charges[0][currency_code]"><option value="">Agreement Currency</option>@foreach($currencies as $currency)<option value="{{ $currency->currency_code }}">{{ $currency->currency_code }}</option>@endforeach</select></div>
-                                <div><label>Charge Basis</label><select class="form-control" name="charges[0][charge_basis]"><option>per_billing_period</option><option>per_month</option><option>per_year</option><option>per_order</option><option>per_item</option><option>per_booking</option><option>per_shipment</option><option>per_transaction</option><option>per_campaign</option><option>per_day</option><option>per_event</option><option>per_reversal</option></select></div>
+                                <div><label>Charge Basis</label><select class="form-control charge-basis-select" name="charges[0][charge_basis]" required></select></div>
                                 <div><label>Target Scope</label><select class="form-control" name="charges[0][target_type]"><option value="global">Global</option><option value="country">Country</option><option value="store">Store</option><option value="product">Product</option><option value="category">Category</option><option value="brand">Brand</option><option value="seller_type">Seller Type</option></select></div>
                                 <div><label>Target ID (0 for Global)</label><input class="form-control" type="number" min="0" name="charges[0][target_id]" value="0"></div>
                                 <div><label>Priority</label><input class="form-control" type="number" min="1" max="9999" name="charges[0][priority]" value="100"></div>
@@ -300,11 +300,11 @@
 <div class="charge-row">
     <div class="d-flex justify-content-between align-items-center mb-2"><strong>Additional Charge</strong><button type="button" class="btn btn-sm btn-outline-danger remove-charge">Remove</button></div>
     <div class="charge-grid">
-        <div><label>Charge Type</label><select class="form-control" name="charges[__INDEX__][charge_key]" required>@foreach($chargeTypes as $charge)<option value="{{ $charge->charge_key }}">{{ $charge->label }} ({{ $charge->charge_key }})</option>@endforeach</select></div>
-        <div><label>Calculation</label><select class="form-control" name="charges[__INDEX__][calculation_type]"><option value="percentage">Percentage</option><option value="flat">Flat Amount</option><option value="credits">Credits</option></select></div>
+        <div><label>Charge Type</label><select class="form-control charge-type-select" name="charges[__INDEX__][charge_key]" required>@foreach($chargeTypes as $charge)<option value="{{ $charge->charge_key }}" data-calculations='@json(json_decode($charge->allowed_calculation_types, true) ?? [])' data-bases='@json(json_decode($charge->allowed_charge_bases, true) ?? [])'>{{ $charge->label }} ({{ $charge->charge_key }})</option>@endforeach</select></div>
+        <div><label>Calculation</label><select class="form-control charge-calculation-select" name="charges[__INDEX__][calculation_type]" required></select></div>
         <div><label>Rate / Amount</label><input class="form-control" type="number" min="0" max="999999999999" step="0.0001" name="charges[__INDEX__][amount]" value="0" required></div>
         <div><label>Charge Currency</label><select class="form-control" name="charges[__INDEX__][currency_code]"><option value="">Agreement Currency</option>@foreach($currencies as $currency)<option value="{{ $currency->currency_code }}">{{ $currency->currency_code }}</option>@endforeach</select></div>
-        <div><label>Charge Basis</label><select class="form-control" name="charges[__INDEX__][charge_basis]"><option>per_billing_period</option><option>per_month</option><option>per_year</option><option>per_order</option><option>per_item</option><option>per_booking</option><option>per_shipment</option><option>per_transaction</option><option>per_campaign</option><option>per_day</option><option>per_event</option><option>per_reversal</option></select></div>
+        <div><label>Charge Basis</label><select class="form-control charge-basis-select" name="charges[__INDEX__][charge_basis]" required></select></div>
         <div><label>Target Scope</label><select class="form-control" name="charges[__INDEX__][target_type]"><option value="global">Global</option><option value="country">Country</option><option value="store">Store</option><option value="product">Product</option><option value="category">Category</option><option value="brand">Brand</option><option value="seller_type">Seller Type</option></select></div>
         <div><label>Target ID</label><input class="form-control" type="number" min="0" name="charges[__INDEX__][target_id]" value="0"></div>
         <div><label>Priority</label><input class="form-control" type="number" min="1" max="9999" name="charges[__INDEX__][priority]" value="100"></div>
@@ -344,8 +344,42 @@
     const rows = document.getElementById('charge-rows');
     const template = document.getElementById('charge-template').innerHTML;
     let nextIndex = 1;
+    function syncChargeRow(row) {
+        const type = row.querySelector('.charge-type-select');
+        const calculation = row.querySelector('.charge-calculation-select');
+        const basis = row.querySelector('.charge-basis-select');
+        if (!type || !calculation || !basis) return;
+        const option = type.selectedOptions[0];
+        let calculations = [];
+        let bases = [];
+        try { calculations = JSON.parse(option.dataset.calculations || '[]'); } catch (e) {}
+        try { bases = JSON.parse(option.dataset.bases || '[]'); } catch (e) {}
+        const oldCalculation = calculation.value;
+        const oldBasis = basis.value;
+        calculation.innerHTML = '';
+        calculations.forEach(function (value) {
+            const item = document.createElement('option');
+            item.value = value;
+            item.textContent = value === 'flat' ? 'Flat Amount' : (value === 'percentage' ? 'Percentage' : 'Credits');
+            calculation.appendChild(item);
+        });
+        basis.innerHTML = '';
+        bases.forEach(function (value) {
+            const item = document.createElement('option');
+            item.value = value;
+            item.textContent = value.replaceAll('_', ' ');
+            basis.appendChild(item);
+        });
+        if (calculations.includes(oldCalculation)) calculation.value = oldCalculation;
+        if (bases.includes(oldBasis)) basis.value = oldBasis;
+    }
+    rows.querySelectorAll('.charge-row').forEach(syncChargeRow);
     addButton.addEventListener('click', function () {
         rows.insertAdjacentHTML('beforeend', template.replaceAll('__INDEX__', String(nextIndex++)));
+        syncChargeRow(rows.lastElementChild);
+    });
+    rows.addEventListener('change', function (event) {
+        if (event.target.matches('.charge-type-select')) syncChargeRow(event.target.closest('.charge-row'));
     });
     rows.addEventListener('click', function (event) {
         const remove = event.target.closest('.remove-charge');
