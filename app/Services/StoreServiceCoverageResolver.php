@@ -163,7 +163,7 @@ class StoreServiceCoverageResolver
         return ['allowed' => true, 'reason' => 'global_shipping_country_configured', 'distance_km' => $distanceKm];
     }
 
-    public function saveVendorSettings(int $storeId, array $data, ?int $vendorId = null): void
+    public function saveVendorSettings(int $storeId, array $data, ?int $actorId = null, string $actorType = 'vendor'): void
     {
         if (! Schema::hasTable('store_service_modes')) {
             throw new \\RuntimeException('Run the AleefShop service coverage migration first.');
@@ -190,7 +190,7 @@ class StoreServiceCoverageResolver
             ]);
         }
 
-        DB::transaction(function () use ($storeId, $data, $vendorId) {
+        DB::transaction(function () use ($storeId, $data, $actorId, $actorType) {
             DB::table('stores')->where('id', $storeId)->lockForUpdate()->first();
             $before = $this->settings($storeId);
             $existing = DB::table('store_service_modes')->where('store_id', $storeId)->first();
@@ -206,7 +206,7 @@ class StoreServiceCoverageResolver
                     'international_shipping_enabled' => (bool) ($data['international_shipping_enabled'] ?? false),
                     'shipping_provider_key' => $data['shipping_provider_key'] ?? null,
                     'serviceable_countries' => json_encode(array_values($data['serviceable_countries'] ?? [])),
-                    'vendor_updated_by' => $vendorId,
+                    'vendor_updated_by' => $actorId,
                     'vendor_updated_at' => $now,
                     'updated_at' => $now,
                     'created_at' => $existing->created_at ?? $now,
@@ -218,12 +218,12 @@ class StoreServiceCoverageResolver
                     'event_key' => 'store.service_coverage.vendor_updated',
                     'subject_type' => 'store_service_modes',
                     'subject_id' => $storeId,
-                    'actor_id' => $vendorId,
-                    'actor_type' => 'vendor',
+                    'actor_id' => $actorId,
+                    'actor_type' => $actorType,
                     'store_id' => $storeId,
                     'before_data' => json_encode($before),
                     'after_data' => json_encode($this->settings($storeId)),
-                    'reason' => 'Store Admin updated Zone / Nearby Zones / Global service preferences. Subscription and Master Admin capability gates remain authoritative.',
+                    'reason' => $data['reason'] ?? 'Store Admin updated Zone / Nearby Zones / Global service preferences. Subscription and Master Admin capability gates remain authoritative.',
                     'occurred_at' => $now,
                 ]);
             }
