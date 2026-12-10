@@ -39,11 +39,11 @@ class OrderCommissionAssessmentService
 
         $created = 0;
         foreach ($charges as $charge) {
-            if (! in_array((string) $charge->charge_basis, ['per_order', 'per_item', 'per_transaction'], true)) {
+            if (! in_array((string) $charge->charge_basis, ['per_order', 'per_item', 'per_transaction', 'per_booking', 'per_shipment'], true)) {
                 continue;
             }
             if (! in_array((string) $charge->charge_key, [
-                'order_commission', 'platform_usage_fee', 'b2b_commission', 'stock_partner_commission',
+                'order_commission', 'platform_usage_fee', 'b2b_platform_fee', 'b2b_commission', 'stock_partner_platform_fee', 'stock_partner_commission',
             ], true)) {
                 continue;
             }
