@@ -23,6 +23,8 @@
         </div>
         <a href="{{ route('admin.business-settings.platform-workspaces.index') }}" class="btn btn-outline-secondary mt-2">Global Overview</a>
         <a href="{{ route('admin.business-settings.commercial-agreements.index') }}" class="btn btn--primary mt-2 ml-2">Commercial Agreements</a>
+        <a href="{{ route('admin.business-settings.subscription-engine.index') }}" class="btn btn-outline-primary mt-2 ml-2">Independent Subscription Engine</a>
+        <a href="{{ route('admin.business-settings.order-reward-settlements.index') }}" class="btn btn-outline-warning mt-2 ml-2">7-Day Reward Holds</a>
     </div>
 
     @if (session('success')) <div class="alert alert-success">{{ session('success') }}</div> @endif
