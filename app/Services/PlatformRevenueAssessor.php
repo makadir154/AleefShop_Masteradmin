@@ -86,7 +86,7 @@ class PlatformRevenueAssessor
 
         $baseCurrency = strtoupper($currencyCode);
         $ruleCurrency = strtoupper((string) ($rule->currency_code ?: $baseCurrency));
-        if ($rule->calculation_type !== 'percentage' && $ruleCurrency !== $baseCurrency) {
+        if ($rule->calculation_type === 'flat' && $ruleCurrency !== $baseCurrency) {
             throw ValidationException::withMessages([
                 'currency_code' => 'Flat and credit revenue rules must use the assessed transaction currency. Configure currency-specific rules or a conversion before assessment.',
             ]);
@@ -126,8 +126,8 @@ class PlatformRevenueAssessor
                 'calculation_base' => round($calculationBase, 4),
                 'rate_or_amount' => (float) $rule->amount,
                 'assessed_amount' => $amount,
-                // Credit rules use the transaction currency as the reporting context.
-                'currency_code' => $baseCurrency,
+                // Promotion credits are non-cash platform units, never a wallet currency.
+                'currency_code' => $rule->calculation_type === 'credits' ? 'CRD' : $baseCurrency,
                 'status' => 'pending',
                 'rule_snapshot' => json_encode([
                     'rule_id' => (int) $rule->id,
@@ -137,6 +137,8 @@ class PlatformRevenueAssessor
                     'calculation_type' => $rule->calculation_type,
                     'rate_or_amount' => (float) $rule->amount,
                     'rule_currency' => $rule->currency_code,
+                    'calculation_base_currency' => $baseCurrency,
+                    'assessed_unit' => $rule->calculation_type === 'credits' ? 'promotion_credits' : 'currency',
                     'charge_basis' => $rule->charge_basis,
                     'priority' => (int) $rule->priority,
                     'context' => $context,
