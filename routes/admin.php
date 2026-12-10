@@ -147,6 +147,12 @@ Route::group(['namespace' => 'Admin', 'as' => 'admin.'], function () {
         Route::post('business-settings/subscription-engine/components', 'SubscriptionManagementController@storeComponent')
             ->middleware('module:settings')
             ->name('business-settings.subscription-engine.component.store');
+        Route::post('business-settings/subscription-engine/plans/{id}/update', 'SubscriptionManagementController@updatePlan')
+            ->whereNumber('id')->middleware('module:settings')
+            ->name('business-settings.subscription-engine.plan.update');
+        Route::post('business-settings/subscription-engine/components/{id}/update', 'SubscriptionManagementController@updateComponent')
+            ->whereNumber('id')->middleware('module:settings')
+            ->name('business-settings.subscription-engine.component.update');
         Route::post('business-settings/subscription-engine/plans/{id}/toggle', 'SubscriptionManagementController@togglePlan')
             ->whereNumber('id')->middleware('module:settings')
             ->name('business-settings.subscription-engine.plan.toggle');
