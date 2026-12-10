@@ -1,14 +1,14 @@
 <?php
 
-namespace App\\Http\\Controllers\\StorePanel;
+namespace App\Http\Controllers\StorePanel;
 
-use App\\Http\\Controllers\\StorePanel\\Controller;
-use App\\Services\\StoreCoverageAutomationAdvisor;
-use App\\Services\\StoreServiceCoverageResolver;
-use App\\StorePanel\\Helpers\\storeConfigHelper;
-use Illuminate\\Http\\Request;
-use Illuminate\\Support\\Facades\\DB;
-use Illuminate\\Validation\\ValidationException;
+use App\Http\Controllers\StorePanel\Controller;
+use App\Services\StoreCoverageAutomationAdvisor;
+use App\Services\StoreServiceCoverageResolver;
+use App\StorePanel\Helpers\storeConfigHelper;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
 
 class StoreServiceCoverageController extends Controller
 {
