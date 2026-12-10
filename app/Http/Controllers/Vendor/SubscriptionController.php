@@ -312,6 +312,24 @@ class SubscriptionController extends Controller
         $charges = $ids ? DB::table('aleefshop_commercial_agreement_charges')->whereIn('agreement_id', $ids)->orderBy('id')->get()->groupBy('agreement_id') : collect();
         $entitlements = $ids ? DB::table('aleefshop_commercial_agreement_entitlements')->whereIn('agreement_id', $ids)->orderBy('entitlement_type')->get()->groupBy('agreement_id') : collect();
 
+        // The Vendor must see the exact immutable offer snapshot, not mutable
+        // live rows that may later be superseded or amended.
+        foreach ($agreements as $agreement) {
+            if (empty($agreement->terms_snapshot)) {
+                continue;
+            }
+            $snapshot = json_decode((string) $agreement->terms_snapshot, true);
+            if (! is_array($snapshot)) {
+                continue;
+            }
+            if (isset($snapshot['charges']) && is_array($snapshot['charges'])) {
+                $charges->put($agreement->id, collect($snapshot['charges'])->map(fn ($row) => (object) $row));
+            }
+            if (isset($snapshot['entitlements']) && is_array($snapshot['entitlements'])) {
+                $entitlements->put($agreement->id, collect($snapshot['entitlements'])->map(fn ($row) => (object) $row));
+            }
+        }
+
         return view('vendor-views.subscription.commercial-agreements', compact('agreements', 'charges', 'entitlements'));
     }
 
