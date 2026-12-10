@@ -39,6 +39,10 @@ class OrderLogic
     public static function create_transaction($order, $received_by=false, $status = null)
     {
         $type = $order->order_type;
+        // Delivered Live Orders enter the seven-day reward observation period.
+        // Keep actual payment receipt accounting immediate, but defer payable
+        // commissions and seller/rider earnings until the settlement gate opens.
+        $deferWalletEarnings = (string) $order->order_status === 'delivered';
         $dm_tips_manage_status = BusinessSetting::where('key', 'dm_tips_status')->first()->value;
         $admin_subsidy = 0;
         $amount_admin = 0;
@@ -87,7 +91,7 @@ class OrderLogic
             Helpers::expenseCreate(amount:$store_coupon_discount_subsidy,type:'coupon_discount',datetime:now(),created_by:$order->coupon_created_by, order_id:$order->id,store_id:$order->store->id);
         }
 
-        if($order?->cashback_history){
+        if($order?->cashback_history && ! $deferWalletEarnings){
             self::cashbackToWallet($order);
         }
 
@@ -179,6 +183,28 @@ class OrderLogic
             $dm_commission = $order->original_delivery_charge - $comission_on_actual_delivery_fee;
         }
         $store_amount = $order_amount + $order->total_tax_amount + $order->extra_packaging_amount - $comission_on_store_amount - $store_coupon_discount_subsidy - $flash_store_discount_amount;
+
+        $adminCommissionWalletDelta = $comission_amount + $order->additional_charge
+            - $admin_subsidy - $admin_coupon_discount_subsidy
+            - $store_discount_amount - $flash_admin_discount_amount - $ref_bonus_amount;
+        $adminDeliveryChargeWalletDelta = ($type != 'parcel' && ! $order->store->sub_self_delivery)
+            ? (float) $order->delivery_charge : 0.0;
+        $storeEarningWalletDelta = $type != 'parcel'
+            ? (float) $store_amount + ($order->store->sub_self_delivery ? (float) $order->delivery_charge + (float) $dm_tips : 0.0)
+            : 0.0;
+        $deliveryManEarningWalletDelta = 0.0;
+
+        if ($order->delivery_man && ($type == 'parcel' || ($order->store && ! $order->store->sub_self_delivery))) {
+            if ((int) $order->delivery_man->earning === 1) {
+                $deliveryManEarningWalletDelta = (float) $dm_commission + (float) $dm_tips;
+            } else {
+                $adminCommissionWalletDelta += (float) $dm_commission + (float) $dm_tips;
+            }
+        } else {
+            $adminCommissionWalletDelta += (float) $dm_commission + (float) $dm_tips;
+        }
+
+        $transactionStatus = $deferWalletEarnings ? 'pending_reward_hold' : $status;
         try{
             OrderTransaction::insert([
                 'vendor_id' =>$type=='parcel'?null:$order->store->vendor->id,
@@ -196,7 +222,7 @@ class OrderLogic
                 'module_id'=>$order->module_id,
                 'admin_expense'=>$admin_subsidy + $admin_coupon_discount_subsidy + $store_discount_amount + $flash_admin_discount_amount + $amount_admin + $ref_bonus_amount,
                 'store_expense'=>$store_subsidy + $store_coupon_discount_subsidy + $flash_store_discount_amount,
-                'status'=> $status,
+                'status'=> $transactionStatus,
                 'dm_tips'=> $dm_tips,
                 'created_at' => now(),
                 'updated_at' => now(),
@@ -209,38 +235,92 @@ class OrderLogic
                 'is_subscribed'=> $subscription_mode,
                 'commission_percentage'=> $commission_percentage,
             ]);
+
+            if ($deferWalletEarnings) {
+                $customer = $order->customer;
+                $referrerId = null;
+                $referrerAmount = 0.0;
+                if ($order->is_guest == 0 && $customer && (int) $customer->order_count === 0
+                    && $customer->ref_by
+                    && (int) (BusinessSetting::where('key', 'ref_earning_status')->value('value') ?? 0) === 1) {
+                    $referrerId = (int) $customer->ref_by;
+                    $referrerAmount = (float) (BusinessSetting::where('key', 'ref_earning_exchange_rate')->value('value') ?? 0);
+                }
+
+                $cashbackSnapshot = $order->cashback_history ? [
+                    'user_id' => (int) ($order->cashback_history->user_id ?? 0),
+                    'amount' => (float) ($order->cashback_history->calculated_amount ?? 0),
+                ] : null;
+
+                DB::table('aleefshop_order_financial_settlements')->updateOrInsert(
+                    ['order_id' => (int) $order->id],
+                    [
+                        'vendor_id' => $type === 'parcel' ? null : (int) $order->store->vendor->id,
+                        'store_id' => $type === 'parcel' ? null : (int) $order->store->id,
+                        'delivery_man_id' => $order->delivery_man_id,
+                        'admin_commission_delta' => round($adminCommissionWalletDelta, 4),
+                        'admin_delivery_charge_delta' => round($adminDeliveryChargeWalletDelta, 4),
+                        'store_earning_delta' => round($storeEarningWalletDelta, 4),
+                        'delivery_man_earning_delta' => round($deliveryManEarningWalletDelta, 4),
+                        'status' => 'pending',
+                        'eligible_at' => null,
+                        'snapshot' => json_encode([
+                            'order_id' => (int) $order->id,
+                            'order_transaction_admin_commission' => (float) ($comission_amount ?? 0),
+                            'order_transaction_store_amount' => (float) ($store_amount ?? 0),
+                            'admin_expense' => (float) ($admin_subsidy + $admin_coupon_discount_subsidy + $store_discount_amount + $flash_admin_discount_amount + $amount_admin + $ref_bonus_amount),
+                            'delivery_man_earning_enabled' => (bool) ($order->delivery_man && (int) $order->delivery_man->earning === 1),
+                            'referrer_user_id' => $referrerId,
+                            'referrer_bonus_amount' => $referrerAmount,
+                            'cashback' => $cashbackSnapshot,
+                        ]),
+                        'updated_at' => now(),
+                        'created_at' => now(),
+                    ]
+                );
+            }
+
             $adminWallet = AdminWallet::firstOrNew(
                 ['admin_id' => Admin::where('role_id', 1)->first()->id]
             );
 
-            $adminWallet->total_commission_earning = $adminWallet->total_commission_earning + $comission_amount + $order->additional_charge - $admin_subsidy- $admin_coupon_discount_subsidy -$store_discount_amount - $flash_admin_discount_amount - $ref_bonus_amount;
+            if (! $deferWalletEarnings) {
+                $adminWallet->total_commission_earning = $adminWallet->total_commission_earning + $comission_amount + $order->additional_charge - $admin_subsidy- $admin_coupon_discount_subsidy -$store_discount_amount - $flash_admin_discount_amount - $ref_bonus_amount;
+            }
 
             if($type != 'parcel')
             {
                 $vendorWallet = StoreWallet::firstOrNew(
                     ['vendor_id' => $order->store->vendor->id]
                 );
-                if($order->store->sub_self_delivery)
-                {
-                    $vendorWallet->total_earning = $vendorWallet->total_earning + $order->delivery_charge + $dm_tips;
+                if (! $deferWalletEarnings) {
+                    if($order->store->sub_self_delivery)
+                    {
+                        $vendorWallet->total_earning = $vendorWallet->total_earning + $order->delivery_charge + $dm_tips;
+                    }
+                    else{
+                        $adminWallet->delivery_charge = $adminWallet->delivery_charge+$order->delivery_charge;
+                    }
+                    $vendorWallet->total_earning = $vendorWallet->total_earning+$store_amount;
                 }
-                else{
-                    $adminWallet->delivery_charge = $adminWallet->delivery_charge+$order->delivery_charge;
-                }
-                // $vendorWallet->total_earning = $vendorWallet->total_earning+($order_amount + $order->total_tax_amount - $comission_on_store_amount);
-                $vendorWallet->total_earning = $vendorWallet->total_earning+$store_amount;
             }
             if($order->delivery_man && ($type == 'parcel' || ($order->store && !$order->store->sub_self_delivery))){
                 $dmWallet = DeliveryManWallet::firstOrNew(
                     ['delivery_man_id' => $order->delivery_man_id]
                 );
                 if($order->delivery_man->earning == 1){
-                    $dmWallet->total_earning = $dmWallet->total_earning + $dm_commission+ $dm_tips;
-                }else {
-                    $adminWallet->total_commission_earning = $adminWallet->total_commission_earning + $dm_commission + $dm_tips;
+                    if (! $deferWalletEarnings) {
+                        $dmWallet->total_earning = $dmWallet->total_earning + $dm_commission+ $dm_tips;
+                    }
+                } else {
+                    if (! $deferWalletEarnings) {
+                        $adminWallet->total_commission_earning = $adminWallet->total_commission_earning + $dm_commission + $dm_tips;
+                    }
                 }
             } else {
-                $adminWallet->total_commission_earning = $adminWallet->total_commission_earning + $dm_commission + $dm_tips;
+                if (! $deferWalletEarnings) {
+                    $adminWallet->total_commission_earning = $adminWallet->total_commission_earning + $dm_commission + $dm_tips;
+                }
             }
 
             try
@@ -293,7 +373,7 @@ class OrderLogic
 
                 if($order->is_guest  == 0){
                     $ref_status = BusinessSetting::where('key','ref_earning_status')->first()->value;
-                    if(isset($order->customer->ref_by) && $order->customer->order_count == 0  && $ref_status == 1){
+                    if(! $deferWalletEarnings && isset($order->customer->ref_by) && $order->customer->order_count == 0  && $ref_status == 1){
                         $ref_code_exchange_amt = BusinessSetting::where('key','ref_earning_exchange_rate')->first()->value;
                         $referar_user=User::where('id',$order->customer->ref_by)->first();
                         $refer_wallet_transaction = CustomerLogic::create_wallet_transaction($referar_user->id, $ref_code_exchange_amt, 'referrer',$order->customer->phone);
