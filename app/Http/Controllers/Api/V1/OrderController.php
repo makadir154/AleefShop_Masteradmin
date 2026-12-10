@@ -406,6 +406,24 @@ class OrderController extends Controller
 
                 if ($serviceMode === 'global') {
                     $coverageSettings = $serviceCoverage->settings((int) $store->id);
+                    $quoteUserId = $request->user?->id ?? $request->guest_id;
+                    $quoteIsGuest = $request->user ? 0 : 1;
+                    if ((int) $request->input('is_buy_now', 0) === 1 && $request->filled('cart')) {
+                        $quoteItems = json_decode($request->input('cart'), true);
+                        $quoteItems = is_array($quoteItems) ? $quoteItems : [];
+                    } else {
+                        $quoteItems = Cart::query()
+                            ->where('user_id', $quoteUserId)
+                            ->where('is_guest', $quoteIsGuest)
+                            ->where('module_id', $request->header('moduleId'))
+                            ->get(['item_id', 'quantity', 'variation'])
+                            ->map(fn ($cartLine) => [
+                                'item_id' => (int) $cartLine->item_id,
+                                'quantity' => (float) $cartLine->quantity,
+                                'variation' => $cartLine->variation,
+                            ])->all();
+                    }
+
                     $quote = $globalShippingQuotes->quote(
                         $store,
                         [
@@ -422,7 +440,7 @@ class OrderController extends Controller
                         [
                             'order_amount' => (float) $request->input('order_amount', 0),
                             'currency_code' => strtoupper((string) ($request->input('currency_code') ?: Helpers::currency_code())),
-                            'items' => $request->input('cart', []),
+                            'items' => $quoteItems,
                             'module_id' => $request->header('moduleId'),
                             'customer_id' => $request->user?->id,
                             'guest_id' => $request->guest_id,
