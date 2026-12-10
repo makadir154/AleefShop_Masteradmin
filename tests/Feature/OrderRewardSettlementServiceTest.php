@@ -7,6 +7,7 @@ namespace Tests\Feature;
 use App\Services\OrderRewardSettlementService;
 use Illuminate\Foundation\Testing\DatabaseTransactions;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Queue;
 use Tests\TestCase;
 
 class OrderRewardSettlementServiceTest extends TestCase
@@ -77,6 +78,7 @@ class OrderRewardSettlementServiceTest extends TestCase
 
     public function test_manual_hold_queues_customer_notification_by_default(): void
     {
+        Queue::fake();
         $settlementId = $this->createSettlement('order', 880005, now()->addDays(7));
         DB::table('aleefshop_order_reward_settlements')->where('id', $settlementId)->update(['customer_id' => 70005]);
 
@@ -92,6 +94,7 @@ class OrderRewardSettlementServiceTest extends TestCase
 
     public function test_admin_or_vendor_can_queue_an_audited_manual_customer_notification(): void
     {
+        Queue::fake();
         $settlementId = $this->createSettlement('order', 880006, now()->addDays(7));
         DB::table('aleefshop_order_reward_settlements')->where('id', $settlementId)->update(['customer_id' => 70006]);
 
