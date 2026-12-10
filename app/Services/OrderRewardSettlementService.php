@@ -841,7 +841,7 @@ class OrderRewardSettlementService
                 // The same legacy ORDER_PLACE transaction feeds the customer's
                 // loyalty balance and, when eligible, non-cash Pro progression.
                 // Track both purposes separately without duplicating a wallet credit.
-                'order_place' => ['customer_loyalty_points', 'pro_progression_points'],
+                'shopping_rewards', 'order_place' => ['customer_loyalty_points', 'pro_progression_points'],
                 'cashback_reward' => ['cashback_reward_points'],
                 'product_affiliate' => ['affiliate_commission_points'],
                 'purchase_refer' => ['reseller_referral_points'],
