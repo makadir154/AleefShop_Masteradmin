@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Jobs\SettleOrderRewardsAfterSevenDays;
+use App\Jobs\DeliverOrderRewardNotification;
 use App\Models\Order;
 use App\Models\StorePanel\Sale;
 use App\Models\StorePanel\User as StorePanelUser;
@@ -42,9 +43,9 @@ class OrderRewardSettlementService
                 'store_id' => (int) ($order->store_id ?: 0) ?: null,
                 'vendor_id' => (int) ($store->vendor_id ?? 0) ?: null,
                 'customer_id' => (int) ($order->user_id ?: 0) ?: null,
-                'source_reference' => (string) ($order->order_code ?: $order->id),
+                'source_reference' => (string) ($order->order_no ?? $order->id),
                 'currency_code' => strtoupper(substr((string) ($order->currency_code ?? ''), 0, 3)) ?: null,
-                'status' => $row && $row->status === 'held' ? 'held' : 'pending',
+                'status' => $row && in_array($row->status, ['held', 'review_required'], true) ? $row->status : 'pending',
                 'completed_at' => $completedAt,
                 'eligible_at' => $completedAt->copy()->addDays(self::HOLD_WINDOW_DAYS),
                 'source_snapshot' => json_encode([
@@ -67,6 +68,7 @@ class OrderRewardSettlementService
             }
 
             $this->captureLegacyOrderEntries($settlementId, (int) $order->id);
+            app(OrderCommissionAssessmentService::class)->assess('order', $order, $settlementId);
 
             return DB::table('aleefshop_order_reward_settlements')->where('id', $settlementId)->first();
         });
@@ -170,6 +172,8 @@ class OrderRewardSettlementService
                     DB::table('aleefshop_order_reward_entries')->insert($entryPayload);
                 }
             }
+
+            app(OrderCommissionAssessmentService::class)->assess('pos_sale', $sale, $settlementId);
 
             return DB::table('aleefshop_order_reward_settlements')->where('id', $settlementId)->first();
         });
@@ -396,14 +400,38 @@ class OrderRewardSettlementService
                     return false;
                 }
 
-                if ($order->customer) {
+                // Refresh the pending reward snapshot at the release boundary so
+                // any late-created referral/affiliate ledger items are also held.
+                $this->captureLegacyOrderEntries((int) $settlement->id, (int) $order->id);
+                app(OrderCommissionAssessmentService::class)->assess('order', $order, (int) $settlement->id);
+
+                if ($order->customer && $order->store) {
                     $orderService = new OrderService($order);
                     $orderService->finalCalculationLoyaltyPointAfterDelivered();
                     $orderService->finalCalculationCashBackRewardAfterDelivered();
                     $orderService->finalCalculationStoreRefererPointAfterDelivered();
+                }
 
-                    (new AffiliateService())->finalCalculationAffiliatePointAfterDelivered($order);
-                    (new RefererPointService())->finalCalculationPurchaseReferPointAfterDelivered($order);
+                (new AffiliateService())->finalCalculationAffiliatePointAfterDelivered($order);
+                (new RefererPointService())->finalCalculationPurchaseReferPointAfterDelivered($order);
+
+                // Never mark the umbrella settlement released while any legacy
+                // order reward transaction is still pending. Keep it visible for
+                // manual Finance/Admin review instead of silently clearing it.
+                if (Schema::hasTable('loyalty_point_transactions')) {
+                    $legacyPending = DB::table('loyalty_point_transactions')
+                        ->where('status', 0)
+                        ->whereJsonContains('payload->order_id', (int) $order->id)
+                        ->exists();
+                    if ($legacyPending) {
+                        DB::table('aleefshop_order_reward_settlements')->where('id', $settlement->id)->update([
+                            'status' => 'review_required',
+                            'last_event_key' => 'legacy_reward_ledger_pending',
+                            'updated_at' => now(),
+                        ]);
+                        $this->event((int) $settlement->id, 'settlement_review_required', 'pending', 'review_required', 'system', null, 'One or more legacy reward ledger rows remained pending after release processing.');
+                        return false;
+                    }
                 }
             } elseif ($sourceType === 'pos_sale') {
                 $sale = DB::table('sales')->where('id', $sourceId)->lockForUpdate()->first();
@@ -550,18 +578,20 @@ class OrderRewardSettlementService
             return;
         }
 
-        DB::table('aleefshop_order_reward_notifications')->insert([
+        $notificationId = DB::table('aleefshop_order_reward_notifications')->insertGetId([
             'settlement_id' => $settlement->id,
             'recipient_type' => 'customer',
             'recipient_id' => $settlement->customer_id,
             'event_key' => $eventKey,
-            'channel' => 'in_app',
+            'channel' => 'database',
             'payload' => json_encode($payload),
             'status' => 'pending',
             'attempts' => 0,
             'created_at' => now(),
             'updated_at' => now(),
         ]);
+
+        DeliverOrderRewardNotification::dispatch((int) $notificationId)->afterCommit();
     }
 
     private function dispatchAt(string $sourceType, int $sourceId, Carbon $when): void
