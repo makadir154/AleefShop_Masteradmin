@@ -365,10 +365,22 @@ class OrderController extends Controller
                 ], 404);
             }
 
-            if ($request->order_type === 'delivery') {
-                $fulfillment = $serviceMode === 'global'
-                    ? 'shipping'
-                    : $request->input('fulfillment', 'delivery');
+            if (in_array($request->order_type, ['delivery', 'take_away'], true)) {
+                $fulfillment = $request->order_type === 'take_away'
+                    ? 'pickup'
+                    : ($serviceMode === 'global' ? 'shipping' : $request->input('fulfillment', 'delivery'));
+
+                if ($serviceMode === 'global' && $fulfillment !== 'shipping') {
+                    return response()->json([
+                        'errors' => [['code' => 'service_coverage', 'message' => 'Global orders require a configured shipping service.']],
+                    ], 403);
+                }
+
+                if ($request->latitude === null || $request->longitude === null) {
+                    return response()->json([
+                        'errors' => [['code' => 'coordinates', 'message' => 'Customer location is required to verify the selected service coverage.']],
+                    ], 422);
+                }
 
                 $coverageDecision = $serviceCoverage->evaluate(
                     (int) $store->id,
@@ -388,10 +400,6 @@ class OrderController extends Controller
                         ]],
                     ], 403);
                 }
-            } elseif (! (bool) $store->take_away) {
-                return response()->json([
-                    'errors' => [['code' => 'order_type', 'message' => 'This Store does not accept pickup / take-away orders.']],
-                ], 403);
             }
 
             // Keep the Store's home Zone as the order's operational owner for
