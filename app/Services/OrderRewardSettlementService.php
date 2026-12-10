@@ -495,6 +495,10 @@ class OrderRewardSettlementService
                 'status' => 'held', 'last_event_key' => 'pos_return_review_hold', 'updated_at' => now(),
             ]);
             $this->event((int) $settlement->id, 'pos_return_review_hold', $settlement->status, 'held', 'system', 0, 'A confirmed POS return is being applied to pending rewards.');
+            $this->queueCustomerNotice($settlement, 'reward_settlement_held', [
+                'message' => 'Your rewards for this POS sale are temporarily on hold while the return is being reconciled.',
+                'reason' => 'POS return / refund / exchange review.',
+            ]);
 
             $entries = DB::table('aleefshop_order_reward_entries')
                 ->where('settlement_id', $settlement->id)
@@ -610,6 +614,9 @@ class OrderRewardSettlementService
             }
 
             $this->event((int) $settlement->id, 'pos_return_adjustment_reversed', 'pending', 'pending', 'system', 0, 'Pending reward adjustments were restored because POS return #' . $saleReturnId . ' was voided.');
+            $this->queueCustomerNotice($settlement, 'reward_settlement_hold_released', [
+                'message' => 'The POS return was voided. Your pending reward calculation has been restored and remains subject to the original seven-day review.',
+            ]);
             $this->clearSystemHolds('pos_sale', $saleId, 'POS return voided; pending reward values restored.');
         });
     }
