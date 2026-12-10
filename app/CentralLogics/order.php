@@ -269,6 +269,7 @@ class OrderLogic
                             'order_transaction_admin_commission' => (float) ($comission_amount ?? 0),
                             'order_transaction_store_amount' => (float) ($store_amount ?? 0),
                             'admin_expense' => (float) ($admin_subsidy + $admin_coupon_discount_subsidy + $store_discount_amount + $flash_admin_discount_amount + $amount_admin + $ref_bonus_amount),
+                            'standard_admin_commission_component' => round($comission_amount + $order->additional_charge - $admin_subsidy - $admin_coupon_discount_subsidy - $store_discount_amount - $flash_admin_discount_amount - $ref_bonus_amount, 4),
                             'delivery_man_earning_enabled' => (bool) ($order->delivery_man && (int) $order->delivery_man->earning === 1),
                             'referrer_user_id' => $referrerId,
                             'referrer_bonus_amount' => $referrerAmount,
