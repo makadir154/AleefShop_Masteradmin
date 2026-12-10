@@ -202,10 +202,20 @@ class StoreServiceCoverageResolver
                 return ['allowed' => false, 'reason' => 'store_delivery_disabled'];
             }
 
+            if (is_numeric($store->latitude) && is_numeric($store->longitude)) {
+                $distanceKm = $this->distanceKm(
+                    (float) $store->latitude,
+                    (float) $store->longitude,
+                    $latitude,
+                    $longitude
+                );
+            }
+
             return [
                 'allowed' => true,
                 'reason' => $fulfillment === 'pickup' ? 'inside_store_zone_pickup_available' : 'inside_store_zone',
                 'zone_id' => (int) $zone->id,
+                'distance_km' => $distanceKm,
             ];
         }
 
