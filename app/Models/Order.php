@@ -71,7 +71,7 @@ class Order extends Model
         });
 
         static::updated(function ($order) {
-            if ($order->wasChanged('order_status')) {
+            if ($order->wasChanged('order_status') || $order->wasChanged('refund_status')) {
                 app(OrderRewardSettlementService::class)->monitorOrderLifecycle($order);
             }
 
