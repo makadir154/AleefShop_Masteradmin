@@ -602,7 +602,7 @@ class OrderLogic
                 $received_by = $order_transaction->received_by;
                 $adminId = Admin::where('role_id', 1)->value('id');
                 if (! $adminId) {
-                    throw new \\RuntimeException('Global Admin wallet owner was not found.');
+                    throw new \RuntimeException('Global Admin wallet owner was not found.');
                 }
 
                 $adminWallet = AdminWallet::where('admin_id', $adminId)->lockForUpdate()->first();
@@ -673,7 +673,7 @@ class OrderLogic
 
                 return true;
             });
-        } catch (\\Throwable $e) {
+        } catch (\Throwable $e) {
             info($e->getMessage());
             return false;
         }
