@@ -172,7 +172,7 @@ class SubscriptionManagementService
                     'quantity' => isset($entitlement['quantity']) ? (float) $entitlement['quantity'] : null,
                     'quantity_unit' => $entitlement['quantity_unit'] ?? null,
                     'configuration' => isset($entitlement['configuration']) ? json_encode($entitlement['configuration']) : null,
-                    'effective_at' => $periodStart,
+                    'effective_at' => $now,
                     'expires_at' => $periodEnd,
                     'created_at' => now(),
                     'updated_at' => now(),
