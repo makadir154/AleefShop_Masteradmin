@@ -33,8 +33,14 @@ class OrderCommissionAssessmentService
         $details = $this->lineItems($sourceType, (int) $source->id);
         $total = (float) ($sourceType === 'order' ? ($source->order_amount ?? 0) : ($source->total ?? 0));
         $currency = strtoupper(substr((string) ($source->currency_code ?? ''), 0, 3));
+        if ($currency === '') {
+            $currency = strtoupper(substr((string) DB::table('stores')->where('id', $storeId)->value('currency_code'), 0, 3));
+        }
         if ($currency === '' && $sourceType === 'pos_sale') {
             $currency = strtoupper(substr((string) (DB::table('warehouses')->where('id', $source->warehouse_id ?? 0)->value('currency_code') ?: config('currency.default', 'BDT')), 0, 3));
+        }
+        if ($currency === '') {
+            $currency = strtoupper(substr((string) config('currency.default', 'BDT'), 0, 3));
         }
 
         $created = 0;
