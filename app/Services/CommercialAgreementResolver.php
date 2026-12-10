@@ -128,7 +128,7 @@ class CommercialAgreementResolver
 
     public function isChargeWaivedDuringTrial(object $agreement, string $chargeKey, ?\DateTimeInterface $at = null): bool
     {
-        $at = $at ? \\Illuminate\\Support\\Carbon::parse($at) : now();
+        $at = $at ? \Illuminate\Support\Carbon::parse($at) : now();
         if (empty($agreement->trial_starts_at) || empty($agreement->trial_ends_at)) {
             return false;
         }
