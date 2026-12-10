@@ -21,6 +21,8 @@ use App\CentralLogics\CategoryLogic;
 use App\Enums\Customer\Coin\TransactionTypeEnum;
 use App\Http\Controllers\Controller;
 use App\Services\CoinService;
+use App\Services\StoreServiceCoverageResolver;
+use App\Scopes\ZoneScope;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Facades\Validator;
 
