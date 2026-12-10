@@ -57,6 +57,12 @@
                         </div>
                         @endif
                     </div>
+                    <form method="POST" action="{{ route('vendor.order-reward-settlements.notify-customer',[$item->source_type,$item->source_id]) }}" class="mt-3">
+                        @csrf
+                        <label>Send a manual customer notification</label>
+                        <textarea name="message" class="form-control mb-2" minlength="5" maxlength="1000" rows="2" required placeholder="Write a clear customer update"></textarea>
+                        <button class="btn btn-outline-primary btn-sm">Queue Customer Notification</button>
+                    </form>
                 @endif
             </div>
         </div>
