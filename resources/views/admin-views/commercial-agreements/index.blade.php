@@ -218,14 +218,14 @@
                     <div>
                         <strong>Capacity Upgrades</strong>
                         <div class="agreement-grid mt-2">
-                            @foreach(['branches'=>'Branches','warehouses'=>'Warehouses','cash_counters'=>'Cash Counters','staff_users'=>'Staff Seats'] as $key => $label)
+                            @foreach($capacities as $capacity)
                                 <div class="border rounded p-2">
-                                    <input type="hidden" name="entitlements[{{ 'capqty_'.$key }}][entitlement_type]" value="capacity">
-                                    <input type="hidden" name="entitlements[{{ 'capqty_'.$key }}][entitlement_key]" value="{{ $key }}">
-                                    <input type="hidden" name="entitlements[{{ 'capqty_'.$key }}][is_enabled]" value="0">
-                                    <label class="agreement-toggle mb-2"><input type="checkbox" name="entitlements[{{ 'capqty_'.$key }}][is_enabled]" value="1"><span>{{ $label }} quota</span></label>
-                                    <input class="form-control form-control-sm" type="number" min="0" step="1" name="entitlements[{{ 'capqty_'.$key }}][quantity]" placeholder="Allowed quantity">
-                                    <input type="hidden" name="entitlements[{{ 'capqty_'.$key }}][quantity_unit]" value="count">
+                                    <input type="hidden" name="entitlements[{{ 'capqty_'.$capacity->resource_key }}][entitlement_type]" value="capacity">
+                                    <input type="hidden" name="entitlements[{{ 'capqty_'.$capacity->resource_key }}][entitlement_key]" value="{{ $capacity->resource_key }}">
+                                    <input type="hidden" name="entitlements[{{ 'capqty_'.$capacity->resource_key }}][is_enabled]" value="0">
+                                    <label class="agreement-toggle mb-2"><input type="checkbox" name="entitlements[{{ 'capqty_'.$capacity->resource_key }}][is_enabled]" value="1"><span>{{ $capacity->label }} quota</span></label>
+                                    <input class="form-control form-control-sm" type="number" min="0" step="1" name="entitlements[{{ 'capqty_'.$capacity->resource_key }}][quantity]" value="{{ $capacity->default_quantity }}" placeholder="Allowed {{ $capacity->unit }}">
+                                    <input type="hidden" name="entitlements[{{ 'capqty_'.$capacity->resource_key }}][quantity_unit]" value="{{ $capacity->unit }}">
                                 </div>
                             @endforeach
                         </div>
