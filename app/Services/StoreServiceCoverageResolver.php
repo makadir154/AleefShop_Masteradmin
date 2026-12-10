@@ -193,6 +193,7 @@ class StoreServiceCoverageResolver
         DB::transaction(function () use ($storeId, $data, $vendorId) {
             DB::table('stores')->where('id', $storeId)->lockForUpdate()->first();
             $before = $this->settings($storeId);
+            $existing = DB::table('store_service_modes')->where('store_id', $storeId)->first();
             $now = now();
 
             DB::table('store_service_modes')->updateOrInsert(
@@ -208,7 +209,7 @@ class StoreServiceCoverageResolver
                     'vendor_updated_by' => $vendorId,
                     'vendor_updated_at' => $now,
                     'updated_at' => $now,
-                    'created_at' => $before['vendor_updated_at'] ? DB::raw('created_at') : $now,
+                    'created_at' => $existing->created_at ?? $now,
                 ]
             );
 
