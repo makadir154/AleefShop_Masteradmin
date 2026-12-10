@@ -91,8 +91,8 @@ class SubscriptionManagementServiceTest extends TestCase
 
     private function createComponent(string $key, string $type, float $price, string $reference): void
     {
-        DB::table('aleefshop_subscription_component_catalog')->insert([
-            'component_key' => $key,
+        DB::table('aleefshop_subscription_component_catalog')->updateOrInsert(
+            ['component_key' => $key], [
             'label' => $key,
             'component_type' => $type,
             'charge_model' => 'flat',
