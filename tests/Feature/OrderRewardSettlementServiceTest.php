@@ -169,7 +169,7 @@ class OrderRewardSettlementServiceTest extends TestCase
             'settlement_id' => $settlementId,
             'reward_key' => 'pro_progression_points',
             'beneficiary_type' => 'customer',
-            'beneficiary_id' => 101,
+            'beneficiary_id' => (int) $beneficiaries[0]->id,
             'status' => 'pending',
         ]);
         $this->assertDatabaseHas('aleefshop_order_reward_entries', [
