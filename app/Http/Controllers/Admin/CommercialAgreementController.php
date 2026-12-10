@@ -403,13 +403,12 @@ class CommercialAgreementController extends Controller
     public function activate(int $agreement)
     {
         $this->authorizeMasterAdmin();
-        $record = DB::table('aleefshop_commercial_agreements')->where('id', $agreement)->lockForUpdate()->first();
-        abort_unless($record, 404, 'Agreement not found.');
-        abort_unless($record->status === 'accepted', 409, 'Only an accepted agreement can be activated.');
-        abort_if($record->starts_at && Carbon::parse($record->starts_at)->isFuture(), 409, 'Agreement start date has not arrived.');
-
         DB::transaction(function () use ($agreement) {
             $record = DB::table('aleefshop_commercial_agreements')->where('id', $agreement)->lockForUpdate()->first();
+            abort_unless($record, 404, 'Agreement not found.');
+            abort_unless($record->status === 'accepted', 409, 'Only an accepted agreement can be activated.');
+            abort_if($record->starts_at && Carbon::parse($record->starts_at)->isFuture(), 409, 'Agreement start date has not arrived.');
+
             DB::table('aleefshop_commercial_agreements')->where('id', $agreement)->update([
                 'status' => 'active',
                 'activated_at' => now(),
