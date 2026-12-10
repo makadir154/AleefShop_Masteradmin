@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Tests\Feature;
 
 use App\Services\OrderRewardSettlementService;
+use App\Models\User;
 use Illuminate\Foundation\Testing\DatabaseTransactions;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Queue;
@@ -125,12 +126,13 @@ class OrderRewardSettlementServiceTest extends TestCase
         $orderId = 880007;
         $settlementId = $this->createSettlement('order', $orderId, now()->addDays(7));
 
+        $beneficiaries = User::factory()->count(5)->create();
         $types = [
-            'shopping_rewards' => 101,
-            'cashback_reward' => 102,
-            'product_affiliate' => 103,
-            'purchase_refer' => 104,
-            'store_refer_earn' => 105,
+            'shopping_rewards' => (int) $beneficiaries[0]->id,
+            'cashback_reward' => (int) $beneficiaries[1]->id,
+            'product_affiliate' => (int) $beneficiaries[2]->id,
+            'purchase_refer' => (int) $beneficiaries[3]->id,
+            'store_refer_earn' => (int) $beneficiaries[4]->id,
         ];
 
         foreach ($types as $type => $userId) {
@@ -160,7 +162,7 @@ class OrderRewardSettlementServiceTest extends TestCase
             'settlement_id' => $settlementId,
             'reward_key' => 'customer_loyalty_points',
             'beneficiary_type' => 'customer',
-            'beneficiary_id' => 101,
+            'beneficiary_id' => (int) $beneficiaries[0]->id,
             'status' => 'pending',
         ]);
         $this->assertDatabaseHas('aleefshop_order_reward_entries', [
@@ -173,28 +175,28 @@ class OrderRewardSettlementServiceTest extends TestCase
         $this->assertDatabaseHas('aleefshop_order_reward_entries', [
             'settlement_id' => $settlementId,
             'reward_key' => 'cashback_reward_points',
-            'beneficiary_id' => 102,
+            'beneficiary_id' => (int) $beneficiaries[1]->id,
             'status' => 'pending',
         ]);
         $this->assertDatabaseHas('aleefshop_order_reward_entries', [
             'settlement_id' => $settlementId,
             'reward_key' => 'affiliate_commission_points',
             'beneficiary_type' => 'affiliate',
-            'beneficiary_id' => 103,
+            'beneficiary_id' => (int) $beneficiaries[2]->id,
             'status' => 'pending',
         ]);
         $this->assertDatabaseHas('aleefshop_order_reward_entries', [
             'settlement_id' => $settlementId,
             'reward_key' => 'reseller_referral_points',
             'beneficiary_type' => 'reseller',
-            'beneficiary_id' => 104,
+            'beneficiary_id' => (int) $beneficiaries[3]->id,
             'status' => 'pending',
         ]);
         $this->assertDatabaseHas('aleefshop_order_reward_entries', [
             'settlement_id' => $settlementId,
             'reward_key' => 'store_referral_incentive_points',
             'beneficiary_type' => 'store_referrer',
-            'beneficiary_id' => 105,
+            'beneficiary_id' => (int) $beneficiaries[4]->id,
             'status' => 'pending',
         ]);
     }
