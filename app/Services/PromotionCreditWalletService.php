@@ -130,6 +130,25 @@ class PromotionCreditWalletService
         array $metadata = []
     ): object {
         $this->validateOwnerAndCredits($ownerType, $ownerId, $credits);
+        if (trim($sourceKey) === '') {
+            throw ValidationException::withMessages([
+                'source_key' => 'The original Promotion Credit spend reference is required.',
+            ]);
+        }
+
+        $this->assertSchema();
+        $original = DB::table('aleefshop_promotion_credit_ledger')
+            ->where('source_key', 'spend:'.$sourceKey)
+            ->where('owner_type', $ownerType)
+            ->where('owner_id', $ownerId)
+            ->where('entry_type', 'spend')
+            ->first();
+
+        if (! $original || $credits > abs((float) $original->credits_delta) + 0.0000001) {
+            throw ValidationException::withMessages([
+                'promotion_credits' => 'A refund cannot exceed the original Promotion Credit spend.',
+            ]);
+        }
 
         return $this->credit(
             $ownerType,
@@ -143,7 +162,7 @@ class PromotionCreditWalletService
             null,
             $actorId,
             null,
-            $metadata
+            $metadata + ['original_spend_source_key' => $sourceKey]
         );
     }
 
