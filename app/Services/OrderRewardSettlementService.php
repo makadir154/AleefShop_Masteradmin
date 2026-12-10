@@ -792,31 +792,43 @@ class OrderRewardSettlementService
             ->get();
 
         foreach ($rows as $row) {
-            $rewardKey = match ((string) ($row->transaction_type ?? '')) {
-                'order_place' => 'customer_loyalty_points',
-                'cashback_reward' => 'cashback_reward_points',
-                'product_affiliate' => 'affiliate_commission_points',
-                'purchase_refer' => 'reseller_referral_points',
-                default => 'other_reward_points',
+            $rewardKeys = match ((string) ($row->transaction_type ?? '')) {
+                // The same legacy ORDER_PLACE transaction feeds the customer's
+                // loyalty balance and, when eligible, non-cash Pro progression.
+                // Track both purposes separately without duplicating a wallet credit.
+                'order_place' => ['customer_loyalty_points', 'pro_progression_points'],
+                'cashback_reward' => ['cashback_reward_points'],
+                'product_affiliate' => ['affiliate_commission_points'],
+                'purchase_refer' => ['reseller_referral_points'],
+                'store_refer_earn' => ['store_referral_incentive_points'],
+                default => ['other_reward_points'],
             };
 
-            DB::table('aleefshop_order_reward_entries')->insertOrIgnore([
-                'settlement_id' => $settlementId,
-                'reward_key' => $rewardKey,
-                'beneficiary_type' => 'customer',
-                'beneficiary_id' => (int) ($row->user_id ?? 0) ?: null,
-                'entry_kind' => 'points',
-                'amount' => 0,
-                'points' => (float) ($row->credit ?? 0),
-                'currency_code' => $row->currency_code ?? null,
-                'status' => 'pending',
-                'ledger_table' => 'loyalty_point_transactions',
-                'ledger_id' => (int) $row->id,
-                'idempotency_key' => 'order:' . $orderId . ':legacy-loyalty:' . (int) $row->id,
-                'payload' => json_encode(['transaction_type' => $row->transaction_type ?? null, 'reference' => $row->reference ?? null]),
-                'created_at' => now(),
-                'updated_at' => now(),
-            ]);
+            foreach ($rewardKeys as $rewardKey) {
+                DB::table('aleefshop_order_reward_entries')->insertOrIgnore([
+                    'settlement_id' => $settlementId,
+                    'reward_key' => $rewardKey,
+                    'beneficiary_type' => 'customer',
+                    'beneficiary_id' => (int) ($row->user_id ?? 0) ?: null,
+                    'entry_kind' => 'points',
+                    'amount' => 0,
+                    'points' => (float) ($row->credit ?? 0),
+                    'currency_code' => $row->currency_code ?? null,
+                    'status' => 'pending',
+                    'ledger_table' => 'loyalty_point_transactions',
+                    'ledger_id' => (int) $row->id,
+                    'idempotency_key' => 'order:' . $orderId . ':legacy-loyalty:' . (int) $row->id . ':' . $rewardKey,
+                    'payload' => json_encode([
+                        'transaction_type' => $row->transaction_type ?? null,
+                        'reference' => $row->reference ?? null,
+                        'purpose' => $rewardKey === 'pro_progression_points'
+                            ? 'non_cash_progression_only_no_second_wallet_credit'
+                            : 'customer_reward_ledger',
+                    ]),
+                    'created_at' => now(),
+                    'updated_at' => now(),
+                ]);
+            }
         }
     }
 
