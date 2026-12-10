@@ -70,6 +70,16 @@ class OrderRewardSettlementService
             $this->captureLegacyOrderEntries($settlementId, (int) $order->id);
             app(OrderCommissionAssessmentService::class)->assess('order', $order, $settlementId);
 
+            if (Schema::hasTable('aleefshop_order_financial_settlements')) {
+                DB::table('aleefshop_order_financial_settlements')
+                    ->where('order_id', (int) $order->id)
+                    ->where('status', 'pending')
+                    ->update([
+                        'eligible_at' => $completedAt->copy()->addDays(self::HOLD_WINDOW_DAYS),
+                        'updated_at' => now(),
+                    ]);
+            }
+
             return DB::table('aleefshop_order_reward_settlements')->where('id', $settlementId)->first();
         });
 
@@ -459,6 +469,17 @@ class OrderRewardSettlementService
                 ->whereIn('status', ['pending', 'held'])
                 ->update(['status' => 'reversed', 'reversed_at' => now(), 'updated_at' => now()]);
 
+            if ($sourceType === 'order' && Schema::hasTable('aleefshop_order_financial_settlements')) {
+                DB::table('aleefshop_order_financial_settlements')
+                    ->where('order_id', $sourceId)->where('status', 'pending')
+                    ->update([
+                        'status' => 'reversed',
+                        'reversed_at' => now(),
+                        'reversal_reason' => $reason,
+                        'updated_at' => now(),
+                    ]);
+            }
+
             DB::table('aleefshop_order_reward_settlements')->where('id', $settlement->id)->update([
                 'status' => 'reversed',
                 'reversed_at' => now(),
@@ -717,6 +738,24 @@ class OrderRewardSettlementService
 
                 (new AffiliateService())->finalCalculationAffiliatePointAfterDelivered($order);
                 (new RefererPointService())->finalCalculationPurchaseReferPointAfterDelivered($order);
+
+                // The legacy 6amMart OrderLogic wallet balances are authoritative
+                // for existing Admin/Store/DeliveryMan payouts. Release their
+                // captured deltas only now, under the same locked seven-day gate.
+                if (Schema::hasTable('aleefshop_order_financial_settlements')
+                    && DB::table('aleefshop_order_financial_settlements')
+                        ->where('order_id', (int) $order->id)->where('status', 'pending')->exists()) {
+                    $releasedFinancials = \App\CentralLogics\OrderLogic::release_pending_financial_settlement((int) $order->id);
+                    if (! $releasedFinancials) {
+                        DB::table('aleefshop_order_reward_settlements')->where('id', $settlement->id)->update([
+                            'status' => 'review_required',
+                            'last_event_key' => 'legacy_financial_settlement_not_released',
+                            'updated_at' => now(),
+                        ]);
+                        $this->event((int) $settlement->id, 'settlement_review_required', 'pending', 'review_required', 'system', null, 'Legacy OrderTransaction wallet settlement could not be safely released.');
+                        return false;
+                    }
+                }
 
                 // Never mark the umbrella settlement released while any legacy
                 // order reward transaction is still pending. Keep it visible for
