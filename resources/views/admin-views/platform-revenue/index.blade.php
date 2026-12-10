@@ -22,6 +22,7 @@
             <p class="text-muted mb-0">Master pricing, service-mode entitlements and independent revenue streams.</p>
         </div>
         <a href="{{ route('admin.business-settings.platform-workspaces.index') }}" class="btn btn-outline-secondary mt-2">Global Overview</a>
+        <a href="{{ route('admin.business-settings.commercial-agreements.index') }}" class="btn btn--primary mt-2 ml-2">Commercial Agreements</a>
     </div>
 
     @if (session('success')) <div class="alert alert-success">{{ session('success') }}</div> @endif
