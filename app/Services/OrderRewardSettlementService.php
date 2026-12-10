@@ -191,7 +191,7 @@ class OrderRewardSettlementService
         return $settlement;
     }
 
-    public function hold(string $sourceType, int $sourceId, string $actorType, int $actorId, string $reason): object
+    public function hold(string $sourceType, int $sourceId, string $actorType, int $actorId, string $reason, bool $notifyCustomer = true): object
     {
         $validActor = in_array($actorType, ['admin', 'vendor'], true) && $actorId > 0;
         $validSystem = $actorType === 'system' && $actorId === 0;
@@ -199,7 +199,7 @@ class OrderRewardSettlementService
             throw new RuntimeException('A valid Admin/Vendor actor or System lifecycle event and hold reason are required.');
         }
 
-        return DB::transaction(function () use ($sourceType, $sourceId, $actorType, $actorId, $reason) {
+        return DB::transaction(function () use ($sourceType, $sourceId, $actorType, $actorId, $reason, $notifyCustomer) {
             $settlement = DB::table('aleefshop_order_reward_settlements')
                 ->where('source_type', $sourceType)
                 ->where('source_id', $sourceId)
@@ -240,10 +240,12 @@ class OrderRewardSettlementService
             ]);
 
             $this->event((int) $settlement->id, 'manual_hold', $settlement->status, 'held', $actorType, $actorId, trim($reason));
-            $this->queueCustomerNotice($settlement, 'reward_settlement_held', [
-                'message' => 'Your order rewards are temporarily on hold while the order is being reviewed.',
-                'reason' => trim($reason),
-            ]);
+            if ($notifyCustomer) {
+                $this->queueCustomerNotice($settlement, 'reward_settlement_held', [
+                    'message' => 'Your order rewards are temporarily on hold while the order is being reviewed.',
+                    'reason' => trim($reason),
+                ]);
+            }
 
             return DB::table('aleefshop_order_reward_settlements')->where('id', $settlement->id)->first();
         });
