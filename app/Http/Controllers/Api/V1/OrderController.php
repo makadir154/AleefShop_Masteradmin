@@ -11,6 +11,8 @@ use App\Models\Order;
 use App\Models\Store;
 use App\Models\StorePanel\StoreConfig;
 use App\Services\CountryTaxPolicyResolver;
+use App\Services\StoreServiceCoverageResolver;
+use App\Services\GlobalShippingQuoteResolver;
 use App\Models\Coupon;
 use App\Models\Refund;
 use App\Mail\PlaceOrder;
@@ -137,7 +139,7 @@ class OrderController extends Controller
         return response()->json($order, 200);
     }
 
-    public function place_order(Request $request, CountryTaxPolicyResolver $taxPolicies, StoreServiceCoverageResolver $serviceCoverage)
+    public function place_order(Request $request, CountryTaxPolicyResolver $taxPolicies, StoreServiceCoverageResolver $serviceCoverage, GlobalShippingQuoteResolver $globalShippingQuotes)
     {
         $validator = Validator::make($request->all(), [
             'order_amount' => 'required',
@@ -274,6 +276,7 @@ class OrderController extends Controller
         $store = null;
         $free_delivery_by = null;
         $distance_data = $request->distance;
+        $globalShippingQuote = null;
         $increased=0;
         $maximum_shipping_charge = 0;
 
@@ -399,6 +402,70 @@ class OrderController extends Controller
                             'reason' => $coverageDecision['reason'] ?? 'not_serviceable',
                         ]],
                     ], 403);
+                }
+
+                if ($serviceMode === 'global') {
+                    $coverageSettings = $serviceCoverage->settings((int) $store->id);
+                    $quote = $globalShippingQuotes->quote(
+                        $store,
+                        [
+                            'latitude' => (float) $request->latitude,
+                            'longitude' => (float) $request->longitude,
+                            'country_code' => strtoupper((string) $request->input('country_code')),
+                            'address' => $request->input('address'),
+                            'road' => $request->input('road'),
+                            'house' => $request->input('house'),
+                            'postal_code' => $request->input('postal_code'),
+                            'city' => $request->input('city'),
+                            'state' => $request->input('state'),
+                        ],
+                        [
+                            'order_amount' => (float) $request->input('order_amount', 0),
+                            'currency_code' => strtoupper((string) ($request->input('currency_code') ?: Helpers::currency_code())),
+                            'items' => $request->input('cart', []),
+                            'module_id' => $request->header('moduleId'),
+                            'customer_id' => $request->user?->id,
+                            'guest_id' => $request->guest_id,
+                            'order_type' => $request->order_type,
+                        ],
+                        (string) ($coverageSettings['shipping_provider_key'] ?? '')
+                    );
+
+                    if (! ($quote['allowed'] ?? false)) {
+                        return response()->json([
+                            'errors' => [[
+                                'code' => 'global_shipping_quote',
+                                'message' => 'Global checkout requires a live quote from the configured shipping provider.',
+                                'reason' => $quote['reason'] ?? 'global_shipping_quote_unavailable',
+                            ]],
+                        ], 422);
+                    }
+
+                    $globalShippingQuote = $quote;
+                    $quoteCurrency = strtoupper($quote['currency_code']);
+                    if ($quoteCurrency !== strtoupper((string) $selectedCurrency)) {
+                        $globalShippingQuote['amount'] = \App\Services\CurrencyService::convert(
+                            (float) $quote['amount'],
+                            $quoteCurrency,
+                            strtoupper((string) $selectedCurrency)
+                        );
+                    }
+                    $globalShippingQuote['order_currency_code'] = strtoupper((string) $selectedCurrency);
+                    $distance_data = 0;
+                    $request->merge(['distance' => 0]);
+                } elseif (isset($coverageDecision['distance_km']) && is_numeric($coverageDecision['distance_km'])) {
+                    // Ignore the client-provided distance for local delivery fees;
+                    // use the server-calculated geodesic distance.
+                    $distance_data = (float) $coverageDecision['distance_km'];
+                    $request->merge(['distance' => $distance_data]);
+
+                    $vehicle = DMVehicle::active()->where(function ($query) use ($distance_data) {
+                        $query->where('starting_coverage_area', '<=', $distance_data)
+                            ->where('maximum_coverage_area', '>=', $distance_data)
+                            ->orWhere('starting_coverage_area', '>=', $distance_data);
+                    })->orderBy('starting_coverage_area')->first();
+                    $extra_charges = (float) ($vehicle?->extra_charges ?? 0);
+                    $vehicle_id = $vehicle?->id;
                 }
             }
 
@@ -596,6 +663,14 @@ class OrderController extends Controller
             }
         }
 
+        if ($globalShippingQuote !== null) {
+            $delivery_charge = (float) $globalShippingQuote['amount'];
+            $original_delivery_charge = (float) $globalShippingQuote['amount'];
+            $extra_charges = 0;
+            $increased = 0;
+            $vehicle_id = null;
+        }
+
         $address = [
             'contact_person_name' => $request->contact_person_name ? $request->contact_person_name : ($request->user?$request->user->f_name . ' ' . $request->user->f_name:''),
             'contact_person_number' => $request->contact_person_number ? $request->contact_person_number : ($request->user?$request->user->phone:''),
@@ -663,6 +738,20 @@ class OrderController extends Controller
         }
         if (Schema::hasColumn('orders', 'destination_country_code')) {
             $order->destination_country_code = strtoupper((string) ($request->input('country_code') ?: ($store?->country_code ?? '')));
+        }
+        if ($globalShippingQuote !== null) {
+            if (Schema::hasColumn('orders', 'shipping_provider_key')) {
+                $order->shipping_provider_key = $globalShippingQuote['provider_key'];
+            }
+            if (Schema::hasColumn('orders', 'shipping_quote_reference')) {
+                $order->shipping_quote_reference = $globalShippingQuote['quote_reference'];
+            }
+            if (Schema::hasColumn('orders', 'shipping_quote_expires_at')) {
+                $order->shipping_quote_expires_at = $globalShippingQuote['expires_at'];
+            }
+            if (Schema::hasColumn('orders', 'shipping_quote_snapshot')) {
+                $order->shipping_quote_snapshot = json_encode($globalShippingQuote);
+            }
         }
         $order->module_id = $request->header('moduleId');
         $order->parcel_category_id = $request->parcel_category_id;
