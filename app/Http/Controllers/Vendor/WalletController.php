@@ -17,6 +17,7 @@ use App\Models\StoreWallet;
 use App\Models\WithdrawalMethod;
 use App\Models\AccountTransaction;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 use App\Models\DisbursementDetails;
 use App\Http\Controllers\Controller;
 use Brian2694\Toastr\Facades\Toastr;
@@ -30,10 +31,128 @@ class WalletController extends Controller
 {
     public function index()
     {
-        $data =  data_get($this->getWithdrawMethods() , 'data' , [] );
-        $withdrawal_methods =  data_get($this->getWithdrawMethods() , 'withdrawal_methods' , [] );
-        $withdraw_req = WithdrawRequest::with(['vendor','method'])->where('vendor_id', Helpers::get_vendor_id())->latest()->paginate(config('default_pagination'));
-        return view('vendor-views.wallet.index', compact('withdraw_req','withdrawal_methods','data'));
+        $vendorId = (int) Helpers::get_vendor_id();
+        $methods = $this->getWithdrawMethods();
+        $data = data_get($methods, 'data', []);
+        $withdrawal_methods = data_get($methods, 'withdrawal_methods', []);
+        $withdraw_req = WithdrawRequest::with(['vendor','method'])
+            ->where('vendor_id', $vendorId)->latest()->paginate(config('default_pagination'));
+
+        // The Vendor Cash Wallet (StoreWallet) and Store Points Wallet are
+        // intentionally independent assets. Pending point transactions are
+        // included only in the projected availability shown below; they do not
+        // reduce the persisted stores.coin main balance until seven-day release.
+        $wallet = StoreWallet::firstOrNew(['vendor_id' => $vendorId]);
+        $stores = Store::query()->where('vendor_id', $vendorId)->get(['id', 'name', 'coin', 'currency_code']);
+        $storeIds = $stores->pluck('id')->map(fn ($id) => (int) $id)->all();
+
+        $storePoints = [
+            'main_balance' => round((float) $stores->sum('coin'), 3),
+            'pending_debits' => 0.0,
+            'pending_credits' => 0.0,
+            'released_debits' => 0.0,
+            'released_credits' => 0.0,
+            'projected_available' => round((float) $stores->sum('coin'), 3),
+        ];
+        $storeCoinGroups = collect();
+        $storeCoinLedger = null;
+
+        if ($storeIds && Schema::hasTable('store_coin_transactions')) {
+            $coinTotals = DB::table('store_coin_transactions')
+                ->whereIn('store_id', $storeIds)
+                ->selectRaw("
+                    COALESCE(SUM(CASE WHEN status = 0 THEN debit ELSE 0 END), 0) AS pending_debits,
+                    COALESCE(SUM(CASE WHEN status = 0 THEN credit ELSE 0 END), 0) AS pending_credits,
+                    COALESCE(SUM(CASE WHEN status = 1 THEN debit ELSE 0 END), 0) AS released_debits,
+                    COALESCE(SUM(CASE WHEN status = 1 THEN credit ELSE 0 END), 0) AS released_credits
+                ")->first();
+
+            $storePoints['pending_debits'] = round((float) ($coinTotals->pending_debits ?? 0), 3);
+            $storePoints['pending_credits'] = round((float) ($coinTotals->pending_credits ?? 0), 3);
+            $storePoints['released_debits'] = round((float) ($coinTotals->released_debits ?? 0), 3);
+            $storePoints['released_credits'] = round((float) ($coinTotals->released_credits ?? 0), 3);
+            $storePoints['projected_available'] = round(
+                $storePoints['main_balance'] - $storePoints['pending_debits'] + $storePoints['pending_credits'],
+                3
+            );
+
+            $storeCoinGroups = DB::table('store_coin_transactions')
+                ->whereIn('store_id', $storeIds)
+                ->selectRaw('action, status, COUNT(*) AS transaction_count, COALESCE(SUM(debit),0) AS debit_total, COALESCE(SUM(credit),0) AS credit_total')
+                ->groupBy('action', 'status')->orderBy('action')->orderBy('status')->get();
+
+            $storeCoinLedger = DB::table('store_coin_transactions as t')
+                ->leftJoin('stores as s', 's.id', '=', 't.store_id')
+                ->whereIn('t.store_id', $storeIds)
+                ->select([
+                    't.id', 't.store_id', 's.name as store_name', 't.user_id',
+                    't.action', 't.debit', 't.credit', 't.current_coin',
+                    't.status', 't.payload', 't.created_at',
+                ])->latest('t.id')->paginate(15, ['*'], 'point_page')->withQueryString();
+        }
+
+        $pendingFinancialByCurrency = collect();
+        $financialSettlementLedger = null;
+        if (Schema::hasTable('aleefshop_order_financial_settlements')) {
+            $pendingFinancialByCurrency = DB::table('aleefshop_order_financial_settlements as f')
+                ->leftJoin('stores as s', 's.id', '=', 'f.store_id')
+                ->where('f.vendor_id', $vendorId)
+                ->where('f.status', 'pending')
+                ->selectRaw("COALESCE(NULLIF(s.currency_code,''), 'LOCAL') AS currency_code,
+                    COUNT(*) AS order_count,
+                    COALESCE(SUM(f.store_earning_delta),0) AS pending_store_earnings,
+                    COALESCE(SUM(f.admin_commission_delta),0) AS pending_master_admin_commission,
+                    COALESCE(SUM(f.admin_delivery_charge_delta),0) AS pending_admin_delivery_charge,
+                    COALESCE(SUM(f.delivery_man_earning_delta),0) AS pending_rider_earnings")
+                ->groupBy('currency_code')->get();
+
+            $financialSettlementLedger = DB::table('aleefshop_order_financial_settlements as f')
+                ->leftJoin('stores as s', 's.id', '=', 'f.store_id')
+                ->where('f.vendor_id', $vendorId)
+                ->select([
+                    'f.order_id', 'f.store_id', 's.name as store_name', 's.currency_code',
+                    'f.admin_commission_delta', 'f.store_earning_delta',
+                    'f.delivery_man_earning_delta', 'f.status', 'f.eligible_at',
+                    'f.released_at', 'f.reversed_at', 'f.updated_at',
+                ])->latest('f.id')->paginate(15, ['*'], 'financial_page')->withQueryString();
+        }
+
+        $rewardBuckets = collect();
+        $rewardLedger = null;
+        if (Schema::hasTable('aleefshop_order_reward_settlements')
+            && Schema::hasTable('aleefshop_order_reward_entries')) {
+            $effectiveStatus = "CASE WHEN s.status IN ('held','review_required') THEN 'held' ELSE e.status END";
+            $rewardBuckets = DB::table('aleefshop_order_reward_entries as e')
+                ->join('aleefshop_order_reward_settlements as s', 's.id', '=', 'e.settlement_id')
+                ->where('s.vendor_id', $vendorId)
+                ->selectRaw("e.reward_key, e.beneficiary_type, e.entry_kind,
+                    COALESCE(e.currency_code,'') AS currency_code,
+                    {$effectiveStatus} AS effective_status,
+                    COUNT(*) AS entry_count,
+                    COALESCE(SUM(e.amount),0) AS amount_total,
+                    COALESCE(SUM(e.points),0) AS points_total")
+                ->groupBy('e.reward_key', 'e.beneficiary_type', 'e.entry_kind', 'e.currency_code', 'effective_status')
+                ->orderBy('e.reward_key')->get();
+
+            $rewardLedger = DB::table('aleefshop_order_reward_entries as e')
+                ->join('aleefshop_order_reward_settlements as s', 's.id', '=', 'e.settlement_id')
+                ->leftJoin('stores as st', 'st.id', '=', 's.store_id')
+                ->where('s.vendor_id', $vendorId)
+                ->select([
+                    'e.id', 'e.reward_key', 'e.beneficiary_type', 'e.beneficiary_id',
+                    'e.entry_kind', 'e.amount', 'e.points', 'e.currency_code',
+                    'e.status as entry_status', 'e.payload', 'e.created_at',
+                    's.source_type', 's.source_reference', 's.status as settlement_status',
+                    's.eligible_at', 'st.name as store_name',
+                ])->latest('e.id')->paginate(20, ['*'], 'reward_page')->withQueryString();
+        }
+
+        return view('vendor-views.wallet.index', compact(
+            'withdraw_req', 'withdrawal_methods', 'data', 'wallet', 'stores',
+            'storePoints', 'storeCoinGroups', 'storeCoinLedger',
+            'pendingFinancialByCurrency', 'financialSettlementLedger',
+            'rewardBuckets', 'rewardLedger'
+        ));
     }
     public function w_request(Request $request)
     {
