@@ -43,7 +43,7 @@ class WalletController extends Controller
         // included only in the projected availability shown below; they do not
         // reduce the persisted stores.coin main balance until seven-day release.
         $wallet = StoreWallet::firstOrNew(['vendor_id' => $vendorId]);
-        $stores = Store::query()->where('vendor_id', $vendorId)->get(['id', 'name', 'coin', 'currency_code']);
+        $stores = DB::table('stores')->where('vendor_id', $vendorId)->get(['id', 'name', 'coin', 'currency_code']);
         $storeIds = $stores->pluck('id')->map(fn ($id) => (int) $id)->all();
 
         $storePoints = [
