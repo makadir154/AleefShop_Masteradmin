@@ -17,7 +17,7 @@
                             <td>{{ number_format((float) $entry->debit, 3) }}</td>
                             <td>{{ number_format((float) $entry->credit, 3) }}</td>
                             <td>{{ number_format((float) $entry->current_coin, 3) }}</td>
-                            <td>@if((int) $entry->status === 1)<span class="badge badge-success">Released</span>@else<span class="badge badge-info">Pending — not posted</span>@endif</td>
+                            <td>@if($entry->effective_status === 'released')<span class="badge badge-success">Released</span>@elseif($entry->effective_status === 'held')<span class="badge badge-warning">Held / Review</span>@else<span class="badge badge-info">Pending — not posted</span>@endif</td>
                             <td>{{ $payload['order_id'] ?? $payload['sale_id'] ?? $payload['reference'] ?? '—' }}</td>
                         </tr>
                     @endforeach
@@ -73,7 +73,7 @@
                             <td>{{ number_format((float) $row->store_earning_delta, 4) }} {{ $row->currency_code }}</td>
                             <td>{{ number_format((float) $row->admin_commission_delta, 4) }} {{ $row->currency_code }}</td>
                             <td>{{ number_format((float) $row->delivery_man_earning_delta, 4) }} {{ $row->currency_code }}</td>
-                            <td>@if($row->status === 'released')<span class="badge badge-success">Released</span>@elseif($row->status === 'reversed')<span class="badge badge-danger">Reversed</span>@else<span class="badge badge-info">Pending</span>@endif</td>
+                            <td>@if($row->effective_status === 'released')<span class="badge badge-success">Released</span>@elseif($row->effective_status === 'held')<span class="badge badge-warning">Held / Review</span>@elseif($row->effective_status === 'reversed')<span class="badge badge-danger">Reversed</span>@else<span class="badge badge-info">Pending</span>@endif</td>
                             <td>{{ $row->eligible_at ?: '—' }}</td>
                             <td>{{ $row->released_at ?: '—' }}</td>
                         </tr>
