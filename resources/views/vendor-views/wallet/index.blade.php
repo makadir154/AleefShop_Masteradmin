@@ -37,6 +37,10 @@
         ?>
         @include('vendor-views.wallet.partials._balance_data',['wallet'=>$wallet])
 
+        @include('vendor-views.wallet.partials._multi_wallet_overview')
+        @include('vendor-views.wallet.partials._multi_wallet_ledgers')
+
+
         <div class="card-body p-0">
             <div class="table-responsive">
                 <table id="datatable"
