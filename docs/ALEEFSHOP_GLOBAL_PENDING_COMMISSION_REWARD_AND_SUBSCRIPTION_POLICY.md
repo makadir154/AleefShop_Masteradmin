@@ -69,7 +69,7 @@ The existing Vendor Cash Wallet (store_wallets / StoreWallet) remains the money 
 - **Available after pending commitments**: a display-only projection calculated as actual Store Points Main Wallet minus pending debits plus pending credits. It is not saved back to stores.coin.
 - **Pending Vendor Store Earnings / Master Admin Commission**: Live Order financial settlement deltas grouped by each Store currency. Currency groups are never summed together.
 - **Reward / Commission sub-ledgers**: aleefshop_order_reward_entries grouped by reward key, beneficiary, money/points asset type, currency and effective status. A parent settlement in Held/Review status displays its entries as Held even if the individual staging entry remains Pending.
-- **Separate reports**: Store Point transaction ledger, order Reward/Commission ledger and Live Order financial settlement ledger.
+- **Separate reports**: Store Point transaction ledger, order Reward/Commission ledger and Live Order financial settlement ledger. Each row resolves the parent settlement status so an active Hold/Review appears as Held even while the original point/financial transaction itself remains unreleased.
 
 The Vendor wallet screen links to the separate Order Holds / Review workspace. It does not change existing withdrawal routes or the existing StoreWallet cash balance.
 
@@ -97,6 +97,7 @@ Still required before production enablement:
 - Finance posting for released money entries, immutable journal/reversal linkage and reconciliation sign-off.
 - Notification worker/provider delivery verification and customer-facing notification templates in all supported languages.
 - Vendor and Master Admin authorization tests against real role/store fixtures.
+- Vendor multi-wallet page query/ledger tests across pending and held Store points, reward entries and currency-scoped financial settlement rows.
 - Full CI run and business/finance acceptance testing in staging.
 
 No production payout, point release or subscription provider charge should be enabled until the above release gates are signed off.
