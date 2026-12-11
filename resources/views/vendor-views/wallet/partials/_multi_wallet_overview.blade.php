@@ -29,6 +29,26 @@
         </div>
         <div class="small text-muted mb-4">Released Store Point debits: {{ number_format((float) ($storePoints['released_debits'] ?? 0), 3) }} pts · Released credits: {{ number_format((float) ($storePoints['released_credits'] ?? 0), 3) }} pts · Stores included: {{ $stores->count() }}</div>
 
+        @if(($storeCoinGroups ?? collect())->isNotEmpty())
+            <h6 class="mb-2">Store Points — Separate Action / Reward Sub-Ledgers</h6>
+            <div class="table-responsive mb-4">
+                <table class="table table-sm table-bordered">
+                    <thead class="thead-light"><tr><th>Sub-Ledger Action</th><th>Status</th><th>Entries</th><th>Pending / Released Debit</th><th>Pending / Released Credit</th></tr></thead>
+                    <tbody>
+                    @foreach($storeCoinGroups as $group)
+                        <tr>
+                            <td>{{ ucwords(str_replace('_', ' ', $group->action)) }}</td>
+                            <td>@if((int) $group->status === 1)<span class="badge badge-success">Released</span>@else<span class="badge badge-info">Pending</span>@endif</td>
+                            <td>{{ (int) $group->transaction_count }}</td>
+                            <td>{{ number_format((float) $group->debit_total, 3) }} pts</td>
+                            <td>{{ number_format((float) $group->credit_total, 3) }} pts</td>
+                        </tr>
+                    @endforeach
+                    </tbody>
+                </table>
+            </div>
+        @endif
+
         <h5 class="mb-2">3. Pending Store Earnings & Master Admin Commission — by Currency</h5>
         @if(($pendingFinancialByCurrency ?? collect())->isNotEmpty())
             <div class="table-responsive mb-4">
