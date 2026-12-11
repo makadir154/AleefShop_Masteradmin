@@ -125,27 +125,46 @@ class WalletController extends Controller
         $pendingFinancialByCurrency = collect();
         $financialSettlementLedger = null;
         if (Schema::hasTable('aleefshop_order_financial_settlements')) {
-            $pendingFinancialByCurrency = DB::table('aleefshop_order_financial_settlements as f')
-                ->leftJoin('stores as s', 's.id', '=', 'f.store_id')
+            $financialSummaryQuery = DB::table('aleefshop_order_financial_settlements as f')
+                ->leftJoin('stores as s', 's.id', '=', 'f.store_id');
+
+            $financialLedgerQuery = DB::table('aleefshop_order_financial_settlements as f')
+                ->leftJoin('stores as s', 's.id', '=', 'f.store_id');
+
+            if (Schema::hasTable('aleefshop_order_reward_settlements')) {
+                $attachOrderRewardStatus = function ($join) {
+                    $join->on('rs.source_id', '=', 'f.order_id')
+                        ->where('rs.source_type', '=', 'order');
+                };
+                $financialSummaryQuery->leftJoin('aleefshop_order_reward_settlements as rs', $attachOrderRewardStatus);
+                $financialLedgerQuery->leftJoin('aleefshop_order_reward_settlements as rs', $attachOrderRewardStatus);
+                $effectiveFinancialStatus = "CASE WHEN rs.status IN ('held','review_required') THEN 'held' ELSE f.status END";
+            } else {
+                $effectiveFinancialStatus = 'f.status';
+            }
+
+            $pendingFinancialByCurrency = $financialSummaryQuery
                 ->where('f.vendor_id', $vendorId)
                 ->where('f.status', 'pending')
                 ->selectRaw("COALESCE(NULLIF(s.currency_code,''), 'LOCAL') AS currency_code,
+                    {$effectiveFinancialStatus} AS effective_status,
                     COUNT(*) AS order_count,
                     COALESCE(SUM(f.store_earning_delta),0) AS pending_store_earnings,
                     COALESCE(SUM(f.admin_commission_delta),0) AS pending_master_admin_commission,
                     COALESCE(SUM(f.admin_delivery_charge_delta),0) AS pending_admin_delivery_charge,
                     COALESCE(SUM(f.delivery_man_earning_delta),0) AS pending_rider_earnings")
-                ->groupBy('currency_code')->get();
+                ->groupBy('currency_code', 'effective_status')->get();
 
-            $financialSettlementLedger = DB::table('aleefshop_order_financial_settlements as f')
-                ->leftJoin('stores as s', 's.id', '=', 'f.store_id')
+            $financialSettlementLedger = $financialLedgerQuery
                 ->where('f.vendor_id', $vendorId)
                 ->select([
                     'f.order_id', 'f.store_id', 's.name as store_name', 's.currency_code',
                     'f.admin_commission_delta', 'f.store_earning_delta',
                     'f.delivery_man_earning_delta', 'f.status', 'f.eligible_at',
                     'f.released_at', 'f.reversed_at', 'f.updated_at',
-                ])->latest('f.id')->paginate(15, ['*'], 'financial_page')->withQueryString();
+                ])
+                ->selectRaw("{$effectiveFinancialStatus} AS effective_status")
+                ->latest('f.id')->paginate(15, ['*'], 'financial_page')->withQueryString();
         }
 
         $rewardBuckets = collect();
