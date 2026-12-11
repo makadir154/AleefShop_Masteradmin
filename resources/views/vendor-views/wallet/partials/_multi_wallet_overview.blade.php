@@ -4,7 +4,7 @@
             <h4 class="mb-1">Vendor Multi-Wallet Overview</h4>
             <small class="text-muted">Separate cash, Store Points, order commissions and reward ledgers. Amounts in different currencies and points are never combined.</small>
         </div>
-        <span class="badge badge-info">Seven-day pending protection</span>
+        <div class="d-flex flex-wrap align-items-center gap-2"><span class="badge badge-info">Seven-day pending protection</span><a href="{{ route('vendor.order-reward-settlements.index') }}" class="btn btn-sm btn-outline-warning">Order Holds / Review</a></div>
     </div>
     <div class="card-body">
         <div class="alert alert-info mb-3">
