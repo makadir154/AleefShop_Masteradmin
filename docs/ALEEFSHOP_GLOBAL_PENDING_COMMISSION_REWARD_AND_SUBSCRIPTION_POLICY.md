@@ -54,7 +54,34 @@ The recurring subscription price is separate from per-order commission. A contra
 
 Module add-ons, feature packs, capacity upgrades and service modes map to generic typed entitlements. The same entitlement resolver is used across the canonical 20 modules; it does not require a separate subscription engine per module. Store-specific entitlements may narrow Vendor-wide grants, while higher-level platform/country/zone denials remain authoritative.
 
-## 6. Current implementation boundary / release gates
+## 6. Customer and Vendor multi-wallet display contract (HTML_V4 alignment)
+
+HTML_V4's Customer My Account design shows separate Main Wallet, Loyalty Points, Action Rewards, Shopping Rewards, Grade Incentives, Referral Rewards, Promo Rewards, Prize Rewards, Gift/Refund, Pro Points, Boosting Reward and Leadership Commission assets. Each asset has its own Released, Pending and Hold values, redemption eligibility and ledger. Pro Points and social/boosting progression assets are not ordinary cash or shopping tender.
+
+The Ranking Seller Portal separates Pending Qualification Ledger from Released Earnings Ledger and keeps Loyalty, Affiliate Commission, Pro Upgrade Points, Cashback and Leadership Income as different reward sources. The Laravel presentation follows this asset separation; it does not collapse the assets into a single numeric total.
+
+### Vendor wallet presentation
+
+The existing Vendor Cash Wallet (store_wallets / StoreWallet) remains the money and withdrawal wallet. It is not merged with Store Points. The Vendor Wallet page now adds:
+- **Vendor Cash / Earnings**: existing released cash earnings, withdrawable balance, pending withdrawal and cash collected.
+- **Store Points Main Wallet**: actual persisted stores.coin across the Vendor's owned Stores.
+- **Pending Store Point Debits / Credits**: status-0 store_coin_transactions, split by action and asset direction.
+- **Available after pending commitments**: a display-only projection calculated as actual Store Points Main Wallet minus pending debits plus pending credits. It is not saved back to stores.coin.
+- **Pending Vendor Store Earnings / Master Admin Commission**: Live Order financial settlement deltas grouped by each Store currency. Currency groups are never summed together.
+- **Reward / Commission sub-ledgers**: aleefshop_order_reward_entries grouped by reward key, beneficiary, money/points asset type, currency and effective status. A parent settlement in Held/Review status displays its entries as Held even if the individual staging entry remains Pending.
+- **Separate reports**: Store Point transaction ledger, order Reward/Commission ledger and Live Order financial settlement ledger.
+
+The Vendor wallet screen links to the separate Order Holds / Review workspace. It does not change existing withdrawal routes or the existing StoreWallet cash balance.
+
+### No early main-balance mutation
+
+For order-linked customer point awards, CoinService writes the legacy loyalty entry as pending and prevents users.loyalty_point from increasing at order time. The matching StoreCoinService debit is also recorded with store_coin_transactions.status = 0; because the account-hit flag is false, stores.coin is not reduced.
+
+The Vendor dashboard may display the amount reserved for pending point funding and calculate projected availability, but the real stores.coin remains unchanged. At seven-day release, the existing OrderService::finalCalculationLoyaltyPointAfterDelivered() marks the customer point ledger released, credits the customer's main points balance, marks the StoreCoin transaction released and applies the actual debit to Store main points. Refund/cancellation before release reverses the pending entries without touching the main point balance.
+
+For Live Order money, aleefshop_order_financial_settlements holds the pending store earning, Master Admin commission and rider earning deltas. These are displayed separately by Store currency and released by the financial settlement process only after the common seven-day gate passes.
+
+## 7. Current implementation boundary / release gates
 
 Implemented on the development branch:
 - Seven-day Live Order and POS settlement envelope, entry ledger, active holds, event audit and notification outbox.
