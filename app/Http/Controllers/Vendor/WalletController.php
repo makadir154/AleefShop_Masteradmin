@@ -50,6 +50,8 @@ class WalletController extends Controller
             'main_balance' => round((float) $stores->sum('coin'), 3),
             'pending_debits' => 0.0,
             'pending_credits' => 0.0,
+            'held_debits' => 0.0,
+            'held_credits' => 0.0,
             'released_debits' => 0.0,
             'released_credits' => 0.0,
             'projected_available' => round((float) $stores->sum('coin'), 3),
@@ -58,37 +60,66 @@ class WalletController extends Controller
         $storeCoinLedger = null;
 
         if ($storeIds && Schema::hasTable('store_coin_transactions')) {
-            $coinTotals = DB::table('store_coin_transactions')
-                ->whereIn('store_id', $storeIds)
+            $hasRewardSettlementTable = Schema::hasTable('aleefshop_order_reward_settlements');
+            $coinQuery = DB::table('store_coin_transactions as t');
+
+            if ($hasRewardSettlementTable) {
+                // A point transaction remains status=0 until release. The parent
+                // settlement may nevertheless be Held/Review, which the UI must
+                // show separately without mutating the legacy ledger row.
+                $coinQuery->leftJoin('aleefshop_order_reward_settlements as rs', function ($join) {
+                    $join->on(
+                        'rs.source_id',
+                        '=',
+                        DB::raw("CAST(JSON_UNQUOTE(JSON_EXTRACT(t.payload, '$.order_id')) AS UNSIGNED)")
+                    )->where('rs.source_type', '=', 'order');
+                });
+                $effectiveCoinStatus = "CASE WHEN rs.status IN ('held','review_required') THEN 'held' WHEN t.status = 1 THEN 'released' ELSE 'pending' END";
+            } else {
+                $effectiveCoinStatus = "CASE WHEN t.status = 1 THEN 'released' ELSE 'pending' END";
+            }
+
+            $coinTotals = (clone $coinQuery)->whereIn('t.store_id', $storeIds)
                 ->selectRaw("
-                    COALESCE(SUM(CASE WHEN status = 0 THEN debit ELSE 0 END), 0) AS pending_debits,
-                    COALESCE(SUM(CASE WHEN status = 0 THEN credit ELSE 0 END), 0) AS pending_credits,
-                    COALESCE(SUM(CASE WHEN status = 1 THEN debit ELSE 0 END), 0) AS released_debits,
-                    COALESCE(SUM(CASE WHEN status = 1 THEN credit ELSE 0 END), 0) AS released_credits
+                    COALESCE(SUM(CASE WHEN {$effectiveCoinStatus} = 'pending' THEN t.debit ELSE 0 END), 0) AS pending_debits,
+                    COALESCE(SUM(CASE WHEN {$effectiveCoinStatus} = 'pending' THEN t.credit ELSE 0 END), 0) AS pending_credits,
+                    COALESCE(SUM(CASE WHEN {$effectiveCoinStatus} = 'held' THEN t.debit ELSE 0 END), 0) AS held_debits,
+                    COALESCE(SUM(CASE WHEN {$effectiveCoinStatus} = 'held' THEN t.credit ELSE 0 END), 0) AS held_credits,
+                    COALESCE(SUM(CASE WHEN {$effectiveCoinStatus} = 'released' THEN t.debit ELSE 0 END), 0) AS released_debits,
+                    COALESCE(SUM(CASE WHEN {$effectiveCoinStatus} = 'released' THEN t.credit ELSE 0 END), 0) AS released_credits
                 ")->first();
 
-            $storePoints['pending_debits'] = round((float) ($coinTotals->pending_debits ?? 0), 3);
-            $storePoints['pending_credits'] = round((float) ($coinTotals->pending_credits ?? 0), 3);
-            $storePoints['released_debits'] = round((float) ($coinTotals->released_debits ?? 0), 3);
-            $storePoints['released_credits'] = round((float) ($coinTotals->released_credits ?? 0), 3);
+            foreach (['pending_debits', 'pending_credits', 'held_debits', 'held_credits', 'released_debits', 'released_credits'] as $key) {
+                $storePoints[$key] = round((float) ($coinTotals->{$key} ?? 0), 3);
+            }
             $storePoints['projected_available'] = round(
-                $storePoints['main_balance'] - $storePoints['pending_debits'] + $storePoints['pending_credits'],
+                $storePoints['main_balance']
+                    - $storePoints['pending_debits']
+                    - $storePoints['held_debits']
+                    + $storePoints['pending_credits']
+                    + $storePoints['held_credits'],
                 3
             );
 
-            $storeCoinGroups = DB::table('store_coin_transactions')
-                ->whereIn('store_id', $storeIds)
-                ->selectRaw('action, status, COUNT(*) AS transaction_count, COALESCE(SUM(debit),0) AS debit_total, COALESCE(SUM(credit),0) AS credit_total')
-                ->groupBy('action', 'status')->orderBy('action')->orderBy('status')->get();
+            $storeCoinGroups = (clone $coinQuery)->whereIn('t.store_id', $storeIds)
+                ->selectRaw("t.action, {$effectiveCoinStatus} AS effective_status,
+                    COUNT(*) AS transaction_count,
+                    COALESCE(SUM(t.debit),0) AS debit_total,
+                    COALESCE(SUM(t.credit),0) AS credit_total")
+                ->groupBy('t.action', 'effective_status')
+                ->orderBy('t.action')->orderBy('effective_status')->get();
 
-            $storeCoinLedger = DB::table('store_coin_transactions as t')
-                ->leftJoin('stores as s', 's.id', '=', 't.store_id')
+            $storeCoinLedger = (clone $coinQuery)
+                ->leftJoin('stores as st', 'st.id', '=', 't.store_id')
                 ->whereIn('t.store_id', $storeIds)
                 ->select([
-                    't.id', 't.store_id', 's.name as store_name', 't.user_id',
+                    't.id', 't.store_id', 'st.name as store_name', 't.user_id',
                     't.action', 't.debit', 't.credit', 't.current_coin',
                     't.status', 't.payload', 't.created_at',
-                ])->latest('t.id')->paginate(15, ['*'], 'point_page')->withQueryString();
+                ])
+                ->when($hasRewardSettlementTable, fn ($query) => $query->addSelect('rs.status as settlement_status'))
+                ->selectRaw("{$effectiveCoinStatus} AS effective_status")
+                ->latest('t.id')->paginate(15, ['*'], 'point_page')->withQueryString();
         }
 
         $pendingFinancialByCurrency = collect();
