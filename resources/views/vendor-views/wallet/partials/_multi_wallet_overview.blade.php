@@ -40,7 +40,7 @@
                     @foreach($storeCoinGroups as $group)
                         <tr>
                             <td>{{ ucwords(str_replace('_', ' ', $group->action)) }}</td>
-                            <td>@if((int) $group->effective_status === 'released')<span class="badge badge-success">Released</span>@elseif($group->effective_status === 'held')<span class="badge badge-warning">Held</span>@else<span class="badge badge-info">Pending</span>@endif</td>
+                            <td>@if($group->effective_status === 'released')<span class="badge badge-success">Released</span>@elseif($group->effective_status === 'held')<span class="badge badge-warning">Held</span>@else<span class="badge badge-info">Pending</span>@endif</td>
                             <td>{{ (int) $group->transaction_count }}</td>
                             <td>{{ number_format((float) $group->debit_total, 3) }} pts</td>
                             <td>{{ number_format((float) $group->credit_total, 3) }} pts</td>
@@ -55,11 +55,12 @@
         @if(($pendingFinancialByCurrency ?? collect())->isNotEmpty())
             <div class="table-responsive mb-4">
                 <table class="table table-sm table-bordered table-hover">
-                    <thead class="thead-light"><tr><th>Currency</th><th>Orders</th><th>Pending Vendor Store Earnings</th><th>Pending Master Admin Commission</th><th>Pending Rider Earnings</th></tr></thead>
+                    <thead class="thead-light"><tr><th>Currency</th><th>Settlement Status</th><th>Orders</th><th>Pending Vendor Store Earnings</th><th>Pending Master Admin Commission</th><th>Pending Rider Earnings</th></tr></thead>
                     <tbody>
                     @foreach($pendingFinancialByCurrency as $row)
                         <tr>
                             <td><strong>{{ $row->currency_code }}</strong></td>
+                            <td>@if($row->effective_status === 'held')<span class="badge badge-warning">Held / Review</span>@else<span class="badge badge-info">Pending</span>@endif</td>
                             <td>{{ (int) $row->order_count }}</td>
                             <td>{{ number_format((float) $row->pending_store_earnings, 4) }} {{ $row->currency_code }}</td>
                             <td>{{ number_format((float) $row->pending_master_admin_commission, 4) }} {{ $row->currency_code }}</td>
