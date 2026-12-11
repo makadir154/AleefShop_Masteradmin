@@ -22,12 +22,14 @@
 
         <h5 class="mb-2">2. Store Points Main Wallet & Pending Commitments</h5>
         <div class="row g-3 mb-3">
-            <div class="col-md-3 col-sm-6"><div class="p-3 rounded border h-100"><small class="text-muted">Actual Main Store Points</small><h4 class="mb-0">{{ number_format((float) ($storePoints['main_balance'] ?? 0), 3) }} pts</h4><small class="text-muted">Persisted Store balance; not reduced by pending rows</small></div></div>
-            <div class="col-md-3 col-sm-6"><div class="p-3 rounded border h-100"><small class="text-muted">Pending Customer / Reward Point Debit</small><h4 class="mb-0">{{ number_format((float) ($storePoints['pending_debits'] ?? 0), 3) }} pts</h4><small class="text-muted">Display-only reserved funding; waits for release</small></div></div>
-            <div class="col-md-3 col-sm-6"><div class="p-3 rounded border h-100"><small class="text-muted">Pending Point Credits</small><h4 class="mb-0">{{ number_format((float) ($storePoints['pending_credits'] ?? 0), 3) }} pts</h4><small class="text-muted">Not yet part of the actual main balance</small></div></div>
-            <div class="col-md-3 col-sm-6"><div class="p-3 rounded border h-100"><small class="text-muted">Available After Pending Commitments</small><h4 class="mb-0">{{ number_format((float) ($storePoints['projected_available'] ?? 0), 3) }} pts</h4><small class="text-muted">Projected display only — database balance unchanged</small></div></div>
+            <div class="col-md-2 col-sm-6"><div class="p-3 rounded border h-100"><small class="text-muted">Actual Main Store Points</small><h4 class="mb-0">{{ number_format((float) ($storePoints['main_balance'] ?? 0), 3) }} pts</h4><small class="text-muted">Persisted balance; not reduced early</small></div></div>
+            <div class="col-md-2 col-sm-6"><div class="p-3 rounded border h-100"><small class="text-muted">Pending Point Debit</small><h4 class="mb-0">{{ number_format((float) ($storePoints['pending_debits'] ?? 0), 3) }} pts</h4><small class="text-muted">Waiting for release</small></div></div>
+            <div class="col-md-2 col-sm-6"><div class="p-3 rounded border h-100"><small class="text-muted">Held Point Debit</small><h4 class="mb-0">{{ number_format((float) ($storePoints['held_debits'] ?? 0), 3) }} pts</h4><small class="text-muted">Blocked by active review hold</small></div></div>
+            <div class="col-md-2 col-sm-6"><div class="p-3 rounded border h-100"><small class="text-muted">Pending / Held Credits</small><h4 class="mb-0">{{ number_format((float) (($storePoints['pending_credits'] ?? 0) + ($storePoints['held_credits'] ?? 0)), 3) }} pts</h4><small class="text-muted">Not yet in main balance</small></div></div>
+            <div class="col-md-2 col-sm-6"><div class="p-3 rounded border h-100"><small class="text-muted">Available After Pending / Hold</small><h4 class="mb-0">{{ number_format((float) ($storePoints['projected_available'] ?? 0), 3) }} pts</h4><small class="text-muted">Display-only projection; DB unchanged</small></div></div>
+            <div class="col-md-2 col-sm-6"><div class="p-3 rounded border h-100"><small class="text-muted">Released Point Debits</small><h4 class="mb-0">{{ number_format((float) ($storePoints['released_debits'] ?? 0), 3) }} pts</h4><small class="text-muted">Already posted to main balance</small></div></div>
         </div>
-        <div class="small text-muted mb-4">Released Store Point debits: {{ number_format((float) ($storePoints['released_debits'] ?? 0), 3) }} pts · Released credits: {{ number_format((float) ($storePoints['released_credits'] ?? 0), 3) }} pts · Stores included: {{ $stores->count() }}</div>
+        <div class="small text-muted mb-4">Released Store Point credits: {{ number_format((float) ($storePoints['released_credits'] ?? 0), 3) }} pts · Stores included: {{ $stores->count() }}</div>
 
         @if(($storeCoinGroups ?? collect())->isNotEmpty())
             <h6 class="mb-2">Store Points — Separate Action / Reward Sub-Ledgers</h6>
@@ -38,7 +40,7 @@
                     @foreach($storeCoinGroups as $group)
                         <tr>
                             <td>{{ ucwords(str_replace('_', ' ', $group->action)) }}</td>
-                            <td>@if((int) $group->status === 1)<span class="badge badge-success">Released</span>@else<span class="badge badge-info">Pending</span>@endif</td>
+                            <td>@if((int) $group->effective_status === 'released')<span class="badge badge-success">Released</span>@elseif($group->effective_status === 'held')<span class="badge badge-warning">Held</span>@else<span class="badge badge-info">Pending</span>@endif</td>
                             <td>{{ (int) $group->transaction_count }}</td>
                             <td>{{ number_format((float) $group->debit_total, 3) }} pts</td>
                             <td>{{ number_format((float) $group->credit_total, 3) }} pts</td>
