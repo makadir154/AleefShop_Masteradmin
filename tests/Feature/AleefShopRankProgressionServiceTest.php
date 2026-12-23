@@ -2,12 +2,12 @@
 
 declare(strict_types=1);
 
-namespace Tests\\Feature;
+namespace Tests\Feature;
 
-use App\\Services\\AleefShopRankProgressionService;
-use Illuminate\\Foundation\\Testing\\DatabaseTransactions;
-use Illuminate\\Support\\Facades\\DB;
-use Tests\\TestCase;
+use App\Services\AleefShopRankProgressionService;
+use Illuminate\Foundation\Testing\DatabaseTransactions;
+use Illuminate\Support\Facades\DB;
+use Tests\TestCase;
 
 class AleefShopRankProgressionServiceTest extends TestCase
 {
@@ -66,7 +66,7 @@ class AleefShopRankProgressionServiceTest extends TestCase
             'requested_by' => null, 'verified_by' => 5010, 'verified_at' => now(),
             'created_at' => now(), 'updated_at' => now(),
         ]);
-        $this->expectException(\\RuntimeException::class);
+        $this->expectException(\RuntimeException::class);
         app(AleefShopRankProgressionService::class)->approve($historyId, 5010, 'Verifier must not approve own verification');
     }
 }

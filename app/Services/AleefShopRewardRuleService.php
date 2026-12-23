@@ -2,10 +2,10 @@
 
 declare(strict_types=1);
 
-namespace App\\Services;
+namespace App\Services;
 
-use Illuminate\\Support\\Facades\\DB;
-use Illuminate\\Validation\\ValidationException;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
 use RuntimeException;
 
 class AleefShopRewardRuleService
@@ -74,7 +74,7 @@ class AleefShopRewardRuleService
         });
     }
 
-    public function resolve(string $programKey, array $scopeChain, ?string $currencyCode, ?\\DateTimeInterface $at = null): ?object
+    public function resolve(string $programKey, array $scopeChain, ?string $currencyCode, ?\DateTimeInterface $at = null): ?object
     {
         $priority = ['global' => 0, 'country' => 1, 'zone' => 2, 'module' => 3, 'store' => 4];
         usort($scopeChain, fn ($a, $b) => ($priority[$a['type']] ?? -1) <=> ($priority[$b['type']] ?? -1));

@@ -2,11 +2,11 @@
 
 declare(strict_types=1);
 
-namespace Tests\\Feature;
+namespace Tests\Feature;
 
-use App\\Services\\AleefShopRewardRuleService;
-use Illuminate\\Foundation\\Testing\\DatabaseTransactions;
-use Tests\\TestCase;
+use App\Services\AleefShopRewardRuleService;
+use Illuminate\Foundation\Testing\DatabaseTransactions;
+use Tests\TestCase;
 
 class AleefShopRewardRuleServiceTest extends TestCase
 {
@@ -23,7 +23,7 @@ class AleefShopRewardRuleServiceTest extends TestCase
         ], 7101);
 
         $service->transition((int) $draft->id, 7101, 'submit', 'Submitted for review');
-        $this->expectException(\\RuntimeException::class);
+        $this->expectException(\RuntimeException::class);
         $service->transition((int) $draft->id, 7101, 'review', 'Maker cannot review own rule');
     }
 

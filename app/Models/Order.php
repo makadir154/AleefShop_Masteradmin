@@ -75,8 +75,8 @@ class Order extends Model
             // even when delivery happens later. This is the authoritative start
             // candidate for the seven-day reward observation window.
             if ($order->wasChanged('payment_status') && (string) $order->payment_status === 'paid'
-                && \\Illuminate\\Support\\Facades\\Schema::hasColumn('orders', 'fully_paid_at')) {
-                \\Illuminate\\Support\\Facades\\DB::table('orders')
+                && \Illuminate\Support\Facades\Schema::hasColumn('orders', 'fully_paid_at')) {
+                \Illuminate\Support\Facades\DB::table('orders')
                     ->where('id', (int) $order->id)->whereNull('fully_paid_at')
                     ->update(['fully_paid_at' => $order->updated_at ?: now()]);
                 $order->setAttribute('fully_paid_at', $order->updated_at ?: now());

@@ -100,7 +100,7 @@ use App\Http\Controllers\StorePanel\Vendor\StoreContextController;
 Route::middleware(['store-panel.auth', 'store-panel.context', 'store-panel.module', LogStoreActivity::class])->name('store-panel.')->group(function () {
     Route::get('/', [HomeController::class, 'index'])->middleware(CheckPermission::class . ':dashboard.view')->name('home');
     Route::get('/point-wallet', [StorePointWalletController::class, 'index'])->middleware(CheckPermission::class . ':points.view')->name('point-wallet.index');
-    Route::get('/rank-workspace', [\\App\\Http\\Controllers\\StorePanel\\SellerRankWorkspaceController::class, 'index'])
+    Route::get('/rank-workspace', [\App\Http\Controllers\StorePanel\SellerRankWorkspaceController::class, 'index'])
         ->middleware(CheckPermission::class . ':dashboard.view')->name('rank-workspace.index');
     Route::get('/subscription', [SubscriptionController::class, 'index'])->name('subscription.index');
     Route::get('/subscription/manage', [SubscriptionController::class, 'manage'])->name('subscription.manage');

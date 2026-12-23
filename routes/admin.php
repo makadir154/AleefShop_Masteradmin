@@ -959,13 +959,13 @@ Route::prefix('business-settings/aleefshop-rewards')
     ->name('admin.business-settings.aleefshop-rewards.')
     ->middleware(['admin', 'current-module', 'country-currency', 'module:settings'])
     ->group(function (): void {
-        Route::get('/', [\\App\\Http\\Controllers\\Admin\\AleefShopRewardWorkspaceController::class, 'index'])->name('index');
-        Route::post('/requirements', [\\App\\Http\\Controllers\\Admin\\AleefShopRewardWorkspaceController::class, 'saveRequirementDraft'])->name('requirements.store');
-        Route::post('/reward-rules', [\\App\\Http\\Controllers\\Admin\\AleefShopRewardWorkspaceController::class, 'saveRewardRuleDraft'])->name('reward-rules.store');
-        Route::post('/reward-rules/{version}/{action}', [\\App\\Http\\Controllers\\Admin\\AleefShopRewardWorkspaceController::class, 'rewardRuleAction'])
+        Route::get('/', [\App\Http\Controllers\Admin\AleefShopRewardWorkspaceController::class, 'index'])->name('index');
+        Route::post('/requirements', [\App\Http\Controllers\Admin\AleefShopRewardWorkspaceController::class, 'saveRequirementDraft'])->name('requirements.store');
+        Route::post('/reward-rules', [\App\Http\Controllers\Admin\AleefShopRewardWorkspaceController::class, 'saveRewardRuleDraft'])->name('reward-rules.store');
+        Route::post('/reward-rules/{version}/{action}', [\App\Http\Controllers\Admin\AleefShopRewardWorkspaceController::class, 'rewardRuleAction'])
             ->whereNumber('version')->whereIn('action', ['submit', 'review', 'approve', 'publish'])->name('reward-rules.action');
-        Route::post('/requirements/{version}/{action}', [\\App\\Http\\Controllers\\Admin\\AleefShopRewardWorkspaceController::class, 'requirementAction'])
+        Route::post('/requirements/{version}/{action}', [\App\Http\Controllers\Admin\AleefShopRewardWorkspaceController::class, 'requirementAction'])
             ->whereNumber('version')->whereIn('action', ['submit', 'review', 'approve', 'publish'])->name('requirements.action');
-        Route::post('/ranks/{history}/verify', [\\App\\Http\\Controllers\\Admin\\AleefShopRewardWorkspaceController::class, 'verifyRank'])->whereNumber('history')->name('ranks.verify');
-        Route::post('/ranks/{history}/approve', [\\App\\Http\\Controllers\\Admin\\AleefShopRewardWorkspaceController::class, 'approveRank'])->whereNumber('history')->name('ranks.approve');
+        Route::post('/ranks/{history}/verify', [\App\Http\Controllers\Admin\AleefShopRewardWorkspaceController::class, 'verifyRank'])->whereNumber('history')->name('ranks.verify');
+        Route::post('/ranks/{history}/approve', [\App\Http\Controllers\Admin\AleefShopRewardWorkspaceController::class, 'approveRank'])->whereNumber('history')->name('ranks.approve');
     });

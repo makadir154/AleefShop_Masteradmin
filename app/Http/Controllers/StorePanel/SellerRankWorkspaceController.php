@@ -2,11 +2,11 @@
 
 declare(strict_types=1);
 
-namespace App\\Http\\Controllers\\StorePanel;
+namespace App\Http\Controllers\StorePanel;
 
-use App\\Http\\Controllers\\Controller;
-use App\\StorePanel\\Helpers\\storeConfigHelper;
-use Illuminate\\Support\\Facades\\DB;
+use App\Http\Controllers\Controller;
+use App\StorePanel\Helpers\storeConfigHelper;
+use Illuminate\Support\Facades\DB;
 
 class SellerRankWorkspaceController extends Controller
 {

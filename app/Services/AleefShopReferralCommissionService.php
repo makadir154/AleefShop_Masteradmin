@@ -2,11 +2,11 @@
 
 declare(strict_types=1);
 
-namespace App\\Services;
+namespace App\Services;
 
-use Illuminate\\Support\\Facades\\DB;
-use Illuminate\\Support\\Str;
-use Illuminate\\Validation\\ValidationException;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
 use RuntimeException;
 
 class AleefShopReferralCommissionService
@@ -28,7 +28,7 @@ class AleefShopReferralCommissionService
                     'created_at' => now(), 'updated_at' => now(),
                 ]);
                 return $code;
-            } catch (\\Illuminate\\Database\\QueryException $exception) {
+            } catch (\Illuminate\Database\QueryException $exception) {
                 if ($attempt === 4) throw $exception;
             }
         }
@@ -90,7 +90,7 @@ class AleefShopReferralCommissionService
     public function recordFromPublishedRule(
         int $ruleVersionId, string $sourceType, int $sourceId, float $baseAmount,
         string $currencyCode, array $uplines, ?int $countryId = null,
-        ?string $countryCode = null, ?\\DateTimeInterface $eligibleAt = null
+        ?string $countryCode = null, ?\DateTimeInterface $eligibleAt = null
     ): array {
         $rule = DB::table('am_commission_rule_versions')
             ->where('id', $ruleVersionId)->where('status', 'published')
@@ -122,7 +122,7 @@ class AleefShopReferralCommissionService
         ?int $ruleVersionId = null,
         ?int $countryId = null,
         ?string $countryCode = null,
-        ?\\DateTimeInterface $eligibleAt = null
+        ?\DateTimeInterface $eligibleAt = null
     ): array {
         if ($sourceId < 1 || $baseAmount <= 0 || ! preg_match('/^[A-Z]{3}$/', strtoupper($currencyCode))) {
             throw ValidationException::withMessages(['commission' => 'A valid source, positive base amount and ISO currency are required.']);
