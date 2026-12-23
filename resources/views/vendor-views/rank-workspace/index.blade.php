@@ -1,0 +1,15 @@
+@extends('layouts.vendor.app')
+@section('title', 'Seller Rank & Business Workspace')
+@section('content')
+<div class="content container-fluid">
+    <div class="page-header"><h1 class="page-header-title">Seller Rank & Business Workspace</h1><p class="text-muted mb-0">{{ $store->name }} · Your store-only progress and rewards</p></div>
+    <div class="alert alert-info">Seller workspace is read-only for qualification and commission evidence. Rank verification and approval are performed by authorized Admins. Your data is restricted to this Store and Vendor account.</div>
+    <div class="row">
+        <div class="col-md-4 mb-3"><div class="card h-100"><div class="card-body"><div class="text-muted">Current Seller Rank</div><h3>{{ $rank ? data_get(json_decode($rank->rank_name,true),'en',$rank->rank_key) : 'Not yet assigned' }}</h3><small class="text-muted">{{ $rank ? 'Approved on '.$rank->approved_at : 'Complete published requirements to request verification.' }}</small></div></div></div>
+        <div class="col-md-4 mb-3"><div class="card h-100"><div class="card-body"><div class="text-muted">Next Rank Progress</div><h3>{{ number_format((float)($progress->progress_percent ?? 0),1) }}%</h3><div class="progress"><div class="progress-bar" role="progressbar" style="width:{{ min(100,max(0,(float)($progress->progress_percent ?? 0))) }}%"></div></div><small class="text-muted">{{ $progress->evaluation_status ?? 'No evaluation yet' }}</small></div></div></div>
+        <div class="col-md-4 mb-3"><div class="card h-100"><div class="card-body"><div class="text-muted">Referral Statuses</div>@forelse($referrals as $ref)<div>{{ ucfirst($ref->status) }}: {{ number_format($ref->total) }}</div>@empty<p class="mb-0 text-muted">No attributed referrals yet.</p>@endforelse</div></div></div>
+    </div>
+    <div class="card mb-3"><div class="card-header"><strong>Commission Ledger · Separate Currency</strong></div><div class="card-body table-responsive"><table class="table table-hover"><thead><tr><th>Commission Type</th><th>Status</th><th>Currency</th><th>Entries</th><th>Total</th></tr></thead><tbody>@forelse($commissions as $row)<tr><td>{{ $row->commission_type }}</td><td>{{ $row->status }}</td><td>{{ $row->currency_code }}</td><td>{{ number_format($row->entries) }}</td><td>{{ number_format((float)$row->total,4) }} {{ $row->currency_code }}</td></tr>@empty<tr><td colspan="5" class="text-muted text-center">No commission records for this seller yet.</td></tr>@endforelse</tbody></table></div></div>
+    <div class="card"><div class="card-header"><strong>Rank History & Verification</strong></div><div class="card-body table-responsive"><table class="table table-hover"><thead><tr><th>From</th><th>To</th><th>Type</th><th>Status</th><th>Requested</th></tr></thead><tbody>@forelse($history as $item)<tr><td>{{ $item->from_rank_id ?: '—' }}</td><td>{{ $item->to_rank_id }}</td><td>{{ $item->change_type }}</td><td>{{ strtoupper($item->status) }}</td><td>{{ $item->created_at }}</td></tr>@empty<tr><td colspan="5" class="text-muted text-center">No rank history yet.</td></tr>@endforelse</tbody></table></div></div>
+</div>
+@endsection

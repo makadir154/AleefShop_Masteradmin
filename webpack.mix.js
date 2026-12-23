@@ -15,3 +15,9 @@ mix.js('resources/js/app.js', 'public/js')
     .postCss('resources/css/app.css', 'public/css', [
         //
     ]);
+
+// AleefShop Reward / Rank workspace styles (Tailwind prefix prevents theme collisions).
+mix.postCss('resources/css/aleefshop-rewards.css', 'public/css', [
+    require('tailwindcss')('./tailwind.reward.config.js'),
+    require('autoprefixer'),
+]);

@@ -82,6 +82,12 @@
                                 <span class="navbar-vertical-aside-mini-mode-hidden-elements text-truncate">Master Capability Controls</span>
                             </a>
                         </li>
+                        <li class="navbar-vertical-aside-has-menu {{ Request::is('admin/business-settings/aleefshop-rewards*') ? 'active' : '' }}">
+                            <a class="js-navbar-vertical-aside-menu-link nav-link" href="{{ route('admin.business-settings.aleefshop-rewards.index') }}" title="AleefShop Rank & Reward Workspace">
+                                <i class="tio-star nav-icon"></i>
+                                <span class="navbar-vertical-aside-mini-mode-hidden-elements text-truncate">Rank & Reward Workspace</span>
+                            </a>
+                        </li>
                     @endif
 
                     @if (\App\CentralLogics\Helpers::module_permission_check('zone'))

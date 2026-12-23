@@ -71,6 +71,17 @@ class Order extends Model
         });
 
         static::updated(function ($order) {
+            // Persist the exact event time when payment transitions to fully paid,
+            // even when delivery happens later. This is the authoritative start
+            // candidate for the seven-day reward observation window.
+            if ($order->wasChanged('payment_status') && (string) $order->payment_status === 'paid'
+                && \\Illuminate\\Support\\Facades\\Schema::hasColumn('orders', 'fully_paid_at')) {
+                \\Illuminate\\Support\\Facades\\DB::table('orders')
+                    ->where('id', (int) $order->id)->whereNull('fully_paid_at')
+                    ->update(['fully_paid_at' => $order->updated_at ?: now()]);
+                $order->setAttribute('fully_paid_at', $order->updated_at ?: now());
+            }
+
             if ($order->wasChanged('order_status') || $order->wasChanged('refund_status')) {
                 app(OrderRewardSettlementService::class)->monitorOrderLifecycle($order);
             }

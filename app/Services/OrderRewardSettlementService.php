@@ -25,9 +25,43 @@ class OrderRewardSettlementService
         }
 
         $completedAt = Carbon::parse($order->delivered_at ?: $order->updated_at ?: now());
+        $paymentEvidence = $this->resolveFullyPaidAt($order);
+        if (! $paymentEvidence['fully_paid_at']) {
+            // Keep unverifiable/imported paid orders visible for Admin review;
+            // never start the seven-day timer from an unrelated timestamp.
+            return DB::transaction(function () use ($order, $completedAt, $paymentEvidence) {
+                $existing = DB::table('aleefshop_order_reward_settlements')
+                    ->where('source_type', 'order')->where('source_id', (int) $order->id)
+                    ->lockForUpdate()->first();
+                if ($existing) return $existing;
+                $id = DB::table('aleefshop_order_reward_settlements')->insertGetId([
+                    'source_type' => 'order', 'source_id' => (int) $order->id,
+                    'store_id' => (int) ($order->store_id ?: 0) ?: null,
+                    'customer_id' => (int) ($order->user_id ?: 0) ?: null,
+                    'source_reference' => (string) ($order->order_no ?? $order->id),
+                    'currency_code' => strtoupper(substr((string) ($order->currency_code ?? ''), 0, 3)) ?: null,
+                    'status' => 'review_required', 'completed_at' => $completedAt,
+                    'fully_paid_at' => null, 'eligible_at' => null,
+                    'last_event_key' => 'missing_payment_event_evidence',
+                    'source_snapshot' => json_encode([
+                        'order_id' => (int) $order->id,
+                        'reason' => 'Reliable fully-paid event timestamp unavailable',
+                        'payment_evidence' => $paymentEvidence,
+                    ]),
+                    'created_at' => now(), 'updated_at' => now(),
+                ]);
+                $this->event($id, 'payment_evidence_review_required', null, 'review_required', 'system', null,
+                    'Paid order has no reliable final-payment timestamp. Seven-day timer was not started.');
+                return DB::table('aleefshop_order_reward_settlements')->where('id', $id)->first();
+            });
+        }
+        $fullyPaidAt = Carbon::parse($paymentEvidence['fully_paid_at']);
+        $eligibleAt = $completedAt->greaterThan($fullyPaidAt)
+            ? $completedAt->copy()->addDays(self::HOLD_WINDOW_DAYS)
+            : $fullyPaidAt->copy()->addDays(self::HOLD_WINDOW_DAYS);
         $store = DB::table('stores')->where('id', (int) $order->store_id)->first();
 
-        $settlement = DB::transaction(function () use ($order, $completedAt, $store) {
+        $settlement = DB::transaction(function () use ($order, $completedAt, $fullyPaidAt, $eligibleAt, $paymentEvidence, $store) {
             $row = DB::table('aleefshop_order_reward_settlements')
                 ->where('source_type', 'order')
                 ->where('source_id', (int) $order->id)
@@ -46,11 +80,15 @@ class OrderRewardSettlementService
                 'customer_id' => (int) ($order->user_id ?: 0) ?: null,
                 'source_reference' => (string) ($order->order_no ?? $order->id),
                 'currency_code' => strtoupper(substr((string) ($order->currency_code ?? ''), 0, 3)) ?: null,
-                'status' => $row && in_array($row->status, ['held', 'review_required'], true) ? $row->status : 'pending',
+                'status' => $row && ($row->status === 'held' || ($row->status === 'review_required' && $row->last_event_key !== 'missing_payment_event_evidence')) ? $row->status : 'pending',
+                'last_event_key' => $row && $row->last_event_key === 'missing_payment_event_evidence' ? 'payment_evidence_confirmed' : ($row->last_event_key ?? null),
                 'completed_at' => $completedAt,
-                'eligible_at' => $completedAt->copy()->addDays(self::HOLD_WINDOW_DAYS),
+                'fully_paid_at' => $fullyPaidAt,
+                'eligible_at' => $eligibleAt,
                 'source_snapshot' => json_encode([
                     'order_id' => (int) $order->id,
+                    'fully_paid_at' => $fullyPaidAt->toISOString(),
+                    'payment_evidence' => $paymentEvidence,
                     'order_status' => $order->order_status,
                     'payment_status' => $order->payment_status,
                     'order_amount' => (float) $order->order_amount,
@@ -70,6 +108,7 @@ class OrderRewardSettlementService
 
             $this->captureLegacyOrderEntries($settlementId, (int) $order->id);
             app(OrderCommissionAssessmentService::class)->assess('order', $order, $settlementId);
+            app(AleefShopRewardLedgerService::class)->syncLegacySettlement($settlementId);
 
             if (Schema::hasTable('aleefshop_order_financial_settlements')) {
                 $financialHold = DB::table('aleefshop_order_financial_settlements')
@@ -106,7 +145,7 @@ class OrderRewardSettlementService
                     DB::table('aleefshop_order_financial_settlements')
                         ->where('id', $financialHold->id)
                         ->update([
-                            'eligible_at' => $completedAt->copy()->addDays(self::HOLD_WINDOW_DAYS),
+                            'eligible_at' => $eligibleAt,
                             'updated_at' => now(),
                         ]);
                 }
@@ -120,6 +159,65 @@ class OrderRewardSettlementService
         }
 
         return $settlement;
+    }
+
+    /**
+     * Resolve the timestamp at which the order became fully paid.
+     *
+     * A complete set of successful order_payments is preferred. When an
+     * order transitions to paid (e.g. COD/manual settlement), the Order model
+     * update timestamp is valid event evidence. Never substitute an unrelated
+     * historical updated_at for imported/already-paid rows.
+     */
+    private function resolveFullyPaidAt(Order $order): array
+    {
+        if (! empty($order->fully_paid_at)) {
+            return [
+                'fully_paid_at' => $order->fully_paid_at,
+                'source' => 'orders.fully_paid_at',
+                'payment_ids' => [],
+                'paid_amount' => (float) $order->order_amount,
+                'currency_code' => strtoupper((string) ($order->currency_code ?? '')),
+            ];
+        }
+
+        if (Schema::hasTable('order_payments')) {
+            $payments = DB::table('order_payments')
+                ->where('order_id', (int) $order->id)
+                ->whereRaw('LOWER(payment_status) IN (?, ?, ?, ?)', ['paid', 'success', 'completed', 'captured'])
+                ->orderBy('created_at')
+                ->get(['id', 'amount', 'currency_code', 'exchange_rate', 'created_at', 'payment_status']);
+
+            $paidAmount = (float) $payments->sum('amount');
+            if ($payments->isNotEmpty() && $paidAmount + 0.009 >= (float) $order->order_amount) {
+                $lastPayment = $payments->last();
+                return [
+                    'fully_paid_at' => $lastPayment->created_at,
+                    'source' => 'order_payments',
+                    'payment_ids' => $payments->pluck('id')->map(fn ($id) => (int) $id)->all(),
+                    'paid_amount' => round($paidAmount, 4),
+                    'currency_code' => strtoupper((string) ($lastPayment->currency_code ?: $order->currency_code)),
+                ];
+            }
+        }
+
+        if ($order->wasChanged('payment_status') && (string) $order->payment_status === 'paid') {
+            return [
+                'fully_paid_at' => $order->updated_at ?: now(),
+                'source' => 'order_payment_status_transition',
+                'payment_ids' => [],
+                'paid_amount' => (float) $order->order_amount,
+                'currency_code' => strtoupper((string) ($order->currency_code ?? '')),
+            ];
+        }
+
+        return [
+            'fully_paid_at' => null,
+            'source' => 'missing_payment_event_evidence',
+            'payment_ids' => [],
+            'paid_amount' => 0,
+            'currency_code' => strtoupper((string) ($order->currency_code ?? '')),
+        ];
     }
 
     public function openPosSale(Sale $sale, ?int $customerId, float $earnedPoints): ?object
@@ -145,12 +243,22 @@ class OrderRewardSettlementService
             }
 
             $completedAt = null;
+            $fullyPaidAt = null;
             if ($fullyPaid) {
+                // For a sale created fully paid, created_at is the payment event.
+                // For a later final payment, updated_at is captured by the POS
+                // sale update that clears due_amount to zero.
+                $fullyPaidAt = $row && $row->fully_paid_at
+                    ? Carbon::parse($row->fully_paid_at)
+                    : Carbon::parse($sale->updated_at ?: $sale->created_at ?: now());
                 $completedAt = $row && $row->completed_at
                     ? Carbon::parse($row->completed_at)
-                    : ($row ? now() : $soldAt->copy());
+                    : $soldAt->copy();
             }
-            $eligibleAt = $completedAt ? $completedAt->copy()->addDays(self::HOLD_WINDOW_DAYS) : null;
+            $eligibleBase = $completedAt && $fullyPaidAt
+                ? ($completedAt->greaterThan($fullyPaidAt) ? $completedAt : $fullyPaidAt)
+                : null;
+            $eligibleAt = $eligibleBase ? $eligibleBase->copy()->addDays(self::HOLD_WINDOW_DAYS) : null;
             $payload = [
                 'source_type' => 'pos_sale',
                 'source_id' => (int) $sale->id,
@@ -161,6 +269,7 @@ class OrderRewardSettlementService
                 'currency_code' => strtoupper(substr((string) (DB::table('warehouses')->where('id', $sale->warehouse_id)->value('currency_code') ?: config('currency.default', 'BDT')), 0, 3)),
                 'status' => $row && in_array($row->status, ['held', 'review_required'], true) ? $row->status : 'pending',
                 'completed_at' => $completedAt,
+                'fully_paid_at' => $fullyPaidAt,
                 'eligible_at' => $eligibleAt,
                 'source_snapshot' => json_encode([
                     'sale_id' => (int) $sale->id,
@@ -168,6 +277,7 @@ class OrderRewardSettlementService
                     'total' => (float) $sale->total,
                     'paid_amount' => (float) $sale->paid_amount,
                     'due_amount' => (float) $sale->due_amount,
+                    'fully_paid_at' => $fullyPaidAt?->toISOString(),
                 ]),
                 'updated_at' => now(),
             ];
@@ -222,6 +332,7 @@ class OrderRewardSettlementService
             }
 
             app(OrderCommissionAssessmentService::class)->assess('pos_sale', $sale, $settlementId);
+            app(AleefShopRewardLedgerService::class)->syncLegacySettlement($settlementId);
 
             return DB::table('aleefshop_order_reward_settlements')->where('id', $settlementId)->first();
         });
@@ -512,6 +623,8 @@ class OrderRewardSettlementService
                     ]);
             }
 
+            app(AleefShopRewardLedgerService::class)->markSettlementReversed((int) $settlement->id);
+
             DB::table('aleefshop_order_reward_settlements')->where('id', $settlement->id)->update([
                 'status' => 'reversed',
                 'reversed_at' => now(),
@@ -746,7 +859,28 @@ class OrderRewardSettlementService
                 return false;
             }
 
-            if (! $settlement->eligible_at || Carbon::parse($settlement->eligible_at)->gt(now())) {
+            if (! $settlement->fully_paid_at || ! $settlement->completed_at) {
+                DB::table('aleefshop_order_reward_settlements')->where('id', $settlement->id)->update([
+                    'status' => 'review_required',
+                    'last_event_key' => 'missing_completion_or_payment_timestamp',
+                    'updated_at' => now(),
+                ]);
+                $this->event((int) $settlement->id, 'settlement_review_required', $settlement->status, 'review_required', 'system', null, 'A reliable delivery/completion and fully-paid timestamp is required before the seven-day hold can end.');
+                return false;
+            }
+
+            $completedAt = Carbon::parse($settlement->completed_at);
+            $fullyPaidAt = Carbon::parse($settlement->fully_paid_at);
+            $eligibleAt = ($completedAt->greaterThan($fullyPaidAt) ? $completedAt : $fullyPaidAt)
+                ->copy()->addDays(self::HOLD_WINDOW_DAYS);
+            if (! $settlement->eligible_at || ! Carbon::parse($settlement->eligible_at)->equalTo($eligibleAt)) {
+                DB::table('aleefshop_order_reward_settlements')->where('id', $settlement->id)->update([
+                    'eligible_at' => $eligibleAt,
+                    'updated_at' => now(),
+                ]);
+            }
+            if ($eligibleAt->gt(now())) {
+                $this->dispatchAt($sourceType, $sourceId, $eligibleAt);
                 return false;
             }
 
@@ -880,6 +1014,7 @@ class OrderRewardSettlementService
             DB::table('aleefshop_order_reward_entries')->where('settlement_id', $settlement->id)
                 ->where('status', 'pending')
                 ->update(['status' => 'released', 'released_at' => now(), 'updated_at' => now()]);
+            app(AleefShopRewardLedgerService::class)->markSettlementReleased((int) $settlement->id);
 
             DB::table('aleefshop_order_reward_settlements')->where('id', $settlement->id)->update([
                 'status' => 'released',

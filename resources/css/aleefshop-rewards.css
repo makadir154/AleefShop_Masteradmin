@@ -1,0 +1,10 @@
+@tailwind components;
+@tailwind utilities;
+
+/* Tailwind utilities are prefixed "re-" and preflight is disabled to preserve
+   the existing 6amMart Bootstrap Admin theme. */
+.re-reward-workspace { color: #e2e8f0; }
+.re-reward-workspace .re-panel { background: #111c2d; border: 1px solid #263449; border-radius: 14px; }
+.re-reward-workspace .re-muted { color: #94a3b8; }
+.re-reward-workspace .re-approval { border-left: 3px solid #0f766e; }
+.re-reward-workspace .re-status { border-radius: 999px; padding: .2rem .55rem; font-size: .7rem; font-weight: 700; }
