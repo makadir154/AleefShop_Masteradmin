@@ -324,6 +324,7 @@
             'icon' => 'shield',
             'items' => [
                 ['label' => 'Point Wallet', 'route' => 'point-wallet.index', 'active' => 'point-wallet.*'],
+                ['label' => 'Seller Rank & Reward', 'route' => 'rank-workspace.index', 'active' => 'rank-workspace.*'],
                 ['label' => 'Subscription', 'route' => 'subscription.index', 'active' => 'subscription.*'],
                 ['label' => 'Store Configuration', 'route' => 'store-settings.edit', 'active' => 'store-settings.edit'],
                 ['label' => 'Business Features', 'route' => 'store-settings.business-features.index', 'active' => 'store-settings.business-features.*'],
