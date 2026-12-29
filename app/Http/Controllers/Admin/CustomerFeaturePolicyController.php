@@ -37,6 +37,40 @@ class CustomerFeaturePolicyController extends Controller
         return view('admin-views.customer-feature-policies.index', compact('policies', 'countries', 'ranks', 'features'));
     }
 
+    public function searchCustomers(Request $request)
+    {
+        $this->authorizeSuperAdmin();
+
+        $term = trim((string) $request->query('q', ''));
+        if (mb_strlen($term) < 2) {
+            return response()->json(['results' => []]);
+        }
+
+        $query = DB::table('users')->select(['id', 'f_name', 'l_name']);
+        $hasEmail = Schema::hasColumn('users', 'email');
+        $hasPhone = Schema::hasColumn('users', 'phone');
+        if ($hasEmail) $query->addSelect('email');
+        if ($hasPhone) $query->addSelect('phone');
+
+        $query->where(function ($builder) use ($term, $hasEmail, $hasPhone) {
+            if (ctype_digit($term)) $builder->orWhere('id', (int) $term);
+            $builder->orWhere('f_name', 'like', '%' . $term . '%')
+                ->orWhere('l_name', 'like', '%' . $term . '%');
+            if ($hasEmail) $builder->orWhere('email', 'like', '%' . $term . '%');
+            if ($hasPhone) $builder->orWhere('phone', 'like', '%' . $term . '%');
+        })->orderBy('id')->limit(20);
+
+        $results = $query->get()->map(function ($user) use ($hasEmail, $hasPhone) {
+            $name = trim(($user->f_name ?? '') . ' ' . ($user->l_name ?? ''));
+            $parts = ['#' . $user->id, $name ?: 'Customer'];
+            if ($hasEmail && ! empty($user->email)) $parts[] = $user->email;
+            if ($hasPhone && ! empty($user->phone)) $parts[] = $user->phone;
+            return ['id' => (int) $user->id, 'text' => implode(' — ', $parts)];
+        });
+
+        return response()->json(['results' => $results]);
+    }
+
     public function store(Request $request)
     {
         $this->authorizeSuperAdmin();
