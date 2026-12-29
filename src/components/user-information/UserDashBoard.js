@@ -19,7 +19,7 @@ const StatusChip = ({ label, verified }) => (
   />
 );
 
-const UserDashBoard = ({ data, configData, isLoading }) => {
+const UserDashBoard = ({ data, configData, isLoading, customerFeatures }) => {
   const theme = useTheme();
   const {
     data: rankData,
@@ -70,7 +70,7 @@ const UserDashBoard = ({ data, configData, isLoading }) => {
           storage={data?.storage}
         />
       </Grid>
-      <Grid item xs={6} sm={6} md={3}>
+      {customerFeatures?.["customer.wallet"]?.enabled !== false && <Grid item xs={6} sm={6} md={3}>
         <ProfileStatistics
           isLoading={isLoading}
           value={getAmountWithSign(data?.wallet_balance)}
@@ -79,7 +79,7 @@ const UserDashBoard = ({ data, configData, isLoading }) => {
           pathname="wallet"
           storage={data?.storage}
         />
-      </Grid>
+      </Grid>}
       <Grid item xs={6} sm={6} md={3}>
         <ProfileStatistics
           isLoading={isLoading}
@@ -90,7 +90,7 @@ const UserDashBoard = ({ data, configData, isLoading }) => {
           storage={data?.storage}
         />
       </Grid>
-      <Grid item xs={6} sm={6} md={3}>
+      {customerFeatures?.["customer.points"]?.enabled !== false && <Grid item xs={6} sm={6} md={3}>
         <ProfileStatistics
           isLoading={isLoading}
           value={data?.loyalty_point}
@@ -99,8 +99,8 @@ const UserDashBoard = ({ data, configData, isLoading }) => {
           pathname="loyalty-points"
           storage={data?.storage}
         />
-      </Grid>
-      <Grid item xs={12}>
+      </Grid>}
+      {customerFeatures?.["customer.rank"]?.enabled !== false && <Grid item xs={12}>
         <Box sx={{ width: "100%", p: 2, border: "1px solid " + theme.palette.divider, borderRadius: 2 }}>
           <Typography fontWeight={700} mb={1}>Rank progression</Typography>
           {rankLoading ? (
@@ -162,7 +162,7 @@ const UserDashBoard = ({ data, configData, isLoading }) => {
             </>
           )}
         </Box>
-      </Grid>
+      </Grid>}
       <Grid item xs={12}>
         <Box
           sx={{
