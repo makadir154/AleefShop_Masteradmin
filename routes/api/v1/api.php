@@ -349,6 +349,9 @@ Route::group(['namespace' => 'Api\V1', 'middleware'=>'localization'], function (
             Route::get('notifications', 'NotificationController@get_notifications');
             Route::get('info', 'CustomerController@info');
             Route::get('rank/progress', 'CustomerRankController@progress');
+            Route::get('kyc/countries', 'CustomerKycController@countries');
+            Route::get('kyc', 'CustomerKycController@show');
+            Route::post('kyc', 'CustomerKycController@submit');
             
             Route::get('update-zone', 'CustomerController@update_zone');
             Route::post('update-profile', 'CustomerController@update_profile');
