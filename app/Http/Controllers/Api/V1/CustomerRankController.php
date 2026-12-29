@@ -2,23 +2,25 @@
 
 declare(strict_types=1);
 
-namespace App\\Http\\Controllers\\Api\\V1;
+namespace App\Http\Controllers\Api\V1;
 
-use App\\Http\\Controllers\\Controller;
-use Illuminate\\Http\\Request;
-use Illuminate\\Support\\Facades\\DB;
+use App\Http\Controllers\Controller;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 
 class CustomerRankController extends Controller
 {
     /**
-     * Read-only customer view of the rank engine. Qualification is never
-     * evaluated from client-supplied metrics in this endpoint.
+     * Read-only customer view of server-evaluated rank progress.
+     * Client-submitted metrics are never accepted as qualification evidence.
      */
     public function progress(Request $request)
     {
-        $userId = (int) $request->user()->id;
+        $user = $request->user();
+        $userId = (int) $user->id;
+        $countryId = is_numeric($user->country_id ?? null) ? (int) $user->country_id : null;
 
-        $current = DB::table('am_rank_history as h')
+        $currentQuery = DB::table('am_rank_history as h')
             ->join('am_rank_definitions as r', 'r.id', '=', 'h.to_rank_id')
             ->where('h.subject_type', 'customer')
             ->where('h.subject_id', $userId)
@@ -26,22 +28,57 @@ class CustomerRankController extends Controller
             ->where('r.rank_group', 'customer')
             ->where('r.status', 'published')
             ->where('r.is_enabled', 1)
+            ->where(function ($query) use ($countryId) {
+                $query->whereNull('r.country_id');
+                if ($countryId !== null) {
+                    $query->orWhere('r.country_id', $countryId);
+                }
+            })
             ->orderByDesc('h.effective_at')
             ->orderByDesc('h.id')
-            ->select('r.id', 'r.rank_key', 'r.rank_order', 'r.name', 'h.effective_at')
-            ->first();
+            ->select('r.id', 'r.rank_key', 'r.rank_order', 'r.name', 'h.effective_at');
 
-        $currentOrder = (int) ($current->rank_order ?? 0);
+        $current = $currentQuery->first();
+
+        // A customer without an approved promotion starts at the published
+        // baseline rank (normally Guest), rather than receiving a null rank.
+        if (! $current) {
+            $current = DB::table('am_rank_definitions')
+                ->where('rank_group', 'customer')
+                ->where('rank_key', 'guest')
+                ->where('status', 'published')
+                ->where('is_enabled', 1)
+                ->where(function ($query) use ($countryId) {
+                    $query->whereNull('country_id');
+                    if ($countryId !== null) {
+                        $query->orWhere('country_id', $countryId);
+                    }
+                })
+                ->orderByRaw('country_id IS NULL ASC')
+                ->orderByDesc('version')
+                ->select('id', 'rank_key', 'rank_order', 'name')
+                ->first();
+        }
+
+        $currentOrder = (int) ($current->rank_order ?? -1);
         $next = DB::table('am_rank_definitions')
             ->where('rank_group', 'customer')
             ->where('status', 'published')
             ->where('is_enabled', 1)
-            ->whereNull('country_id')
             ->where('rank_order', '>', $currentOrder)
             ->where(function ($query) {
                 $query->whereNull('effective_at')->orWhere('effective_at', '<=', now());
             })
+            ->where(function ($query) use ($countryId) {
+                $query->whereNull('country_id');
+                if ($countryId !== null) {
+                    $query->orWhere('country_id', $countryId);
+                }
+            })
+            // Prefer a country override when one exists at the same rank order.
+            ->orderByRaw('country_id IS NULL ASC')
             ->orderBy('rank_order')
+            ->orderByDesc('version')
             ->first();
 
         $latest = DB::table('am_rank_progress_snapshots')
@@ -81,7 +118,7 @@ class CustomerRankController extends Controller
                 'key' => $current->rank_key,
                 'order' => (int) $current->rank_order,
                 'name' => $decodeName($current->name),
-                'effective_at' => $current->effective_at,
+                'effective_at' => $current->effective_at ?? null,
             ] : null,
             'next_rank' => $next ? [
                 'id' => (int) $next->id,
