@@ -24,6 +24,26 @@ class CustomerKycController extends Controller
         ]);
     }
 
+    public function history(Request $request)
+    {
+        $profile = CustomerKycProfile::query()
+            ->where('user_id', $request->user()->id)
+            ->first();
+
+        if (! $profile) {
+            return response()->json(['history' => []]);
+        }
+
+        $history = DB::table('customer_kyc_reviews')
+            ->where('customer_kyc_profile_id', $profile->id)
+            ->orderByDesc('created_at')
+            ->orderByDesc('id')
+            ->limit(50)
+            ->get(['from_status', 'to_status', 'review_note', 'created_at']);
+
+        return response()->json(['history' => $history]);
+    }
+
     public function countries()
     {
         return response()->json([
