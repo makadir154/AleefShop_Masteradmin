@@ -4,7 +4,7 @@ import {
   MenuItem, Stack, TextField, Typography
 } from "@mui/material";
 import toast from "react-hot-toast";
-import MainApi from "../../api-manage/MainApi";
+import MainApi from "../../../api-manage/MainApi";
 
 const KycProfileSection = () => {
   const [countries, setCountries] = useState([]);
