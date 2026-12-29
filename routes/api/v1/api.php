@@ -351,6 +351,7 @@ Route::group(['namespace' => 'Api\V1', 'middleware'=>'localization'], function (
             Route::get('rank/progress', 'CustomerRankController@progress');
             Route::get('kyc/countries', 'CustomerKycController@countries');
             Route::get('kyc', 'CustomerKycController@show');
+            Route::get('kyc/history', 'CustomerKycController@history');
             Route::post('kyc', 'CustomerKycController@submit');
             
             Route::get('update-zone', 'CustomerController@update_zone');
