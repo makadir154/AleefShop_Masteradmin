@@ -6,7 +6,7 @@ import {
 } from "./FilePreviewer.style";
 import DeleteIcon from "@mui/icons-material/Delete";
 import Typography from "@mui/material/Typography";
-import { CustomBoxImageText } from "../form-fields/FileInputField";
+
 import { Grid, Stack, useMediaQuery, useTheme } from "@mui/material";
 import FileInputField from "../form-fields/FileInputField";
 import pdfIcon from "./assets/pdf.png";
@@ -167,9 +167,7 @@ const FilePreviewer = (props) => {
     <Stack width="100%" alignItems="center" spacing={3}>
       {renderFilePreview()}
       {hintText && (
-        <CustomBoxImageText>
-          <Typography>{hintText}</Typography>
-        </CustomBoxImageText>
+        <Typography>{hintText}</Typography>
       )}
     </Stack>
   );
