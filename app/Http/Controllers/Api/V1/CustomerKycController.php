@@ -85,7 +85,7 @@ class CustomerKycController extends Controller
 
     public function submit(Request $request)
     {
-        $policyResponse = $this->featurePolicy($request, app(\\App\\Services\\CustomerFeaturePolicyResolver::class));
+        $policyResponse = $this->featurePolicy($request, app(\App\Services\CustomerFeaturePolicyResolver::class));
         $kycPolicy = $policyResponse->getData(true)['kyc'] ?? [];
         abort_unless(($kycPolicy['enabled'] ?? true) === true, 403, 'KYC is disabled for this customer by the active feature policy.');
 
