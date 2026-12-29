@@ -41,6 +41,17 @@ Route::group(['namespace' => 'Admin', 'as' => 'admin.'], function () {
         Route::post('remove_image', 'BusinessSettingsController@remove_image')->name('remove_image');
         Route::get('system-currency', 'SystemController@system_currency')->name('system_currency');
         
+        // Customer KYC review is restricted to Global Super Admin and settings capability.
+        Route::get('business-settings/customer-kyc', 'CustomerKycReviewController@index')
+            ->middleware('module:settings')
+            ->name('business-settings.customer-kyc.index');
+        Route::post('business-settings/customer-kyc/{profile}/verify', 'CustomerKycReviewController@verify')
+            ->whereNumber('profile')->middleware('module:settings')
+            ->name('business-settings.customer-kyc.verify');
+        Route::post('business-settings/customer-kyc/{profile}/reject', 'CustomerKycReviewController@reject')
+            ->whereNumber('profile')->middleware('module:settings')
+            ->name('business-settings.customer-kyc.reject');
+
         // AleefShop Global Multi-Country Control Plane (Super Admin only).
         Route::get('business-settings/platform-workspaces', 'PlatformWorkspaceController@index')
             ->middleware('module:settings')
