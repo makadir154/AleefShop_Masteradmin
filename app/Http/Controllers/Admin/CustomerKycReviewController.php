@@ -21,17 +21,23 @@ class CustomerKycReviewController extends Controller
     {
         $this->authorizeReviewer();
 
+        $request->validate(['status' => ['nullable', 'in:incomplete,pending,verified,rejected']]);
         $query = CustomerKycProfile::query()
             ->with(['user:id,f_name,l_name,email,phone', 'currentCountry:id,name,iso2', 'homeCountry:id,name,iso2'])
             ->orderByRaw("CASE WHEN status = 'pending' THEN 0 ELSE 1 END")
             ->orderByDesc('submitted_at');
 
         if ($request->filled('status')) {
-            $request->validate(['status' => ['in:incomplete,pending,verified,rejected']]);
             $query->where('status', $request->input('status'));
         }
 
-        return response()->json(['data' => $query->paginate(min(max((int) $request->input('per_page', 20), 1), 100))]);
+        $profiles = $query->paginate(20)->withQueryString();
+        $counts = CustomerKycProfile::query()
+            ->selectRaw("status, COUNT(*) as total")
+            ->groupBy('status')
+            ->pluck('total', 'status');
+
+        return view('admin-views.customer-kyc.index', compact('profiles', 'counts'));
     }
 
     public function verify(Request $request, int $profile)
