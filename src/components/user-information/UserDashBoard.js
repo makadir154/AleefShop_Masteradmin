@@ -160,7 +160,7 @@ const UserDashBoard = ({ data, configData, isLoading }) => {
           sx={{
             width: "100%",
             p: { xs: 1.5, sm: 2 },
-            border: \`1px solid \${theme.palette.divider}\`,
+            border: "1px solid " + theme.palette.divider,
             borderRadius: 2,
           }}
         >
