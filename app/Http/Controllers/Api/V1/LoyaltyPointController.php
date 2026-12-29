@@ -17,6 +17,7 @@ class LoyaltyPointController extends Controller
 {
     public function point_transfer(Request $request)
     {
+        app(\\App\\Services\\CustomerFeatureAccess::class)->assertEnabled($request, 'customer.points');
         $validator = Validator::make($request->all(), [
             'point' => 'required|integer|min:1'
         ]);
@@ -103,6 +104,7 @@ class LoyaltyPointController extends Controller
 
     public function transactions(Request $request)
     {
+        app(\\App\\Services\\CustomerFeatureAccess::class)->assertEnabled($request, 'customer.points');
         $validator = Validator::make($request->all(), [
             'limit' => 'required',
             'offset' => 'required',
@@ -160,6 +162,7 @@ class LoyaltyPointController extends Controller
      */
     public function get_loyalty_points(Request $request)
     {
+        app(\\App\\Services\\CustomerFeatureAccess::class)->assertEnabled($request, 'customer.points');
         $user = $request->user();
         
         // Get points in user's currency
