@@ -10,7 +10,8 @@ class CustomerKycAuthorizationTest extends TestCase
 {
     public function test_kyc_profile_endpoints_require_customer_authentication(): void
     {
-        $this->getJson('/api/v1/customer/kyc')->assertUnauthorized();\n        $this->getJson('/api/v1/customer/kyc/history')->assertUnauthorized();
+        $this->getJson('/api/v1/customer/kyc')->assertUnauthorized();
+        $this->getJson('/api/v1/customer/kyc/history')->assertUnauthorized();
         $this->getJson('/api/v1/customer/kyc/countries')->assertUnauthorized();
         $this->postJson('/api/v1/customer/kyc', [
             'current_country_id' => 1,
