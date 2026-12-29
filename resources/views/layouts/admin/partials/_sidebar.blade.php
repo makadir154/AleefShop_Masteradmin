@@ -802,6 +802,21 @@
                         </span>
                     </a>
                 </li>
+
+                @if(auth('admin')->check() && (int) auth('admin')->user()->role_id === 1)
+                <li class="navbar-vertical-aside-has-menu {{ Request::is('admin/business-settings/customer-kyc*') ? 'active' : '' }}">
+                    <a class="js-navbar-vertical-aside-menu-link nav-link" href="{{ route('admin.business-settings.customer-kyc.index') }}" title="Customer KYC Review">
+                        <i class="tio-verified nav-icon"></i>
+                        <span class="navbar-vertical-aside-mini-mode-hidden-elements text-truncate">Customer KYC Review</span>
+                    </a>
+                </li>
+                <li class="navbar-vertical-aside-has-menu {{ Request::is('admin/business-settings/customer-feature-policies*') ? 'active' : '' }}">
+                    <a class="js-navbar-vertical-aside-menu-link nav-link" href="{{ route('admin.business-settings.customer-feature-policies.index') }}" title="Customer Feature Policies">
+                        <i class="tio-settings-outlined nav-icon"></i>
+                        <span class="navbar-vertical-aside-mini-mode-hidden-elements text-truncate">Customer Feature Policies</span>
+                    </a>
+                </li>
+                @endif
                 <li
                 class="navbar-vertical-aside-has-menu {{ Request::is('admin/message/list') ? 'active' : '' }}">
                 <a class="js-navbar-vertical-aside-menu-link nav-link"
