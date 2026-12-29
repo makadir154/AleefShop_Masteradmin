@@ -106,16 +106,26 @@ class CustomerController extends Controller
         if ($validator->fails()) {
             return response()->json(['errors' => Helpers::error_processor($validator)], 403);
         }
-        $zone = Zone::whereContains('coordinates', new Point($request->latitude, $request->longitude, POINT_SRID))->get(['id']);
+        $zone = Zone::whereContains('coordinates', new Point($request->latitude, $request->longitude, POINT_SRID))->first(['id']);
         if (!$zone) {
-            $errors = [];
-            array_push($errors, ['code' => 'coordinates', 'message' => translate('messages.service_not_available_in_this_area')]);
             return response()->json([
-                'errors' => $errors
+                'errors' => [[
+                    'code' => 'coordinates',
+                    'message' => translate('messages.service_not_available_in_this_area')
+                ]]
             ], 403);
         }
-        $address = [
-            'user_id' => $request->user()->id,
+
+        // A customer may update only an address that belongs to their own account.
+        $address = CustomerAddress::where('id', $id)
+            ->where('user_id', $request->user()->id)
+            ->first();
+
+        if (!$address) {
+            return response()->json(['message' => translate('messages.not_found')], 404);
+        }
+
+        $address->fill([
             'contact_person_name' => $request->contact_person_name,
             'contact_person_number' => $request->contact_person_number,
             'address_type' => $request->address_type,
@@ -125,12 +135,11 @@ class CustomerController extends Controller
             'house' => $request->house,
             'longitude' => $request->longitude,
             'latitude' => $request->latitude,
-            'zone_id' => $zone[0]->id,
-            'created_at' => now(),
-            'updated_at' => now()
-        ];
-        DB::table('customer_addresses')->where('id', $id)->update($address);
-        return response()->json(['message' => translate('messages.updated_successfully'), 'zone_id' => $zone[0]->id], 200);
+            'zone_id' => $zone->id,
+        ]);
+        $address->save();
+
+        return response()->json(['message' => translate('messages.updated_successfully'), 'zone_id' => $zone->id], 200);
     }
 
     public function delete_address(Request $request)
