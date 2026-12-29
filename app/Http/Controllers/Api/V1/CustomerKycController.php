@@ -12,6 +12,35 @@ use Illuminate\Validation\Rule;
 
 class CustomerKycController extends Controller
 {
+    public function featurePolicy(Request $request, \App\Services\CustomerFeaturePolicyResolver $resolver)
+    {
+        $user = $request->user();
+        $countryId = null;
+
+        $verifiedCountryId = DB::table('customer_kyc_profiles')
+            ->where('user_id', $user->id)->where('status', 'verified')->value('home_country_id');
+        if ($verifiedCountryId) {
+            $countryId = (int) $verifiedCountryId;
+        } elseif (! empty($user->country_code)) {
+            $countryId = (int) Country::query()->where('iso2', strtoupper((string) $user->country_code))->value('id');
+        } elseif (! empty($user->zone_id) && \Illuminate\Support\Facades\Schema::hasTable('zones')) {
+            $countryId = (int) DB::table('zones')->where('id', $user->zone_id)->value('country');
+        }
+
+        $rankKey = null;
+        if (DB::getSchemaBuilder()->hasTable('am_rank_history')) {
+            $rankKey = DB::table('am_rank_history as h')
+                ->join('am_rank_definitions as r', 'r.id', '=', 'h.to_rank_id')
+                ->where('h.subject_type', 'customer')->where('h.subject_id', $user->id)
+                ->where('h.status', 'approved')->orderByDesc('h.effective_at')->orderByDesc('h.id')
+                ->value('r.rank_key');
+        }
+
+        return response()->json([
+            'kyc' => $resolver->resolve('customer.kyc', $user, $countryId ?: null, $rankKey),
+        ]);
+    }
+
     public function show(Request $request)
     {
         $profile = CustomerKycProfile::with(['currentCountry:id,name,iso2', 'homeCountry:id,name,iso2'])
