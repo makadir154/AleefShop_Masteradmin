@@ -21,7 +21,11 @@
                     <div class="form-group col-md-4">
                         <label>Feature</label>
                         <select name="feature_key" class="form-control" required>
-                            @foreach($features as $feature)<option value="{{ $feature }}" {{ old('feature_key') === $feature ? 'selected' : '' }}>{{ $feature }}</option>@endforeach
+                            @foreach($features as $feature)
+                                <option value="{{ $feature->key }}" {{ old('feature_key') === $feature->key ? 'selected' : '' }}>
+                                    {{ $feature->group_key }} — {{ $feature->label }} ({{ $feature->key }})
+                                </option>
+                            @endforeach
                         </select>
                     </div>
                     <div class="form-group col-md-3">
