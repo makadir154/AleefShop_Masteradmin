@@ -24,17 +24,17 @@ const KycProfileSection = () => {
   const load = async () => {
     setLoading(true);
     try {
-      const [countryResponse, kycResponse, historyResponse, policyResponse] = await Promise.all([
+      const [countryResponse, kycResponse, historyResponse, featureResponse] = await Promise.all([
         MainApi.get("/api/v1/customer/kyc/countries"),
         MainApi.get("/api/v1/customer/kyc"),
         MainApi.get("/api/v1/customer/kyc/history"),
-        MainApi.get("/api/v1/customer/kyc/feature-policy"),
+        MainApi.get("/api/v1/customer/features"),
       ]);
       setCountries(countryResponse?.data?.countries || []);
       const profile = kycResponse?.data?.kyc;
       setKyc(profile || null);
       setHistory(historyResponse?.data?.history || []);
-      setFeaturePolicy(policyResponse?.data?.kyc || { enabled: true, required: false });
+      setFeaturePolicy(featureResponse?.data?.features?.["customer.kyc"] || { enabled: true, required: false });
       if (profile) {
         setValues({
           mobile_country_iso2: profile.mobile_country_iso2 || "",
