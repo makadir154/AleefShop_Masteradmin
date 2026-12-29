@@ -27,14 +27,6 @@ const UserInformation = ({ page, configData, orderId }) => {
 	const theme = useTheme();
 	const [accountDeleteStatus, setAccountDeleteStatus] = useState(true);
 	const [customerFeatures, setCustomerFeatures] = useState(null);
-	useEffect(() => {
-		if (!userToken) return;
-		let active = true;
-		MainApi.get("/api/v1/customer/features")
-			.then((response) => { if (active) setCustomerFeatures(response?.data?.features || {}); })
-			.catch(() => { if (active) setCustomerFeatures(null); });
-		return () => { active = false; };
-	}, [userToken]);
 	const isSmall = useMediaQuery(theme.breakpoints.down("md"));
 	const dispatch = useDispatch();
 	const router = useRouter();
@@ -44,6 +36,14 @@ const UserInformation = ({ page, configData, orderId }) => {
 		dispatch(setUser(res));
 	};
 	const userToken = getToken();
+	useEffect(() => {
+		if (!userToken) return;
+		let active = true;
+		MainApi.get("/api/v1/customer/features")
+			.then((response) => { if (active) setCustomerFeatures(response?.data?.features || {}); })
+			.catch(() => { if (active) setCustomerFeatures(null); });
+		return () => { active = false; };
+	}, [userToken]);
 	const { data, refetch, isLoading } = useGetUserInfo(handleSuccess);
 	const onSuccessHandlerForUserDelete = (res) => {
 		if (res?.errors) {
