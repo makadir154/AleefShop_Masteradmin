@@ -46,9 +46,11 @@
                         </select>
                     </div>
                     <div class="form-group col-md-3" id="policy-user-wrap">
-                        <label>Customer ID</label>
-                        <input type="number" min="1" name="scope_id" class="form-control" value="{{ old('scope_id') }}" placeholder="Enter existing customer ID">
-                        <small class="text-muted">Use the customer ID from Customer Management.</small>
+                        <label>Find customer by ID, name, email or phone</label>
+                        <input type="text" id="policy-customer-search" class="form-control" autocomplete="off" placeholder="Type at least 2 characters">
+                        <input type="hidden" name="scope_id" id="policy-customer-id" value="{{ old('scope_id') }}">
+                        <div id="policy-customer-results" class="list-group mt-1" style="position:relative;z-index:5"></div>
+                        <small class="text-muted" id="policy-customer-selected">Select a customer from the results.</small>
                     </div>
                     <div class="form-group col-md-3" id="policy-rank-wrap">
                         <label>Customer rank</label>
@@ -124,6 +126,47 @@
     }
     scope.addEventListener('change', update);
     update();
+
+    const customerSearch = document.getElementById('policy-customer-search');
+    const customerId = document.getElementById('policy-customer-id');
+    const customerResults = document.getElementById('policy-customer-results');
+    const customerSelected = document.getElementById('policy-customer-selected');
+    let customerTimer = null;
+    if (customerSearch) {
+        customerSearch.addEventListener('input', function () {
+            customerId.value = '';
+            customerSelected.textContent = 'Select a customer from the results.';
+            customerResults.innerHTML = '';
+            clearTimeout(customerTimer);
+            const term = customerSearch.value.trim();
+            if (term.length < 2) return;
+            customerTimer = setTimeout(async function () {
+                try {
+                    const url = new URL(@json(route('admin.business-settings.customer-feature-policies.customers.search')), window.location.origin);
+                    url.searchParams.set('q', term);
+                    const response = await fetch(url.toString(), {headers: {'Accept': 'application/json'}});
+                    if (!response.ok) throw new Error('Customer search failed');
+                    const data = await response.json();
+                    customerResults.innerHTML = '';
+                    (data.results || []).forEach(function (customer) {
+                        const option = document.createElement('button');
+                        option.type = 'button';
+                        option.className = 'list-group-item list-group-item-action';
+                        option.textContent = customer.text;
+                        option.addEventListener('click', function () {
+                            customerId.value = customer.id;
+                            customerSearch.value = customer.text;
+                            customerSelected.textContent = 'Selected customer ID: ' + customer.id;
+                            customerResults.innerHTML = '';
+                        });
+                        customerResults.appendChild(option);
+                    });
+                } catch (error) {
+                    customerResults.textContent = 'Unable to search customers. Please retry.';
+                }
+            }, 250);
+        });
+    }
 })();
 </script>
 @endsection
