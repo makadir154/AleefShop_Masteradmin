@@ -81,9 +81,10 @@ class CustomerRankController extends Controller
                     $query->orWhere('country_id', $countryId);
                 }
             })
-            // Prefer a country override when one exists at the same rank order.
-            ->orderByRaw('country_id IS NULL ASC')
+            // Select the nearest higher rank first; only then prefer a country
+            // override over the global definition at that same rank order.
             ->orderBy('rank_order')
+            ->orderByRaw('country_id IS NULL ASC')
             ->orderByDesc('version')
             ->first();
 
