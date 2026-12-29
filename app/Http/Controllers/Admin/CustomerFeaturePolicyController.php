@@ -53,7 +53,6 @@ class CustomerFeaturePolicyController extends Controller
 
         $scopeId = match ($data['scope_type']) {
             'global' => 0,
-            'rank' => 0,
             default => (int) ($data['scope_id'] ?? 0),
         };
         if (in_array($data['scope_type'], ['country', 'user'], true) && $scopeId < 1) {
@@ -65,8 +64,10 @@ class CustomerFeaturePolicyController extends Controller
         if ($data['scope_type'] === 'user' && ! DB::table('users')->where('id', $scopeId)->exists()) {
             return back()->withErrors(['scope_id' => 'Selected customer does not exist.'])->withInput();
         }
-        if ($data['scope_type'] === 'rank' && empty($data['rank_key'])) {
-            return back()->withErrors(['rank_key' => 'Select a customer rank.'])->withInput();
+        if ($data['scope_type'] === 'rank') {
+            if (empty($data['rank_key'])) return back()->withErrors(['rank_key' => 'Select a customer rank.'])->withInput();
+            $scopeId = (int) DB::table('am_rank_definitions')->where('rank_group', 'customer')->where('rank_key', $data['rank_key'])->value('id');
+            if ($scopeId < 1) return back()->withErrors(['rank_key' => 'Selected rank does not exist.'])->withInput();
         }
         if ($data['scope_type'] !== 'rank') $data['rank_key'] = null;
 
