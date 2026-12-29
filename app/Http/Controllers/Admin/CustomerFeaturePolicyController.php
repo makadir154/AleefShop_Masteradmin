@@ -77,7 +77,7 @@ class CustomerFeaturePolicyController extends Controller
         abort_unless(Schema::hasTable('customer_feature_policies'), 503, 'Run customer feature policy migrations first.');
 
         $data = $request->validate([
-            'feature_key' => ['required', 'string', 'max:140'],
+            'feature_key' => ['required', 'string', 'max:140', Rule::exists('customer_feature_catalog', 'feature_key')->where(fn ($query) => $query->where('is_active', true))],
             'scope_type' => ['required', Rule::in(['global', 'country', 'rank', 'user'])],
             'scope_id' => ['nullable', 'integer', 'min:1'],
             'rank_key' => ['nullable', 'string', 'max:80'],
