@@ -120,9 +120,9 @@
         countryWrap.style.display = scope.value === 'country' ? '' : 'none';
         userWrap.style.display = scope.value === 'user' ? '' : 'none';
         rankWrap.style.display = scope.value === 'rank' ? '' : 'none';
-        countryWrap.querySelector('select').disabled = scope.value !== 'country';
-        userWrap.querySelector('input').disabled = scope.value !== 'user';
-        rankWrap.querySelector('select').disabled = scope.value !== 'rank';
+        countryWrap.querySelectorAll('input, select').forEach(function (control) { control.disabled = scope.value !== 'country'; });
+        userWrap.querySelectorAll('input, select').forEach(function (control) { control.disabled = scope.value !== 'user'; });
+        rankWrap.querySelectorAll('input, select').forEach(function (control) { control.disabled = scope.value !== 'rank'; });
     }
     scope.addEventListener('change', update);
     update();
