@@ -42,6 +42,8 @@ Route::group(['namespace' => 'Admin', 'as' => 'admin.'], function () {
         Route::get('system-currency', 'SystemController@system_currency')->name('system_currency');
         
         // Customer feature policies: global, country, rank and individual-user controls.
+        Route::get('business-settings/customer-feature-policies/customers/search', 'CustomerFeaturePolicyController@searchCustomers')
+            ->middleware('module:settings')->name('business-settings.customer-feature-policies.customers.search');
         Route::get('business-settings/customer-feature-policies', 'CustomerFeaturePolicyController@index')
             ->middleware('module:settings')->name('business-settings.customer-feature-policies.index');
         Route::post('business-settings/customer-feature-policies', 'CustomerFeaturePolicyController@store')
