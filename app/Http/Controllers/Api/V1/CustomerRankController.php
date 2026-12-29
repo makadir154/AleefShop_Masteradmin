@@ -16,6 +16,7 @@ class CustomerRankController extends Controller
      */
     public function progress(Request $request)
     {
+        app(\\App\\Services\\CustomerFeatureAccess::class)->assertEnabled($request, 'customer.rank');
         $user = $request->user();
         $userId = (int) $user->id;
         // Country-specific rank overrides require verified KYC identity. A phone prefix,
