@@ -8,6 +8,7 @@ use App\Models\CustomerKycProfile;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Validator;
+use Illuminate\Validation\Rule;
 
 class CustomerKycController extends Controller
 {
@@ -36,7 +37,7 @@ class CustomerKycController extends Controller
     public function submit(Request $request)
     {
         $validator = Validator::make($request->all(), [
-            'mobile_country_iso2' => ['nullable', 'string', 'size:2', 'exists:countries,iso2'],
+            'mobile_country_iso2' => ['nullable', 'string', 'size:2', Rule::exists('countries', 'iso2')->where(fn ($query) => $query->where('is_active', true))],
             'current_country_id' => ['required', 'integer', 'exists:countries,id'],
             'current_address' => ['required', 'string', 'min:5', 'max:2000'],
             'home_country_id' => ['required', 'integer', 'exists:countries,id'],
