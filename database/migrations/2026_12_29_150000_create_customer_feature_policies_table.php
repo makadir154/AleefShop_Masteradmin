@@ -17,6 +17,7 @@ return new class extends Migration
             $table->string('feature_key', 140);
             $table->string('scope_type', 16); // global, country, rank, user
             $table->unsignedBigInteger('scope_id')->default(0);
+            $table->string('rank_key', 80)->nullable();
             $table->boolean('is_enabled')->default(true);
             $table->boolean('is_required')->default(false);
             $table->json('configuration')->nullable();
