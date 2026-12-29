@@ -59,7 +59,10 @@ class CustomerKycController extends Controller
             $profile = CustomerKycProfile::firstOrNew(['user_id' => $request->user()->id]);
             $identityChanged = $profile->exists && (
                 (int) $profile->home_country_id !== (int) $request->home_country_id ||
-                trim((string) $profile->permanent_address) !== trim((string) $request->permanent_address)
+                (int) $profile->current_country_id !== (int) $request->current_country_id ||
+                trim((string) $profile->permanent_address) !== trim((string) $request->permanent_address) ||
+                trim((string) $profile->current_address) !== trim((string) $request->current_address) ||
+                strtoupper((string) $profile->mobile_country_iso2) !== strtoupper((string) $request->mobile_country_iso2)
             );
 
             $profile->fill([
