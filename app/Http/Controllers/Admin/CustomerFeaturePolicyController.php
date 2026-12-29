@@ -28,9 +28,11 @@ class CustomerFeaturePolicyController extends Controller
             ? DB::table('am_rank_definitions')->where('rank_group', 'customer')->orderBy('rank_order')->get(['rank_key', 'name'])
             : collect();
 
-        $features = collect(\App\Services\PlatformCapabilityService::catalog())
-            ->flatten(1)->pluck('key')->unique()->values();
-        $features->push('customer.kyc')->unique();
+        $features = Schema::hasTable('customer_feature_catalog')
+            ? DB::table('customer_feature_catalog')->where('is_active', true)
+                ->orderBy('group_key')->orderBy('display_order')
+                ->get(['feature_key as key', 'label', 'group_key'])
+            : collect();
 
         return view('admin-views.customer-feature-policies.index', compact('policies', 'countries', 'ranks', 'features'));
     }
