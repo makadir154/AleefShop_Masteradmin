@@ -7,6 +7,7 @@ import orderImage from "./asset/order.png";
 
 import ProfileStatistics from "../profile/ProfileStatistics";
 import useGetCustomerRankProgress from "../../api-manage/hooks/react-query/user/useGetCustomerRankProgress";
+import useGetCustomerKyc from "../../api-manage/hooks/react-query/user/useGetCustomerKyc";
 
 const StatusChip = ({ label, verified }) => (
   <Chip
@@ -26,6 +27,12 @@ const UserDashBoard = ({ data, configData, isLoading }) => {
     isError: rankError,
     refetch: refetchRankProgress,
   } = useGetCustomerRankProgress();
+  const {
+    data: kycData,
+    isLoading: kycLoading,
+    isError: kycError,
+    refetch: refetchKyc,
+  } = useGetCustomerKyc();
   const rankName = (rank) => {
     const names = rank?.name || {};
     return names?.en || names?.[Object.keys(names)[0]] || rank?.key || "Not assigned";
@@ -34,6 +41,13 @@ const UserDashBoard = ({ data, configData, isLoading }) => {
     configData?.centralize_login?.email_verification_status === 1;
   const phoneVerificationRequired =
     configData?.centralize_login?.phone_verification_status === 1;
+  const kycStatus = kycData?.status || "incomplete";
+  const kycStatusLabel = {
+    incomplete: "Not submitted",
+    pending: "Pending review",
+    verified: "Verified",
+    rejected: "Needs correction",
+  }[kycStatus] || kycStatus;
 
   return (
     <Grid
@@ -96,13 +110,7 @@ const UserDashBoard = ({ data, configData, isLoading }) => {
               <Typography variant="body2" color="error">
                 Rank status is temporarily unavailable. Your account data has not been changed.
               </Typography>
-              <Chip
-                size="small"
-                label="Retry"
-                clickable
-                onClick={() => refetchRankProgress()}
-                variant="outlined"
-              />
+              <Chip size="small" label="Retry" clickable onClick={() => refetchRankProgress()} variant="outlined" />
             </Stack>
           ) : (
             <>
@@ -192,6 +200,24 @@ const UserDashBoard = ({ data, configData, isLoading }) => {
               </Typography>
             )}
           </Stack>
+          <Stack direction={{ xs: "column", sm: "row" }} spacing={1} alignItems={{ sm: "center" }} mt={2}>
+            <Typography variant="body2">Identity & address KYC</Typography>
+            {kycLoading ? (
+              <Typography variant="caption" color="text.secondary">Loading KYC status...</Typography>
+            ) : kycError ? (
+              <>
+                <StatusChip label="Status unavailable" verified={false} />
+                <Chip size="small" label="Retry" clickable onClick={() => refetchKyc()} variant="outlined" />
+              </>
+            ) : (
+              <StatusChip label={kycStatusLabel} verified={kycStatus === "verified"} />
+            )}
+          </Stack>
+          {!kycLoading && !kycError && kycData?.review_note && (
+            <Typography variant="caption" color="warning.main" display="block" mt={1}>
+              Review note: {kycData.review_note}
+            </Typography>
+          )}
         </Box>
       </Grid>
     </Grid>
