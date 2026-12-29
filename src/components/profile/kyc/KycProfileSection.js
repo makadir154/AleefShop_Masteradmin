@@ -10,6 +10,7 @@ const KycProfileSection = () => {
   const [countries, setCountries] = useState([]);
   const [kyc, setKyc] = useState(null);
   const [history, setHistory] = useState([]);
+  const [featurePolicy, setFeaturePolicy] = useState({ enabled: true, required: false });
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [values, setValues] = useState({
@@ -23,15 +24,17 @@ const KycProfileSection = () => {
   const load = async () => {
     setLoading(true);
     try {
-      const [countryResponse, kycResponse, historyResponse] = await Promise.all([
+      const [countryResponse, kycResponse, historyResponse, policyResponse] = await Promise.all([
         MainApi.get("/api/v1/customer/kyc/countries"),
         MainApi.get("/api/v1/customer/kyc"),
         MainApi.get("/api/v1/customer/kyc/history"),
+        MainApi.get("/api/v1/customer/kyc/feature-policy"),
       ]);
       setCountries(countryResponse?.data?.countries || []);
       const profile = kycResponse?.data?.kyc;
       setKyc(profile || null);
       setHistory(historyResponse?.data?.history || []);
+      setFeaturePolicy(policyResponse?.data?.kyc || { enabled: true, required: false });
       if (profile) {
         setValues({
           mobile_country_iso2: profile.mobile_country_iso2 || "",
@@ -73,6 +76,7 @@ const KycProfileSection = () => {
   };
 
   if (loading) return <Stack alignItems="center" py={3}><CircularProgress /></Stack>;
+  if (featurePolicy.enabled === false) return null;
 
   const status = kyc?.status || "incomplete";
   const statusText = {
@@ -92,7 +96,7 @@ const KycProfileSection = () => {
           </Alert>
         </Stack>
         <Typography variant="body2" color="text.secondary" mb={2}>
-          Current residence and permanent home address are collected separately. Your home country is used for country-specific rank rules only after KYC verification.
+          Current residence and permanent home address are collected separately. {featurePolicy.required ? "KYC is required by the policy that applies to your account." : "KYC is optional for your account unless an eligible service requires verification."} Your home country is used for country-specific rank rules only after KYC verification.
         </Typography>
         {kyc?.review_note && <Alert severity="warning" sx={{ mb: 2 }}>{kyc.review_note}</Alert>}
         <form onSubmit={submit}>
