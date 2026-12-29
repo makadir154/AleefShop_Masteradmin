@@ -41,6 +41,12 @@ Route::group(['namespace' => 'Admin', 'as' => 'admin.'], function () {
         Route::post('remove_image', 'BusinessSettingsController@remove_image')->name('remove_image');
         Route::get('system-currency', 'SystemController@system_currency')->name('system_currency');
         
+        // Customer feature policies: global, country, rank and individual-user controls.
+        Route::get('business-settings/customer-feature-policies', 'CustomerFeaturePolicyController@index')
+            ->middleware('module:settings')->name('business-settings.customer-feature-policies.index');
+        Route::post('business-settings/customer-feature-policies', 'CustomerFeaturePolicyController@store')
+            ->middleware('module:settings')->name('business-settings.customer-feature-policies.store');
+
         // Customer KYC review is restricted to Global Super Admin and settings capability.
         Route::get('business-settings/customer-kyc', 'CustomerKycReviewController@index')
             ->middleware('module:settings')
