@@ -20,6 +20,7 @@ class AffiliateLinkController extends Controller
     public function __construct(public AffiliateService $affiliateService) {}
     public function generateLink(Request $request)
     {
+        app(\\App\\Services\\CustomerFeatureAccess::class)->assertEnabled($request, 'customer.affiliate');
         $request->validate([
             'item_id' => 'required'
         ]);
@@ -48,6 +49,7 @@ class AffiliateLinkController extends Controller
 
     public function getList(Request $request)
     {
+        app(\\App\\Services\\CustomerFeatureAccess::class)->assertEnabled($request, 'customer.affiliate');
 
         $user = $request->user();
 
@@ -66,6 +68,7 @@ class AffiliateLinkController extends Controller
 
     public function getLinkDetails($affiliateLinkId, Request $request)
     {
+        app(\\App\\Services\\CustomerFeatureAccess::class)->assertEnabled($request, 'customer.affiliate');
         $user = $request->user();
 
         $affiliateLink = AffiliateLink::query()
@@ -93,6 +96,7 @@ class AffiliateLinkController extends Controller
 
     public function updateLink($code, Request $request)
     {
+        app(\\App\\Services\\CustomerFeatureAccess::class)->assertEnabled($request, 'customer.affiliate');
 
         $link  = AffiliateLink::query()
             ->where('user_id', $request->user()->id)
@@ -109,6 +113,7 @@ class AffiliateLinkController extends Controller
 
     public function submitAffiliateRequest(Request $request)
     {
+        app(\\App\\Services\\CustomerFeatureAccess::class)->assertEnabled($request, 'customer.affiliate');
         $user = $request->user();
         if ($user->affiliate_request_approved_at || $user->affiliate_requested_at) {
             return response()->json(['error' => true, 'message' => 'Already Affiliate Requested or Approved'], 422);
