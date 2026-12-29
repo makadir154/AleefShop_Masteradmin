@@ -18,7 +18,13 @@ class CustomerRankController extends Controller
     {
         $user = $request->user();
         $userId = (int) $user->id;
-        $countryId = is_numeric($user->country_id ?? null) ? (int) $user->country_id : null;
+        // Country-specific rank overrides require verified KYC identity. A phone prefix,
+        // current delivery zone, or unverified form value is never qualification authority.
+        $verifiedKyc = DB::table('customer_kyc_profiles')
+            ->where('user_id', $userId)
+            ->where('status', 'verified')
+            ->first(['home_country_id']);
+        $countryId = $verifiedKyc ? (int) $verifiedKyc->home_country_id : null;
 
         $currentQuery = DB::table('am_rank_history as h')
             ->join('am_rank_definitions as r', 'r.id', '=', 'h.to_rank_id')
@@ -138,6 +144,10 @@ class CustomerRankController extends Controller
                 ],
             ] : null,
             'qualification_source' => 'server_rank_progress_snapshot',
+            'rank_country' => [
+                'country_id' => $countryId,
+                'source' => $countryId !== null ? 'verified_kyc_home_country' : 'global_only_pending_kyc_verification',
+            ],
         ], 200);
     }
 }
