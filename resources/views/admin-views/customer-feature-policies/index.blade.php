@@ -32,16 +32,25 @@
                             @endforeach
                         </select>
                     </div>
-                    <div class="form-group col-md-3" id="policy-scope-id-wrap">
-                        <label>Country / Customer ID</label>
-                        <input type="number" min="1" name="scope_id" class="form-control" value="{{ old('scope_id') }}" placeholder="Existing record ID">
-                        <small class="text-muted">Used for Specific country or Specific user.</small>
+                    <div class="form-group col-md-3" id="policy-country-wrap">
+                        <label>Country</label>
+                        <select name="scope_id" class="form-control">
+                            <option value="">Select country</option>
+                            @foreach($countries as $country)
+                                <option value="{{ $country->id }}" {{ (string) old('scope_id') === (string) $country->id ? 'selected' : '' }}>{{ $country->name }} ({{ $country->iso2 }})</option>
+                            @endforeach
+                        </select>
+                    </div>
+                    <div class="form-group col-md-3" id="policy-user-wrap">
+                        <label>Customer ID</label>
+                        <input type="number" min="1" name="scope_id" class="form-control" value="{{ old('scope_id') }}" placeholder="Enter existing customer ID">
+                        <small class="text-muted">Use the customer ID from Customer Management.</small>
                     </div>
                     <div class="form-group col-md-3" id="policy-rank-wrap">
                         <label>Customer rank</label>
                         <select name="rank_key" class="form-control">
                             <option value="">Select rank</option>
-                            @foreach($ranks as $rank)<option value="{{ $rank->rank_key }}" {{ old('rank_key') === $rank->rank_key ? 'selected' : '' }}>{{ $rank->rank_key }}</option>@endforeach
+                            @foreach($ranks as $rank)<option value="{{ $rank->rank_key }}" {{ old('rank_key') === $rank->rank_key ? 'selected' : '' }}>{{ $rank->name ?: $rank->rank_key }} ({{ $rank->rank_key }})</option>@endforeach
                         </select>
                     </div>
                     <div class="form-group col-md-2">
@@ -98,11 +107,16 @@
 <script>
 (function () {
     const scope = document.getElementById('policy-scope-type');
-    const idWrap = document.getElementById('policy-scope-id-wrap');
+    const countryWrap = document.getElementById('policy-country-wrap');
+    const userWrap = document.getElementById('policy-user-wrap');
     const rankWrap = document.getElementById('policy-rank-wrap');
     function update() {
-        idWrap.style.display = ['country', 'user'].includes(scope.value) ? '' : 'none';
+        countryWrap.style.display = scope.value === 'country' ? '' : 'none';
+        userWrap.style.display = scope.value === 'user' ? '' : 'none';
         rankWrap.style.display = scope.value === 'rank' ? '' : 'none';
+        countryWrap.querySelector('select').disabled = scope.value !== 'country';
+        userWrap.querySelector('input').disabled = scope.value !== 'user';
+        rankWrap.querySelector('select').disabled = scope.value !== 'rank';
     }
     scope.addEventListener('change', update);
     update();
