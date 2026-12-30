@@ -140,8 +140,9 @@ class WalletController extends Controller
 
     }
 
-    public function get_bonus()
+    public function get_bonus(Request $request)
     {
+        app(\\App\\Services\\CustomerFeatureAccess::class)->assertEnabled($request, 'customer.wallet');
         $bonuses = WalletBonus::Active()->Running()->latest()->get();
         return response()->json($bonuses ?? [], 200);
     }
