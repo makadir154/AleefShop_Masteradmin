@@ -6,7 +6,6 @@ import { useDispatch, useSelector } from "react-redux";
 import { setConfigData } from "redux/slices/configData";
 import MainLayout from "../../src/components/layout/MainLayout";
 import ModuleWiseLayout from "../../src/components/module-wise-layout";
-import ZoneGuard from "../../src/components/route-guard/ZoneGuard";
 import SEO from "../../src/components/seo";
 import { useGetConfigData } from "../../src/api-manage/hooks/useGetConfigData";
 
@@ -58,5 +57,3 @@ const Home = () => {
 };
 
 export default Home;
-
-Home.getLayout = (page) => <ZoneGuard>{page}</ZoneGuard>;

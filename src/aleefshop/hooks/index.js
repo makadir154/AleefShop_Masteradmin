@@ -7,6 +7,7 @@ export const HOOK_EVENTS = {
   productBeforeOpen: "product:beforeOpen",
   storeBeforeOpen: "store:beforeOpen",
   moduleBeforeSelect: "module:beforeSelect",
+  searchBeforeSubmit: "search:beforeSubmit",
   accountBeforeTabChange: "account:beforeTabChange",
   accountSectionChange: "account:sectionChange",
 };

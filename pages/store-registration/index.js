@@ -4,7 +4,7 @@ import CssBaseline from "@mui/material/CssBaseline";
 import MainLayout from "../../src/components/layout/MainLayout";
 import PolicyPage from "../../src/components/policy-page";
 import useGetPolicyPage from "../../src/api-manage/hooks/react-query/useGetPolicyPage";
-import { getServerSideProps } from "../index";
+import { getServerSideProps } from "aleefshop/serverProps";
 import SEO from "../../src/components/seo";
 import { getImageUrl } from "utils/CustomFunctions";
 import StoreRegistration from "../../src/components/store-resgistration";

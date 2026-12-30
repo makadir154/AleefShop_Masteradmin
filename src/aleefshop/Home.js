@@ -31,6 +31,9 @@ const AleefHome = ({ configData, modules, onSelectModule }) => {
   const router = useRouter();
   const catalogRef = useRef(null);
   const engine = useModuleEngine();
+  // Rails are zone-scoped; wait until a zone is chosen so the page does not
+  // fire requests the backend rejects and does not flash an empty state.
+  const [hasZone, setHasZone] = useState(null);
 
   const { data: bannersData, refetch: refetchBanners } = useGetBanners();
   const { data: couponsData, refetch: refetchCoupons } = useGetCoupons();
@@ -59,6 +62,14 @@ const AleefHome = ({ configData, modules, onSelectModule }) => {
   });
 
   useEffect(() => {
+    const readZone = () => setHasZone(Boolean(localStorage.getItem("zoneid")));
+    readZone();
+    window.addEventListener("aleefshop:zone-change", readZone);
+    return () => window.removeEventListener("aleefshop:zone-change", readZone);
+  }, []);
+
+  useEffect(() => {
+    if (hasZone !== true) return;
     refetchBanners();
     refetchCoupons();
     refetchCategories();
@@ -66,6 +77,7 @@ const AleefHome = ({ configData, modules, onSelectModule }) => {
     refetchReviewed();
     refetchStores();
   }, [
+    hasZone,
     refetchBanners,
     refetchCoupons,
     refetchCategories,
@@ -218,6 +230,25 @@ const AleefHome = ({ configData, modules, onSelectModule }) => {
           </div>
         </section>
 
+        {hasZone === false ? (
+          <section className="as-section">
+            <div className="as-empty">
+              <p>
+                {t("Choose your delivery zone to see products and stores near you.")}
+              </p>
+              <button
+                type="button"
+                className="as-btn as-btn-primary"
+                onClick={() =>
+                  window.dispatchEvent(new CustomEvent("aleefshop:open-zone-picker"))
+                }
+              >
+                {t("Choose your zone")}
+              </button>
+            </div>
+          </section>
+        ) : null}
+
         {engineHasSection(engine, "banners") && banners.length > 0 ? (
           <RailSection title={t("Featured offers")} ariaLabel={t("Featured offers")}>
             {banners.map((banner, index) => (
@@ -260,7 +291,7 @@ const AleefHome = ({ configData, modules, onSelectModule }) => {
           </RailSection>
         ) : null}
 
-        {engineHasSection(engine, "categories") && (categoriesLoading || categories.length > 0) ? (
+        {engineHasSection(engine, "categories") && ((hasZone === true && categoriesLoading) || categories.length > 0) ? (
           <RailSection
             title={t("Categories")}
             ariaLabel={t("Categories")}
@@ -286,7 +317,7 @@ const AleefHome = ({ configData, modules, onSelectModule }) => {
         ) : null}
 
         <div ref={catalogRef}>
-          {engineHasSection(engine, "popular") && (popularLoading || popularItems.length > 0) ? (
+          {engineHasSection(engine, "popular") && ((hasZone === true && popularLoading) || popularItems.length > 0) ? (
             <RailSection
               eyebrow={t("Near you")}
               title={t("Popular items")}
@@ -304,7 +335,7 @@ const AleefHome = ({ configData, modules, onSelectModule }) => {
           ) : null}
         </div>
 
-        {engineHasSection(engine, "stores") && (storesLoading || stores.length > 0) ? (
+        {engineHasSection(engine, "stores") && ((hasZone === true && storesLoading) || stores.length > 0) ? (
           <RailSection
             title={t("Popular stores")}
             subtitle={t("Open a store to see its own categories, products and coupons")}
@@ -321,7 +352,7 @@ const AleefHome = ({ configData, modules, onSelectModule }) => {
           </RailSection>
         ) : null}
 
-        {engineHasSection(engine, "reviewed") && (reviewedLoading || reviewedItems.length > 0) ? (
+        {engineHasSection(engine, "reviewed") && ((hasZone === true && reviewedLoading) || reviewedItems.length > 0) ? (
           <RailSection
             title={t("Best reviewed")}
             ariaLabel={t("Best reviewed")}
@@ -345,7 +376,7 @@ const AleefHome = ({ configData, modules, onSelectModule }) => {
           </RailSection>
         ) : null}
 
-        {!popularLoading && !storesLoading && popularItems.length === 0 && stores.length === 0 ? (
+        {hasZone === true && !popularLoading && !storesLoading && popularItems.length === 0 && stores.length === 0 ? (
           <section className="as-section">
             <div className="as-empty">
               {t("Nothing is available in your area yet. Try another zone or check back soon.")}

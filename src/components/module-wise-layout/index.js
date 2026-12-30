@@ -1,5 +1,4 @@
 /* eslint-disable react-hooks/exhaustive-deps */
-import { useMediaQuery } from "@mui/material";
 import { useRouter } from "next/router";
 import React, { useEffect, useState } from "react";
 import { useDispatch, useSelector } from "react-redux";
@@ -9,7 +8,6 @@ import { setSelectedModule } from "redux/slices/utils";
 import { CustomStackFullWidth } from "styled-components/CustomStyles.style";
 import useGetModule from "../../api-manage/hooks/react-query/useGetModule";
 import HomePageComponents from "../home/HomePageComponents";
-import ModuleSelect from "../module-select/ModuleSelect";
 import PushNotificationLayout from "../PushNotificationLayout";
 import AleefHome from "../../aleefshop/Home";
 
@@ -20,7 +18,6 @@ const ModuleWiseLayout = ({ configData }) => {
 	const dispatch = useDispatch();
 	const router = useRouter();
 
-	const isSmall = useMediaQuery("(max-width:1180px)");
 
 	useEffect(() => {
 		if (router.pathname === "/home") {
@@ -55,15 +52,6 @@ const ModuleWiseLayout = ({ configData }) => {
 
 	return (
 		<CustomStackFullWidth>
-			{!isSmall && data && data.length > 1 && !router.query.search && (
-				<ModuleSelect
-					moduleSelectHandler={moduleSelectHandler}
-					selectedModule={selectedModule}
-					data={data}
-					configData={configData}
-					dispatch={dispatch}
-				/>
-			)}
 			{router.query.data_type ? (
 				<HomePageComponents key={rerender} configData={configData} />
 			) : (
