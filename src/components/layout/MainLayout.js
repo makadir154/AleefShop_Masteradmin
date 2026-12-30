@@ -15,7 +15,8 @@ const MainLayout = ({ children, configData }) => {
   const dispatch = useDispatch();
 
   useEffect(() => {
-    if (router.pathname === "/home") refetch();
+    // Deep links (e.g. /account) may arrive without a stored module yet.
+    if (router.pathname === "/home" || !localStorage.getItem("module")) refetch();
   }, [router.pathname, refetch]);
 
   // Keep the stored module in step with the modules this server offers.

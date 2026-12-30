@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/router";
 import { useTranslation } from "react-i18next";
+import { useSelector } from "react-redux";
 import AccountCircleIcon from "@mui/icons-material/AccountCircle";
 import ShoppingCartCheckoutIcon from "@mui/icons-material/ShoppingCartCheckout";
 import ConfirmationNumberIcon from "@mui/icons-material/ConfirmationNumber";
@@ -168,6 +169,11 @@ const AccountPage = ({ configData }) => {
   const orders = useGetMyOrdersList({ orderType: "list", offset: 1 });
   const coupons = useGetCoupons();
 
+  // Account APIs are module scoped: refetch once the module is known, since a
+  // deep link can mount this page before localStorage has one.
+  const selectedModuleId = useSelector(
+    (state) => state.utilsData?.selectedModule?.id
+  );
   useEffect(() => {
     refetchUser();
     wallet.refetch();
@@ -175,7 +181,7 @@ const AccountPage = ({ configData }) => {
     orders.refetch();
     coupons.refetch();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  }, [selectedModuleId]);
 
   const couponRows = rowsFromResponse(coupons.data, "data", normalizeCoupon);
   const ledgers = {
