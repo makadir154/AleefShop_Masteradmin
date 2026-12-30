@@ -10,6 +10,8 @@ import { CustomStackFullWidth } from "styled-components/CustomStyles.style";
 import useGetModule from "../../api-manage/hooks/react-query/useGetModule";
 import HomePageComponents from "../home/HomePageComponents";
 import ModuleSelect from "../module-select/ModuleSelect";
+import PushNotificationLayout from "../PushNotificationLayout";
+import AleefHome from "../../aleefshop/Home";
 
 const ModuleWiseLayout = ({ configData }) => {
 	const [rerender, setRerender] = useState(false);
@@ -62,7 +64,17 @@ const ModuleWiseLayout = ({ configData }) => {
 					dispatch={dispatch}
 				/>
 			)}
-			<HomePageComponents key={rerender} configData={configData} />
+			{router.query.data_type ? (
+				<HomePageComponents key={rerender} configData={configData} />
+			) : (
+				<PushNotificationLayout>
+					<AleefHome
+						configData={configData}
+						modules={data}
+						onSelectModule={moduleSelectHandler}
+					/>
+				</PushNotificationLayout>
+			)}
 		</CustomStackFullWidth>
 	);
 };

@@ -9,6 +9,7 @@ import { CustomStackFullWidth } from "../../styled-components/CustomStyles.style
 import FooterComponent from "../footer";
 import HeaderComponent from "../header";
 import BottomNav from "../header/BottomNav";
+import BackHomeBar from "../../aleefshop/BackHomeBar";
 import { MainLayoutRoot } from "./LandingLayout";
 import useGetLandingPage from "api-manage/hooks/react-query/useGetLandingPage";
 
@@ -54,6 +55,7 @@ const MainLayout = ({ children, configData }) => {
         <HeaderComponent configData={configData} />
       </header>
       <CustomStackFullWidth mt={isSmall ? "3.5rem" : "5.9rem"}>
+        <BackHomeBar />
         <CustomStackFullWidth sx={{ minHeight: "70vh" }}>
           {children}
         </CustomStackFullWidth>

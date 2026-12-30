@@ -13,6 +13,7 @@ import { Toaster } from "react-hot-toast";
 import { getServerSideProps } from "./index";
 import { SettingsConsumer, SettingsProvider } from "contexts/settings-context";
 import "../src/language/i18n";
+import "../src/aleefshop/aleefshop.css";
 import { QueryClient, QueryClientProvider } from "react-query";
 import { ReactQueryDevtools } from "react-query/devtools";
 import nProgress from "nprogress";

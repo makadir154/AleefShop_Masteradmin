@@ -1,0 +1,566 @@
+/* AleefShop storefront design tokens (ported from the locked master mockup).
+   Everything is scoped under .aleef so the existing MUI theme is untouched. */
+.aleef {
+  --as-s: #ff9f1c;
+  --as-s-ink: #8a4b00;
+  --as-i: #18062d;
+  --as-v: #7438ff;
+  --as-v-ink: #4d1ec4;
+  --as-iv: #fbfaf7;
+  --as-ink: #1f1b2d;
+  --as-mut: #625b6d;
+  --as-line: #e9e2ec;
+  --as-g: #007a59;
+  --as-g-bg: #e3f7f0;
+  --as-r: #c92a48;
+  --as-shadow: 0 14px 34px rgba(38, 17, 52, 0.1);
+  background: var(--as-iv);
+  color: var(--as-ink);
+  font-family: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif;
+  padding-bottom: 24px;
+  border-radius: 24px;
+}
+.aleef *,
+.aleef *::before,
+.aleef *::after {
+  box-sizing: border-box;
+}
+.aleef a {
+  color: inherit;
+  text-decoration: none;
+}
+.aleef .as-wrap {
+  width: min(1220px, 94vw);
+  margin-inline: auto;
+}
+.aleef .as-section {
+  margin: 32px auto 0;
+}
+.aleef .as-head {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-bottom: 12px;
+}
+.aleef .as-head-copy {
+  flex: 1 1 220px;
+  min-width: 0;
+}
+.aleef .as-eyebrow {
+  display: block;
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--as-v-ink);
+}
+.aleef .as-h2 {
+  margin: 4px 0 0;
+  font-size: clamp(20px, 2.6vw, 28px);
+  line-height: 1.2;
+}
+.aleef .as-sub {
+  margin: 4px 0 0;
+  font-size: 14px;
+  color: var(--as-mut);
+}
+.aleef .as-head-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+.aleef .as-arrow {
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  border: 1px solid var(--as-line);
+  background: #fff;
+  color: var(--as-ink);
+  font-size: 20px;
+  line-height: 1;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+.aleef .as-arrow:hover {
+  border-color: var(--as-s);
+}
+.aleef .as-view {
+  border: 0;
+  background: none;
+  color: var(--as-s-ink);
+  font-weight: 800;
+  font-size: 14px;
+  min-height: 44px;
+  padding: 0 6px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.aleef .as-btn {
+  border: 0;
+  border-radius: 12px;
+  min-height: 44px;
+  padding: 0 18px;
+  font: inherit;
+  font-weight: 800;
+  font-size: 15px;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  white-space: nowrap;
+}
+.aleef .as-btn-primary {
+  background: var(--as-s);
+  color: #21132c;
+}
+.aleef .as-btn-light {
+  background: #fff;
+  color: var(--as-ink);
+}
+.aleef .as-btn-ghost {
+  background: rgba(255, 255, 255, 0.12);
+  color: #fff;
+  border: 1px solid rgba(255, 255, 255, 0.3);
+}
+.aleef .as-arrow:focus-visible,
+.aleef .as-btn:focus-visible,
+.aleef .as-view:focus-visible,
+.aleef .as-card-btn:focus-visible,
+.aleef .as-chip:focus-visible {
+  outline: 3px solid var(--as-v);
+  outline-offset: 2px;
+}
+.aleef .as-rail {
+  display: flex;
+  gap: 13px;
+  overflow-x: auto;
+  scroll-snap-type: x mandatory;
+  padding: 4px 2px 10px;
+  scrollbar-width: none;
+  -webkit-overflow-scrolling: touch;
+}
+.aleef .as-rail::-webkit-scrollbar {
+  display: none;
+}
+.aleef .as-rail > * {
+  scroll-snap-align: start;
+  flex: 0 0 auto;
+}
+.aleef .as-btn:disabled,
+.aleef .as-arrow:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+/* Hero */
+.aleef .as-hero {
+  margin-top: 16px;
+  border-radius: 26px;
+  padding: clamp(20px, 3vw, 38px);
+  background: linear-gradient(125deg, var(--as-i), #2c1250 60%, #3b278f);
+  color: #fff;
+  display: grid;
+  grid-template-columns: minmax(0, 1.4fr) minmax(0, 0.8fr);
+  gap: 22px;
+  align-items: center;
+  overflow: hidden;
+}
+.aleef .as-hero h1 {
+  margin: 10px 0 0;
+  font-size: clamp(26px, 4.2vw, 44px);
+  line-height: 1.08;
+  font-weight: 800;
+}
+.aleef .as-hero p {
+  margin: 12px 0 0;
+  color: #e4daec;
+  font-size: 15px;
+  line-height: 1.6;
+}
+.aleef .as-hero .as-eyebrow {
+  color: #ffd49c;
+}
+.aleef .as-hero-cta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 20px;
+}
+.aleef .as-hero-side {
+  display: grid;
+  gap: 10px;
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  border-radius: 20px;
+  padding: 16px;
+}
+.aleef .as-hero-tile {
+  background: rgba(255, 255, 255, 0.1);
+  border-radius: 14px;
+  padding: 12px 14px;
+}
+.aleef .as-hero-tile b {
+  display: block;
+  font-size: 15px;
+}
+.aleef .as-hero-tile span {
+  font-size: 13px;
+  color: #ded3e7;
+}
+/* Cards */
+.aleef .as-card-btn {
+  border: 1px solid var(--as-line);
+  background: #fff;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+  text-align: left;
+  padding: 0;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+.aleef .as-card-btn:hover {
+  border-color: var(--as-s);
+  box-shadow: var(--as-shadow);
+}
+.aleef .as-module-card {
+  width: 178px;
+  border-radius: 19px;
+  padding: 15px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-height: 132px;
+}
+.aleef .as-module-ico {
+  width: 44px;
+  height: 44px;
+  border-radius: 12px;
+  background: #f5f0f8;
+  object-fit: contain;
+}
+.aleef .as-module-title {
+  font-size: 15px;
+  font-weight: 700;
+}
+.aleef .as-cat-card {
+  width: 132px;
+  border-radius: 18px;
+  padding: 12px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  text-align: center;
+}
+.aleef .as-cat-card img {
+  width: 56px;
+  height: 56px;
+  border-radius: 50%;
+  object-fit: cover;
+  background: #f5f0f8;
+}
+.aleef .as-cat-card span {
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.25;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.aleef .as-product-card {
+  width: 220px;
+  border-radius: 18px;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+}
+.aleef .as-product-media {
+  position: relative;
+  height: 132px;
+  background: #f5f0f8;
+}
+.aleef .as-product-media img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+.aleef .as-tag {
+  position: absolute;
+  top: 10px;
+  left: 10px;
+  background: var(--as-r);
+  color: #fff;
+  border-radius: 999px;
+  padding: 3px 9px;
+  font-size: 12px;
+  font-weight: 800;
+}
+.aleef .as-badge {
+  display: inline-flex;
+  align-items: center;
+  border-radius: 999px;
+  padding: 3px 9px;
+  background: var(--as-g-bg);
+  color: var(--as-g);
+  font-size: 12px;
+  font-weight: 800;
+}
+.aleef .as-product-body {
+  padding: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  flex: 1;
+}
+.aleef .as-product-name {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 700;
+  line-height: 1.3;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  min-height: 36px;
+}
+.aleef .as-store-name {
+  margin: 0;
+  font-size: 13px;
+  color: var(--as-mut);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.aleef .as-rating {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 13px;
+  font-weight: 700;
+  color: #7a4d00;
+}
+.aleef .as-rating svg {
+  width: 14px;
+  height: 14px;
+  fill: var(--as-s);
+  flex: 0 0 auto;
+}
+.aleef .as-price-row {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: auto;
+}
+.aleef .as-price {
+  font-size: 17px;
+  font-weight: 900;
+}
+.aleef .as-old {
+  font-size: 13px;
+  color: var(--as-mut);
+  text-decoration: line-through;
+}
+.aleef .as-store-card {
+  width: 252px;
+  border-radius: 19px;
+  padding: 14px;
+  display: flex;
+  gap: 12px;
+  align-items: flex-start;
+}
+.aleef .as-store-logo {
+  width: 54px;
+  height: 54px;
+  border-radius: 14px;
+  object-fit: cover;
+  background: #f1edf5;
+  flex: 0 0 auto;
+}
+.aleef .as-store-copy {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  flex: 1;
+}
+.aleef .as-store-title {
+  font-size: 15px;
+  font-weight: 700;
+  line-height: 1.3;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.aleef .as-store-copy .as-store-name {
+  font-size: 13px;
+}
+.aleef .as-banner-btn {
+  width: min(88vw, 560px);
+  height: 230px;
+  border-radius: 22px;
+  overflow: hidden;
+  display: block;
+  border: 0;
+  padding: 0;
+  background: #27103d;
+  cursor: pointer;
+}
+.aleef .as-banner-btn img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+.aleef .as-coupon {
+  width: 300px;
+  border-radius: 20px;
+  border: 1px solid var(--as-line);
+  background: #fff;
+  padding: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  box-shadow: var(--as-shadow);
+}
+.aleef .as-coupon-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.aleef .as-coupon-off {
+  font-size: 26px;
+  font-weight: 900;
+  color: var(--as-i);
+  line-height: 1.1;
+}
+.aleef .as-coupon-meta {
+  margin: 0;
+  font-size: 13px;
+  color: var(--as-mut);
+}
+.aleef .as-coupon-code {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  border: 1px dashed var(--as-s);
+  background: #fff8ee;
+  border-radius: 12px;
+  padding: 6px 6px 6px 12px;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+}
+/* Product grid (used when the narrow rail is not wanted) */
+.aleef .as-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+.aleef .as-grid .as-product-card {
+  width: 100%;
+  min-width: 0;
+}
+@media (min-width: 600px) {
+  .aleef .as-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+@media (min-width: 900px) {
+  .aleef .as-grid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+@media (min-width: 1200px) {
+  .aleef .as-grid {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+  }
+}
+/* Skeleton + empty state */
+.aleef .as-skel {
+  background: linear-gradient(90deg, #efe9f3 25%, #f7f3fa 50%, #efe9f3 75%);
+  background-size: 200% 100%;
+  animation: as-shimmer 1.2s infinite linear;
+  border-radius: 16px;
+}
+.aleef .as-skel-card {
+  width: 220px;
+  height: 250px;
+}
+.aleef .as-empty {
+  border: 1px dashed var(--as-line);
+  border-radius: 16px;
+  padding: 18px;
+  color: var(--as-mut);
+  font-size: 14px;
+  background: #fff;
+}
+@keyframes as-shimmer {
+  from {
+    background-position: 200% 0;
+  }
+  to {
+    background-position: -200% 0;
+  }
+}
+@media (max-width: 750px) {
+  .aleef .as-hero {
+    grid-template-columns: 1fr;
+    padding: 22px 18px;
+    border-radius: 20px;
+  }
+  .aleef .as-hero-side {
+    display: none;
+  }
+  .aleef .as-banner-btn {
+    height: 190px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .aleef .as-skel {
+    animation: none;
+  }
+}
+
+/* Step-by-step back / home bar shown on every inner page */
+.as-backbar {
+  --as-s: #ff9f1c;
+  --as-ink: #1f1b2d;
+  --as-line: #e9e2ec;
+  width: min(1220px, 94vw);
+  margin: 12px auto 0;
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.as-back-btn {
+  min-height: 44px;
+  padding: 0 16px;
+  border-radius: 12px;
+  border: 1px solid var(--as-line);
+  background: #fff;
+  color: var(--as-ink);
+  font: inherit;
+  font-weight: 700;
+  font-size: 14px;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  touch-action: manipulation;
+}
+.as-back-btn:hover {
+  border-color: var(--as-s);
+}
+.as-back-btn:focus-visible {
+  outline: 3px solid #7438ff;
+  outline-offset: 2px;
+}
