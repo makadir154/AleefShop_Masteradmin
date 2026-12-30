@@ -1,6 +1,7 @@
 import { useRouter } from "next/router";
 import { getCurrentModuleType } from "helper-functions/getCurrentModuleType";
 import { getModuleId } from "helper-functions/getModuleId";
+import { HOOK_EVENTS, runHook } from "./hooks";
 
 const StarIcon = () => (
   <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
@@ -16,7 +17,8 @@ const AleefStoreCard = ({ store }) => {
   // Same route contract as the existing StoreCard, but the store's own module
   // wins so sellers from other modules open correctly from the mixed home.
   const openStore = () => {
-    router.push({
+    const request = runHook(HOOK_EVENTS.storeBeforeOpen, {
+      store,
       pathname: "/store/[id]",
       query: {
         id: `${store.slug ? store.slug : store.id}`,
@@ -26,6 +28,9 @@ const AleefStoreCard = ({ store }) => {
         distance: store.distance,
       },
     });
+    if (!request.cancel) {
+      router.push({ pathname: request.pathname, query: request.query });
+    }
   };
 
   return (

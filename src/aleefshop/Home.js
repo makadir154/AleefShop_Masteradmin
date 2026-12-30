@@ -14,6 +14,7 @@ import AleefStoreCard from "./StoreCard";
 import RailSection from "./RailSection";
 import { safeMap } from "./engines/contract";
 import { engineHasSection, useModuleEngine } from "./engines";
+import { HOOK_EVENTS, runHook } from "./hooks";
 
 const MODULE_LABELS = {
   grocery: "Grocery",
@@ -160,8 +161,11 @@ const AleefHome = ({ configData, modules, onSelectModule }) => {
   };
 
   const handleModuleClick = (card) => {
-    if (card.raw && typeof onSelectModule === "function") {
-      onSelectModule(card.raw);
+    const request = runHook(HOOK_EVENTS.moduleBeforeSelect, { card });
+    if (request.cancel) return;
+    const target = request.card || card;
+    if (target.raw && typeof onSelectModule === "function") {
+      onSelectModule(target.raw);
     } else {
       router.push("/store");
     }

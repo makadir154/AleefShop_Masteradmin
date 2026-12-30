@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/router";
 import { useTranslation } from "react-i18next";
 import AccountCircleIcon from "@mui/icons-material/AccountCircle";
@@ -18,6 +18,7 @@ import useGetWalletTransactionsList from "api-manage/hooks/react-query/useGetWal
 import useGetLoyaltyPointTransactionsList from "api-manage/hooks/react-query/loyalty-points/useGetLoyaltyPointTransactionList";
 import useGetMyOrdersList from "api-manage/hooks/react-query/order/useGetMyOrdersList";
 import useGetCoupons from "api-manage/hooks/react-query/useGetCoupons";
+import { HOOK_EVENTS, runHook } from "../hooks";
 import AccountLedger from "./AccountLedger";
 import {
   normalizeCoupon,
@@ -139,46 +140,53 @@ const AccountPage = ({ configData }) => {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  const ledgers = useMemo(
-    () => ({
-      wallet: {
-        rows: rowsFromResponse(wallet.data, "data", (item, i) =>
-          normalizeTransaction(item, i)
-        ),
-        total: wallet.data?.total_size,
-        isLoading: wallet.isLoading,
-        isError: wallet.isError,
-        retry: () => wallet.refetch(),
-      },
-      loyalty: {
-        rows: rowsFromResponse(loyalty.data, "data", (item, i) =>
-          normalizeTransaction(item, i)
-        ),
-        total: loyalty.data?.total_size,
-        isLoading: loyalty.isLoading,
-        isError: loyalty.isError,
-        retry: () => loyalty.refetch(),
-      },
-      orders: {
-        rows: rowsFromResponse(orders.data, "orders", normalizeOrder),
-        total: orders.data?.total_size,
-        isLoading: orders.isLoading,
-        isError: orders.isError,
-        retry: () => orders.refetch(),
-      },
-      coupons: {
-        rows: rowsFromResponse(coupons.data, "data", normalizeCoupon),
-        total: rowsFromResponse(coupons.data, "data", normalizeCoupon).length,
-        isLoading: coupons.isLoading,
-        isError: coupons.isError,
-        retry: () => coupons.refetch(),
-      },
-    }),
-    [wallet, loyalty, orders, coupons]
-  );
+  const couponRows = rowsFromResponse(coupons.data, "data", normalizeCoupon);
+  const ledgers = {
+    wallet: {
+      rows: rowsFromResponse(wallet.data, "data", normalizeTransaction),
+      total: wallet.data?.total_size,
+      isLoading: wallet.isLoading,
+      isError: wallet.isError,
+      retry: () => wallet.refetch(),
+    },
+    loyalty: {
+      rows: rowsFromResponse(loyalty.data, "data", normalizeTransaction),
+      total: loyalty.data?.total_size,
+      isLoading: loyalty.isLoading,
+      isError: loyalty.isError,
+      retry: () => loyalty.refetch(),
+    },
+    orders: {
+      rows: rowsFromResponse(orders.data, "orders", normalizeOrder),
+      total: orders.data?.total_size,
+      isLoading: orders.isLoading,
+      isError: orders.isError,
+      retry: () => orders.refetch(),
+    },
+    coupons: {
+      rows: couponRows,
+      total: couponRows.length,
+      isLoading: coupons.isLoading,
+      isError: coupons.isError,
+      retry: () => coupons.refetch(),
+    },
+  };
+
+  const selectTab = (nextTab) => {
+    const request = runHook(HOOK_EVENTS.accountBeforeTabChange, {
+      tab,
+      nextTab,
+    });
+    if (request.cancel) return;
+    if (request.path) {
+      router.push(request.path);
+      return;
+    }
+    setTab(request.nextTab || nextTab);
+  };
 
   const openLedger = (nextTab) => {
-    setTab(nextTab);
+    selectTab(nextTab);
     ledgerRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
   };
 
@@ -318,7 +326,7 @@ const AccountPage = ({ configData }) => {
                 aria-selected={tab === item}
                 aria-controls={`as-ledger-panel-${item}`}
                 className={`as-tab${tab === item ? " is-active" : ""}`}
-                onClick={() => setTab(item)}
+                onClick={() => selectTab(item)}
               >
                 {t(item === "loyalty" ? "Loyalty points" : item)}
               </button>

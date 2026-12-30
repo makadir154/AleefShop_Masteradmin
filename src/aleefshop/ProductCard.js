@@ -1,6 +1,7 @@
 import { useRouter } from "next/router";
 import { getModuleId } from "helper-functions/getModuleId";
 import { useTranslation } from "react-i18next";
+import { HOOK_EVENTS, runHook } from "./hooks";
 import {
   getAmountWithSign,
   getDiscountedAmount,
@@ -42,13 +43,17 @@ const AleefProductCard = ({ item }) => {
   // Opens the product itself with its own module id, so items from any
   // module land on the product page (not the currently selected module).
   const openProduct = () => {
-    router.push({
+    const request = runHook(HOOK_EVENTS.productBeforeOpen, {
+      item,
       pathname: "/product/[id]",
       query: {
         id: `${item.slug ? item.slug : item.id}`,
         module_id: `${item.module_id || getModuleId()}`,
       },
     });
+    if (!request.cancel) {
+      router.push({ pathname: request.pathname, query: request.query });
+    }
   };
 
   return (
