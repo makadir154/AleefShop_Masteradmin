@@ -357,6 +357,23 @@ Route::group(['namespace' => 'Api\V1', 'middleware'=>'localization'], function (
             Route::get('kyc', 'CustomerKycController@show');
             Route::get('kyc/history', 'CustomerKycController@history');
             Route::post('kyc', 'CustomerKycController@submit');
+            Route::post('kyc/documents', 'CustomerKycController@submitDocuments');
+
+            // My Account sections (additive V1 endpoints, one engine per module).
+            Route::get('account/overview', 'CustomerAccountOverviewController@show');
+            Route::get('account/wallet-ledger', 'CustomerWalletLedgerController@index');
+            Route::get('account/rank-journey', 'CustomerRankJourneyController@index');
+            Route::post('account/rank-journey/apply', 'CustomerRankJourneyController@apply');
+            Route::get('account/pro-portfolio', 'CustomerProPortfolioController@index');
+            Route::get('account/collaboration', 'CustomerCollaborationController@index');
+            Route::get('account/vendor-subscriptions', 'CustomerVendorSubscriptionController@index');
+            Route::get('account/khatabook', 'CustomerKhatabookController@index');
+            Route::get('account/khatabook/{account}/statement', 'CustomerKhatabookController@statement')->whereNumber('account');
+            Route::get('account/returns', 'CustomerReturnController@index');
+            Route::get('account/support-cases', 'CustomerSupportCaseController@index');
+            Route::get('account/security', 'CustomerSecurityController@index');
+            Route::put('account/security/consents', 'CustomerSecurityController@updateConsents');
+            Route::delete('account/security/devices/{id}', 'CustomerSecurityController@revokeDevice')->whereNumber('id');
             
             Route::get('update-zone', 'CustomerController@update_zone');
             Route::post('update-profile', 'CustomerController@update_profile');
