@@ -42,6 +42,7 @@ const Menu = ({ onClose, cartListRefetch }) => {
     }
   };
   const descriptions = {
+    "my-account": "Dashboard, features and all ledgers",
     "profile-settings": "Your profile and verification",
     "my-orders": "Orders, delivery and after-sales",
     wallet: "Your monetary wallet activity",

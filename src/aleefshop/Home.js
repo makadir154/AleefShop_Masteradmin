@@ -12,6 +12,8 @@ import { useGetPopularStoreWithoutInfiniteScroll } from "api-manage/hooks/react-
 import AleefProductCard from "./ProductCard";
 import AleefStoreCard from "./StoreCard";
 import RailSection from "./RailSection";
+import { safeMap } from "./engines/contract";
+import { engineHasSection, useModuleEngine } from "./engines";
 
 const MODULE_LABELS = {
   grocery: "Grocery",
@@ -27,6 +29,7 @@ const AleefHome = ({ configData, modules, onSelectModule }) => {
   const { t } = useTranslation();
   const router = useRouter();
   const catalogRef = useRef(null);
+  const engine = useModuleEngine();
 
   const { data: bannersData, refetch: refetchBanners } = useGetBanners();
   const { data: couponsData, refetch: refetchCoupons } = useGetCoupons();
@@ -81,9 +84,10 @@ const AleefHome = ({ configData, modules, onSelectModule }) => {
   const categories = toArray(categoriesData?.data).filter(
     (item) => item?.image_full_url
   );
-  const popularItems = toArray(popularData?.products);
-  const reviewedItems = toArray(reviewedData?.products);
-  const stores = toArray(storesData?.stores);
+  // Engine normalizers keep every card safe even if a module returns a new shape.
+  const popularItems = safeMap(popularData?.products, engine.normalizeProduct);
+  const reviewedItems = safeMap(reviewedData?.products, engine.normalizeProduct);
+  const stores = safeMap(storesData?.stores, engine.normalizeStore);
   const coupons = Array.isArray(couponsData)
     ? couponsData
     : toArray(couponsData?.coupons);
@@ -210,7 +214,7 @@ const AleefHome = ({ configData, modules, onSelectModule }) => {
           </div>
         </section>
 
-        {banners.length > 0 ? (
+        {engineHasSection(engine, "banners") && banners.length > 0 ? (
           <RailSection title={t("Featured offers")} ariaLabel={t("Featured offers")}>
             {banners.map((banner, index) => (
               <button
@@ -226,7 +230,7 @@ const AleefHome = ({ configData, modules, onSelectModule }) => {
           </RailSection>
         ) : null}
 
-        {moduleCards.length > 0 ? (
+        {engineHasSection(engine, "modules") && moduleCards.length > 0 ? (
           <RailSection
             eyebrow={t("One shop")}
             title={t("Shop by module")}
@@ -252,7 +256,7 @@ const AleefHome = ({ configData, modules, onSelectModule }) => {
           </RailSection>
         ) : null}
 
-        {categoriesLoading || categories.length > 0 ? (
+        {engineHasSection(engine, "categories") && (categoriesLoading || categories.length > 0) ? (
           <RailSection
             title={t("Categories")}
             ariaLabel={t("Categories")}
@@ -278,7 +282,7 @@ const AleefHome = ({ configData, modules, onSelectModule }) => {
         ) : null}
 
         <div ref={catalogRef}>
-          {popularLoading || popularItems.length > 0 ? (
+          {engineHasSection(engine, "popular") && (popularLoading || popularItems.length > 0) ? (
             <RailSection
               eyebrow={t("Near you")}
               title={t("Popular items")}
@@ -296,7 +300,7 @@ const AleefHome = ({ configData, modules, onSelectModule }) => {
           ) : null}
         </div>
 
-        {storesLoading || stores.length > 0 ? (
+        {engineHasSection(engine, "stores") && (storesLoading || stores.length > 0) ? (
           <RailSection
             title={t("Popular stores")}
             subtitle={t("Open a store to see its own categories, products and coupons")}
@@ -313,7 +317,7 @@ const AleefHome = ({ configData, modules, onSelectModule }) => {
           </RailSection>
         ) : null}
 
-        {reviewedLoading || reviewedItems.length > 0 ? (
+        {engineHasSection(engine, "reviewed") && (reviewedLoading || reviewedItems.length > 0) ? (
           <RailSection
             title={t("Best reviewed")}
             ariaLabel={t("Best reviewed")}
@@ -329,7 +333,7 @@ const AleefHome = ({ configData, modules, onSelectModule }) => {
           </RailSection>
         ) : null}
 
-        {coupons.length > 0 ? (
+        {engineHasSection(engine, "coupons") && engine.capabilities.coupons && coupons.length > 0 ? (
           <RailSection title={t("Coupons & offers")} ariaLabel={t("Coupons & offers")}>
             {coupons.map((coupon) => (
               <CouponCard key={coupon.id || coupon.code} coupon={coupon} />

@@ -13,6 +13,7 @@ import AttachMoneyIcon from "@mui/icons-material/AttachMoney";
 // One canonical customer-account navigation registry.
 // "page" is the ProfileBody key; "routeOnly" entries navigate outside /profile.
 export const menuData = [
+  { id: 0, name: "my-account", routeOnly: true, icon: <AccountCircleIcon />, path: "/account" },
   { id: 1, name: "profile-settings", page: "profile-settings", icon: <AccountCircleIcon />, path: "/profile?page=profile-settings" },
   { id: 2, name: "my-orders", page: "my-orders", icon: <ShoppingCartCheckoutIcon />, path: "/profile?page=my-orders" },
   { id: 3, name: "wallet", page: "wallet", featureFlag: "customer_wallet_status", icon: <WalletIcon />, path: "/profile?page=wallet" },
