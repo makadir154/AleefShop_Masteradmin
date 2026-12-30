@@ -35,6 +35,7 @@ class CustomerController extends Controller
 {
     public function address_list(Request $request)
     {
+        app(\\App\\Services\\CustomerFeatureAccess::class)->assertEnabled($request, 'customer.addresses');
         $limit = $request['limit'] ?? 10;
         $offset = $request['offset'] ?? 1;
 
@@ -51,6 +52,7 @@ class CustomerController extends Controller
 
     public function add_new_address(Request $request)
     {
+        app(\\App\\Services\\CustomerFeatureAccess::class)->assertEnabled($request, 'customer.addresses');
         $validator = Validator::make($request->all(), [
             'contact_person_name' => 'required',
             'address_type' => 'required',
@@ -94,6 +96,7 @@ class CustomerController extends Controller
 
     public function update_address(Request $request, $id)
     {
+        app(\\App\\Services\\CustomerFeatureAccess::class)->assertEnabled($request, 'customer.addresses');
         $validator = Validator::make($request->all(), [
             'contact_person_name' => 'required',
             'address_type' => 'required',
@@ -144,6 +147,7 @@ class CustomerController extends Controller
 
     public function delete_address(Request $request)
     {
+        app(\\App\\Services\\CustomerFeatureAccess::class)->assertEnabled($request, 'customer.addresses');
         $validator = Validator::make($request->all(), [
             'address_id' => 'required'
         ]);
