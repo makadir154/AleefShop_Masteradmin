@@ -55,7 +55,9 @@ function MyApp(props) {
   useEffect(() => {
     const storedVersion = localStorage.getItem("appVersion");
 
-    if (storedVersion !== currentVersion) {
+    // Without a build-time version string every mount would look like a new
+    // version and wipe the customer's token and cart.
+    if (currentVersion && storedVersion !== currentVersion) {
       localStorage.clear(); // Clear local storage
       localStorage.setItem("appVersion", currentVersion); // Update stored version
     }

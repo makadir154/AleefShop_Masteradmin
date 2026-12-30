@@ -20,6 +20,7 @@ import useGetMyOrdersList from "api-manage/hooks/react-query/order/useGetMyOrder
 import useGetCoupons from "api-manage/hooks/react-query/useGetCoupons";
 import { HOOK_EVENTS, runHook } from "../hooks";
 import AccountLedger from "./AccountLedger";
+import AccountSectionPanel, { SECTION_META } from "./AccountSectionBody";
 import {
   normalizeCoupon,
   normalizeOrder,
@@ -28,6 +29,22 @@ import {
 } from "./ledgerRows";
 
 const TABS = ["orders", "wallet", "loyalty", "coupons"];
+
+const SECTION_ORDER = [
+  "overview",
+  "kyc",
+  "walletLedger",
+  "rewards",
+  "referrals",
+  "rankJourney",
+  "proPortfolio",
+  "collaboration",
+  "vendorSubscriptions",
+  "khatabook",
+  "returns",
+  "support",
+  "security",
+];
 
 // Old + new account features. A feature either switches the ledger tab
 // ("tab") or opens an existing account page ("path").
@@ -110,7 +127,7 @@ const FEATURES = [
   },
   {
     id: "transactions",
-    title: "AleefMart transactions",
+    title: "Money transactions",
     icon: <AttachMoneyIcon />,
     path: "/profile?page=aleefmart-transaction",
   },
@@ -124,6 +141,26 @@ const AccountPage = ({ configData }) => {
   const router = useRouter();
   const [tab, setTab] = useState("orders");
   const ledgerRef = useRef(null);
+  const panelRef = useRef(null);
+  const [section, setSection] = useState("overview");
+  const querySection = router.query.section;
+
+  useEffect(() => {
+    if (!router.isReady) return;
+    setSection(typeof querySection === "string" && SECTION_META[querySection] ? querySection : "overview");
+  }, [router.isReady, querySection]);
+
+  const openSection = (next) => {
+    const key = SECTION_META[next] ? next : "overview";
+    setSection(key);
+    runHook(HOOK_EVENTS.accountSectionChange, { section: key });
+    router.replace(
+      { pathname: router.pathname, query: { ...router.query, section: key } },
+      undefined,
+      { shallow: true, scroll: false }
+    );
+    panelRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+  };
 
   const { data: user, isLoading: userLoading, refetch: refetchUser } = useGetUserInfo();
   const wallet = useGetWalletTransactionsList({ offset: 1, type: "all" });
@@ -266,6 +303,29 @@ const AccountPage = ({ configData }) => {
           ))}
         </section>
 
+        <div className="as-account-layout">
+          <nav className="as-account-nav" aria-label={t("Account sections")}>
+            {SECTION_ORDER.map((key) => (
+              <button
+                key={key}
+                type="button"
+                className={`as-nav-btn${section === key ? " is-active" : ""}`}
+                aria-current={section === key ? "page" : undefined}
+                onClick={() => openSection(key)}
+              >
+                {t(SECTION_META[key].title)}
+              </button>
+            ))}
+          </nav>
+          <div className="as-account-main">
+            <div ref={panelRef}>
+              <AccountSectionPanel
+                sectionKey={section}
+                onOpenSection={openSection}
+                onOpenLedger={openLedger}
+              />
+            </div>
+
         <section className="as-section" aria-labelledby="as-features-title">
           <div className="as-head">
             <div className="as-head-copy">
@@ -342,6 +402,8 @@ const AccountPage = ({ configData }) => {
             totalSize={ledgers[tab].total}
           />
         </section>
+          </div>
+        </div>
       </div>
     </div>
   );

@@ -8,6 +8,7 @@ export const HOOK_EVENTS = {
   storeBeforeOpen: "store:beforeOpen",
   moduleBeforeSelect: "module:beforeSelect",
   accountBeforeTabChange: "account:beforeTabChange",
+  accountSectionChange: "account:sectionChange",
 };
 
 const listeners = new Map();
