@@ -142,7 +142,7 @@ Bengali, English, Arabic, Hindi, Urdu (`public/locales/*`). New-design strings u
 
 ## Design docs & verification
 
-- `../docs/DESIGN-REVIEW.md` — master HTML design review.
-- `../docs/FE-REVIEW-AND-GAP-MATRIX.md`, `../docs/BACKEND-REVIEW-AND-GAP-MATRIX.md` — feature/API gap matrices.
+- `docs/aleefshop-design/DESIGN-REVIEW.md` — master HTML design review.
+- `docs/aleefshop-design/FE-REVIEW-AND-GAP-MATRIX.md`, `docs/aleefshop-design/BACKEND-REVIEW-AND-GAP-MATRIX.md` — feature/API gap matrices.
 - Verified on staging API with headless Chromium (desktop 1280px + 360px): home, product, store list/detail, store presets, cart, guest checkout + real COD order placed on staging (then cart emptied), legacy `?page=` checkout branches render, My Account shell renders; no console exceptions, no horizontal overflow at 360px.
 - Not verified / pending: logged-in saved-address selection and address save (would write to staging customer data), payment-gateway redirects (no gateway keys on staging), offline payment panel (empty method list on staging), real data for the 13 account sections until the Laravel branch is deployed.
