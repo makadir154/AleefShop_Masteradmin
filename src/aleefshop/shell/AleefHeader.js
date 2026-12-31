@@ -13,7 +13,6 @@ import { getCartListModuleWise } from "helper-functions/getCartListModuleWise";
 import { useSettings } from "contexts/use-settings";
 import useGetModule from "api-manage/hooks/react-query/useGetModule";
 
-import WishListCardView from "components/wishlist";
 import AccountPopover from "components/header/second-navbar/account-popover";
 import { HOOK_EVENTS, runHook } from "../hooks";
 import ZonePicker from "./ZonePicker";
@@ -73,7 +72,6 @@ const AleefHeader = () => {
   const [searchValue, setSearchValue] = useState("");
   const [signedIn, setSignedIn] = useState(false);
   const [anchorEl, setAnchorEl] = useState(null);
-  const [wishOpen, setWishOpen] = useState(false);
   const [authOpen, setAuthOpen] = useState(false);
   const [modalFor, setModalFor] = useState("sign-in");
   const [moduleType, setModuleType] = useState("");
@@ -101,13 +99,19 @@ const AleefHeader = () => {
     const openCart = () => router.push("/cart");
     const openZone = () => setZoneOpen(true);
     const refreshCart = () => cartListRefetch();
+    const openAuth = () => {
+      setModalFor("sign-in");
+      setAuthOpen(true);
+    };
     window.addEventListener("aleefshop:open-cart", openCart);
     window.addEventListener("aleefshop:open-zone-picker", openZone);
     window.addEventListener("aleefshop:cart-refresh", refreshCart);
+    window.addEventListener("aleefshop:open-auth", openAuth);
     return () => {
       window.removeEventListener("aleefshop:open-cart", openCart);
       window.removeEventListener("aleefshop:open-zone-picker", openZone);
       window.removeEventListener("aleefshop:cart-refresh", refreshCart);
+      window.removeEventListener("aleefshop:open-auth", openAuth);
     };
   }, [router, cartListRefetch]);
 
@@ -160,7 +164,7 @@ const AleefHeader = () => {
       toast.error(t("Please login"));
       return;
     }
-    setWishOpen(true);
+    router.push("/wishlist");
   };
 
   const closeAuth = () => {
@@ -311,12 +315,6 @@ const AleefHeader = () => {
           anchorEl={anchorEl}
           onClose={() => setAnchorEl(null)}
           open={Boolean(anchorEl)}
-        />
-      )}
-      {!!wishOpen && (
-        <WishListCardView
-          sideDrawerOpen={wishOpen}
-          setSideDrawerOpen={setWishOpen}
         />
       )}
       <AuthModal

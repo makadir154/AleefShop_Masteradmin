@@ -13,6 +13,7 @@ import SettingsIcon from "@mui/icons-material/Settings";
 import LocalShippingOutlinedIcon from "@mui/icons-material/LocalShippingOutlined";
 import UpgradeOutlinedIcon from "@mui/icons-material/UpgradeOutlined";
 import AttachMoneyIcon from "@mui/icons-material/AttachMoney";
+import FavoriteBorderIcon from "@mui/icons-material/FavoriteBorder";
 import { getAmountWithSign } from "helper-functions/CardHelpers";
 import useGetUserInfo from "api-manage/hooks/react-query/user/useGetUserInfo";
 import useGetWalletTransactionsList from "api-manage/hooks/react-query/useGetWalletTransactionsList";
@@ -88,6 +89,12 @@ const FEATURES = [
     icon: <ConfirmationNumberIcon />,
     tab: "coupons",
     subs: [{ label: "Coupons ledger", tab: "coupons" }],
+  },
+  {
+    id: "wishlist",
+    title: "Wishlist",
+    icon: <FavoriteBorderIcon />,
+    path: "/wishlist",
   },
   {
     id: "referral",
