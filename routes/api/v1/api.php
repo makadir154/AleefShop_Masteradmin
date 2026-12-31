@@ -461,6 +461,25 @@ Route::group(['namespace' => 'Api\V1', 'middleware'=>'localization'], function (
                 Route::post('{subscription}/cancel', 'CustomerSubscriptionController@cancel')->whereNumber('subscription');
             });
 
+            // Phase C Social Commerce feed (posts / reels / stories, like, save, comments)
+            Route::group(['prefix' => 'social'], function () {
+                Route::get('/', 'CustomerSocialController@feed');
+                Route::post('/', 'CustomerSocialController@storePost');
+                Route::get('{post}/comments', 'CustomerSocialController@comments')->whereNumber('post');
+                Route::post('{post}/comments', 'CustomerSocialController@addComment')->whereNumber('post');
+                Route::post('{post}/like', 'CustomerSocialController@like')->whereNumber('post');
+                Route::delete('{post}/like', 'CustomerSocialController@unlike')->whereNumber('post');
+                Route::post('{post}/save', 'CustomerSocialController@save')->whereNumber('post');
+                Route::delete('{post}/save', 'CustomerSocialController@unsave')->whereNumber('post');
+            });
+
+            // Phase C Live Shopping rooms (viewer counting only)
+            Route::group(['prefix' => 'live'], function () {
+                Route::get('/', 'CustomerSocialController@lives');
+                Route::get('{room}', 'CustomerSocialController@showLive')->whereNumber('room');
+                Route::post('{room}/join', 'CustomerSocialController@joinLive')->whereNumber('room');
+            });
+
             //Loyalty
             Route::group(['prefix'=>'loyalty-point'], function() {
                 Route::get('balance', 'LoyaltyPointController@get_loyalty_points');
