@@ -435,6 +435,12 @@ Route::group(['namespace' => 'Api\V1', 'middleware'=>'localization'], function (
                 Route::delete('stores/{store}', 'CustomerWishlistController@removeStore')->whereNumber('store');
             });
 
+            // Phase C Explore & Win games (Spin & Win, Scratch Card, Lucky Draw)
+            Route::group(['prefix' => 'games'], function () {
+                Route::get('/', 'CustomerGameController@index');
+                Route::post('{game}/play', 'CustomerGameController@play')->whereIn('game', ['spin', 'scratch', 'lucky']);
+            });
+
             //Loyalty
             Route::group(['prefix'=>'loyalty-point'], function() {
                 Route::get('balance', 'LoyaltyPointController@get_loyalty_points');
