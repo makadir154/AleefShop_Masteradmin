@@ -14,6 +14,14 @@ export const STORE_LIST_FILTERS = [
   { key: "discounted", label: "Offers" },
 ];
 
+// Curated rails on the home page and navbar each have their own endpoint,
+// all returning the same { stores, total_size } shape as the filtered list.
+export const STORE_LIST_PRESETS = {
+  latest: { path: "/api/v1/stores/latest", params: { type: "all" } },
+  popular: { path: "/api/v1/stores/popular", params: { type: "all" } },
+  top_offer_near_me: { path: "/api/v1/stores/top-offer-near-me", params: {} },
+};
+
 const pinModule = (moduleId) => ({
   headers: { moduleId: String(moduleId || getModuleId() || "") },
 });
@@ -54,15 +62,22 @@ export const normalizeStore = (raw) => {
 
 export const fetchStoreList = async ({
   filter = "all",
+  preset = null,
   offset = 1,
   limit = 12,
 }) => {
   const allowed = STORE_LIST_FILTERS.map((entry) => entry.key);
   const safeFilter = allowed.includes(filter) ? filter : "all";
+  const presetEntry = preset ? STORE_LIST_PRESETS[preset] : null;
+  const url = presetEntry
+    ? `${presetEntry.path}?${new URLSearchParams({
+        ...presetEntry.params,
+        offset,
+        limit,
+      })}`
+    : `/api/v1/stores/get-stores/${safeFilter}?offset=${offset}&limit=${limit}&store_type=all`;
   try {
-    const { data } = await MainApi.get(
-      `/api/v1/stores/get-stores/${safeFilter}?offset=${offset}&limit=${limit}&store_type=all`
-    );
+    const { data } = await MainApi.get(url);
     return {
       stores: toArray(data?.stores).map(normalizeStore).filter(Boolean),
       totalSize: Number(data?.total_size) || 0,

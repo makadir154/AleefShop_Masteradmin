@@ -1,9 +1,18 @@
 import { useEffect, useMemo, useState } from "react";
+import { useRouter } from "next/router";
 import { useTranslation } from "react-i18next";
 import AleefStoreCard from "../StoreCard";
 import { STORE_LIST_FILTERS, fetchStoreList } from "../adapters/storeAdapter";
 
 const PAGE_SIZE = 12;
+
+// Copy for the curated list pages (/store/latest, /store/popular,
+// /store/top-offer-nearby); without a preset the page is the filtered list.
+const PRESET_COPY = {
+  latest: { title: "New stores" },
+  popular: { title: "Popular stores" },
+  top_offer_near_me: { title: "Top offers near you" },
+};
 
 const openZonePicker = () => {
   if (typeof window !== "undefined") {
@@ -11,8 +20,9 @@ const openZonePicker = () => {
   }
 };
 
-const StoreListPage = () => {
+const StoreListPage = ({ preset = null }) => {
   const { t } = useTranslation();
+  const router = useRouter();
   const [filter, setFilter] = useState("all");
   const [page, setPage] = useState(1);
   const [stores, setStores] = useState([]);
@@ -37,7 +47,7 @@ const StoreListPage = () => {
     if (hasZone !== true) return undefined;
     let alive = true;
     setLoading(true);
-    fetchStoreList({ filter, offset: page, limit: PAGE_SIZE }).then((res) => {
+    fetchStoreList({ filter, preset, offset: page, limit: PAGE_SIZE }).then((res) => {
       if (!alive) return;
       setFailed(res.failed);
       setTotalSize(res.totalSize);
@@ -47,7 +57,7 @@ const StoreListPage = () => {
     return () => {
       alive = false;
     };
-  }, [hasZone, filter, page, reloadKey]);
+  }, [hasZone, filter, preset, page, reloadKey]);
 
   const visible = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -65,10 +75,22 @@ const StoreListPage = () => {
       <header className="as-head">
         <div className="as-head-copy">
           <span className="as-eyebrow">{t("Shop by seller")}</span>
-          <h1 className="as-h2">{t("Stores")}</h1>
+          <h1 className="as-h2">
+            {preset ? t(PRESET_COPY[preset]?.title || "Stores") : t("Stores")}
+          </h1>
         </div>
+        {preset && (
+          <button
+            type="button"
+            className="as-link-btn"
+            onClick={() => router.push("/store")}
+          >
+            {t("All stores")} →
+          </button>
+        )}
       </header>
 
+      {!preset && (
       <div className="as-tabs" role="tablist" aria-label={t("Store filters")}>
         {STORE_LIST_FILTERS.map((entry) => (
           <button
@@ -88,6 +110,7 @@ const StoreListPage = () => {
           </button>
         ))}
       </div>
+      )}
 
       <div className="as-search as-store-search">
         <input
