@@ -16,6 +16,7 @@ import AttachMoneyIcon from "@mui/icons-material/AttachMoney";
 import FavoriteBorderIcon from "@mui/icons-material/FavoriteBorder";
 import CasinoOutlinedIcon from "@mui/icons-material/CasinoOutlined";
 import GroupsOutlinedIcon from "@mui/icons-material/GroupsOutlined";
+import AutorenewOutlinedIcon from "@mui/icons-material/AutorenewOutlined";
 import { getAmountWithSign } from "helper-functions/CardHelpers";
 import useGetUserInfo from "api-manage/hooks/react-query/user/useGetUserInfo";
 import useGetWalletTransactionsList from "api-manage/hooks/react-query/useGetWalletTransactionsList";
@@ -109,6 +110,12 @@ const FEATURES = [
     title: "Group Buy",
     icon: <GroupsOutlinedIcon />,
     path: "/group-buy",
+  },
+  {
+    id: "subscribe_save",
+    title: "Subscribe & Save",
+    icon: <AutorenewOutlinedIcon />,
+    path: "/subscribe-save",
   },
   {
     id: "referral",
