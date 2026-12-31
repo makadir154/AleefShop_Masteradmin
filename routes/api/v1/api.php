@@ -426,6 +426,15 @@ Route::group(['namespace' => 'Api\V1', 'middleware'=>'localization'], function (
                 Route::delete('remove', 'WishlistController@remove_from_wishlist');
             });
 
+            // Versioned customer wishlist (additive; legacy wish-list above is unchanged)
+            Route::group(['prefix' => 'wishlist'], function () {
+                Route::get('/', 'CustomerWishlistController@index');
+                Route::post('items/{item}', 'CustomerWishlistController@addItem')->whereNumber('item');
+                Route::delete('items/{item}', 'CustomerWishlistController@removeItem')->whereNumber('item');
+                Route::post('stores/{store}', 'CustomerWishlistController@addStore')->whereNumber('store');
+                Route::delete('stores/{store}', 'CustomerWishlistController@removeStore')->whereNumber('store');
+            });
+
             //Loyalty
             Route::group(['prefix'=>'loyalty-point'], function() {
                 Route::get('balance', 'LoyaltyPointController@get_loyalty_points');
