@@ -1860,3 +1860,151 @@
     flex: 1 1 auto;
   }
 }
+
+/* Store listing (Step 4) */
+.aleef .as-store-search {
+  width: 100%;
+  margin-bottom: 14px;
+}
+.aleef .as-store-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr));
+  gap: 12px;
+}
+.aleef .as-store-grid .as-store-card {
+  width: 100%;
+  box-sizing: border-box;
+}
+.aleef .as-store-skel {
+  display: block;
+  height: 84px;
+  border-radius: 19px;
+}
+.aleef .as-store-more {
+  display: flex;
+  justify-content: center;
+  margin-top: 16px;
+}
+
+/* Store detail (Step 4) */
+.aleef .as-store-hero {
+  border-radius: 22px;
+  overflow: hidden;
+  background: #fff;
+  border: 1px solid var(--as-line);
+  box-shadow: var(--as-shadow);
+}
+.aleef .as-store-cover {
+  height: 150px;
+  background: linear-gradient(120deg, var(--as-i), var(--as-v));
+}
+.aleef .as-store-cover img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+.aleef .as-store-hero-body {
+  padding: 0 16px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.aleef .as-store-hero-top {
+  display: flex;
+  margin-top: -38px;
+}
+.aleef .as-store-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+.aleef .as-store-head .as-h2 {
+  flex: 1 1 200px;
+  min-width: 0;
+}
+.aleef .as-store-hero-logo {
+  width: 76px;
+  height: 76px;
+  border-radius: 18px;
+  border: 3px solid #fff;
+  background: #f6f2fa;
+  object-fit: contain;
+  box-shadow: var(--as-shadow);
+  flex: none;
+}
+.aleef .as-store-hero-initial {
+  display: grid;
+  place-items: center;
+  font-size: 30px;
+  font-weight: 900;
+  color: var(--as-i);
+  background: #fff4e5;
+}
+.aleef .as-store-hero-copy {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.aleef .as-store-hero-copy .as-h2 {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.aleef .as-store-badges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.aleef .as-store-hero-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  align-items: center;
+  font-size: 13px;
+  color: var(--as-mut);
+}
+.aleef .as-store-follow {
+  flex: none;
+  min-height: 44px;
+}
+.aleef .as-store-note {
+  margin-top: 14px;
+  border-radius: 16px;
+  background: #fff4e5;
+  border: 1px solid var(--as-s);
+  padding: 12px 14px;
+  font-size: 14px;
+  color: var(--as-ink);
+  overflow-wrap: anywhere;
+}
+.aleef .as-store-shop {
+  margin-top: 24px;
+}
+.aleef .as-store-shop .as-store-cats {
+  margin-top: -4px;
+}
+.aleef .as-coupon-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 260px), 1fr));
+  gap: 12px;
+  margin-top: 12px;
+}
+.aleef .as-coupon-list .as-coupon {
+  width: 100%;
+  box-sizing: border-box;
+}
+.aleef .as-coupon-list .as-coupon-code {
+  font: inherit;
+  font-weight: 800;
+  color: var(--as-ink);
+  cursor: pointer;
+  min-height: 44px;
+}
+.aleef .as-product-skel {
+  display: block;
+  height: 240px;
+  border-radius: 18px;
+}

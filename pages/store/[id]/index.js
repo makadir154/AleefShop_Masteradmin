@@ -1,90 +1,65 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect } from "react";
 import CssBaseline from "@mui/material/CssBaseline";
-import MainLayout from "../../../src/components/layout/MainLayout";
 import { useDispatch } from "react-redux";
 import Router, { useRouter } from "next/router";
 import { setConfigData } from "redux/slices/configData";
-import StoreDetails from "../../../src/components/store-details";
-import { config_api, store_details_api } from "api-manage/ApiRoutes";
+import MainLayout from "../../../src/components/layout/MainLayout";
 import SEO from "../../../src/components/seo";
 import { NoSsr } from "@mui/material";
-import scrollToTop from "components/ScrollToTop";
-import useScrollToTop from "api-manage/hooks/custom-hooks/useScrollToTop";
+import { config_api, store_details_api } from "api-manage/ApiRoutes";
+import StorePage from "../../../src/aleefshop/store/StorePage";
 
-const Index = ({ configData, storeDetails, landingPageData }) => {
+const StoreDetail = ({ configData, storeDetails, landingPageData, moduleId }) => {
   const dispatch = useDispatch();
   const router = useRouter();
   const { distance } = router.query;
-  const metaTitle = `${
-    storeDetails?.meta_title ? storeDetails?.meta_title : storeDetails?.name
-  } - ${configData?.business_name}`;
-  const metaImage =
-    storeDetails?.meta_image_full_url ?? storeDetails.cover_photo_full_url;
-  const [isSSR, setIsSSR] = useState(true);
-  const initialSet = () => {
-    const stores = [];
-    stores.push(storeDetails);
-    localStorage.setItem("visitedStores", JSON.stringify(stores));
-  };
-  const manageVisitAgain = () => {
-    if (localStorage.getItem("visitedStores")) {
-      let visitedStores = JSON.parse(localStorage.getItem("visitedStores"));
-      if (visitedStores?.length > 0) {
-        if (!visitedStores.find((item) => item?.id === storeDetails?.id)) {
-          visitedStores.push({
-            ...storeDetails,
-            distance: distance,
-          });
-        }
-        localStorage.setItem("visitedStores", JSON.stringify(visitedStores));
-      } else {
-        initialSet();
-      }
-    } else {
-      initialSet();
-    }
-  };
+  const storeName = storeDetails?.name || "";
+  const title = storeName || "Store";
+
+  // Legacy "Visit Again" rows read this key; keep writing it for the new store page.
   useEffect(() => {
-    //setIsSSR(false);
-    if (storeDetails) {
-      manageVisitAgain();
-      // initialSet();
+    if (!storeDetails?.id) return;
+    try {
+      const visited = JSON.parse(localStorage.getItem("visitedStores") || "[]");
+      if (!visited.some((item) => item?.id === storeDetails.id)) {
+        visited.push({ ...storeDetails, distance });
+        localStorage.setItem("visitedStores", JSON.stringify(visited));
+      }
+    } catch (e) {
+      // malformed storage: skip tracking
     }
+  }, [storeDetails, distance]);
+
+  useEffect(() => {
     if (configData) {
-      if (configData.length === 0) {
-        Router.push("/404");
-      } else if (configData?.maintenance_mode) {
+      if (configData?.maintenance_mode) {
         Router.push("/maintainance");
       } else {
         dispatch(setConfigData(configData));
       }
-    } else {
     }
-  }, [configData, storeDetails]);
+  }, [configData, dispatch]);
 
   return (
     <>
-      <>
-        <CssBaseline />
-        <SEO
-          title={metaTitle ? metaTitle : "loading"}
-          image={metaImage}
-          businessName={configData?.business_name}
-          description={storeDetails?.meta_description}
-          configData={configData}
-        />
-
-        <MainLayout configData={configData} landingPageData={landingPageData}>
-          <NoSsr>
-            <StoreDetails storeDetails={storeDetails} configData={configData} />
-          </NoSsr>
-        </MainLayout>
-      </>
+      <CssBaseline />
+      <SEO
+        title={title}
+        image={storeDetails?.meta_image_full_url || storeDetails?.cover_photo_full_url}
+        businessName={configData?.business_name}
+        description={storeDetails?.meta_description}
+        configData={configData}
+      />
+      <MainLayout configData={configData} landingPageData={landingPageData}>
+        <NoSsr>
+          <StorePage storeDetails={storeDetails} moduleId={moduleId} />
+        </NoSsr>
+      </MainLayout>
     </>
   );
 };
 
-export default Index;
+export default StoreDetail;
 export const getServerSideProps = async (context) => {
   const storeId = context.query.id;
   const moduleId = context.query.module_id;
@@ -92,10 +67,10 @@ export const getServerSideProps = async (context) => {
   const language = req.cookies.languageSetting;
   const lat = context.query.lat;
   const lng = context.query.lng;
+  const base = process.env.NEXT_PUBLIC_BASE_URL;
 
-  const configRes = await fetch(
-    `${process.env.NEXT_PUBLIC_BASE_URL}${config_api}`,
-    {
+  const [configRes, storeDetailsRes, landingPageRes] = await Promise.all([
+    fetch(`${base}${config_api}`, {
       method: "GET",
       headers: {
         "X-software-id": 33571750,
@@ -105,11 +80,8 @@ export const getServerSideProps = async (context) => {
         lat: lat,
         lng: lng,
       },
-    }
-  );
-  const storeDetailsRes = await fetch(
-    `${process.env.NEXT_PUBLIC_BASE_URL}${store_details_api}/${storeId}`,
-    {
+    }).catch(() => null),
+    fetch(`${base}${store_details_api}/${storeId}`, {
       method: "GET",
       headers: {
         moduleId: moduleId,
@@ -118,11 +90,8 @@ export const getServerSideProps = async (context) => {
         origin: process.env.NEXT_CLIENT_HOST_URL,
         "X-localization": language,
       },
-    }
-  );
-  const landingPageRes = await fetch(
-    `${process.env.NEXT_PUBLIC_BASE_URL}/api/v1/react-landing-page`,
-    {
+    }).catch(() => null),
+    fetch(`${base}/api/v1/react-landing-page`, {
       method: "GET",
       headers: {
         "X-software-id": 33571750,
@@ -130,16 +99,28 @@ export const getServerSideProps = async (context) => {
         origin: process.env.NEXT_CLIENT_HOST_URL,
         "X-localization": language,
       },
+    }).catch(() => null),
+  ]);
+
+  const safeJson = async (response) => {
+    if (!response || !response.ok) return null;
+    try {
+      return await response.json();
+    } catch (error) {
+      return null;
     }
-  );
-  const landingPageData = await landingPageRes.json();
-  const config = await configRes.json();
-  const storeDetails = await storeDetailsRes.json();
+  };
+
+  const configData = await safeJson(configRes);
+  const storeDetails = await safeJson(storeDetailsRes);
+  const landingPageData = await safeJson(landingPageRes);
+
   return {
     props: {
-      configData: config,
-      storeDetails: storeDetails,
-      landingPageData: landingPageData,
+      configData,
+      storeDetails,
+      landingPageData,
+      moduleId: moduleId ? String(moduleId) : null,
     },
   };
 };

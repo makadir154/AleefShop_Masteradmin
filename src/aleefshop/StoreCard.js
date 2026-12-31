@@ -24,7 +24,7 @@ const AleefStoreCard = ({ store }) => {
         id: `${store.slug ? store.slug : store.id}`,
         module_id: `${store.module_id || getModuleId()}`,
         module_type: store.module_type || getCurrentModuleType(),
-        store_zone_id: `${store.zone_id}`,
+        store_zone_id: `${store.zoneId ?? store.zone_id}`,
         distance: store.distance,
       },
     });
