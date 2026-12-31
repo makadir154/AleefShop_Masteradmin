@@ -1,0 +1,39 @@
+<?php
+
+use Illuminate\Database\Migrations\Migration;
+use Illuminate\Database\Schema\Blueprint;
+use Illuminate\Support\Facades\Schema;
+
+return new class extends Migration
+{
+    public function up(): void
+    {
+        if (! Schema::hasTable('store_follows')) {
+            Schema::create('store_follows', function (Blueprint $table): void {
+                $table->id();
+                $table->unsignedBigInteger('user_id')->index();
+                $table->unsignedBigInteger('store_id')->index();
+                $table->timestamps();
+                $table->unique(['user_id', 'store_id'], 'store_follows_user_store_uq');
+            });
+        }
+
+        if (Schema::hasTable('stores') && ! Schema::hasColumn('stores', 'verified')) {
+            Schema::table('stores', function (Blueprint $table): void {
+                $table->boolean('verified')->default(false);
+                $table->timestamp('verified_at')->nullable();
+            });
+        }
+    }
+
+    public function down(): void
+    {
+        Schema::dropIfExists('store_follows');
+
+        if (Schema::hasTable('stores') && Schema::hasColumn('stores', 'verified')) {
+            Schema::table('stores', function (Blueprint $table): void {
+                $table->dropColumn(['verified', 'verified_at']);
+            });
+        }
+    }
+};

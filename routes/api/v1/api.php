@@ -374,6 +374,11 @@ Route::group(['namespace' => 'Api\V1', 'middleware'=>'localization'], function (
             Route::get('account/security', 'CustomerSecurityController@index');
             Route::put('account/security/consents', 'CustomerSecurityController@updateConsents');
             Route::delete('account/security/devices/{id}', 'CustomerSecurityController@revokeDevice')->whereNumber('id');
+
+            // Store engagement (additive V1 endpoints): followed sellers for this customer.
+            Route::get('followed-stores', 'CustomerStoreFollowController@index');
+            Route::post('followed-stores/{store}', 'CustomerStoreFollowController@follow')->whereNumber('store');
+            Route::delete('followed-stores/{store}', 'CustomerStoreFollowController@unfollow')->whereNumber('store');
             
             Route::get('update-zone', 'CustomerController@update_zone');
             Route::post('update-profile', 'CustomerController@update_profile');
@@ -495,6 +500,7 @@ Route::group(['namespace' => 'Api\V1', 'middleware'=>'localization'], function (
         });
 
         Route::group(['prefix' => 'stores'], function () {
+            Route::get('badges', 'StoreBadgeController@index');
             Route::get('get-stores/{filter_data}', 'StoreController@get_stores');
             Route::get('latest', 'StoreController@get_latest_stores');
             Route::get('popular', 'StoreController@get_popular_stores');
