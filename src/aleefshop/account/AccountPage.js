@@ -17,6 +17,8 @@ import FavoriteBorderIcon from "@mui/icons-material/FavoriteBorder";
 import CasinoOutlinedIcon from "@mui/icons-material/CasinoOutlined";
 import GroupsOutlinedIcon from "@mui/icons-material/GroupsOutlined";
 import AutorenewOutlinedIcon from "@mui/icons-material/AutorenewOutlined";
+import PublicOutlinedIcon from "@mui/icons-material/PublicOutlined";
+import LiveTvOutlinedIcon from "@mui/icons-material/LiveTvOutlined";
 import { getAmountWithSign } from "helper-functions/CardHelpers";
 import useGetUserInfo from "api-manage/hooks/react-query/user/useGetUserInfo";
 import useGetWalletTransactionsList from "api-manage/hooks/react-query/useGetWalletTransactionsList";
@@ -116,6 +118,18 @@ const FEATURES = [
     title: "Subscribe & Save",
     icon: <AutorenewOutlinedIcon />,
     path: "/subscribe-save",
+  },
+  {
+    id: "social",
+    title: "Social Feed",
+    icon: <PublicOutlinedIcon />,
+    path: "/social",
+  },
+  {
+    id: "live",
+    title: "Live Shopping",
+    icon: <LiveTvOutlinedIcon />,
+    path: "/live",
   },
   {
     id: "referral",
