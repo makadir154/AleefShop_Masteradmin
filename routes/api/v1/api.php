@@ -449,6 +449,18 @@ Route::group(['namespace' => 'Api\V1', 'middleware'=>'localization'], function (
                 Route::delete('{group}/join', 'CustomerGroupBuyController@leave')->whereNumber('group');
             });
 
+            // Phase C Subscribe & Save (recurring product delivery with a subscription discount)
+            Route::group(['prefix' => 'subscribe-save'], function () {
+                Route::get('/', 'CustomerSubscriptionController@index');
+                Route::post('/', 'CustomerSubscriptionController@store');
+                Route::get('{subscription}', 'CustomerSubscriptionController@show')->whereNumber('subscription');
+                Route::patch('{subscription}', 'CustomerSubscriptionController@update')->whereNumber('subscription');
+                Route::post('{subscription}/pause', 'CustomerSubscriptionController@pause')->whereNumber('subscription');
+                Route::post('{subscription}/resume', 'CustomerSubscriptionController@resume')->whereNumber('subscription');
+                Route::post('{subscription}/skip', 'CustomerSubscriptionController@skip')->whereNumber('subscription');
+                Route::post('{subscription}/cancel', 'CustomerSubscriptionController@cancel')->whereNumber('subscription');
+            });
+
             //Loyalty
             Route::group(['prefix'=>'loyalty-point'], function() {
                 Route::get('balance', 'LoyaltyPointController@get_loyalty_points');
