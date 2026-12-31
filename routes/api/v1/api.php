@@ -441,6 +441,14 @@ Route::group(['namespace' => 'Api\V1', 'middleware'=>'localization'], function (
                 Route::post('{game}/play', 'CustomerGameController@play')->whereIn('game', ['spin', 'scratch', 'lucky']);
             });
 
+            // Phase C Group Buy (join buyers in your zone for a shared lower price)
+            Route::group(['prefix' => 'group-buy'], function () {
+                Route::get('/', 'CustomerGroupBuyController@index');
+                Route::get('{group}', 'CustomerGroupBuyController@show')->whereNumber('group');
+                Route::post('{group}/join', 'CustomerGroupBuyController@join')->whereNumber('group');
+                Route::delete('{group}/join', 'CustomerGroupBuyController@leave')->whereNumber('group');
+            });
+
             //Loyalty
             Route::group(['prefix'=>'loyalty-point'], function() {
                 Route::get('balance', 'LoyaltyPointController@get_loyalty_points');
