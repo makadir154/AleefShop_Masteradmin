@@ -57,7 +57,7 @@ src/aleefshop/
 | Event | Fires |
 | --- | --- |
 | `product:beforeOpen` / `product:beforeAddToCart` | product card click / quick add |
-| `store:beforeOpen` / `store:beforeFollow` | store card click / follow toggle (follow is stored on the device until the versioned API exists) |
+| `store:beforeOpen` / `store:beforeFollow` | store card click / follow toggle (signed-in follow uses `/api/v1/customer/followed-stores`; guests fall back to device storage) |
 | `module:beforeSelect` | module switcher |
 | `search:beforeSubmit` | search bar submit |
 | `account:beforeTabChange` / `account:sectionChange` | My Account navigation |
@@ -85,7 +85,7 @@ To add a new module: add one entry in `registry.js` (capabilities + home section
 | `/product/[id]` | `product/ProductPage.js` | Plain items use the new page; items with variants/toppings keep the legacy detail flow. |
 | `/store` | `store/StoreListPage.js` | Filtered list (All / Popular / Top rated / New / Offers), zone-gated. |
 | `/store/latest`, `/store/popular`, `/store/top-offer-nearby` | `StoreListPage` with `preset` | Curated lists reusing the same card grid; no filter tabs, "All stores →" link back. |
-| `/store/[id]` | `store/StorePage.js` | Seller home: cover + logo, follow, facts, seller categories, products, store coupons. |
+| `/store/[id]` | `store/StorePage.js` | Seller home: cover + logo, follow (account-backed when signed in), verified-seller pill + followers count from `/api/v1/stores/badges`, facts, seller categories, products, store coupons. |
 | `/cart` | `cart/CartPage.js` | New cart page (header cart icon opens `/cart`; legacy drawer no longer used). |
 | `/checkout` | `cart/CheckoutPage.js` | New checkout when there is **no** `?page=` query. With `?page=cart|parcel|prescription|campaign|buy_now` the legacy components render inside the shell — those module flows are untouched. |
 | `/account` | `account/AccountPage.js` | My Account with 13 sections (below). |
@@ -126,8 +126,8 @@ Each section has its own body component and its own endpoint group in `account/a
   - `feature/aleefshop-reward-engine-foundation-v1`
   - `feature/aleefshop-account-sections-v1` — +3 migrations, Customer Profile / Wallet / Loyalty / Affiliate / Pro APIs, My Account 13-section endpoints.
 - Still missing on the server (frontend already tolerates it):
-  - versioned store follow / wishlist endpoints (follow is localStorage with the `store:beforeFollow` hook ready for migration),
-  - seller verified badge field on store payloads.
+  - versioned wishlist endpoint (legacy `/api/v1/customer/wish-list/add` is still used),
+  - staging deployment of the new store follow + seller badge APIs (`GET/POST/DELETE /api/v1/customer/followed-stores`, `GET /api/v1/stores/badges?ids=`) and the `store_follows` / `stores.verified` migration; until then the store page silently keeps the device-storage follow fallback and hides the verified pill.
 - Known backend issue: `GET /api/v1/module` can return `count()` TypeError in `Vendor Query/Builder.php` — the frontend works around it.
 
 Frontend repo remotes: `origin` = `AleefMart/aleefmart-frontend.git` (read-only for this account), `mine` = `makadir154/AleefShop_Masteradmin.git`. Work is committed and pushed to `mine/aleefshop-customer-frontend-work`; **never to `main`**.

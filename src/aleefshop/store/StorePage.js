@@ -10,11 +10,13 @@ import { safeMap } from "../engines/contract";
 import { HOOK_EVENTS, runHook } from "../hooks";
 import ProductCard from "../ProductCard";
 import {
+  fetchFollowedStoreIds,
+  fetchStoreBadges,
   fetchStoreCoupons,
   fetchStoreItems,
   isStoreFollowed,
   normalizeStore,
-  toggleStoreFollow,
+  setStoreFollow,
 } from "../adapters/storeAdapter";
 
 const PAGE_SIZE = 12;
@@ -67,10 +69,35 @@ const StorePage = ({ storeDetails, moduleId }) => {
   const [reloadKey, setReloadKey] = useState(0);
   const [coupons, setCoupons] = useState([]);
   const [followed, setFollowed] = useState(false);
+  const [followersCount, setFollowersCount] = useState(0);
+  const [verified, setVerified] = useState(Boolean(store?.verified));
 
   useEffect(() => {
     setFollowed(storeId ? isStoreFollowed(storeId) : false);
-  }, [storeId]);
+    setVerified(Boolean(store?.verified));
+  }, [storeId, store?.verified]);
+
+  // Server follow state and trust badge override the device copy once they
+  // load; a 503 / guest session leaves the device state in place.
+  useEffect(() => {
+    let alive = true;
+    if (!storeId) return undefined;
+    Promise.all([
+      fetchFollowedStoreIds(targetModuleId),
+      fetchStoreBadges({ ids: [storeId], moduleId: targetModuleId }),
+    ]).then(([ids, badges]) => {
+      if (!alive) return;
+      if (Array.isArray(ids)) setFollowed(ids.includes(Number(storeId)));
+      const badge = badges?.[String(storeId)];
+      if (badge) {
+        setVerified(Boolean(badge.verified));
+        setFollowersCount(Number(badge.followers_count) || 0);
+      }
+    });
+    return () => {
+      alive = false;
+    };
+  }, [storeId, targetModuleId]);
 
   useEffect(() => {
     let alive = true;
@@ -131,12 +158,17 @@ const StorePage = ({ storeDetails, moduleId }) => {
     );
   }
 
-  const onFollow = () => {
+  const onFollow = async () => {
     const request = runHook(HOOK_EVENTS.storeBeforeFollow, { store });
     if (request.cancel) return;
-    const next = toggleStoreFollow(store);
+    const next = !followed;
     setFollowed(next);
-    toast.success(next ? t("Following this store") : t("Unfollowed this store"));
+    const result = await setStoreFollow({ store, follow: next, moduleId: targetModuleId });
+    setFollowed(result.followed);
+    if (result.followersCount !== null) setFollowersCount(result.followersCount);
+    toast.success(
+      result.followed ? t("Following this store") : t("Unfollowed this store")
+    );
   };
 
   const copyCode = (code) => {
@@ -190,6 +222,9 @@ const StorePage = ({ storeDetails, moduleId }) => {
               ) : (
                 <span className="as-pill as-pill-danger">{t("Closed")}</span>
               )}
+              {verified ? (
+                <span className="as-pill as-pill-verified">{t("Verified seller")}</span>
+              ) : null}
               {store.isFeatured ? <span className="as-pill">{t("Featured store")}</span> : null}
               {store.freeDelivery ? <span className="as-pill">{t("Free delivery")}</span> : null}
             </div>
@@ -203,6 +238,11 @@ const StorePage = ({ storeDetails, moduleId }) => {
               ) : (
                 <span className="as-muted">{t("No reviews yet")}</span>
               )}
+              {followersCount > 0 ? (
+                <span>
+                  {followersCount} {t("followers")}
+                </span>
+              ) : null}
               {store.deliveryTime ? <span>{store.deliveryTime}</span> : null}
               {formatDistance(store.distance) ? (
                 <span>{formatDistance(store.distance)}</span>

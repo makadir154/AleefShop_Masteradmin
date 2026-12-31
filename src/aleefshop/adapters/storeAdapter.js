@@ -1,5 +1,6 @@
 import MainApi from "../../api-manage/MainApi";
 import { getModuleId } from "helper-functions/getModuleId";
+import { getToken } from "helper-functions/getToken";
 import { toArray } from "../engines/contract";
 
 // Adapter between the Laravel store/item/coupon endpoints and the new store
@@ -38,6 +39,7 @@ export const normalizeStore = (raw) => {
     ratingCount:
       Number(raw.rating_count) || Number(raw.reviews_comments_count) || 0,
     deliveryTime: raw.delivery_time || "",
+    verified: Boolean(raw.verified),
     address: raw.address || "",
     phone: raw.phone || "",
     distance: raw.distance,
@@ -144,8 +146,9 @@ export const fetchStoreCoupons = async ({ storeId, moduleId }) => {
   }
 };
 
-// Follow is stored on the device until the versioned customer follow API is
-// deployed; the storage shape already matches { id, name, slug } for migration.
+// Follow lives on the account when signed in (GET/POST/DELETE
+// /customer/followed-stores). Guests, or a server that has not run the
+// store_follows migration yet, keep the list on the device instead.
 const FOLLOW_KEY = "aleefshop:followed-stores";
 
 export const getFollowedStores = () => {
@@ -161,17 +164,81 @@ export const getFollowedStores = () => {
 export const isStoreFollowed = (storeId) =>
   getFollowedStores().some((entry) => Number(entry.id) === Number(storeId));
 
-export const toggleStoreFollow = (store) => {
-  if (!store?.id || typeof window === "undefined") return false;
-  const list = getFollowedStores();
-  const exists = list.some((entry) => Number(entry.id) === Number(store.id));
-  const next = exists
-    ? list.filter((entry) => Number(entry.id) !== Number(store.id))
-    : [...list, { id: store.id, name: store.name, slug: store.slug }];
+export const setDeviceFollow = (store, follow) => {
+  if (!store?.id || typeof window === "undefined") return Boolean(follow);
+  const list = getFollowedStores().filter(
+    (entry) => Number(entry.id) !== Number(store.id)
+  );
+  const next = follow
+    ? [...list, { id: store.id, name: store.name, slug: store.slug }]
+    : list;
   try {
     window.localStorage.setItem(FOLLOW_KEY, JSON.stringify(next));
   } catch (error) {
     // Storage full or blocked: the button still toggles for this page view.
   }
-  return !exists;
+  return Boolean(follow);
+};
+
+export const toggleStoreFollow = (store) =>
+  setDeviceFollow(store, !isStoreFollowed(store?.id));
+
+// Returns the followed store ids for the signed-in customer, or null for a
+// guest / unavailable endpoint (callers then stay on device storage).
+export const fetchFollowedStoreIds = async (moduleId) => {
+  if (!getToken()) return null;
+  try {
+    const { data } = await MainApi.get(
+      "/api/v1/customer/followed-stores",
+      pinModule(moduleId)
+    );
+    if (data?.available === false) return null;
+    return toArray(data?.stores)
+      .map((store) => Number(store?.id))
+      .filter(Boolean);
+  } catch (error) {
+    return null;
+  }
+};
+
+// Follow/unfollow for the signed-in customer. Falls back to device storage so
+// the button never dead-ends; `source` tells the page which one answered.
+export const setStoreFollow = async ({ store, follow, moduleId }) => {
+  if (!store?.id) return { followed: false, followersCount: null, source: "device" };
+  if (getToken()) {
+    const url = `/api/v1/customer/followed-stores/${store.id}`;
+    try {
+      const { data } = follow
+        ? await MainApi.post(url, null, pinModule(moduleId))
+        : await MainApi.delete(url, pinModule(moduleId));
+      const count = Number(data?.followers_count);
+      return {
+        followed: Boolean(data?.followed),
+        followersCount: Number.isFinite(count) ? count : null,
+        source: "server",
+      };
+    } catch (error) {
+      // 503 (migration not deployed) or network: fall through to device storage.
+    }
+  }
+  return {
+    followed: setDeviceFollow(store, follow),
+    followersCount: null,
+    source: "device",
+  };
+};
+
+// Seller trust badges: { "32": { verified, verified_at, followers_count } }.
+export const fetchStoreBadges = async ({ ids = [], moduleId } = {}) => {
+  const list = ids.map(Number).filter(Boolean);
+  if (!list.length) return {};
+  try {
+    const { data } = await MainApi.get("/api/v1/stores/badges", {
+      params: { ids: list.join(",") },
+      ...pinModule(moduleId),
+    });
+    return data?.badges && typeof data.badges === "object" ? data.badges : {};
+  } catch (error) {
+    return {};
+  }
 };
