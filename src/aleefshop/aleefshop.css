@@ -1610,3 +1610,253 @@
     display: none;
   }
 }
+
+/* Product detail page */
+.aleef .as-product-page {
+  display: flex;
+  flex-direction: column;
+  gap: 28px;
+  padding: 18px 0 28px;
+}
+.aleef .as-product-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 18px;
+}
+.aleef .as-product-gallery {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+}
+.aleef .as-product-main {
+  position: relative;
+  border-radius: 22px;
+  background: #f5f0f8;
+  border: 1px solid var(--as-line);
+  aspect-ratio: 1 / 1;
+  max-height: 460px;
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.aleef .as-product-main img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  padding: 14px;
+  box-sizing: border-box;
+  display: block;
+}
+.aleef .as-product-thumbs {
+  display: flex;
+  gap: 8px;
+  overflow-x: auto;
+  padding-bottom: 2px;
+}
+.aleef .as-thumb {
+  flex: 0 0 auto;
+  width: 60px;
+  height: 60px;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 4px;
+  border-radius: 12px;
+  border: 1px solid var(--as-line);
+  background: #fff;
+  cursor: pointer;
+}
+.aleef .as-thumb img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  display: block;
+}
+.aleef .as-thumb.is-active {
+  border-color: var(--as-s);
+  box-shadow: 0 0 0 2px var(--as-s);
+}
+.aleef .as-thumb:focus-visible {
+  outline: 3px solid var(--as-v);
+  outline-offset: 2px;
+}
+.aleef .as-product-info {
+  padding: clamp(16px, 3vw, 26px);
+  gap: 14px;
+  border-radius: 22px;
+}
+.aleef .as-product-kicker {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.aleef .as-pill {
+  display: inline-flex;
+  align-items: center;
+  border-radius: 999px;
+  padding: 4px 11px;
+  font-size: 12px;
+  font-weight: 800;
+  background: #f1ebf7;
+  color: var(--as-i);
+}
+.aleef .as-pill-danger {
+  background: #fde6ea;
+  color: var(--as-r);
+}
+.aleef .as-offer-pill {
+  display: inline-flex;
+  align-items: center;
+  border-radius: 999px;
+  padding: 3px 10px;
+  font-size: 12px;
+  font-weight: 800;
+  background: #e8f7ee;
+  color: var(--as-g);
+}
+.aleef .as-product-title {
+  margin: 0;
+  font-size: clamp(22px, 3vw, 32px);
+  line-height: 1.25;
+  color: var(--as-ink);
+  overflow-wrap: anywhere;
+}
+.aleef .as-product-price {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 10px;
+}
+.aleef .as-price-lg {
+  font-size: clamp(24px, 3vw, 30px);
+}
+.aleef .as-product-desc {
+  margin: 0;
+  color: var(--as-mut);
+  font-size: 15px;
+  line-height: 1.6;
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+.aleef .as-store-link {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 52px;
+  padding: 8px 12px;
+  border: 1px solid var(--as-line);
+  border-radius: 14px;
+  background: var(--as-iv);
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.aleef .as-store-link:hover {
+  border-color: var(--as-s);
+}
+.aleef .as-store-link:focus-visible {
+  outline: 3px solid var(--as-v);
+  outline-offset: 2px;
+}
+.aleef .as-store-link img {
+  width: 38px;
+  height: 38px;
+  border-radius: 10px;
+  object-fit: cover;
+  flex: 0 0 auto;
+}
+.aleef .as-store-link > span:nth-child(2) {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  flex: 1;
+}
+.aleef .as-store-link-name {
+  font-weight: 800;
+  color: var(--as-ink);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.aleef .as-store-link-go {
+  font-size: 26px;
+  line-height: 1;
+  color: var(--as-mut);
+}
+.aleef .as-buy-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  align-items: stretch;
+}
+.aleef .as-qty {
+  display: inline-flex;
+  align-items: center;
+  border: 1px solid var(--as-line);
+  border-radius: 12px;
+  background: #fff;
+  overflow: hidden;
+}
+.aleef .as-qty button {
+  width: 44px;
+  height: 44px;
+  border: 0;
+  background: transparent;
+  font-size: 20px;
+  font-weight: 800;
+  color: var(--as-ink);
+  cursor: pointer;
+}
+.aleef .as-qty button:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+.aleef .as-qty button:focus-visible {
+  outline: 3px solid var(--as-v);
+  outline-offset: -3px;
+}
+.aleef .as-qty span {
+  min-width: 36px;
+  text-align: center;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+.aleef .as-add-btn {
+  flex: 1 1 180px;
+  min-height: 46px;
+}
+.aleef .as-store-facts {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 13px;
+  color: var(--as-mut);
+  border-top: 1px solid var(--as-line);
+  padding-top: 12px;
+  overflow-wrap: anywhere;
+}
+.aleef .as-store-facts strong {
+  color: var(--as-ink);
+  font-weight: 700;
+}
+@media (min-width: 860px) {
+  .aleef .as-product-grid {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: 26px;
+    align-items: start;
+  }
+}
+@media (max-width: 480px) {
+  .aleef .as-buy-row {
+    flex-direction: column;
+  }
+  .aleef .as-qty {
+    align-self: flex-start;
+  }
+  .aleef .as-add-btn {
+    flex: 1 1 auto;
+  }
+}

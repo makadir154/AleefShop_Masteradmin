@@ -3,6 +3,7 @@ import {
   BASE_HOME_SECTIONS,
   defaultNormalizeProduct,
   defaultNormalizeStore,
+  hasProductOptions,
 } from "./contract";
 
 // Each module is its own engine. To integrate a new module later, add one
@@ -15,6 +16,7 @@ const defineEngine = (engine) => ({
   capabilities: BASE_CAPABILITIES,
   normalizeProduct: defaultNormalizeProduct,
   normalizeStore: defaultNormalizeStore,
+  supportsQuickAdd: (item) => !hasProductOptions(item),
   ...engine,
   capabilities: { ...BASE_CAPABILITIES, ...(engine.capabilities || {}) },
   homeSections: engine.homeSections || BASE_HOME_SECTIONS,

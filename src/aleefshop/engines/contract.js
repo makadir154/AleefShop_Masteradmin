@@ -52,6 +52,13 @@ export const defaultNormalizeStore = (item) => {
   };
 };
 
+// Items with variants, add-ons or food options need the option picker before
+// they can enter the cart; plain items use the one-tap add-to-cart flow.
+export const hasProductOptions = (item) =>
+  toArray(item?.variations).length > 0 ||
+  toArray(item?.food_variations).length > 0 ||
+  toArray(item?.add_ons).length > 0;
+
 // A bad item is dropped instead of crashing the whole rail/page.
 export const safeMap = (items, normalize) =>
   toArray(items)

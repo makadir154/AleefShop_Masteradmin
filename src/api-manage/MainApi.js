@@ -32,7 +32,13 @@ MainApi.interceptors.request.use(function (config) {
   if (currentLocation?.lat != null) config.headers.latitude = currentLocation.lat;
   if (currentLocation?.lng != null) config.headers.longitude = currentLocation.lng;
   if (zoneid) config.headers.zoneid = zoneid;
-  if (moduleid) config.headers.moduleId = moduleid;
+  // A caller may pin a module for one request (a product opened from another
+  // module); otherwise the currently selected module is used.
+  const pinnedModule =
+    typeof config.headers.has === "function"
+      ? config.headers.has("moduleId")
+      : config.headers.moduleId !== undefined;
+  if (moduleid && !pinnedModule) config.headers.moduleId = moduleid;
   if (token) {
     config.headers.Authorization = `Bearer ${token}`;
   } else {

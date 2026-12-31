@@ -14,11 +14,18 @@ const SEO = ({
   const router = useRouter();
   const { asPath } = router;
 
-  const siteName = businessName; // Replace with your website's name
-  const siteUrl = "we"; // Replace with your website's URL
-
-  // Concatenate the current page URL with the site URL
-  const url = `${siteUrl}${asPath}`;
+  const siteName = businessName || configData?.business_name || "AleefShop";
+  // Canonical/og URLs need the storefront origin: backend config first, then
+  // the browser origin; omit the absolute URL tags when neither is known
+  // instead of emitting a broken canonical.
+  const configuredOrigin =
+    configData?.web_app_url ||
+    configData?.app_url ||
+    process.env.NEXT_PUBLIC_SITE_URL ||
+    process.env.NEXT_CLIENT_HOST_URL ||
+    (typeof window !== "undefined" ? window.location.origin : "");
+  const siteUrl = String(configuredOrigin || "").replace(/\/+$/, "");
+  const url = siteUrl ? `${siteUrl}${asPath}` : "";
   return (
     <>
       <DynamicFavicon configData={configData} />
@@ -33,14 +40,14 @@ const SEO = ({
         {/* Open Graph meta tags for Facebook */}
         <meta property="og:title" content={title || siteName} />
         <meta property="og:description" content={description} />
-        <meta property="og:url" content={url} />
+        {url && <meta property="og:url" content={url} />}
         <meta property="og:site_name" content={siteName} />
         {image && <meta property="og:image" content={image} />}
 
         {/* Twitter Card meta tags */}
         <meta name="twitter:title" content={title || siteName} />
         <meta name="twitter:description" content={description} />
-        <meta name="twitter:url" content={url} />
+        {url && <meta name="twitter:url" content={url} />}
         <meta name="twitter:card" content="summary_large_image" />
         {image && <meta name="twitter:image" content={image} />}
 
@@ -49,7 +56,7 @@ const SEO = ({
         <meta itemProp="description" content={description} />
         {image && <meta itemProp="image" content={image} />}
 
-        <link rel="canonical" href={url} />
+        {url && <link rel="canonical" href={url} />}
       </Head>
     </>
   );

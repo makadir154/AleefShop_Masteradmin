@@ -8,6 +8,9 @@ import CustomContainer from "../../src/components/container";
 import useScrollToTop from "api-manage/hooks/custom-hooks/useScrollToTop";
 import MainApi from "../../src/api-manage/MainApi";
 import { useRouter } from "next/router";
+import { getEngine } from "../../src/aleefshop/engines";
+import { normalizeProductDetails } from "../../src/aleefshop/adapters/productAdapter";
+import ProductPage from "../../src/aleefshop/product/ProductPage";
 
 const Index = ({ configData, productDetailsData, landingPageData, productId }) => {
   useScrollToTop();
@@ -18,7 +21,18 @@ const Index = ({ configData, productDetailsData, landingPageData, productId }) =
 
         MainApi.get(`/api/v1/track/link/${productId}?code=${query.code ?? ''}`);
 
-    }, [])
+    }, []);
+
+  // Plain items use the new AleefShop product page; items with variants,
+  // add-ons or food options keep the existing option picker flow.
+  const engine = getEngine(productDetailsData?.module_type);
+  const newProductItem = normalizeProductDetails(productDetailsData, engine);
+  const useNewProductPage = Boolean(
+    newProductItem && engine.supportsQuickAdd(newProductItem)
+  );
+  const productModuleId = `${
+    query.module_id || productDetailsData?.module_id || ""
+  }`;
 
   useEffect(() => {
     handleProductDetails();
@@ -54,23 +68,42 @@ const Index = ({ configData, productDetailsData, landingPageData, productId }) =
       <SEO
         title={
           configData
-            ? `${productDetailsData?.name || productDetails[0]?.name}`
+            ? `${
+                productDetailsData?.name ||
+                productDetails[0]?.name ||
+                (productType ? "Campaign" : "Product")
+              }`
             : "Loading..."
         }
-        image={`${configData?.base_urls?.item_image_url}/${productDetailsData?.image}`}
+        image={
+          newProductItem?.image_full_url ||
+          (configData?.base_urls?.item_image_url && productDetailsData?.image
+            ? `${configData.base_urls.item_image_url}/${productDetailsData.image}`
+            : "")
+        }
         businessName={configData?.business_name}
         description={`${productDetailsData?.description}`}
         configData={configData}
       />
       <MainLayout configData={configData} landingPageData={landingPageData}>
-        <CustomContainer>
-          {productDetails.length > 0 && (
-            <ProductDetails
-              productDetailsData={productDetails[0]}
-              configData={configData}
+        {useNewProductPage ? (
+          <div className="as-wrap">
+            <ProductPage
+              item={newProductItem}
+              engine={engine}
+              moduleId={productModuleId}
             />
-          )}
-        </CustomContainer>
+          </div>
+        ) : (
+          <CustomContainer>
+            {productDetails.length > 0 && (
+              <ProductDetails
+                productDetailsData={productDetails[0]}
+                configData={configData}
+              />
+            )}
+          </CustomContainer>
+        )}
       </MainLayout>
     </>
   );
@@ -96,20 +129,36 @@ export const getServerSideProps = async (context) => {
   const productId = context.query.id;
   const moduleId = context.query.module_id;
   const productType = context.query?.product_type;
-  let productDetails = null;
   let productDetailsData = null;
   if (!productType) {
-    productDetails = await fetch(
-      `${process.env.NEXT_PUBLIC_BASE_URL}/api/v1/items/details/${productId}`,
-      {
-        method: "GET",
-        headers: {
-          moduleId: moduleId,
-          "X-localization": language,
-        },
+    const fetchDetails = async (modId) => {
+      const res = await fetch(
+        `${process.env.NEXT_PUBLIC_BASE_URL}/api/v1/items/details/${productId}`,
+        {
+          method: "GET",
+          headers: {
+            moduleId: modId,
+            "X-localization": language,
+          },
+        }
+      );
+      return res.json();
+    };
+    if (moduleId) {
+      productDetailsData = await fetchDetails(moduleId);
+    }
+    // Bare links (SEO, shared URLs) carry no module_id: probe the known
+    // modules until the backend returns the item instead of a 403.
+    if (!productDetailsData?.id) {
+      for (const modId of ["1", "2", "3", "4", "5", "6", "7", "8"]) {
+        if (String(modId) === String(moduleId)) continue;
+        const data = await fetchDetails(modId);
+        if (data?.id) {
+          productDetailsData = data;
+          break;
+        }
       }
-    );
-    productDetailsData = await productDetails.json();
+    }
   }
   const landingPageRes = await fetch(
     `${process.env.NEXT_PUBLIC_BASE_URL}/api/v1/react-landing-page`,

@@ -5,6 +5,7 @@ import { useEffect, useRef } from "react";
 // or set request.cancel = true to stop the default action.
 export const HOOK_EVENTS = {
   productBeforeOpen: "product:beforeOpen",
+  productBeforeAddToCart: "product:beforeAddToCart",
   storeBeforeOpen: "store:beforeOpen",
   moduleBeforeSelect: "module:beforeSelect",
   searchBeforeSubmit: "search:beforeSubmit",
