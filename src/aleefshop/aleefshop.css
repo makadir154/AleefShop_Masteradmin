@@ -2836,3 +2836,147 @@
     grid-template-columns: minmax(0, 1fr);
   }
 }
+
+/* Phase C Group Buy (/group-buy) */
+.aleef .as-gb {
+  padding-top: 18px;
+  padding-bottom: 32px;
+}
+.aleef .as-gb-head h1 {
+  font-size: 24px;
+  margin: 0 0 4px;
+}
+.aleef .as-gb-head p {
+  margin: 0 0 16px;
+  color: var(--as-mut);
+  font-size: 14px;
+}
+.aleef .as-gb-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+  gap: 14px;
+}
+.aleef .as-gb-skel {
+  height: 190px;
+  border-radius: 16px;
+}
+.aleef .as-gb-card {
+  display: flex;
+  gap: 14px;
+  border: 1px solid var(--as-line);
+  border-radius: 16px;
+  background: #fff;
+  padding: 14px;
+}
+.aleef .as-gb-media {
+  flex: 0 0 88px;
+  width: 88px;
+  height: 88px;
+  border-radius: 12px;
+  overflow: hidden;
+  background: var(--as-soft, #f6f2f8);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.aleef .as-gb-media img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+.aleef .as-gb-glyph {
+  color: var(--as-g);
+  display: inline-flex;
+}
+.aleef .as-gb-glyph svg {
+  width: 36px;
+  height: 36px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.aleef .as-gb-body {
+  min-width: 0;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.aleef .as-gb-body h2 {
+  font-size: 16px;
+  margin: 0;
+  line-height: 1.3;
+}
+.aleef .as-gb-desc {
+  margin: 0;
+  color: var(--as-mut);
+  font-size: 13px;
+  line-height: 1.4;
+}
+.aleef .as-gb-price {
+  margin: 0;
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  flex-wrap: wrap;
+  font-size: 15px;
+}
+.aleef .as-gb-price strong {
+  color: var(--as-g);
+  font-weight: 700;
+}
+.aleef .as-gb-price s {
+  color: var(--as-mut);
+  font-size: 13px;
+}
+.aleef .as-gb-progress {
+  height: 6px;
+  border-radius: 999px;
+  background: var(--as-soft, #f6f2f8);
+  overflow: hidden;
+}
+.aleef .as-gb-progress > span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--as-g);
+  transition: width 0.3s ease;
+}
+.aleef .as-gb-meta {
+  margin: 0;
+  color: var(--as-mut);
+  font-size: 12px;
+}
+.aleef .as-gb-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-top: auto;
+  padding-top: 4px;
+}
+.aleef .as-gb-actions .as-btn {
+  min-height: 44px;
+  padding: 0 14px;
+  font-size: 14px;
+}
+.aleef .as-gb-joined {
+  background: rgba(0, 122, 89, 0.1);
+  color: var(--as-g);
+}
+@media (max-width: 420px) {
+  .aleef .as-gb-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .aleef .as-gb-card {
+    flex-direction: column;
+  }
+  .aleef .as-gb-media {
+    width: 100%;
+    flex: none;
+    height: 120px;
+  }
+}

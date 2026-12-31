@@ -16,6 +16,7 @@ export const HOOK_EVENTS = {
   cartBeforeCoupon: "cart:beforeCoupon",
   checkoutBeforePlace: "checkout:beforePlace",
   gameBeforePlay: "game:beforePlay",
+  groupBuyBeforeJoin: "groupBuy:beforeJoin",
 };
 
 const listeners = new Map();

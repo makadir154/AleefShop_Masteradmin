@@ -15,6 +15,7 @@ import UpgradeOutlinedIcon from "@mui/icons-material/UpgradeOutlined";
 import AttachMoneyIcon from "@mui/icons-material/AttachMoney";
 import FavoriteBorderIcon from "@mui/icons-material/FavoriteBorder";
 import CasinoOutlinedIcon from "@mui/icons-material/CasinoOutlined";
+import GroupsOutlinedIcon from "@mui/icons-material/GroupsOutlined";
 import { getAmountWithSign } from "helper-functions/CardHelpers";
 import useGetUserInfo from "api-manage/hooks/react-query/user/useGetUserInfo";
 import useGetWalletTransactionsList from "api-manage/hooks/react-query/useGetWalletTransactionsList";
@@ -102,6 +103,12 @@ const FEATURES = [
     title: "Explore & Win",
     icon: <CasinoOutlinedIcon />,
     path: "/explore-win",
+  },
+  {
+    id: "group_buy",
+    title: "Group Buy",
+    icon: <GroupsOutlinedIcon />,
+    path: "/group-buy",
   },
   {
     id: "referral",
