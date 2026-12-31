@@ -13,7 +13,6 @@ import { getCartListModuleWise } from "helper-functions/getCartListModuleWise";
 import { useSettings } from "contexts/use-settings";
 import useGetModule from "api-manage/hooks/react-query/useGetModule";
 
-import CardView from "components/added-cart-view";
 import WishListCardView from "components/wishlist";
 import AccountPopover from "components/header/second-navbar/account-popover";
 import { HOOK_EVENTS, runHook } from "../hooks";
@@ -65,7 +64,7 @@ const AleefHeader = () => {
   const { cartList } = useSelector((state) => state.cart);
   const { settings, saveSettings } = useSettings();
 
-  const { isLoading: cartLoading, cartListRefetch } = useShellCart();
+  const { cartListRefetch } = useShellCart();
   const { data: modulesData, refetch: refetchModules } = useGetModule();
 
   const [zoneOpen, setZoneOpen] = useState(false);
@@ -74,7 +73,6 @@ const AleefHeader = () => {
   const [searchValue, setSearchValue] = useState("");
   const [signedIn, setSignedIn] = useState(false);
   const [anchorEl, setAnchorEl] = useState(null);
-  const [cartOpen, setCartOpen] = useState(false);
   const [wishOpen, setWishOpen] = useState(false);
   const [authOpen, setAuthOpen] = useState(false);
   const [modalFor, setModalFor] = useState("sign-in");
@@ -97,17 +95,21 @@ const AleefHeader = () => {
     if (selectedModule?.module_type) setModuleType(selectedModule.module_type);
   }, [selectedModule]);
 
-  // Bottom nav and other widgets ask the header to open its drawers.
+  // Bottom nav and the new cart/checkout pages talk to the shell by events.
+  // Opening the cart now goes to the new Cart page, not the legacy drawer.
   useEffect(() => {
-    const openCart = () => setCartOpen(true);
+    const openCart = () => router.push("/cart");
     const openZone = () => setZoneOpen(true);
+    const refreshCart = () => cartListRefetch();
     window.addEventListener("aleefshop:open-cart", openCart);
     window.addEventListener("aleefshop:open-zone-picker", openZone);
+    window.addEventListener("aleefshop:cart-refresh", refreshCart);
     return () => {
       window.removeEventListener("aleefshop:open-cart", openCart);
       window.removeEventListener("aleefshop:open-zone-picker", openZone);
+      window.removeEventListener("aleefshop:cart-refresh", refreshCart);
     };
-  }, []);
+  }, [router, cartListRefetch]);
 
   const allowedTypes = configData?.module_config?.module_type || [];
   const modules = (Array.isArray(modulesData) ? modulesData : []).filter(
@@ -252,7 +254,7 @@ const AleefHeader = () => {
             <button
               type="button"
               className="as-icon-btn"
-              onClick={() => setCartOpen(true)}
+              onClick={() => router.push("/cart")}
               aria-label={t("Cart")}
             >
               <IconCart />
@@ -309,14 +311,6 @@ const AleefHeader = () => {
           anchorEl={anchorEl}
           onClose={() => setAnchorEl(null)}
           open={Boolean(anchorEl)}
-        />
-      )}
-      {!!cartOpen && (
-        <CardView
-          isLoading={cartLoading}
-          sideDrawerOpen={cartOpen}
-          setSideDrawerOpen={setCartOpen}
-          cartList={cartList}
         />
       )}
       {!!wishOpen && (

@@ -17,6 +17,7 @@ import useScrollToTop from "api-manage/hooks/custom-hooks/useScrollToTop";
 import { setConfigData } from "redux/slices/configData";
 import { useGetConfigData } from "../../src/api-manage/hooks/useGetConfigData";
 import useGetLandingPage from "../../src/api-manage/hooks/react-query/useGetLandingPage";
+import CheckoutPage from "../../src/aleefshop/cart/CheckoutPage";
 
 const CheckOutPage = () => {
   useScrollToTop();
@@ -59,53 +60,60 @@ const CheckOutPage = () => {
       />
 
       <MainLayout configData={configData} landingPageData={landingPageData}>
-        <CustomContainer>
+        {router.isReady && !page && (
           <AuthGuard from="checkout" allowGuest>
-            {page === "parcel" && <ParcelCheckout configData={configData} />}
-            {page === "prescription" && (
-              <PrescriptionCheckout
-                storeId={store_id}
-                configData={configData}
-              />
-            )}
-            {page === "campaign" && campaignItemList.length > 0 && (
-              <ItemCheckout
-                router={router}
-                configData={configData}
-                page={page}
-                cartList={cartList}
-                campaignItemList={campaignItemList}
-                totalAmount={totalAmount}
-              />
-            )}
-            {page === "cart" && (
-              <ItemCheckout
-                router={router}
-                configData={configData}
-                page={page}
-                cartList={cartList}
-                campaignItemList={campaignItemList}
-                totalAmount={totalAmount}
-              />
-            )}
-            {page === "buy_now" && buyNowItemList.length > 0 && (
-              <ItemCheckout
-                router={router}
-                configData={configData}
-                page={page}
-                cartList={buyNowItemList}
-                campaignItemList={campaignItemList}
-                totalAmount={totalAmount}
-              />
-            )}
-            <RedirectWhenCartEmpty
-              page={page}
-              cartList={aliasCartList}
-              campaignItemList={campaignItemList}
-              buyNowItemList={buyNowItemList}
-            />
+            <CheckoutPage />
           </AuthGuard>
-        </CustomContainer>
+        )}
+        {router.isReady && page && (
+          <CustomContainer>
+            <AuthGuard from="checkout" allowGuest>
+              {page === "parcel" && <ParcelCheckout configData={configData} />}
+              {page === "prescription" && (
+                <PrescriptionCheckout
+                  storeId={store_id}
+                  configData={configData}
+                />
+              )}
+              {page === "campaign" && campaignItemList.length > 0 && (
+                <ItemCheckout
+                  router={router}
+                  configData={configData}
+                  page={page}
+                  cartList={cartList}
+                  campaignItemList={campaignItemList}
+                  totalAmount={totalAmount}
+                />
+              )}
+              {page === "cart" && (
+                <ItemCheckout
+                  router={router}
+                  configData={configData}
+                  page={page}
+                  cartList={cartList}
+                  campaignItemList={campaignItemList}
+                  totalAmount={totalAmount}
+                />
+              )}
+              {page === "buy_now" && buyNowItemList.length > 0 && (
+                <ItemCheckout
+                  router={router}
+                  configData={configData}
+                  page={page}
+                  cartList={buyNowItemList}
+                  campaignItemList={campaignItemList}
+                  totalAmount={totalAmount}
+                />
+              )}
+              <RedirectWhenCartEmpty
+                page={page}
+                cartList={aliasCartList}
+                campaignItemList={campaignItemList}
+                buyNowItemList={buyNowItemList}
+              />
+            </AuthGuard>
+          </CustomContainer>
+        )}
       </MainLayout>
     </>
   );

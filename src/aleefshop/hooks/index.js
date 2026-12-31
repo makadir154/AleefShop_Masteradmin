@@ -12,6 +12,9 @@ export const HOOK_EVENTS = {
   searchBeforeSubmit: "search:beforeSubmit",
   accountBeforeTabChange: "account:beforeTabChange",
   accountSectionChange: "account:sectionChange",
+  cartBeforeUpdate: "cart:beforeUpdate",
+  cartBeforeCoupon: "cart:beforeCoupon",
+  checkoutBeforePlace: "checkout:beforePlace",
 };
 
 const listeners = new Map();
