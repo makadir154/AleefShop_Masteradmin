@@ -154,6 +154,7 @@ const UserInformation = ({ page, configData, orderId }) => {
 								accountDeleteStatus={accountDeleteStatus}
 								setAccountDeleteStatus={setAccountDeleteStatus}
 								isLoadingDelete={isLoadingDelete}
+                                customerFeatures={customerFeatures}
 							/>
                             {userToken && customerFeatures?.["customer.kyc"]?.enabled !== false && <KycProfileSection />}
 						</CustomContainer>
