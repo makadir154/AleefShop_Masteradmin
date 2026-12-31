@@ -14,6 +14,7 @@ import LocalShippingOutlinedIcon from "@mui/icons-material/LocalShippingOutlined
 import UpgradeOutlinedIcon from "@mui/icons-material/UpgradeOutlined";
 import AttachMoneyIcon from "@mui/icons-material/AttachMoney";
 import FavoriteBorderIcon from "@mui/icons-material/FavoriteBorder";
+import CasinoOutlinedIcon from "@mui/icons-material/CasinoOutlined";
 import { getAmountWithSign } from "helper-functions/CardHelpers";
 import useGetUserInfo from "api-manage/hooks/react-query/user/useGetUserInfo";
 import useGetWalletTransactionsList from "api-manage/hooks/react-query/useGetWalletTransactionsList";
@@ -95,6 +96,12 @@ const FEATURES = [
     title: "Wishlist",
     icon: <FavoriteBorderIcon />,
     path: "/wishlist",
+  },
+  {
+    id: "explore_win",
+    title: "Explore & Win",
+    icon: <CasinoOutlinedIcon />,
+    path: "/explore-win",
   },
   {
     id: "referral",

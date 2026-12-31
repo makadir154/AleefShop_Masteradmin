@@ -2563,3 +2563,276 @@
     gap: 10px;
   }
 }
+
+/* Explore & Win games hub (/explore-win) */
+.aleef .as-games {
+  padding-top: 18px;
+  padding-bottom: 32px;
+}
+.aleef .as-games-head h1 {
+  font-size: 24px;
+  margin: 0 0 4px;
+}
+.aleef .as-games-head p {
+  margin: 0 0 16px;
+  color: var(--as-mut);
+  font-size: 14px;
+}
+.aleef .as-games-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+  gap: 14px;
+}
+.aleef .as-game-skel {
+  height: 220px;
+  border-radius: 16px;
+}
+.aleef .as-game-card {
+  border: 1px solid var(--as-line);
+  border-radius: 16px;
+  background: #fff;
+  padding: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.aleef .as-game-card h2 {
+  font-size: 18px;
+  margin: 0;
+}
+.aleef .as-game-card p {
+  margin: 0;
+  color: var(--as-mut);
+  font-size: 14px;
+  line-height: 1.45;
+}
+.aleef .as-game-card .as-game-status {
+  color: var(--as-g);
+  font-size: 13px;
+  font-weight: 600;
+}
+.aleef .as-game-card .as-btn {
+  margin-top: auto;
+}
+.aleef .as-game-glyph {
+  width: 44px;
+  height: 44px;
+  border-radius: 12px;
+  background: rgba(0, 122, 89, 0.1);
+  color: var(--as-g);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+.aleef .as-game-glyph svg {
+  width: 24px;
+  height: 24px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.aleef .as-game-panel {
+  border: 1px solid var(--as-line);
+  border-radius: 16px;
+  background: #fff;
+  padding: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.aleef .as-game-back {
+  align-self: flex-start;
+  min-height: 44px;
+}
+.aleef .as-game-panel-head h2 {
+  font-size: 20px;
+  margin: 0 0 4px;
+}
+.aleef .as-game-panel-head p {
+  margin: 0;
+  color: var(--as-mut);
+  font-size: 14px;
+}
+.aleef .as-game-stage {
+  display: flex;
+  justify-content: center;
+  padding: 8px 0;
+}
+.aleef .as-game-result {
+  min-height: 48px;
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.aleef .as-game-result strong {
+  font-size: 18px;
+}
+.aleef .as-game-result span {
+  color: var(--as-mut);
+  font-size: 13px;
+}
+.aleef .as-game-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+}
+.aleef .as-game-actions .as-btn {
+  min-height: 44px;
+}
+.aleef .as-game-left {
+  color: var(--as-mut);
+  font-size: 13px;
+}
+.aleef .as-game-wins h3 {
+  font-size: 14px;
+  margin: 0 0 6px;
+}
+.aleef .as-game-wins ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.aleef .as-game-wins li {
+  font-size: 12px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: #f6f2f8;
+  color: var(--as-mut);
+}
+/* Spin & Win wheel */
+.aleef .as-wheel-wrap {
+  position: relative;
+  width: 260px;
+  max-width: 100%;
+  aspect-ratio: 1;
+}
+.aleef .as-wheel {
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+  border: 6px solid #fff;
+  box-shadow: 0 0 0 2px var(--as-line), 0 10px 24px rgba(0, 0, 0, 0.12);
+  position: relative;
+  overflow: hidden;
+}
+.aleef .as-wheel-pointer {
+  position: absolute;
+  top: -6px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 0;
+  height: 0;
+  border-left: 10px solid transparent;
+  border-right: 10px solid transparent;
+  border-top: 18px solid var(--as-ink, #231942);
+  z-index: 2;
+  filter: drop-shadow(0 1px 1px rgba(0, 0, 0, 0.3));
+}
+.aleef .as-wheel-label {
+  position: absolute;
+  left: 50%;
+  top: 0;
+  width: 58px;
+  height: 50%;
+  margin-left: -29px;
+  transform-origin: 50% 100%;
+  display: flex;
+  justify-content: center;
+  padding-top: 10px;
+}
+.aleef .as-wheel-label span {
+  font-size: 11px;
+  font-weight: 700;
+  color: #fff;
+  text-align: center;
+  line-height: 1.15;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.45);
+  max-width: 46px;
+  overflow-wrap: anywhere;
+}
+/* Scratch Card */
+.aleef .as-scratch {
+  position: relative;
+  width: 260px;
+  max-width: 100%;
+  height: 150px;
+  border-radius: 16px;
+  overflow: hidden;
+  border: 1px solid var(--as-line);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: #fff;
+}
+.aleef .as-scratch-prize {
+  font-size: 18px;
+  color: var(--as-g);
+  text-align: center;
+  padding: 0 12px;
+}
+.aleef .as-scratch-prize > span {
+  font-size: 40px;
+  color: var(--as-line);
+  font-weight: 700;
+}
+.aleef .as-scratch-cover {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #fff;
+  font-size: 14px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  background: repeating-linear-gradient(135deg, #8a7cf0 0 12px, #6d5ce8 12px 24px);
+  transition: opacity 0.6s ease, transform 0.6s ease;
+}
+.aleef .as-scratch.is-open .as-scratch-cover {
+  opacity: 0;
+  transform: scale(1.15) rotate(-4deg);
+  pointer-events: none;
+}
+/* Lucky Draw ticket */
+.aleef .as-lucky-ticket {
+  width: 260px;
+  max-width: 100%;
+  border-radius: 16px;
+  border: 2px dashed var(--as-g);
+  padding: 22px 16px;
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  background: linear-gradient(180deg, #f3fbf7 0%, #fff 100%);
+  transition: transform 0.4s ease, background 0.4s ease;
+}
+.aleef .as-lucky-ticket.is-open {
+  transform: scale(1.03);
+  background: linear-gradient(180deg, #e4f6ee 0%, #fff 100%);
+}
+.aleef .as-lucky-kicker {
+  font-size: 12px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--as-mut);
+}
+.aleef .as-lucky-ticket strong {
+  font-size: 18px;
+  color: var(--as-ink, #231942);
+}
+.aleef .as-lucky-ticket.is-open strong {
+  color: var(--as-g);
+}
+@media (max-width: 480px) {
+  .aleef .as-games-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
